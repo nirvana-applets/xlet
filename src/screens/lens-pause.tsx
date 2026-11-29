@@ -67,7 +67,7 @@ export function LensPauseScreen({ screen }: { screen: CurrentScreen }) {
         <Icon name="lens" /><span>Read the check</span>
       </button>
       {verdict.note && <button type="button" className="sheet-action row-press" onClick={() => void withNote()}>
-        <Icon name="edit" /><span><span>Repost with the note</span><small>Quotes the post with Lens's note</small></span>
+        <Icon name="edit" /><span className="sheet-action-text"><span>Repost with the note</span><small>Quotes the post with Lens's note</small></span>
       </button>}
       <button type="button" className="sheet-action row-press" onClick={anyway}>
         <Icon name="repost" /><span>Repost anyway</span>
