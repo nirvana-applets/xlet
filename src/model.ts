@@ -1,0 +1,201 @@
+/** Data the adapters publish and the screens render. Website text is plain strings only. */
+
+export const ORIGIN = "https://x.com";
+
+// ---- Page data ------------------------------------------------------------------------------
+
+/** A run of post text; links, mentions and hashtags carry an absolute href. */
+export interface TextPart {
+  text: string;
+  href?: string;
+}
+
+export interface PostView {
+  postId: string;
+  url: string;
+  handle: string;
+  name: string;
+  avatar: string | null;
+  verified: boolean;
+  /** X's short relative time ("3h") and the machine-readable time, when shown. */
+  time: string;
+  dateTime: string | null;
+  parts: TextPart[];
+  textState: "complete" | "excerpt" | "unavailable";
+  photos: string[];
+  videos: number;
+  /** The first video's preview image, when the page shows one. */
+  poster: string | null;
+  /** The first video's shape and length, as X's player shows them; null keeps the website tile. */
+  video: VideoView | null;
+  replies: string;
+  reposts: string;
+  likes: string;
+  views: string;
+  liked: boolean;
+  reposted: boolean;
+  bookmarked: boolean;
+  /** The controls this page offers for the post, so the screen shows only working buttons. */
+  canLike: boolean;
+  canBookmark: boolean;
+  canRepost: boolean;
+  /** Where X's list places the post, so a command can scroll X back to it after X drops its cell. */
+  at: number | null;
+  quote: { handle: string | null; name: string; text: string; url: string | null } | null;
+  /** "Name reposted" or "Pinned", linked to its account when X links it. */
+  context: { text: string; url: string | null } | null;
+}
+
+/**
+ * A video as X's player shows it. `file` is a direct MP4 on `video.twimg.com`, which X names only
+ * for GIFs; other videos stream from `blob:` sources and play in X's own player. `aspect` is width
+ * over height; `length` is X's label, such as "0:42".
+ */
+export interface VideoView {
+  file: string | null;
+  aspect: number;
+  length: string | null;
+  gif: boolean;
+}
+
+/** A notification without a post body, such as "X and 3 others liked your post". */
+export interface NoticeView {
+  id: string;
+  /** The whole row's text, for its key and its label. */
+  text: string;
+  /** The bold first line, the lines that explain it, X's time and the post's text in grey. */
+  title: string;
+  summary: string;
+  time: string | null;
+  body: string;
+  /** X's own type icon, as an SVG path, and its color. */
+  icon: string | null;
+  tone: "like" | "repost" | "other";
+  url: string | null;
+  avatars: string[];
+}
+
+export type FeedItem = { kind: "post"; post: PostView } | { kind: "notice"; notice: NoticeView };
+
+export interface Person {
+  handle: string;
+  name: string;
+  avatar: string | null;
+  verified: boolean;
+  description: string;
+}
+
+export interface Trend {
+  context: string;
+  name: string;
+  meta: string;
+}
+
+export interface ProfileHeader {
+  handle: string;
+  name: string;
+  verified: boolean;
+  avatar: string | null;
+  banner: string | null;
+  description: string;
+  details: string;
+  /** Following and followers counts as X labels them, with their links. */
+  links: { label: string; url: string }[];
+  own: boolean;
+}
+
+/** A tile of X's media grid (search Media and profile Media): one photo or video of a post. */
+export interface MediaTile {
+  handle: string;
+  postId: string;
+  kind: "photo" | "video";
+  index: number;
+  image: string | null;
+}
+
+export interface MediaData {
+  image: string | null;
+  hasNext: boolean;
+}
+
+export interface AccountData {
+  handle: string | null;
+  name: string | null;
+}
+
+// ---- Validation -----------------------------------------------------------------------------
+
+export const validHandle = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_]{1,15}$/.test(value);
+export const validId = (value: unknown): value is string => typeof value === "string" && /^[0-9]{1,25}$/.test(value);
+
+/** An http(s) URL without credentials, or null. */
+export function safeLink(value: unknown, base?: string): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value, base);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Only X's own image hosts; the foreground loads these directly. */
+export function imageUrl(value: unknown): string | null {
+  const safe = safeLink(value);
+  if (!safe) return null;
+  const url = new URL(safe);
+  return url.protocol === "https:" && ["pbs.twimg.com", "abs.twimg.com"].includes(url.hostname) && !url.port ? url.href : null;
+}
+
+/** An MP4 file on X's video host, or null. Nothing else plays in the applet. */
+export function videoUrl(value: unknown): string | null {
+  const safe = safeLink(value);
+  if (!safe) return null;
+  const url = new URL(safe);
+  return url.protocol === "https:" && url.hostname === "video.twimg.com" && !url.port && url.pathname.endsWith(".mp4") ? url.href : null;
+}
+
+/** The canonical post URL `https://x.com/<handle>/status/<id>`, or null. */
+export function postUrl(value: unknown): { postId: string; handle: string; url: string } | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value, ORIGIN);
+    const match = /^\/([A-Za-z0-9_]{1,15})\/status\/([0-9]{1,25})$/.exec(url.pathname);
+    return url.origin === ORIGIN && !url.username && !url.password && match
+      ? { postId: match[2], handle: match[1], url: `${ORIGIN}/${match[1]}/status/${match[2]}` } : null;
+  } catch {
+    return null;
+  }
+}
+
+export const profileUrl = (handle: string) => `${ORIGIN}/${handle}`;
+export const searchUrl = (query: string, tab?: string) =>
+  `${ORIGIN}/search?q=${encodeURIComponent(query)}&src=typed_query${tab ? `&f=${tab}` : ""}`;
+
+/**
+ * The photos of posts whose photo the person opened, kept so the viewer pages through them
+ * itself: moving X's own page to another photo URL reloads X, which loses its timeline.
+ */
+const openedPhotos = new Map<string, string[]>();
+
+/** Keeps a post's photos as the viewer shows them, at X's large size. */
+export function rememberPhotos(postId: string, photos: string[]) {
+  const large = photos.flatMap(photo => {
+    const safe = imageUrl(photo);
+    if (!safe) return [];
+    const url = new URL(safe);
+    if (url.searchParams.has("name")) url.searchParams.set("name", "large");
+    return [url.href];
+  });
+  openedPhotos.delete(postId);
+  if (large.length) openedPhotos.set(postId, large);
+  if (openedPhotos.size > 50) openedPhotos.delete(openedPhotos.keys().next().value!);
+}
+
+/** The photos remembered for a post, or null when it was opened another way, such as a link. */
+export const photosOf = (postId: string) => openedPhotos.get(postId) ?? null;
+
+/** The account's picture as Home last showed it, for the reply bar on pages where X's header has none. */
+let ownAvatar: string | null = null;
+export const rememberOwnAvatar = (src: string | null) => { if (src) ownAvatar = src; };
+export const lastOwnAvatar = () => ownAvatar;
