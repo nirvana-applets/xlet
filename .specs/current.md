@@ -122,5 +122,5 @@ Readers read only the page they run in, never X's script objects, and never read
 ## Current work and verification
 
 - 2026-11-30, static: `genesis-applet check .`, `genesis-applet build .` and `tsc -p tsconfig.json` pass with no warnings.
-- Device checks: see the latest change record.
+- 2026-11-30, emulator: installs and shows X's sign-in page when signed out. Signing in with X's "Continue with Google" was blocked by X's "An unexpected error occurred" after Google returned, so no signed-in screen is checked on a device yet.
 - Not done: a committed `package-lock.json` and the GitHub workflows, which wait until the Let packages are on npm and the repository is ready to publish.

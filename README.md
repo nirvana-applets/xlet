@@ -27,4 +27,4 @@ Sign in to X inside Genesis the first time Xlet opens.
 
 - No `package-lock.json` yet. The Let packages are not on npm, so the repository has no GitHub workflows and cannot be published until they are.
 - Messages and replies use X's own pages.
-- Nothing has been checked on a device yet. The current spec lists what has.
+- On a device, only the signed-out launch is checked; X's Google sign-in failed on the test emulator. The current spec lists what has been checked.
