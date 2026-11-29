@@ -23,7 +23,14 @@
       "startUrl": "https://x.com/settings/account"
     }
   ],
-  "capabilities": {},
+  "capabilities": {
+    "services": [
+      {
+        "id": "lens",
+        "config": "backend/service.json"
+      }
+    ]
+  },
   "shell": {
     "accent": "#1d9bf0",
     "icon": "assets/icon.png"

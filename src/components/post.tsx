@@ -1,6 +1,7 @@
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
+import { checkPost } from "../lens";
 import { ORIGIN, profileUrl, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
@@ -58,6 +59,39 @@ function useRepost(post: PostView) {
     navigate({ screen: "repost", params: { post: JSON.stringify({ postId: post.postId, at: post.at, reposted: state.shown }) } });
   };
   return { ...state, open };
+}
+
+/** Held this long, Verify asks for the check's depth first. */
+const LONG_PRESS_MS = 450;
+
+/**
+ * Lens's Verify: a tap starts a Balanced check of the post in the check sheet, and a long press
+ * opens the sheet on the depth picker. A post with no text of its own has nothing to check.
+ */
+function useVerify(post: PostView) {
+  const { navigate } = useRouter();
+  const subject = checkPost(post);
+  const timer = useRef(0);
+  const held = useRef(false);
+  const open = (pick: boolean) => {
+    if (!subject) return;
+    rememberOpener();
+    navigate({ screen: "lens-check", params: { post: JSON.stringify(subject), ...(pick ? { pick: "1" } : { depth: "balanced" }) } });
+  };
+  const cancel = () => window.clearTimeout(timer.current);
+  return {
+    available: !!subject,
+    props: {
+      onPointerDown: () => {
+        held.current = false;
+        cancel();
+        timer.current = window.setTimeout(() => { held.current = true; open(true); }, LONG_PRESS_MS);
+      },
+      onPointerUp: cancel, onPointerLeave: cancel, onPointerCancel: cancel,
+      onContextMenu: (event: { preventDefault(): void }) => event.preventDefault(),
+      onClick: () => { cancel(); if (!held.current) open(false); held.current = false; },
+    },
+  };
 }
 
 /** A video is starting full screen. */
@@ -202,6 +236,7 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
   const repost = useRepost(post);
   const like = useToggle(post, "setLiked", "liked", post.liked);
   const bookmark = useToggle(post, "setBookmarked", "bookmarked", post.bookmarked);
+  const verify = useVerify(post);
   return <div className={focus ? "action-bar focus" : "action-bar"}>
     {/* Replies use X's own composer, which shows the post being answered: the website, so it has the cue. */}
     <button type="button" className="action reply" aria-label={`Reply on X${post.replies ? `, ${post.replies} replies` : ""}, opens website`}
@@ -222,6 +257,10 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
     <button type="button" className={bookmark.shown ? "action mark on" : "action mark"} aria-pressed={bookmark.shown}
       disabled={!actionable || !post.canBookmark || bookmark.busy} aria-label="Bookmark" onClick={bookmark.toggle}>
       <Icon name="bookmark" filled={bookmark.shown} key={bookmark.shown ? `on${bookmark.popped}` : "off"} className={bookmark.shown ? "pop" : undefined} />
+    </button>
+    <button type="button" className="action verify" disabled={!verify.available}
+      aria-label="Verify with Lens" aria-description="Hold to choose how deep Lens checks" {...verify.props}>
+      <Icon name="lens" />
     </button>
     <button type="button" className="action" aria-label={genesis.limits.userActions === true ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
       <Icon name="share" />

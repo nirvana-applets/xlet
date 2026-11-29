@@ -10,6 +10,8 @@ import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Pla
 import { AccountScreen } from "./screens/account";
 import { ComposeScreen } from "./screens/compose";
 import { ExploreScreen } from "./screens/explore";
+import { LensScreen } from "./screens/lens";
+import { LensCheckScreen } from "./screens/lens-check";
 import { MediaScreen } from "./screens/media";
 import { PostScreen } from "./screens/post";
 import { ProfileScreen } from "./screens/profile";
@@ -20,21 +22,23 @@ type ScreenProps = { screen: CurrentScreen };
 
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, collection: TimelineScreen, explore: ExploreScreen, post: PostScreen,
-  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen,
+  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, lens: LensScreen,
 };
-const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { repost: RepostScreen };
+const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { repost: RepostScreen, "lens-check": LensCheckScreen };
 
-type TabId = "home" | "explore" | "notifications" | "messages" | "profile";
+type TabId = "home" | "explore" | "notifications" | "lens" | "messages" | "profile";
 
 /**
- * The five tabs. Explore and Profile have contexts of their own. Home, Notifications and Messages
+ * The six tabs. Explore and Profile have contexts of their own. Home, Notifications and Messages
  * share the primary context, whose start page is Home, so Notifications and Messages load their X
- * page in it. Messages has no route: it is X's own page, in the same session.
+ * page in it. Messages has no route: it is X's own page, in the same session. Lens is the
+ * applet's own screen, over whichever context was showing.
  */
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "explore", label: "Explore", icon: "search" },
   { id: "notifications", label: "Notifications", icon: "bell" },
+  { id: "lens", label: "Lens", icon: "lens" },
   { id: "messages", label: "Messages", icon: "mail" },
   { id: "profile", label: "Profile", icon: "person" },
 ];
@@ -84,9 +88,15 @@ function Shell() {
   const baseMotion = usePlaceMotion(place);
   const sheetMotion = useSheetMotion(sheet?.key ?? null);
 
-  const current: TabId = active === "explore" ? "explore" : active === "account" ? "profile" : primary ?? lastPrimary.current;
+  const onLens = state.overlay[0]?.id === "lens";
+  const current: TabId = onLens ? "lens" : active === "explore" ? "explore" : active === "account" ? "profile" : primary ?? lastPrimary.current;
 
   const choose = (tab: TabId) => {
+    if (tab === "lens") {
+      if (onLens) document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+      else navigate({ screen: "lens", mode: "root" });
+      return;
+    }
     if (tab === "explore") return select("explore");
     if (tab === "profile") return select("account");
     const here = tab === current;
@@ -139,7 +149,7 @@ function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?
   if (!screen) return false;
   const atStart = (contexts[screen.context]?.index ?? 0) === 0;
   switch (screen.id) {
-    case "home": case "notifications": return true;
+    case "home": case "notifications": case "lens": return true;
     case "explore": return screen.context === "explore" && atStart;
     case "account": case "profile": return screen.context === "account" && atStart;
     default: return false;
