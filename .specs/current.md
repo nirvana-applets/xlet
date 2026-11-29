@@ -27,9 +27,10 @@ Spirit animal: 🦩 Flamingo
 
 ## Product scope
 
-The user asked for a new X.com applet named Xlet in its own repository, and chose a native X client with no AI backend (decision-0002). `X.com/PRD.md` in the Genesis workspace (Murmur, Lens) is out of scope.
+The user asked for a new X.com applet named Xlet in its own repository, and chose a native X client (decision-0002). They then asked for Lens core from the workspace's X.com product notes: fact checks of posts by a backend that calls the Claude API (decision-0005). Murmur and the rest of Lens are out of scope.
 
-- **Tabs:** Home, Explore, Notifications, Messages and Profile.
+- **Tabs:** Home, Explore, Notifications, Lens, Messages and Profile.
+- **Lens:** a Verify button on every post; a check sheet with live steps, then a verdict, confidence, claims with their numbers, sources with stance filters and what Lens couldn't check; Helpful and Report an error; a Lens tab with this week's counts and the history of checks.
 - **Home:** For you and Following, switched through X's own tabs.
 - **Posts and profiles:** post detail with its conversation, and profiles with Posts, Replies and Media.
 - **Bookmarks and Likes:** reached from Home's top bar and from profile links.
@@ -38,20 +39,21 @@ The user asked for a new X.com applet named Xlet in its own repository, and chos
 - **Media:** a media viewer with Save photo and Share; videos play full screen in X's player.
 - **Composer:** new posts with up to four photos, and quotes.
 
-Data authority: X owns accounts, posts, likes, bookmarks and messages. Xlet stores nothing of its own. Genesis keeps Home's last timeline on the phone and forgets it on sign-out.
+Data authority: X owns accounts, posts, likes, bookmarks and messages. The Lens service owns checks and their feedback, in its own SQLite database. Genesis keeps Home's last timeline on the phone and forgets it on sign-out.
 
-Excluded: AI features, a backend, an offline write queue, the applet's own messaging UI.
+Excluded: Murmur, Lens features beyond the core (badges in the feed, auto-checks, sharing a check), an offline write queue, the applet's own messaging UI.
 
 ## Defaults and overrides
 
 | Rule id | Current choice | Origin and reason | Decision |
 | --- | --- | --- | --- |
 | default-platform-menu | Shell menu button, accent `#1d9bf0`, icon `assets/icon.png`; top bars leave the button's corner clear | Factory default | |
-| default-primary-navigation | Bottom tab bar of five icon-only tabs with screen-reader labels, on tab roots only. Messages opens X's page, which has Genesis's website bar instead | Factory default; Messages is the user's scope | decision-0003 |
+| default-primary-navigation | Bottom tab bar of six icon-only tabs with screen-reader labels, on tab roots only. Messages opens X's page, which has Genesis's website bar instead | Factory default; Messages is the user's scope | decision-0003 |
 | default-pending-skeletons | One skeleton per destination: feed, notifications, post with thread, profile, media grid, trends, people and photo | Factory default | |
 | default-website-cue | The external-link cue on every button that opens X's page | Factory default | |
 | default-theme-and-layout | X's palette, light and dark, system font at 15px | Agent choice from X's mobile app | decision-0002 |
 | Home feeds | For you and Following segments under Home's top bar, one kept list per feed | Agent choice | decision-0004 |
+| Lens depths | Quick 20 s, Balanced 45 s (a tap), Deep 90 s (from a long press or Try a Deep check). The product notes ask for 8, 30 and 90 s; Claude with web search can't finish a check in 8 s | Agent choice | decision-0005 |
 
 ## Routes
 
@@ -100,6 +102,15 @@ Readers read only the page they run in, never X's script objects, and never read
 | Media viewer | Swipe through photos; Save photo; Share | `genesis.downloads.save`, `genesis.share` | Toasts | implemented | static |
 | New post button, Compose | Pick up to four photos and post | `useFilePicker`, `type`, `attachFiles`, `click` on X's composer | Progress and spinner; "Your post was sent" | implemented | static |
 | Reply bar, Edit profile, Sign in | X's page, with the cue | `navigate({ url })` | | implemented | static |
+| Verify on a post (tap) | `lens-check` sheet starts a Balanced check | `POST /v1/checks` on `lens` | Steps update about once a second; Stop keeps what Lens found; two failed reads show "Lens is unavailable right now" with Try again | implemented | static |
+| Verify on a post (hold) | Depth picker: Quick, Balanced, Deep | as above | | implemented | static |
+| Check sheet result | Verdict, summary, confidence, claims, sources (All, Supports, Contradicts, Primary), Couldn't check; a source opens its website | `GET /v1/checks/{id}` | Partial check after Stop or the deadline, with Try a Deep check; Can't verify and Opinion notes | implemented | static |
+| Helpful, Report an error | Saved with the check | `POST /v1/checks/{id}/feedback` | Toast on success or failure | implemented | static |
+| Lens tab | This week's counts and the history; a row opens its check | `GET /v1/checks` | Spinner, empty, Connect Lens, unavailable; reads again while a check runs | implemented | static |
+
+## Services
+
+`lens`, a remote service in [backend/](../backend/) (Node, `backend/service.json`, port 8796). It needs `ANTHROPIC_API_KEY` in the environment that starts it; without one `/health` reports `model: false` and new checks answer `MODEL_NOT_CONFIGURED`. A check runs two Claude calls: research with web search, then a verdict in a JSON schema. The service then sets a claim with fewer than two source domains to Can't verify and leaves opinions unrated. Checks run in the background because a Genesis service request ends after 15 s; the app reads them until they end. A running or recent (within the hour) Quick or Balanced check of the same post is reused.
 
 ## Website features
 
@@ -123,4 +134,6 @@ Readers read only the page they run in, never X's script objects, and never read
 
 - 2026-11-30, static: `genesis-applet check .`, `genesis-applet build .` and `tsc -p tsconfig.json` pass with no warnings.
 - 2026-11-30, emulator: installs and shows X's sign-in page when signed out. Signing in with X's "Continue with Google" was blocked by X's "An unexpected error occurred" after Google returned, so no signed-in screen is checked on a device yet.
+- 2026-11-30, static, Lens: `check`, `build` and `tsc` pass. The service was smoke-tested on the computer without a key (health, 503 on a new check) and with a rejected key (the check fails with MODEL_NOT_CONFIGURED); feedback and the list work. No check has run with a real key.
+- 2026-11-30, phone (Samsung SM-M307F, the user's own phone, with their permission for this task): the Lens build installed (revision 6), but the screens were not looked at: the phone was locked and the device tool timed out.
 - Not done: a committed `package-lock.json` and the GitHub workflows, which wait until the Let packages are on npm and the repository is ready to publish.
