@@ -177,7 +177,8 @@ export function loadMore(doc: Document): CommandResult {
 /** Home's two feeds, by the label X gives their tabs above the timeline. */
 const FEEDS = { "for-you": "For you", following: "Following" } as const;
 export type Feed = keyof typeof FEEDS;
-const FEED_TABS = `${MAIN} [role="tablist"] [role="tab"]`;
+/** X draws the feed tabs in its top bar on phone widths and inside `main` on wider ones. */
+const FEED_TABS = `[data-testid="TopNavBar"] [role="tablist"] [role="tab"], ${MAIN} [role="tablist"] [role="tab"]`;
 
 /** X's tab for a feed: the tab whose whole text is the feed's label. */
 const feedTab = (doc: Document, feed: Feed) =>

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { CurrentScreen } from "@nirvanacp/sdk/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CurrentScreen, WatchValue } from "@nirvanacp/sdk/react";
 import { useCommand, useRouter } from "@nirvanacp/sdk/react";
 import { useAccount } from "../account";
 import { ORIGIN, rememberOwnAvatar, type FeedItem } from "../model";
@@ -50,7 +50,7 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
   const page = useRouter().status();
   // Home is the first screen: Genesis keeps it on the phone, so a start shows the last timeline at once.
   const persist = screen.id === "home";
-  const timeline = useScreenWatch<unknown, FeedItem | null>(screen.id, "timeline", { persist });
+  const watched = useScreenWatch<unknown, FeedItem | null>(screen.id, "timeline", { persist });
   const empty = useScreenWatch<string | null>(screen.id, "empty", { persist });
   const account = useAccount().account?.handle ?? null;
   const path = page.url ? new URL(page.url).pathname : "/home";
@@ -58,9 +58,11 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
   const here = onScreen(page, screen.id);
   const feed = useScreenWatch<Feed | null>("home", "feed", { persist: true });
   const shownFeed: Feed = feed.value ?? "for-you";
+  const timeline = useFeedRows(watched, kind === "home" ? feed.value : null);
   // Home and Notifications share X's page, so each keeps its list by its tab while X loads the
   // other; Home keeps one list per feed, so For you rows never show under Following.
-  const list = kind === "home" ? `/home:${shownFeed}` : kind === "notifications" ? "/notifications" : path;
+  // Rows of a tab the applet does not show, such as a pinned list, keep a list of their own.
+  const list = kind === "home" ? `/home:${feed.value ?? "other"}` : kind === "notifications" ? "/notifications" : path;
   const shown = here ? timeline.order : [];
   const held = heldRows("feed:" + list) > 0;
   const busy = refreshing(page);
@@ -89,6 +91,29 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
       </PageScroller>}
     {kind === "home" && view !== "auth" && <ComposeButton />}
   </>;
+}
+
+/**
+ * Home's rows for the feed X shows. X marks the new feed's tab selected before it replaces the
+ * timeline, so for a moment its page shows the last feed's rows under the new tab; nothing shows
+ * until a row of the new feed arrives. Home stays one page for both feeds, so the watch keeps the
+ * last feed's rows that left X's page (`present: false`); those rows are dropped.
+ */
+function useFeedRows(timeline: WatchValue<unknown, FeedItem | null>, feed: Feed | null) {
+  const last = useRef<{ feed: Feed | null; left: ReadonlySet<string>; waiting: boolean }>({ feed, left: new Set(), waiting: false });
+  if (last.current.feed !== feed) {
+    const switched = last.current.feed !== null && feed !== null;
+    last.current = { feed, left: switched ? new Set(timeline.order) : new Set(), waiting: switched };
+  }
+  const { left } = last.current;
+  const rows = useMemo(() => {
+    if (left.size === 0) return timeline;
+    const gone = (key: string) => left.has(key) && (timeline.records[key] as { present?: boolean } | null)?.present === false;
+    return { ...timeline, order: timeline.order.filter(key => !gone(key)) };
+  }, [timeline, left]);
+  if (last.current.waiting && rows.order.every(key => left.has(key))) return NO_ROWS;
+  last.current.waiting = false;
+  return rows;
 }
 
 /**
