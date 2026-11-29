@@ -27,10 +27,10 @@ Spirit animal: 🦩 Flamingo
 
 ## Product scope
 
-The user asked for a new X.com applet named Xlet in its own repository, and chose a native X client (decision-0002). They then asked for Lens core from the workspace's X.com product notes: fact checks of posts by a backend that calls the Claude API (decision-0005). Murmur and the rest of Lens are out of scope.
+The user asked for a new X.com applet named Xlet in its own repository, and chose a native X client (decision-0002). They then asked for Lens core from the workspace's X.com product notes: fact checks of posts by a backend that calls the Claude API (decision-0005). They then asked for the rest of the Lens features in those notes and screens. Murmur is out of scope.
 
 - **Tabs:** Home, Explore, Notifications, Lens, Messages and Profile.
-- **Lens:** a Verify button on every post; a check sheet with live steps, then a verdict, confidence, claims with their numbers, sources with stance filters and what Lens couldn't check; Helpful and Report an error; a Lens tab with this week's counts and the history of checks.
+- **Lens:** a Verify button on every post; a check sheet with live steps, then a verdict, confidence, claims with their numbers, sources with stance filters, photo claims and what Lens couldn't check; Helpful and Report an error; Ask Lens follow-up questions; Tell me if this changes and Share check; verdict chips on posts; a pause before reposting a post found false or missing context; draft checks before posting; auto-check on opening a post; correction alerts; Lens settings; a Lens tab with this week's counts, reposts paused on, followed posts and the history of checks.
 - **Home:** For you and Following, switched through X's own tabs.
 - **Posts and profiles:** post detail with its conversation, and profiles with Posts, Replies and Media.
 - **Bookmarks and Likes:** reached from Home's top bar and from profile links.
@@ -41,7 +41,7 @@ The user asked for a new X.com applet named Xlet in its own repository, and chos
 
 Data authority: X owns accounts, posts, likes, bookmarks and messages. The Lens service owns checks and their feedback, in its own SQLite database. Genesis keeps Home's last timeline on the phone and forgets it on sign-out.
 
-Excluded: Murmur, Lens features beyond the core (badges in the feed, auto-checks, sharing a check), an offline write queue, the applet's own messaging UI.
+Excluded: Murmur, an offline write queue, the applet's own messaging UI.
 
 ## Defaults and overrides
 
@@ -107,10 +107,20 @@ Readers read only the page they run in, never X's script objects, and never read
 | Check sheet result | Verdict, summary, confidence, claims, sources (All, Supports, Contradicts, Primary), Couldn't check; a source opens its website | `GET /v1/checks/{id}` | Partial check after Stop or the deadline, with Try a Deep check; Can't verify and Opinion notes | implemented | static |
 | Helpful, Report an error | Saved with the check | `POST /v1/checks/{id}/feedback` | Toast on success or failure | implemented | static |
 | Lens tab | This week's counts and the history; a row opens its check | `GET /v1/checks` | Spinner, empty, Connect Lens, unavailable; reads again while a check runs | implemented | static |
+| Verdict chip on a post row or post | The newest verdict, by the chip setting (every checked post, only flagged, never) | `POST /v1/verdicts`, batched | Hidden while unknown or when Lens can't be reached; read again on resume | implemented | emulator, seeded |
+| Repost of a false or missing-context post | `lens-pause` sheet: Read the check, Repost with the note (quotes the post with Lens's note), Repost anyway | `POST /v1/checks/{id}/pause` | Once per post each session; never blocks the repost | implemented | emulator, seeded |
+| Post in the composer, with draft checks on | `lens-check` sheet for the draft: Use suggested wording, Post as written | `POST /v1/checks` with `kind: "draft"` | As a post check | implemented | static |
+| Ask Lens on a check | A question of up to 300 characters; the answer cites sources that open their websites | `POST /v1/checks/{id}/ask` | Read again while the answer runs | implemented | static |
+| Tell me if this changes, Share check | Follow the check; Android share sheet with the verdict and link | `POST /v1/checks/{id}/follow`, `genesis.share` | Share shows only with `limits.userActions` | implemented | emulator, seeded |
+| Like or repost of a checked post | Follows it when correction alerts are on | `POST /v1/checks/{id}/follow` | Silent | implemented | static |
+| Opening a post, with auto-check on | A Quick check in the background, once per post each session | `POST /v1/verdicts`, then `POST /v1/checks` | Silent; its chip shows when it ends | implemented | static |
+| Lens settings | Toggles, default depth, chips, sources to weigh, Turn on notifications, Clear history | `GET`, `PUT /v1/settings`, `useNotifications().enable()` | Saved at once; a failure puts the setting back with a toast; Clear history asks first | implemented | static |
 
 ## Services
 
 `lens`, a remote service in [backend/](../backend/) (Node, `backend/service.json`, port 8796). It needs `ANTHROPIC_API_KEY` in the environment that starts it; without one `/health` reports `model: false` and new checks answer `MODEL_NOT_CONFIGURED`. A check runs two Claude calls: research with web search, then a verdict in a JSON schema. The service then sets a claim with fewer than two source domains to Can't verify and leaves opinions unrated. Checks run in the background because a Genesis service request ends after 15 s; the app reads them until they end. A running or recent (within the hour) Quick or Balanced check of the same post is reused.
+
+The service also keeps the reader's Lens settings, answers Ask questions, records repost-pause choices and looks verdicts up in batches. Every 10 minutes it checks followed and developing posts again, at most once an hour for two days after their check. A changed verdict is kept on the check as an update, and when the post is followed and correction alerts are on, it becomes an alert. Genesis polls `/v1/notifications` every 30 minutes (`notifications` in `applet.json`). Checks made while history is paused stay out of the history and are deleted after a day.
 
 ## Website features
 
@@ -136,4 +146,5 @@ Readers read only the page they run in, never X's script objects, and never read
 - 2026-11-30, emulator: installs and shows X's sign-in page when signed out. Signing in with X's "Continue with Google" was blocked by X's "An unexpected error occurred" after Google returned, so no signed-in screen is checked on a device yet.
 - 2026-11-30, static, Lens: `check`, `build` and `tsc` pass. The service was smoke-tested on the computer without a key (health, 503 on a new check) and with a rejected key (the check fails with MODEL_NOT_CONFIGURED); feedback and the list work. No check has run with a real key.
 - 2026-11-30, phone (Samsung SM-M307F, the user's own phone, with their permission for this task): the Lens build installed (revision 6), but the screens were not looked at: the phone was locked and the device tool timed out.
+- 2026-11-30, emulator (Genesis_Verify_API_37, emulator-5556), Lens P0: the service ran with no key, and seeded checks marked as test data were deleted afterwards. Verdict chips, the repost pause sheet and the check sheet (claims, sources, filters, follow, share) were checked on screen; the pause sheet's two-line action overlapped and was fixed. Not checked: a real check, Ask answers, draft checks and rechecks, which need a key; the photo section, the update banner, Lens settings, the Lens tab additions, auto-check and notifications.
 - Not done: a committed `package-lock.json` and the GitHub workflows, which wait until the Let packages are on npm and the repository is ready to publish.

@@ -2,7 +2,7 @@
 
 X.com as a native-feeling Android app, running in [Genesis](https://github.com/nirvanacp/genesis). Xlet draws its own screens for Home (For you and Following), posts and conversations, Explore and search, Notifications, profiles, the composer and the media viewer. Each screen runs over the person's own signed-in x.com session. Messages, settings, sign-in and every page Xlet doesn't customize show as x.com itself, in the same session.
 
-Lens, Xlet's fact checker, puts a Verify button on every post. A check finds the post's claims, searches the web for sources and gives a verdict with the sources it used. Lens runs as a small backend service that calls the Claude API; the rest of Xlet keeps no data of its own beyond the screens Genesis caches on the phone.
+Lens, Xlet's fact checker, puts a Verify button on every post. A check finds the post's claims, searches the web for sources and gives a verdict with the sources it used. Lens also shows verdict chips on posts, pauses before a flagged repost, can check drafts before posting, answers follow-up questions, and sends an alert when a followed post's verdict changes; Lens settings are on the Lens tab. Lens runs as a small backend service that calls the Claude API; the rest of Xlet keeps no data of its own beyond the screens Genesis caches on the phone.
 
 ## Setup
 
