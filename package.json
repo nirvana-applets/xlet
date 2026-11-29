@@ -1,0 +1,24 @@
+{
+  "name": "xlet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.15.0"
+  },
+  "scripts": {
+    "check": "genesis-applet check .",
+    "build": "genesis-applet build .",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nirvanacp/sdk": "0.1.0-alpha.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@nirvanacp/applet-tools": "0.1.0-alpha.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  }
+}
