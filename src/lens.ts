@@ -19,18 +19,46 @@ export interface Source {
   title: string; domain: string; url: string; publishedAt: string; excerpt: string;
   stance: { claimIndex: number; kind: "supports" | "contradicts" | "context" }[];
 }
+/** What Lens found about a post's photos. */
+export interface MediaCheck {
+  summary: string; findings: { label: string; ok: boolean; detail: string }[]; timeline: { date: string; text: string }[];
+}
+/** A follow-up question and Lens's answer, citing the check's sources. */
+export interface ThreadEntry { id: string; question: string; answer: string; sourceIds: string[]; status: "running" | "done" | "failed"; at: string }
+/** A later check of a followed post that came to another verdict. */
+export interface VerdictUpdate { from: Verdict; to: Verdict; at: string; note: string; chipText: string; checkId: string }
+
 export interface LensCheck {
-  checkId: string; postId: string; url: string; author: string; text: string; excerpt: string; depth: Depth; status: Status;
+  checkId: string; kind: "post" | "draft"; postId: string; url: string; author: string; text: string; images: string[];
+  excerpt: string; depth: Depth; status: Status;
   steps: Step[]; verdict: Verdict | null; confidence: 1 | 2 | 3 | null; summary: string; chipText: string;
   claims: Claim[]; sources: Source[]; couldNotCheck: string[]; setAside: string[]; sourcesFound: number;
+  rewrite: string; note: string; media: MediaCheck | null;
   createdAt: string; checkedAt: string | null; error: { code: string; message: string } | null;
   feedback: { helpful?: boolean; report?: string } | null;
+  follow: boolean; thread: ThreadEntry[]; holds: { choice: PauseChoice; at: string }[]; update: VerdictUpdate | null;
 }
-export type CheckSummary = Pick<LensCheck, "checkId" | "postId" | "url" | "author" | "excerpt" | "depth" | "status" | "verdict"
-  | "confidence" | "chipText" | "summary" | "createdAt" | "checkedAt" | "error">;
+export type CheckSummary = Pick<LensCheck, "checkId" | "kind" | "postId" | "url" | "author" | "excerpt" | "depth" | "status" | "verdict"
+  | "confidence" | "chipText" | "summary" | "createdAt" | "checkedAt" | "error" | "follow" | "update"> & { held: boolean };
 
-/** What the check sheet needs to start a check of a post. */
-export interface CheckPost { postId: string; url: string; author: string; text: string }
+/** What the check sheet needs to start a check of a post, or of the reader's draft. */
+export interface CheckPost { kind?: "post" | "draft"; postId: string; url: string; author: string; text: string; images?: string[] }
+
+/** The newest verdict of a checked post, for its chip. */
+export interface VerdictInfo { checkId: string; verdict: Verdict; chipText: string; note: string; changed: boolean; checkedAt: string }
+
+export type PauseChoice = "read" | "note" | "anyway";
+export type Weigh = "primary" | "official" | "peer_reviewed" | "news";
+
+/** The reader's Lens settings (P28), kept by the Lens service. */
+export interface LensSettings {
+  autoCheck: boolean; depth: Depth; chips: "all" | "flagged" | "none"; pause: boolean; corrections: boolean; drafts: boolean;
+  weigh: Weigh[]; historyPaused: boolean;
+}
+
+/** Verdicts that mean the post needs a second look: chips show for these by default, and reposts pause. */
+export const FLAGGED: ReadonlySet<Verdict> = new Set(["false", "context", "mixed"]);
+export const PAUSES: ReadonlySet<Verdict> = new Set(["false", "context"]);
 
 export const ENDED: ReadonlySet<Status> = new Set(["done", "stopped", "timeout", "failed"]);
 
@@ -53,7 +81,9 @@ export function checkPost(post: PostView): CheckPost | null {
   const text = post.parts.map(part => part.text).join("").trim();
   const quote = post.quote?.text ? `\n\nQuoting ${post.quote.handle ? `@${post.quote.handle}` : post.quote.name}: ${post.quote.text}` : "";
   if (!text && !quote) return null;
-  return { postId: post.postId, url: post.url, author: post.handle, text: `${text}${quote}`.trim().slice(0, 4000) };
+  // Photos go with the check; only X's own image host, which the service accepts.
+  const images = post.photos.filter(src => src.startsWith("https://pbs.twimg.com/")).slice(0, 4);
+  return { kind: "post", postId: post.postId, url: post.url, author: post.handle, text: `${text}${quote}`.trim().slice(0, 4000), images };
 }
 
 /** A failure the reader can act on. */
@@ -85,15 +115,24 @@ export function useLens() {
     return response.body;
   }, [request]);
   return {
+    call,
     start: useCallback((post: CheckPost, depth: Depth) =>
       call<{ checkId: string; reused: boolean }>("/v1/checks", { method: "POST", body: { ...post, depth } }), [call]),
     get: useCallback((id: string) => call<LensCheck>(`/v1/checks/${id}`), [call]),
     stop: useCallback((id: string) => call<{ stopping: boolean }>(`/v1/checks/${id}/stop`, { method: "POST", body: {} }), [call]),
     feedback: useCallback((id: string, body: { helpful?: boolean; report?: string }) =>
       call<{ feedback: LensCheck["feedback"] }>(`/v1/checks/${id}/feedback`, { method: "POST", body }), [call]),
-    list: useCallback(() => call<{ checks: CheckSummary[] }>("/v1/checks?limit=100"), [call]),
+    list: useCallback(() => call<{ checks: CheckSummary[] }>("/v1/checks?limit=200"), [call]),
+    ask: useCallback((id: string, question: string) => call<ThreadEntry>(`/v1/checks/${id}/ask`, { method: "POST", body: { question } }), [call]),
+    follow: useCallback((id: string, follow: boolean, reason: "asked" | "liked" | "reposted" = "asked") =>
+      call<{ follow: boolean }>(`/v1/checks/${id}/follow`, { method: "POST", body: { follow, reason } }), [call]),
+    pause: useCallback((id: string, choice: PauseChoice) => call<unknown>(`/v1/checks/${id}/pause`, { method: "POST", body: { choice } }), [call]),
+    saveSettings: useCallback((changes: Partial<LensSettings>) => call<LensSettings>("/v1/settings", { method: "PUT", body: changes }), [call]),
+    clear: useCallback(() => call<{ cleared: boolean }>("/v1/checks", { method: "DELETE" }), [call]),
   };
 }
+
+export type LensCall = ReturnType<typeof useLens>["call"];
 
 /** "4 min ago", from an ISO time. */
 export function ago(iso: string | null): string {

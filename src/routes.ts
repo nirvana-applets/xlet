@@ -47,8 +47,8 @@ export const ROUTES: RouterRoute[] = [
  * Applet-only screens. Repost and the Lens check draw as sheets over the screen that opened them;
  * Lens, the tab, is a screen of its own.
  */
-export const OVERLAY_SCREENS = ["repost", "lens", "lens-check"];
-export const SHEETS = new Set(["repost", "lens-check"]);
+export const OVERLAY_SCREENS = ["repost", "lens", "lens-check", "lens-pause", "lens-settings"];
+export const SHEETS = new Set(["repost", "lens-check", "lens-pause"]);
 
 /** X's sign-in. X returns to the page that asked for it afterwards. */
 export const signInUrl = () => "/i/flow/login";

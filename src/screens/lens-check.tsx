@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { actionMessage } from "../actions";
 import { VerdictBadge } from "../components/verdict";
 import {
-  ago, CONFIDENCE_LABELS, DEPTH_LABELS, ENDED, LensError, lensMessage, SOURCE_LABELS, useLens,
-  type CheckPost, type Claim, type Depth, type LensCheck, type Source,
+  ago, CONFIDENCE_LABELS, DEPTH_LABELS, ENDED, LensError, lensMessage, SOURCE_LABELS, useLens, VERDICT_LABELS,
+  type CheckPost, type Claim, type Depth, type LensCheck, type MediaCheck, type Source, type ThreadEntry,
 } from "../lens";
+import { chooseDraft, noteCheck, useLensSettings } from "../lens-store";
 import { validId } from "../model";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
@@ -19,27 +21,36 @@ const DEADLINES: Record<Depth, number> = { quick: 20, balanced: 45, deep: 90 };
 /** The check each open sheet started, so the sheet coming back does not start another one. */
 const started = new Map<string, string>();
 
-function parsePost(value: string | undefined): CheckPost | null {
+function parsePost(value: string | undefined, draft: string | undefined): CheckPost | null {
+  if (draft?.trim()) return { kind: "draft", postId: "", url: "", author: "", text: draft.trim().slice(0, 4000) };
   try {
     const post = JSON.parse(value ?? "") as CheckPost;
+    const images = Array.isArray(post?.images) ? post.images.filter(image => typeof image === "string").slice(0, 4) : [];
     return validId(post?.postId) && typeof post.url === "string" && typeof post.text === "string" && post.text.trim()
-      ? { postId: post.postId, url: post.url, author: typeof post.author === "string" ? post.author : "", text: post.text } : null;
+      ? { kind: "post", postId: post.postId, url: post.url, author: typeof post.author === "string" ? post.author : "", text: post.text, images } : null;
   } catch {
     return null;
   }
 }
 
+/** A thread question is still being answered, so the sheet keeps reading the check. */
+const answering = (check: LensCheck) => (check.thread ?? []).some(entry => entry.status === "running");
+
 const isDepth = (value: string | undefined): value is Depth => value === "quick" || value === "balanced" || value === "deep";
 
 /**
  * A Lens check in a sheet. Opened from a post's Verify button it starts a check (or picks a depth
- * first, after a long press); opened from the Lens tab it shows a check by id. While the check
- * runs the sheet reads it about once a second and shows each step; then it shows the result.
+ * first, after a long press); opened from the composer it checks the draft; opened from the Lens
+ * tab or a chip it shows a check by id. While the check runs the sheet reads it about once a
+ * second and shows each step; then it shows the result, and reads again while Lens answers a
+ * question.
  */
 export function LensCheckScreen({ screen }: { screen: CurrentScreen }) {
   const lens = useLens();
-  const post = useMemo(() => parsePost(screen.params.post), [screen.params.post]);
-  const [depth, setDepth] = useState<Depth | null>(screen.params.pick === "1" ? null : isDepth(screen.params.depth) ? screen.params.depth : "balanced");
+  const { settings } = useLensSettings();
+  const post = useMemo(() => parsePost(screen.params.post, screen.params.draft), [screen.params.post, screen.params.draft]);
+  const [depth, setDepth] = useState<Depth | null>(screen.params.pick === "1" ? null
+    : isDepth(screen.params.depth) ? screen.params.depth : settings?.depth ?? "balanced");
   const [checkId, setCheckId] = useState<string | null>(screen.params.check ?? started.get(screen.key) ?? null);
   const [check, setCheck] = useState<LensCheck | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -47,7 +58,8 @@ export function LensCheckScreen({ screen }: { screen: CurrentScreen }) {
   // The post a new check starts from: the sheet's own, or the check's copy of it once it loads.
   const [subject, setSubject] = useState<CheckPost | null>(post);
   useEffect(() => {
-    if (!subject && check) setSubject({ postId: check.postId, url: check.url, author: check.author, text: check.text });
+    if (!subject && check) setSubject({ kind: check.kind, postId: check.postId, url: check.url, author: check.author, text: check.text, images: check.images });
+    if (check) noteCheck(check);
   }, [subject, check]);
 
   // Start a check of the post at the chosen depth. The service reuses a running or recent one.
@@ -73,7 +85,7 @@ export function LensCheckScreen({ screen }: { screen: CurrentScreen }) {
         failures = 0;
         setCheck(next);
         setError(null);
-        if (ENDED.has(next.status)) return;
+        if (ENDED.has(next.status) && !answering(next)) return;
       } catch (failure) {
         if (!live) return;
         failures += 1;
@@ -86,6 +98,7 @@ export function LensCheckScreen({ screen }: { screen: CurrentScreen }) {
   }, [checkId, attempt, lens]);
 
   const retry = () => { setError(null); setAttempt(count => count + 1); };
+  const refresh = () => setAttempt(count => count + 1);
   // A new check of the same post, at the same or another depth.
   const again = subject ? (next: Depth) => {
     started.delete(screen.key);
@@ -99,15 +112,16 @@ export function LensCheckScreen({ screen }: { screen: CurrentScreen }) {
   if (!depth && !checkId) return <Sheet title="Check with Lens"><DepthPicker onPick={setDepth} /></Sheet>;
 
   const view = check ?? null;
-  return <Sheet title="Lens check">
+  const draft = (post?.kind ?? view?.kind) === "draft";
+  return <Sheet title={draft ? "Check your draft" : "Lens check"}>
     {(post || view) && <div className="sheet-post lens-post">
-      <strong>@{post?.author || view?.author}</strong>
+      <strong>{draft ? "Your draft" : `@${post?.author || view?.author}`}</strong>
       <p dir="auto">{post?.text ?? view?.excerpt}</p>
     </div>}
     {error ? <LensFailure error={error} onRetry={retry} />
       : !view ? <Steps check={null} />
       : !ENDED.has(view.status) ? <Running check={view} />
-      : view.status === "done" ? <Result check={view} again={again} />
+      : view.status === "done" ? <Result check={view} again={again} posting={screen.params.posting === "1"} onChange={refresh} />
       : <Ended check={view} again={again} />}
   </Sheet>;
 }
@@ -189,18 +203,25 @@ function Ended({ check, again }: { check: LensCheck; again?: (depth: Depth) => v
   </section>;
 }
 
-/** P10 with P16: verdict, summary, claims, sources, what Lens couldn't check, and feedback. */
-function Result({ check, again }: { check: LensCheck; again?: (depth: Depth) => void }) {
+/**
+ * P10 with P16: verdict, summary, claims, sources, what Lens couldn't check, and feedback. A
+ * draft adds suggested wording (P08); a post adds its photo check (P13), a later verdict, Follow,
+ * Share and Ask Lens (P12).
+ */
+function Result({ check, again, posting, onChange }: { check: LensCheck; again?: (depth: Depth) => void; posting: boolean; onChange(): void }) {
   const verdict = check.verdict ?? "unverified";
   const meta = [check.confidence ? CONFIDENCE_LABELS[check.confidence] : null, `${check.sources.length} ${check.sources.length === 1 ? "source" : "sources"}`,
     ago(check.checkedAt), DEPTH_LABELS[check.depth].label].filter(Boolean).join(" · ");
   const deeper = again && check.depth !== "deep" && (verdict === "unverified" || verdict === "developing" || verdict === "mixed");
   return <section className="lens-result">
+    {check.update && <UpdateBanner check={check} />}
     <div className="lens-verdict"><VerdictBadge verdict={verdict} size="large" /></div>
     {check.summary && <p className="lens-summary">{check.summary}</p>}
     <p className="post-meta">{meta}</p>
+    {check.kind === "draft" && <DraftActions check={check} posting={posting} />}
     {verdict === "opinion" && <p className="lens-note">No check needed. This post shares an opinion, and Lens doesn't rate opinions.</p>}
     {verdict === "unverified" && <p className="lens-note">Lens couldn't find two independent sources that settle this.</p>}
+    {check.media && <MediaSection media={check.media} />}
     {check.claims.length > 0 && <ol className="lens-claims">
       {check.claims.map(claim => <ClaimRow key={claim.index} claim={claim} />)}
     </ol>}
@@ -210,8 +231,168 @@ function Result({ check, again }: { check: LensCheck; again?: (depth: Depth) => 
     {check.setAside.length > 0 && <div className="lens-note"><strong>Set aside by Lens</strong>
       <ul>{check.setAside.map(text => <li key={text}>{text}</li>)}</ul></div>}
     {deeper && <div className="lens-buttons"><button type="button" className="button primary" onClick={() => again("deep")}>Try a Deep check</button></div>}
+    {check.kind === "post" && <PostTools check={check} />}
+    <AskLens check={check} onAsked={onChange} />
     <Footer check={check} />
   </section>;
+}
+
+/** P16: a later check of a followed or developing post came to another verdict. */
+function UpdateBanner({ check }: { check: LensCheck }) {
+  const { navigate } = useRouter();
+  const update = check.update!;
+  return <div className="lens-update" role="status">
+    <p><strong>Verdict changed</strong> · {ago(update.at)}</p>
+    <p className="lens-update-change"><VerdictBadge verdict={update.from} /> <Icon name="right" className="inline-icon" /> <VerdictBadge verdict={update.to} /></p>
+    {update.note && <p>{update.note}</p>}
+    <button type="button" className="text-button" onClick={() => navigate({ screen: "lens-check", params: { check: update.checkId }, mode: "replace" })}>Read the new check</button>
+  </div>;
+}
+
+/** P08: the draft's suggested wording, and Post as written when the check came from Post. */
+function DraftActions({ check, posting }: { check: LensCheck; posting: boolean }) {
+  const { back } = useRouter();
+  const choose = (choice: Parameters<typeof chooseDraft>[0]) => { back(); chooseDraft(choice); };
+  if (!check.rewrite && !posting) return null;
+  return <div className="lens-draft">
+    {check.rewrite && <><h3>Suggested wording</h3><p className="lens-rewrite" dir="auto">{check.rewrite}</p></>}
+    <div className="lens-buttons">
+      {check.rewrite && <button type="button" className="button primary" onClick={() => choose({ kind: "rewrite", text: check.rewrite })}>Use suggested wording</button>}
+      {posting && <button type="button" className="button secondary" onClick={() => choose({ kind: "post" })}>Post as written</button>}
+    </div>
+  </div>;
+}
+
+/** P13: what Lens found about the post's photos. */
+function MediaSection({ media }: { media: MediaCheck }) {
+  return <section className="lens-media" aria-label="Photo check">
+    <h3>Photo check</h3>
+    {media.summary && <p>{media.summary}</p>}
+    {media.findings.length > 0 && <ul className="lens-findings">
+      {media.findings.map(finding => <li key={finding.label} className={finding.ok ? "ok" : "flag"}>
+        <span className="lens-finding-mark" aria-hidden="true"><Icon name={finding.ok ? "check" : "close"} /></span>
+        <span><strong>{finding.label}</strong><span className="visually-hidden">{finding.ok ? ", passes" : ", a concern"}</span>
+          {finding.detail && <small>{finding.detail}</small>}</span>
+      </li>)}
+    </ul>}
+    {media.timeline.length > 0 && <ol className="lens-timeline" aria-label="Where the photo appeared">
+      {media.timeline.map(entry => <li key={`${entry.date}${entry.text}`}><strong>{entry.date}</strong> {entry.text}</li>)}
+    </ol>}
+  </section>;
+}
+
+/** Follow a post's check for corrections (L8), and share the check as text (M12). */
+function PostTools({ check }: { check: LensCheck }) {
+  const lens = useLens();
+  const genesis = useGenesis();
+  const { show } = useToast();
+  const [follow, setFollow] = useState(check.follow);
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    const next = !follow;
+    setBusy(true);
+    setFollow(next);
+    try {
+      await lens.follow(check.checkId, next);
+      show({ text: next ? "Lens will check this post again and tell you if the verdict changes." : "Lens stopped following this post." });
+    } catch (error) {
+      setFollow(!next);
+      show({ text: lensMessage(error).title });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const share = async () => {
+    try {
+      await genesis.share({ text: shareText(check), url: check.url });
+    } catch (error) {
+      show({ text: actionMessage(error, "Couldn't share this check.") });
+    }
+  };
+  return <div className="lens-tools">
+    <button type="button" className="lens-filter" aria-pressed={follow} disabled={busy} onClick={() => void toggle()}>
+      {follow ? "Following for changes" : "Tell me if this changes"}
+    </button>
+    {genesis.limits.userActions === true && <button type="button" className="lens-filter" onClick={() => void share()}>
+      <Icon name="share" className="inline-icon" /> Share check
+    </button>}
+  </div>;
+}
+
+/** The check as plain text for the share sheet: verdict, summary and the top sources. */
+function shareText(check: LensCheck): string {
+  const verdict = VERDICT_LABELS[check.update?.to ?? check.verdict ?? "unverified"];
+  const sources = check.sources.slice(0, 3).map(source => `• ${source.title || source.domain} (${source.domain}) ${source.url}`);
+  return [`Lens check of @${check.author}'s post: ${verdict}`, check.summary, sources.length ? `Sources:\n${sources.join("\n")}` : "",
+    "Checked with Lens in Xlet. Lens can make mistakes."].filter(Boolean).join("\n\n");
+}
+
+/** Questions to start from, by verdict; the reader can also write their own. */
+function suggestions(check: LensCheck): string[] {
+  const verdict = check.verdict ?? "unverified";
+  if (verdict === "false") return ["What's actually true?", "Where did this claim come from?", "Which source is strongest?"];
+  if (verdict === "context") return ["What context is missing?", "Is the number itself right?", "Which source is strongest?"];
+  if (verdict === "supported") return ["Which source is strongest?", "Does anyone disagree?", "Is this still current?"];
+  if (verdict === "opinion") return ["Is any of this checkable?", "What facts is this opinion about?"];
+  return ["What would settle this?", "What do the sources agree on?", "Which source is strongest?"];
+}
+
+/** P12: follow-up questions, answered from the check's own sources with [S1] citations. */
+function AskLens({ check, onAsked }: { check: LensCheck; onAsked(): void }) {
+  const lens = useLens();
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const thread = check.thread ?? [];
+  const waiting = thread.some(entry => entry.status === "running");
+  const asked = new Set(thread.map(entry => entry.question));
+  const send = async (text: string) => {
+    const value = text.trim();
+    if (!value || busy || waiting) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await lens.ask(check.checkId, value);
+      setQuestion("");
+      onAsked();
+    } catch (failure) {
+      setError(lensMessage(failure).text);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <section className="lens-ask" aria-label="Ask Lens">
+    <h3>Ask Lens</h3>
+    {thread.length > 0 && <ol className="lens-thread">
+      {thread.map(entry => <ThreadRow key={entry.id} entry={entry} sources={check.sources} />)}
+    </ol>}
+    <div className="lens-filters" role="group" aria-label="Suggested questions">
+      {suggestions(check).filter(text => !asked.has(text)).map(text =>
+        <button type="button" key={text} className="lens-filter" disabled={busy || waiting} onClick={() => void send(text)}>{text}</button>)}
+    </div>
+    <form className="lens-ask-form" onSubmit={event => { event.preventDefault(); void send(question); }}>
+      <label className="visually-hidden" htmlFor={`ask-${check.checkId}`}>Ask about this check</label>
+      <input id={`ask-${check.checkId}`} type="text" maxLength={300} placeholder="Ask about this check" value={question}
+        onChange={event => setQuestion(event.target.value)} enterKeyHint="send" />
+      <button type="submit" className="button primary small" disabled={busy || waiting || !question.trim()} aria-busy={busy}>Ask</button>
+    </form>
+    {error && <p className="inline-error" role="alert">{error}</p>}
+  </section>;
+}
+
+function ThreadRow({ entry, sources }: { entry: ThreadEntry; sources: Source[] }) {
+  const { navigate } = useRouter();
+  const byId = new Map(sources.map(source => [source.id, source]));
+  return <li className="lens-thread-entry">
+    <p className="lens-question" dir="auto">{entry.question}</p>
+    {entry.status === "running"
+      ? <p className="post-meta" role="status"><span className="spinner" aria-hidden="true" /> Lens is answering…</p>
+      : <p className={entry.status === "failed" ? "inline-error" : "lens-answer"} dir="auto">{entry.answer}</p>}
+    {entry.sourceIds.length > 0 && <p className="post-meta">
+      {entry.sourceIds.map(id => byId.get(id)).filter((source): source is Source => !!source).map(source =>
+        <button type="button" key={source.id} className="lens-cite" onClick={() => navigate({ url: source.url })}>{source.id} {source.domain}</button>)}
+    </p>}
+  </li>;
 }
 
 function ClaimRow({ claim }: { claim: Claim }) {

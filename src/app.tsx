@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useAppResume, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { stopHolding } from "./feed-hold";
+import { useLens } from "./lens";
+import { bindLens, loadSettings, refreshVerdicts } from "./lens-store";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
@@ -12,6 +14,8 @@ import { ComposeScreen } from "./screens/compose";
 import { ExploreScreen } from "./screens/explore";
 import { LensScreen } from "./screens/lens";
 import { LensCheckScreen } from "./screens/lens-check";
+import { LensPauseScreen } from "./screens/lens-pause";
+import { LensSettingsScreen } from "./screens/lens-settings";
 import { MediaScreen } from "./screens/media";
 import { PostScreen } from "./screens/post";
 import { ProfileScreen } from "./screens/profile";
@@ -23,8 +27,11 @@ type ScreenProps = { screen: CurrentScreen };
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, collection: TimelineScreen, explore: ExploreScreen, post: PostScreen,
   profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, lens: LensScreen,
+  "lens-settings": LensSettingsScreen,
 };
-const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { repost: RepostScreen, "lens-check": LensCheckScreen };
+const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
+  repost: RepostScreen, "lens-check": LensCheckScreen, "lens-pause": LensPauseScreen,
+};
 
 type TabId = "home" | "explore" | "notifications" | "lens" | "messages" | "profile";
 
@@ -64,6 +71,10 @@ function Shell() {
   // The website or time away may have changed the signed-in account. Until the account page
   // loads again, the Profile tab and the composer wait instead of using the old account.
   useAppResume(() => reload("account"));
+  // Verdict chips, the repost pause and auto-check read Lens through one shared store.
+  const lens = useLens();
+  useEffect(() => bindLens(lens.call), [lens.call]);
+  useAppResume(() => { void loadSettings(); refreshVerdicts(); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
 

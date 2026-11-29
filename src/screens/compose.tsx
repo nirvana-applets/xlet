@@ -10,6 +10,8 @@ import { Icon } from "../ui/icons";
 import { Confirm } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { useAccount } from "../account";
+import { onDraftChoice, takeComposeText, useLensSettings } from "../lens-store";
+import { rememberOpener } from "../ui/sheet";
 import { onScreen, useScreenWatch } from "../screen";
 
 /** X's own limits: four photos per post, and 280 characters for most accounts. */
@@ -29,10 +31,14 @@ const flat = (value: string) => value.replace(/\s+/g, " ").trim();
  * press X's Post button. A retry reads X's composer first and skips what it already holds, so
  * nothing is typed or attached twice; a composer holding something else is left for the person to
  * check. Leaving with a draft asks first, in the applet's own dialog.
+ *
+ * Lens (P08): "Check" opens a check of the draft in a sheet, which can hand back suggested wording.
+ * With "Check my drafts" on, Post checks first, and the sheet's "Post as written" posts.
  */
 export function ComposeScreen(_: { screen: CurrentScreen }) {
   const genesis = useGenesis();
-  const { back, active, setLeaveGuard, onConfirmLeave, viewWebsite, status: routeStatus } = useRouter();
+  const { back, active, setLeaveGuard, onConfirmLeave, viewWebsite, navigate, status: routeStatus } = useRouter();
+  const lensSettings = useLensSettings();
   const site = genesis.context(active);
   const page = routeStatus();
   const me = useAccount().account;
@@ -53,6 +59,21 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
   const quoted = useScreenWatch<ComposerState | null>("compose", "composer").value?.quote ?? null;
   const draft = text.trim() !== "" || files.length > 0 || quoted !== null;
   const length = [...text].length;
+  /** The text Lens last checked from Post, so Post as written goes through without a second check. */
+  const checked = useRef<string | null>(null);
+  const postNow = useRef<() => void>(() => undefined);
+
+  // "Repost with the note" starts the quote with Lens's note.
+  useEffect(() => { const note = takeComposeText(); if (note) setText(note); }, []);
+  useEffect(() => onDraftChoice(choice => {
+    if (choice.kind === "rewrite") { setText(choice.text); checked.current = choice.text; return; }
+    postNow.current();
+  }), []);
+
+  const checkDraft = (posting: boolean) => {
+    rememberOpener();
+    navigate({ screen: "lens-check", params: { draft: text.trim(), ...(posting ? { posting: "1" } : {}) } });
+  };
 
   useEffect(() => {
     setLeaveGuard(draft && !busy && !discarding ? "Discard post?" : null);
@@ -106,6 +127,10 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
   }
 
   async function post() {
+    if (lensSettings.available && lensSettings.settings?.drafts && text.trim() && checked.current !== text) {
+      checked.current = text;
+      return checkDraft(true);
+    }
     setStatus("posting");
     setMessage(null);
     const held = await readComposer();
@@ -148,6 +173,8 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
       leave();
     });
   }
+
+  postNow.current = () => { checked.current = text; void post(); };
 
   if (page.status === "auth") return <div className="compose-screen">
     <header className="compose-bar">
@@ -197,6 +224,9 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
         </button>
         : <button type="button" className="text-button" onClick={() => viewWebsite()}>Add photos on X <WebsiteCue /></button>}
       <span className="post-meta">{files.length > 0 && `${files.length}/${MAX_PHOTOS}`}</span>
+      {lensSettings.available && <button type="button" className="text-button lens-draft-check" disabled={busy || !text.trim()} onClick={() => checkDraft(false)}>
+        <Icon name="lens" /> Check
+      </button>}
       <span className={remaining < 0 ? "char-count over" : remaining <= 20 ? "char-count near" : "char-count"} aria-live="polite">
         {remaining <= 20 ? remaining : ""}
       </span>

@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { checkPost } from "../lens";
+import { autoCheck, useLensSettings } from "../lens-store";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
 import { PostRow } from "../components/post";
 import { EmptyNotice, InlineError } from "../components/states";
@@ -25,6 +28,13 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   const focus = posts.findIndex(({ post }) => post.postId === page.params.id);
   const partial = here && thread.status === "error";
   const view = viewOf(page, focus >= 0, here && delivered(thread), partial);
+  // Auto-check (P28) starts a Quick check of the opened post, when the reader turned it on.
+  const focused = focus >= 0 ? posts[focus]!.post : null;
+  const { settings } = useLensSettings();
+  useEffect(() => {
+    const subject = focused && settings?.autoCheck ? checkPost(focused) : null;
+    if (subject) autoCheck(subject);
+  }, [focused?.postId, settings?.autoCheck]);
   const busy = refreshing(page);
   const fadeIn = useSawLoading(view === "loading");
   const actionable = page.signedIn === true && !page.stale;

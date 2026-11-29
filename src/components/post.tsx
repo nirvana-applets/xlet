@@ -1,7 +1,8 @@
 import { memo, useRef, useState } from "react";
 import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
-import { checkPost } from "../lens";
+import { checkPost, FLAGGED, VERDICT_LABELS } from "../lens";
+import { followIfChecked, shouldPause, useLensSettings, useVerdict } from "../lens-store";
 import { ORIGIN, profileUrl, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
@@ -9,6 +10,7 @@ import { Icon, Verified } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { RichText } from "./text";
+import { VerdictIcon } from "./verdict";
 import { InlineVideo } from "./video";
 
 /** The args of a pending `invoke` of `command`, or undefined. */
@@ -35,6 +37,7 @@ function useToggle(post: PostView, name: "setLiked" | "setBookmarked", field: "l
     const noun = field === "liked" ? "like" : "bookmark";
     if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "add" : "remove"} the ${noun}. Try again.` });
     else if (result.outcome === "unknown") show({ text: `X didn't confirm the ${noun}. It shows again once the post reloads.` });
+    else if (result.outcome === "observed" && field === "liked" && next) followIfChecked(post.postId, "liked");
     else if (result.outcome === "observed" && field === "bookmarked" && !undo) {
       show(next ? { text: "Added to your Bookmarks" }
         : { text: "Removed from your Bookmarks", action: { label: "Undo", run: () => send(true, true) } });
@@ -50,13 +53,18 @@ function usePendingToggle(post: PostView, name: string, field: string, value: bo
   return { shown: call ? call[field] === true : value, busy: call !== undefined };
 }
 
-/** Opens the repost sheet, which offers Repost or Undo repost, and Quote. */
+/**
+ * Opens the repost sheet, which offers Repost or Undo repost, and Quote. A post Lens found false
+ * or missing context pauses first (P14), once per post per session, when the reader keeps that on.
+ */
 function useRepost(post: PostView) {
   const { navigate } = useRouter();
   const state = usePendingToggle(post, "setReposted", "reposted", post.reposted);
   const open = () => {
     rememberOpener();
-    navigate({ screen: "repost", params: { post: JSON.stringify({ postId: post.postId, at: post.at, reposted: state.shown }) } });
+    const params = { post: JSON.stringify({ postId: post.postId, at: post.at, reposted: state.shown }) };
+    if (!state.shown && shouldPause(post.postId)) navigate({ screen: "lens-pause", params: { ...params, author: post.handle } });
+    else navigate({ screen: "repost", params });
   };
   return { ...state, open };
 }
@@ -190,6 +198,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           <span className="post-head"><strong>{post.quote.name}</strong>{post.quote.handle && <span className="post-meta">@{post.quote.handle}</span>}</span>
           {post.quote.text && <span className="quote-text" dir="auto">{post.quote.text}</span>}
         </button>}
+        <VerdictChip postId={post.postId} />
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
           {post.time && <time dateTime={post.dateTime ?? undefined}>{post.time}</time>}
           {post.time && post.views && " · "}
@@ -200,6 +209,25 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
     </div>
   </article>;
 });
+
+/**
+ * The Lens chip under a checked post: its verdict and a few words. Which posts show one follows the
+ * reader's setting: every checked post, only false or missing context (the default), or none.
+ * Tapping it opens the check.
+ */
+function VerdictChip({ postId }: { postId: string }) {
+  const { settings, available } = useLensSettings();
+  const verdict = useVerdict(available && settings?.chips !== "none" ? postId : null);
+  const { navigate } = useRouter();
+  if (!verdict || !settings || (settings.chips === "flagged" && !FLAGGED.has(verdict.verdict))) return null;
+  const label = `${VERDICT_LABELS[verdict.verdict]}${verdict.chipText ? ` · ${verdict.chipText}` : ""}`;
+  return <button type="button" className={`verdict-chip v-${verdict.verdict}`} aria-label={`Lens: ${label}${verdict.changed ? ", updated" : ""}. Open the check`}
+    onClick={() => { rememberOpener(); navigate({ screen: "lens-check", params: { check: verdict.checkId } }); }}>
+    <VerdictIcon verdict={verdict.verdict} size={16} />
+    <span className="verdict-chip-text">{label}</span>
+    {verdict.changed && <span className="verdict-chip-updated">Updated</span>}
+  </button>;
+}
 
 /**
  * Shares the post's address through Android's share sheet: `share` is the first await of the tap.

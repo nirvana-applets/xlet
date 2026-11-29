@@ -564,3 +564,55 @@ a { color: var(--accent); text-decoration: none; }
 .lens-row-title { font-weight: 700; overflow-wrap: anywhere; }
 .lens-row-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .lens-row .post-meta { font-size: 14px; }
+/* Verdict chips on posts (L4): the verdict's mark and color, its short text, and "Updated" after a correction */
+.verdict-chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; min-height: 28px; margin: 8px 0 0; padding: 0 10px 0 6px;
+  border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 700; transition: background-color var(--dur-short); }
+.verdict-chip:active { background: var(--press); }
+.verdict-chip-text { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.verdict-chip-updated { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--v-developing); color: var(--canvas); }
+.lens-draft-check { display: inline-flex; align-items: center; gap: 4px; }
+/* The pause before a repost (P14) */
+.lens-pause { display: flex; flex-direction: column; gap: 8px; padding: 4px var(--edge) 8px; }
+.lens-pause .post-meta { margin: 0; font-size: 14px; }
+.lens-pause-note, .lens-rewrite { margin: 0; padding: 10px 12px; border-left: 3px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; background: var(--surface); overflow-wrap: anywhere; }
+/* Check sheet additions: a changed verdict, the draft's wording, the photo check, follow and share, Ask Lens */
+.lens-update { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--v-developing); border-radius: var(--radius); }
+.lens-update p { margin: 0; }
+.lens-update-change { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lens-update .text-button { align-self: flex-start; }
+.lens-draft h3, .lens-media h3, .lens-ask h3 { margin: 12px 0 8px; font-size: 17px; }
+.lens-draft .lens-buttons { padding: 8px 0 0; }
+.lens-media p { margin: 0 0 8px; }
+.lens-findings, .lens-timeline { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.lens-findings li { display: flex; gap: 10px; }
+.lens-findings small { display: block; color: var(--ink-2); font-size: 13px; }
+.lens-finding-mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; color: #ffffff; }
+.lens-finding-mark .icon { width: 14px; height: 14px; stroke-width: 3; }
+.lens-findings .ok .lens-finding-mark { background: var(--v-supported); }
+.lens-findings .flag .lens-finding-mark { background: var(--v-false); }
+.lens-timeline { padding-left: 12px; border-left: 2px solid var(--line); }
+.lens-timeline strong { margin-right: 6px; }
+.lens-tools { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.lens-tools .lens-filter { display: inline-flex; align-items: center; gap: 4px; }
+.lens-thread { display: flex; flex-direction: column; gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.lens-thread-entry p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.lens-question { align-self: flex-end; font-weight: 700; }
+.lens-answer { line-height: 1.4; }
+.lens-cite { margin-right: 8px; color: var(--accent); font-weight: 700; }
+.lens-ask-form { display: flex; gap: 8px; }
+.lens-ask-form input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; }
+/* Lens settings (P28) */
+.settings-group { padding: 8px var(--edge); border-bottom: 1px solid var(--line); }
+.settings-group h2 { margin: 8px 0; font-size: 17px; font-weight: 800; }
+.settings-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; }
+.settings-toggle { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.settings-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.settings-label { font-weight: 700; }
+.settings-text small { color: var(--ink-2); font-size: 13px; }
+.settings-toggle input { flex: none; width: 44px; height: 26px; margin: 0; appearance: none; border-radius: 999px; background: var(--line); position: relative; transition: background-color var(--dur-short); }
+.settings-toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform var(--dur-short) var(--ease-out); }
+.settings-toggle input:checked { background: var(--accent); }
+.settings-toggle input:checked::after { transform: translateX(18px); }
+.settings-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lens-filter[aria-checked="true"] { border-color: var(--strong); background: var(--strong); color: var(--on-strong); }
+.settings-row .button { align-self: flex-start; }
