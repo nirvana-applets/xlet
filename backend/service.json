@@ -1,0 +1,13 @@
+{
+  "serviceId": "lens",
+  "entry": "backend/server.mjs",
+  "healthPath": "/health",
+  "port": 8796,
+  "environment": {
+    "token": "LENS_BACKEND_TOKEN",
+    "database": "LENS_BACKEND_DB",
+    "port": "LENS_BACKEND_PORT",
+    "certificate": "GENESIS_TLS_CERT",
+    "key": "GENESIS_TLS_KEY"
+  }
+}

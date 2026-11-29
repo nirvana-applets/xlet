@@ -25,3 +25,11 @@
 - Choice: Home shows two segments. `selectFeed` presses X's tab (`main [role="tablist"] [role="tab"]` with the exact label) and waits for its `aria-selected`; the `feed` reader reports the selected tab. Each feed keeps its own held list (`/home:for-you`, `/home:following`), so rows never cross feeds. The segment moves on tap and moves back with a toast when X does not confirm.
 - Rationale: pressing X's control keeps X's own feed choice and ranking; no URL selects a feed.
 - Affects: route `home`, the Home interactions.
+
+## decision-0005: Lens core with a remote Claude backend
+
+- Date: 2026-11-30. Origin: the user asked for the features of `X.com/PRD.md`, chose the slice "Lens core" and chose API keys for the model. This supersedes the PRD exclusion in decision-0002 for Lens core only; Murmur and the rest of the PRD stay out of scope.
+- Choice: a Verify action on posts, a check sheet with live steps, a result with verdict, confidence, claims, sources and what Lens couldn't check, and a Lens tab with check history (PRD screens P09–P11, P15, P16, M48). Checks run in a remote Node service `lens` (`backend/service.json`, port 8796) that calls the Claude API with `ANTHROPIC_API_KEY` from its own environment: a research call with web search, then a verdict call with a JSON schema. Checks and history are kept in the service's SQLite database. The app starts a check, then reads it about once a second, because a Genesis service request ends after 15 seconds.
+- Guardrails from the PRD: a claim needs at least two independent sources or it is Can't verify; opinions are not rated; every result says Lens can make mistakes and offers Report an error; checks are private to the service owner.
+- Rationale: the key stays on the server, never in the bundle; a remote service is the only kind that can reach the Claude API with it.
+- Affects: the post action bar, a new `lens` overlay screen, a sixth tab, `capabilities.services`.
