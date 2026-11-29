@@ -29,7 +29,12 @@
         "id": "lens",
         "config": "backend/service.json"
       }
-    ]
+    ],
+    "notifications": {
+      "service": "lens",
+      "path": "/v1/notifications",
+      "intervalMinutes": 30
+    }
   },
   "shell": {
     "accent": "#1d9bf0",

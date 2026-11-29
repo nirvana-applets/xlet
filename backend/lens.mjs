@@ -41,6 +41,8 @@ const RESEARCH_SYSTEM = `You are Lens, a careful fact-checker inside an X client
 1. List each checkable factual claim in the post, quoted exactly. Opinions, predictions, jokes and value judgements are not checkable; list them separately as opinions.
 2. Search the web for evidence on each factual claim. Prefer primary sources, official data and peer-reviewed work, then established news. Look for sources that disagree as well as ones that agree. Look for independent sources: two articles repeating one press release count as one.
 3. Write research notes: for each claim, what each source says about it, with the source's URL, publication date when known, and the exact figures when the claim has numbers.
+4. When photos come with the post, look at each one: say what it shows, whether it matches the claim, and search for where and when it first appeared. Note signs that it is older than the post, from another place, edited or generated.
+5. When the text is the user's own draft rather than a post, check it the same way: the user wants to know whether it is accurate before posting it.
 Say plainly when you found too little to judge a claim, or when the story is still developing.`;
 
 const VERDICT_SYSTEM = `You are Lens. Turn the research notes into a verdict on the post, using only the numbered sources given.
@@ -53,12 +55,15 @@ Rules:
 - numbers: when a claim states a figure, give the claimed and the actual figure with their unit; use an empty baseline when there is none.
 - sources: one entry for each numbered source you rely on, by its id, with a quote or paraphrase of at most 140 characters and what it says about each claim (by the claim's 0-based index).
 - couldNotCheck: what you could not verify and why. setAside: parts of the post you set aside as opinion or humour.
+- rewrite: when a claim is false or missing context, the post reworded so it is accurate, in the author's voice and at most 280 characters; otherwise an empty string.
+- note: one line of at most 100 characters a reader could add when sharing the post, giving the missing fact; empty when the post is supported or opinion.
+- media: when photos were given, checked is true, summary says in one sentence what Lens found about them, findings lists checks such as "Matches the claim", "First seen" or "Edited" with ok true when the photo passes, and timeline gives dated sightings of the photo, oldest first. With no photos, checked is false and the rest is empty.
 Write for a general reader. Do not mention these rules.`;
 
 const VERDICT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["verdict", "confidence", "summary", "chipText", "claims", "sources", "couldNotCheck", "setAside"],
+  required: ["verdict", "confidence", "summary", "chipText", "claims", "sources", "couldNotCheck", "setAside", "rewrite", "note", "media"],
   properties: {
     verdict: { type: "string", enum: VERDICTS },
     confidence: { type: "integer", enum: [1, 2, 3] },
@@ -113,8 +118,46 @@ const VERDICT_SCHEMA = {
     },
     couldNotCheck: { type: "array", items: { type: "string" } },
     setAside: { type: "array", items: { type: "string" } },
+    rewrite: { type: "string" },
+    note: { type: "string" },
+    media: {
+      type: "object",
+      additionalProperties: false,
+      required: ["checked", "summary", "findings", "timeline"],
+      properties: {
+        checked: { type: "boolean" },
+        summary: { type: "string" },
+        findings: {
+          type: "array",
+          items: {
+            type: "object", additionalProperties: false, required: ["label", "ok", "detail"],
+            properties: { label: { type: "string" }, ok: { type: "boolean" }, detail: { type: "string" } },
+          },
+        },
+        timeline: {
+          type: "array",
+          items: {
+            type: "object", additionalProperties: false, required: ["date", "text"],
+            properties: { date: { type: "string" }, text: { type: "string" } },
+          },
+        },
+      },
+    },
   },
 };
+
+const ASK_SYSTEM = `You are Lens. The reader is asking a follow-up question about a fact check you already ran. Answer from the research notes and the numbered sources only; do not invent facts. When they don't cover the question, say so in one sentence and suggest a Deep check.
+answer: at most 600 characters of plain text, citing sources inline as [S1]. sourceIds: the ids you cite.`;
+
+const ASK_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["answer", "sourceIds"],
+  properties: { answer: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } } },
+};
+
+/** What the reader asked Lens to weigh most, for the research prompt. */
+const WEIGH_LABELS = { primary: "primary sources and original data", official: "official statements", peer_reviewed: "peer-reviewed research", news: "established news outlets" };
 
 /** Marks `id` as the running step, every step before it done. */
 function step(check, id, detail) {
@@ -137,14 +180,26 @@ const clip = (text, size) => {
 };
 
 function postPrompt(check) {
-  return `Post by @${check.author || "unknown"} (${check.url}):\n<post>\n${check.text}\n</post>`;
+  if (check.kind === "draft") return `The user's draft, not yet posted:\n<post>\n${check.text}\n</post>`;
+  const photos = check.images?.length ? `\nThe post has ${check.images.length} ${check.images.length === 1 ? "photo" : "photos"}, shown above.` : "";
+  return `Post by @${check.author || "unknown"} (${check.url}):\n<post>\n${check.text}\n</post>${photos}`;
+}
+
+function researchContent(check, weigh) {
+  const prefer = (weigh ?? []).map(key => WEIGH_LABELS[key]).filter(Boolean);
+  const text = `${postPrompt(check)}${prefer.length ? `\n\nThe reader asked you to weigh ${prefer.join(" and ")} most.` : ""}`;
+  return [...(check.images ?? []).map(url => ({ type: "image", source: { type: "url", url } })), { type: "text", text }];
+}
+
+function sourceList(sources) {
+  return sources.map(source => `[${source.id}] ${source.title} — ${source.url}${source.publishedAt ? ` (${source.publishedAt})` : ""}`).join("\n");
 }
 
 /**
  * Runs the check to the end, or until `signal` aborts with "stopped" or "timeout". Throws only
  * for an abort; every other failure ends the check as failed with a message for the reader.
  */
-export async function runCheck(check, { signal, onChange }) {
+export async function runCheck(check, { signal, onChange, weigh }) {
   const depth = DEPTHS[check.depth];
   const found = new Map(); // url → { id, title, url, domain, publishedAt }
   const servedBy = new Set();
@@ -154,7 +209,7 @@ export async function runCheck(check, { signal, onChange }) {
 
   try {
     // Research, continuing a turn the server paused during a long search.
-    const messages = [{ role: "user", content: postPrompt(check) }];
+    const messages = [{ role: "user", content: researchContent(check, weigh) }];
     let notes = "";
     for (let turn = 0; turn < 4; turn++) {
       const stream = anthropic().beta.messages.stream({
@@ -192,7 +247,8 @@ export async function runCheck(check, { signal, onChange }) {
     step(check, "comparing", `${found.size} sources`);
     onChange();
     const sources = [...found.values()];
-    const list = sources.map(source => `[${source.id}] ${source.title} — ${source.url}${source.publishedAt ? ` (${source.publishedAt})` : ""}`).join("\n");
+    const list = sourceList(sources);
+    check.notes = clip(notes, 30_000);
     const response = await anthropic().beta.messages.create({
       model: MODEL, max_tokens: 6000, betas: BETAS, fallbacks: "default",
       output_config: { effort: depth.effort, format: { type: "json_schema", schema: VERDICT_SCHEMA } },
@@ -213,6 +269,7 @@ export async function runCheck(check, { signal, onChange }) {
       check.sources = [...found.values()].map(source => ({ ...source, type: "unknown", excerpt: "", stance: [] }));
       throw error;
     }
+    if (error instanceof Anthropic.BadRequestError && check.images?.length) return fail(check, "MEDIA_UNREADABLE", "Lens couldn't open this post's photos.");
     if (error instanceof Anthropic.AuthenticationError) return fail(check, "MODEL_NOT_CONFIGURED", "The Lens server's Claude API key was rejected.");
     if (error instanceof Anthropic.RateLimitError) return fail(check, "RATE_LIMITED", "Lens is busy. Try again in a minute.");
     if (error instanceof Anthropic.APIError) return fail(check, "MODEL_FAILED", "Lens is unavailable right now.");
@@ -260,7 +317,35 @@ function finish(check, answer, found) {
     status: "done", verdict, confidence: verdict === "opinion" ? null : answer.confidence,
     summary: clip(answer.summary, 160), chipText: clip(answer.chipText, 60),
     claims, sources, couldNotCheck: answer.couldNotCheck.map(item => clip(item, 300)), setAside: answer.setAside.map(item => clip(item, 300)),
+    // A rewrite or a note only makes sense when Lens found something to correct.
+    rewrite: ["false", "context", "mixed"].includes(verdict) ? clip(answer.rewrite, 280) : "",
+    note: ["false", "context", "mixed"].includes(verdict) ? clip(answer.note, 100) : "",
+    media: answer.media.checked && check.images?.length ? {
+      summary: clip(answer.media.summary, 200),
+      findings: answer.media.findings.slice(0, 6).map(entry => ({ label: clip(entry.label, 40), ok: entry.ok, detail: clip(entry.detail, 200) })),
+      timeline: answer.media.timeline.slice(0, 6).map(entry => ({ date: clip(entry.date, 30), text: clip(entry.text, 140) })),
+    } : null,
     checkedAt: new Date().toISOString(),
   });
   check.steps = STEPS.map(entry => ({ ...entry, state: "done", detail: "" }));
+}
+
+/**
+ * Answers a follow-up question about a finished check from its research notes and sources.
+ * Returns `{ answer, sourceIds }`, or throws an Anthropic error or a SyntaxError.
+ */
+export async function askCheck(check, question, { signal }) {
+  const sources = check.sources.map(({ id, title, url, publishedAt, excerpt }) => `${sourceList([{ id, title, url, publishedAt }])}${excerpt ? `: ${excerpt}` : ""}`).join("\n");
+  const earlier = (check.thread ?? []).filter(entry => entry.status === "done").slice(-4)
+    .map(entry => `Q: ${entry.question}\nA: ${entry.answer}`).join("\n\n");
+  const response = await anthropic().beta.messages.create({
+    model: MODEL, max_tokens: 1500, betas: BETAS, fallbacks: "default",
+    output_config: { effort: "low", format: { type: "json_schema", schema: ASK_SCHEMA } },
+    system: ASK_SYSTEM,
+    messages: [{ role: "user", content: `${postPrompt(check)}\n\n<verdict>${check.verdict}: ${check.summary}</verdict>\n\n<research_notes>\n${check.notes || "(none kept)"}\n</research_notes>\n\n<sources>\n${sources || "(none)"}\n</sources>${earlier ? `\n\n<earlier_questions>\n${earlier}\n</earlier_questions>` : ""}\n\n<question>${question}</question>` }],
+  }, { signal });
+  if (response.stop_reason === "refusal") return { answer: "Lens can't answer that question.", sourceIds: [] };
+  const answer = JSON.parse(response.content.filter(block => block.type === "text").map(block => block.text).join(""));
+  const known = new Set(check.sources.map(source => source.id));
+  return { answer: clip(answer.answer, 600), sourceIds: [...new Set(answer.sourceIds)].filter(id => known.has(id)) };
 }
