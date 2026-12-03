@@ -6,7 +6,7 @@ Spirit animal: 🦉 Owl
 
 Source: 38 iOS-styled mockups and a PRD, "PRD: An AI-native X app", attached on 2026-12-03. The PRD frames the work as a patch of X's official iOS app. Here it is an applet: Genesis renders x.com in a WebView or GeckoView, and our React UI is drawn from X's own page data. So "patch version", "self-test of the patch", "turn the patch off", iCloud, the keychain, Photos albums and the Files app are translated or dropped, as each row says.
 
-Status: plan only. Nothing here is built. Decisions continue from 0044.
+Status: phase A built on 2026-12-03 (phases 1 and the tabs and settings home of phase 2; decision-0045); the rest is plan only. Decisions 1 to 3 of section 4 are taken by decision-0045.
 
 ## 1. What the designs ask for
 

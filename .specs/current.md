@@ -11,7 +11,7 @@ Spirit animal: 🦉 Owl
   - `primary` (`/home`): Home, Notifications, On X and Likes (screen `saved`), profiles opened from the side menu, and the composer.
   - `explore` (`/explore`).
   - `account` (`/settings/account`): finds the signed-in account's profile when the side menu opens Profile before the account is known. It is no longer a tab (decision-0041).
-- Tabs: Home, Explore, Chat, Notifications and Bookmarks, X's app's order with Chat where it has Grok (decision-0041).
+- Tabs: Home, Search, Chat, Bookmarks and Profile, as the redesign draws them (decision-0045). Notifications opens from a bell in Home's header.
 - Route screens: `home`, `notifications`, `saved`, `explore`, `post`, `profile`, `media`, `compose` and `account`.
 - Overlay screens: `library` (the Bookmarks tab's root), `chat`, `conversation` and `settings`.
 - Sheets (overlay screens drawn as sheets): `folders` (Add to folder), `folder` (a folder's menu), `bookmark` (a library row's menu), `repost`, `menu` (the side menu, from the start edge), `download`, `export`, `provider`, `ask`, `answer` and `chatmenu`.
@@ -34,7 +34,7 @@ Spirit animal: 🦉 Owl
 
 The UI was first written as a separate applet, X2, to compare it with the earlier X UI. The developer preferred it, so it replaced the earlier UI here and X2 was removed (decision-0012).
 
-- **Tabs:** Home, Explore, Chat, Notifications and Bookmarks. The avatar in Home's top bar opens a side menu with Profile, Bookmarks and Settings.
+- **Tabs:** Home, Search, Chat (a dot while an answer is ready), Bookmarks and Profile. Profile carries a Settings button. Home's top bar has the avatar, which opens a side menu with Profile, Bookmarks and Settings, and a bell for Notifications.
 - **Timelines:** the Home and Notifications timelines.
 - **Posts and profiles:** post detail with its conversation, and profiles with Posts, Replies and Media.
 - **Media:** a media viewer with Save photo and Share.
@@ -79,7 +79,7 @@ Known gaps (platform or repository work, not this applet's):
 | default-primary-navigation | Bottom tab bar of five icon-only tabs with labels for screen readers. Shown on tab roots only. Reselecting a tab returns to its root, or scrolls to the top when already there. Hidden in the media viewer, the composer and sheets | Factory default, with icons as in X | decision-0014 |
 | default-pending-skeletons | One skeleton per destination: feed, notifications, post with thread, profile with banner, media grid, trends, people, saved posts, category choices and a photo frame | Factory default | |
 | default-website-cue | The kit's external-link cue on every button that opens X: Edit profile, video tiles, profile links, Reply and the error states' View on X | Factory default | |
-| default-theme-and-layout | X's palette, light and dark: canvas `#fff`/`#000`, ink `#0f1419`/`#e7e9ea`, accent `#1d9bf0`, like `#f91880`. System font at 15px, 40px avatars, hairline separators, X's black pill for chosen chips | Agent choice from X's mobile app | decision-0014 |
+| default-theme-and-layout | Eight themes (Dusk default; Harbor, Moss, Lagoon, Ember, Cherry dark; Porcelain, Mist light) chosen in Settings › Appearance, or a light and a dark one following the system. Space Grotesk for titles, system font at 15px for text, 22px cards, pill buttons, round Back, grouped inset settings lists | Developer choice from the redesign | decision-0045 |
 | default-attachment-preview | The composer shows photo thumbnails, each with a Remove button, plus a count out of 4 and a character count | Factory default | |
 | Library editors | Add to folder, a folder's menu, a bookmark's menu, Export, Ask and the provider editor are sheets over the screen that opened them, with a grab handle; Android Back closes them first. The side menu is a sheet from the start edge | Agent choice; the earlier UI used full screens | decision-0015, decision-0041 |
 | Discard draft | An in-app dialog "Discard post?" (Discard or Keep editing) through `onConfirmLeave` | Agent choice | decision-0016 |
@@ -195,11 +195,12 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 - [ ] Back, overlays and scroll restoration: implemented (sheets close first; ScrollMemory on lists), not checked.
 - [ ] Screen motion, no leftover copy after rapid Back: implemented with the kit's Stage and GhostLayer, not checked.
 - [ ] Refresh: pull to refresh, plus a Refresh icon button with an aria-label. Not checked.
-- [ ] Themes, 200% text, narrow width, reduced motion: light and dark tokens and a reduced-motion block are written. None checked.
+- [ ] Themes, 200% text, narrow width, reduced motion: eight theme token sets and a reduced-motion block are written. None checked on a device.
 - [ ] Website cue on every control that shows the website: implemented, not checked.
 
 ## Current work and verification
 
+- Redesign phase A, 2026-12-03 ([plan](plan-redesign.md), decision-0045): eight themes with the Appearance screen, Space Grotesk, themed components (`src/ui/list.tsx`, round Back, large titles, the full-width answer pill), the five tabs and grouped Settings. `typecheck`, `check` and `build` pass with no warnings. Not run on a device.
 - Shared bookmarks and AI, 2026-12-03 ([plan](plan-shared-bookmarks-and-ai.md), decisions 0033 to 0043, branch `feat/shared-bookmarks-and-ai`): the Library in the shared bookmark store, the Chat tab, the side menu and Settings, quiet feeds, the private row with Download, export, and Ask with the user's own key. Implemented; `typecheck`, `check` and `build` pass with no warnings, and the build installs on emulator-5554 with status `current`. The emulator is signed out of X, and signed out the applet shows X's login page, so every journey that needs an applet screen is blocked until X is signed in there; see [the verification](verification-shared-bookmarks-and-ai.md). Live AI providers need a key. Check is off (decision-0037) and video download is blocked (decision-0035).
 - Video and feed position, 2026-11-19 ([plan](plan-video-and-feed-position.md), decisions 0030 to 0032): videos play full screen in X's player over the applet, feed lists hold the reading position, and Home and Notifications have the New posts pill and the go-up button. [The design](design-video-and-feed.md) maps each finding; [the verification](verification-video-and-feed.md) holds the phone checks and [the review](review-video-and-feed.md) the code review. Genesis keeps a suspended applet through the background memory trim (F-01) and keeps a page awake while its video shows.
 - Official app parity, 2026-11-19 (decisions 0021 to 0029): implemented and checked on a physical phone against the official app; see [the verification](verification-official-app-parity.md). Left: autoplay of non-GIF feed videos (needs a developer decision or platform work), For you and Following, side-by-side recordings of every journey, most native-feel items, and G-010 to G-012.
