@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
+import { FirstRun } from "./components/intro";
 import { stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
@@ -178,6 +179,7 @@ function Shell() {
     </div>
     <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
+    <FirstRun />
   </div>;
 }
 

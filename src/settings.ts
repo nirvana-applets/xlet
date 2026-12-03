@@ -20,6 +20,8 @@ export interface Settings {
   followSystem: boolean;
   lightTheme: ThemeId;
   darkTheme: ThemeId;
+  /** The first run was finished or skipped, so it does not show again. */
+  introDone: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   followSystem: false,
   lightTheme: DEFAULT_LIGHT_THEME,
   darkTheme: DEFAULT_THEME,
+  introDone: false,
 };
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
@@ -54,6 +57,7 @@ function merge(stored: unknown): Settings {
     followSystem: pick("followSystem", bool),
     lightTheme: pick("lightTheme", isThemeId),
     darkTheme: pick("darkTheme", isThemeId),
+    introDone: pick("introDone", bool),
   };
 }
 
@@ -74,6 +78,9 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function useSetting<K extends keyof Settings>(key: K): Settings[K] {
   return useSyncExternalStore(subscribe, () => latestSettings[key]);
 }
+
+/** True once the shell has read the stored settings. */
+export const useSettingsLoaded = () => useSyncExternalStore(subscribe, () => loaded);
 
 /** Applies the stored theme to the document, and again when the system switches light and dark. */
 export function useAppliedTheme() {
