@@ -97,15 +97,20 @@ export const STREAM_CUT = "The answer was cut off";
 /** An answer the provider ended at its length limit. */
 export const LENGTH_CUT = "The answer reached the provider's length limit";
 
-/** The sentence for an HTTP status. Some providers (xAI) answer a wrong key with 400 and say so in the body. */
+/**
+ * The sentence for an HTTP status. Some providers (xAI) answer a wrong key with 400 and say so in the body.
+ * The body is read only for the status it can explain: a 429 is a rate limit unless the body carries the
+ * quota error code (OpenAI's `insufficient_quota`, Anthropic's "credit balance"), since a rate limit's text
+ * may link to the billing page; a missing model is read only from a 400 or 404.
+ */
 export function statusMessage(status: number, body = ""): string {
   if (status === 401 || status === 403) return "The key was refused";
   if (status === 400 && /api[ _-]?key|x-api-key|authori[sz]|credential/iu.test(body)) return "The key was refused";
-  if (/insufficient_quota|billing/iu.test(body)) return "The account has no credit left";
-  if (/model_not_found|does not exist|invalid model|unknown model|no such model/iu.test(body)) return "The model was not found. Check its name";
-  if (status === 404) return "The model or address was not found";
+  const outOfCredit = /insufficient_quota|credit balance/iu.test(body);
+  if (status === 402 || ((status === 429 || status === 400) && outOfCredit)) return "The account has no credit left";
   if (status === 429) return "The provider is limiting requests. Try again in a moment";
-  if (status === 402) return "The account has no credit left";
+  if ((status === 400 || status === 404) && /model_not_found|does not exist|invalid model|unknown model|no such model/iu.test(body)) return "The model was not found. Check its name";
+  if (status === 404) return "The model or address was not found";
   if (status >= 500) return "The provider had a problem";
   return "The provider refused the request";
 }
