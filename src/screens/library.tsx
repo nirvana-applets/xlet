@@ -28,8 +28,9 @@ const NO_ROWS: Rows = { list: [], next: null, loading: true, error: null, shown:
  * selection mode for changing many posts at once. Rows come from the store one page at a time and
  * are drawn from their snapshots, so they show offline and after a post is gone from X.
  */
-export function LibraryScreen(_: { screen: CurrentScreen }) {
-  const { navigate, setLeaveGuard, onConfirmLeave } = useRouter();
+export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
+  const { navigate, setLeaveGuard, onConfirmLeave, screen: top } = useRouter();
+  const onTop = top?.key === here.key;
   const library = useLibrary();
   const { show } = useToast();
   const ns = library.namespace;
@@ -105,14 +106,21 @@ export function LibraryScreen(_: { screen: CurrentScreen }) {
   }, [rows.shown]);
   useEffect(() => { if (near) more(); }, [near, more]);
 
-  // Selection: Back, or leaving the screen, ends it first.
+  // Selection: Back, or leaving the screen, ends it first. The guard holds only while the library is
+  // on top, so a sheet the selection bar opens, such as Add to folder, closes with its own Back.
   const selecting = selected !== null;
   useEffect(() => {
-    if (!selecting) return;
+    if (!selecting || !onTop) return;
     setLeaveGuard("Selection");
     const off = onConfirmLeave(() => setSelected(null));
     return () => { off(); setLeaveGuard(null); };
-  }, [selecting, setLeaveGuard, onConfirmLeave]);
+  }, [selecting, onTop, setLeaveGuard, onConfirmLeave]);
+  /** Opens a sheet over the selection, which stays as it is underneath. */
+  const openOver = (target: Parameters<typeof navigate>[0]) => {
+    setLeaveGuard(null);
+    rememberOpener();
+    navigate(target);
+  };
   useEffect(() => {
     const start = () => { const id = takeSelectRequest(); if (id) setSelected(new Set([id])); };
     start();
@@ -218,11 +226,11 @@ export function LibraryScreen(_: { screen: CurrentScreen }) {
         ? <Confirm text={`Remove ${ids.length} posts from Bookmarks?`} confirm="Remove" busy={busy} onCancel={() => setConfirmRemove(false)} onConfirm={() => void removeSelected()} />
         : <>
           <button type="button" className="select-action" disabled={!ids.length || busy}
-            onClick={() => { rememberOpener(); navigate({ screen: "folders", params: { postIds: JSON.stringify(ids) } }); }}>
+            onClick={() => openOver({ screen: "folders", params: { postIds: JSON.stringify(ids) } })}>
             <Icon name="folder" /><span>Add to folder</span>
           </button>
           <button type="button" className="select-action" disabled={!ids.length || busy}
-            onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "selection", postIds: JSON.stringify(ids) } }); }}>
+            onClick={() => openOver({ screen: "export", params: { source: "selection", postIds: JSON.stringify(ids) } })}>
             <Icon name="download" /><span>Export</span>
           </button>
           {inFolder && <button type="button" className="select-action" disabled={!ids.length || busy} onClick={() => void unfileSelected()}>
