@@ -43,7 +43,7 @@ export const ROUTES: RouterRoute[] = [
   { id: "profile", pattern: "/:handle", ...PROFILE },
 ];
 
-/** Applet-only screens. Save, Manage and Repost draw as sheets over the screen that opened them. */
+/** Applet-only screens. The Library is the Bookmarks tab; the folder pickers, the row and folder sheets and Repost draw as sheets over the screen that opened them. */
 export const OVERLAY_SCREENS = ["library", "folders", "folder", "bookmark", "repost"];
 export const SHEETS = new Set(["folders", "folder", "bookmark", "repost"]);
 
