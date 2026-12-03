@@ -41,11 +41,11 @@ The UI was first written as a separate applet, X2, to compare it with the earlie
 - **Post actions:** like, bookmark (one control: a tap saves to the Library, a long press opens Add to folder), repost, quote and Show more.
 - **Private row** on the opened post only, above the public actions under an "Only you see these" label: Ask, Check (off, see Known gaps), Save and File (decisions 0043, 0046).
 - **Explore:** search with Top, Latest, People and Media.
-- **Bookmarks:** segments Library, On X and Likes. Library has a folder rail (All, Unfiled, the folders, +), search over the store, rows drawn from snapshots with their note and folders, and selection with Add to folder, Remove from folder, Export and Remove. On X can add its loaded posts to the Library (decision-0040).
+- **Bookmarks:** segments Library, On X and Likes. Library is a grid of folder tiles (All saved, the folders, Unfiled) in their colours' themes; a tile opens the folder's own screen with Export and Ask this folder (Not yet). Library search has All folders, With media, Saved this year, Unfiled and folder chips and marks the words. A saved post opens on its own screen with its note, folders, Ask and Open on X. File it is a sheet of folder tiles with the note. Rows are drawn from snapshots, with selection for Add to folder, Remove from folder, Export and Remove. On X can add its loaded posts to the Library (decisions 0040, 0047).
 - **Quiet:** videos play only on a tap; "Autoplay GIFs" off stills GIFs; "Hide posts that are only a video" filters Home, Notifications and profile posts (decision-0042).
 - **Download:** photos at their original size and a GIF's MP4, one save per tap, named `x-<handle>-<postId>-<n>.<ext>`. Videos cannot be saved (decision-0035).
-- **Export:** links as text, Markdown or CSV, Data as JSON, a Markdown document and PNG image cards, by Share or Save to Downloads in parts (decision-0036). Chats export as Markdown or JSON.
-- **Ask:** questions about a post or general chats to Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible `https` address or the Demo provider, with the user's own key; answers stream in the background behind a pill and are kept in Chat (decisions 0038, 0039).
+- **Export:** format cards for links as text, Markdown or CSV, Data as JSON, PNG image cards (with likes and views as saved, behind a switch) and a Markdown document, by Share or Save to Downloads in parts (decisions 0036, 0047). Chats export as Markdown or JSON.
+- **Ask:** questions about a post or general chats to Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible `https` address or the Demo provider, with the user's own key; answers stream in the background behind a pill and are kept in Chat (decisions 0038, 0039). A stored provider opens on its detail (key, last test on this run, models, uses, Remove key). A refused key opens a sheet with Fix the key and another provider for this time (decision-0047).
 - **Settings:** This build (Quiet, Appearance, Downloads, Mute), Your services (AI providers, Writing check, Bookmark store, Library), You (Your stats, Backup and restore) and About (Self-test, About). Pages without data or capability say Not yet (decision-0046).
 - **First run:** welcome, Connect your AI and a self-test, shown once and skippable; stored as `introDone` (decision-0046).
 - **Composer:** new posts with up to four photos, and quotes.
@@ -200,6 +200,8 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 - [ ] Website cue on every control that shows the website: implemented, not checked.
 
 ## Current work and verification
+
+- Redesign phase C, 2026-12-03 ([plan](plan-redesign.md), decision-0047): the Library folder grid, the folder screen, File it tiles, the saved-post screen, Library search chips, provider detail, the Key refused sheet, export format cards and likes and views on image cards. `tsc` and `build` pass with no warnings. Not run on a device.
 
 - Redesign phase B, 2026-12-03 ([plan](plan-redesign.md), decision-0046): the Settings pages of the redesign (Downloads, Mute, Your stats, Bookmark store, Backup and restore, Self-test, About, Quiet with video modes), the first run, the private row above the public actions, the Save media grid, Edit folder, themed image cards and the photo viewer's action bar. `tsc` and `build` pass with no warnings. Not run on a device.
 
