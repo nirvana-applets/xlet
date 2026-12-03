@@ -42,6 +42,10 @@ function merge(stored: unknown): Settings {
   };
 }
 
+/** The settings the last mounted `useSettings` read, for a tap handler on a row that holds no copy. */
+let latestSettings: Settings = DEFAULT_SETTINGS;
+export const currentSettings = () => latestSettings;
+
 /** `[settings, update]`: `update` merges a change into the stored document. */
 export function useSettings(): [Settings, (change: Partial<Settings>) => Promise<void>] {
   const records = useRecords<Settings>("settings");
@@ -49,10 +53,12 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
   const settings = useMemo(() => merge(stored), [stored]);
   const latest = useRef(settings);
   latest.current = settings;
+  if (!records.loading) latestSettings = settings;
   const { put } = records;
   const update = useCallback(async (change: Partial<Settings>) => {
     const next = { ...latest.current, ...change };
     latest.current = next;
+    latestSettings = next;
     await put("app", next);
   }, [put]);
   return [settings, update];

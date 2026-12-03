@@ -504,7 +504,19 @@ async function withRevision<T>(ns: string, postId: string, revision: number | un
  * Saves a post that is not saved yet. Its icon fills at once and empties again on failure.
  * `restore` puts back a removed bookmark with its old time, folders and note.
  */
-async function savePost(snapshot: PostSnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number; raw?: unknown; url?: string } = {}): Promise<Bookmark> {
+const saving = new Map<string, Promise<unknown>>();
+
+/** Settles once a save of this post that is under way has finished, so a reader sees it. */
+export const whenSaved = (postId: string) => Promise.resolve(saving.get(postId)).catch(() => undefined);
+
+function savePost(snapshot: PostSnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number; raw?: unknown; url?: string } = {}): Promise<Bookmark> {
+  const work = sendSave(snapshot, options);
+  saving.set(snapshot.postId, work);
+  void work.catch(() => undefined).finally(() => { if (saving.get(snapshot.postId) === work) saving.delete(snapshot.postId); });
+  return work;
+}
+
+async function sendSave(snapshot: PostSnapshot, options: { folderIds?: string[]; note?: string; savedAtMs?: number; raw?: unknown; url?: string }): Promise<Bookmark> {
   const ns = writable();
   markSaved(ns, [snapshot.postId], true);
   try {

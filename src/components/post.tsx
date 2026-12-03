@@ -1,11 +1,13 @@
 import { memo, useState } from "react";
 import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
-import { snapshotOf } from "../library";
 import { ORIGIN, profileUrl, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
+import { currentSettings } from "../settings";
+import { actions, libraryMessage, useIsSaved } from "../store";
+import { useLongPress } from "../ui/press";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { RichText } from "./text";
@@ -94,13 +96,68 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
   };
 }
 
-/** Opens the Save to categories sheet for a post read from the current page. */
-export function useSaveToCategories() {
+/** Opens the folder picker for one post, as a sheet over the current screen. */
+export function useOpenFolders() {
   const { navigate } = useRouter();
-  return (post: PostView) => {
+  return (postId: string) => {
     rememberOpener();
-    navigate({ screen: "save", params: { post: JSON.stringify({ postId: post.postId, url: post.url, snapshot: snapshotOf(post) }) } });
+    navigate({ screen: "folders", params: { postId } });
   };
+}
+
+/** Posts with a library write under way; a second tap waits for the first to finish. */
+const writing = new Set<string>();
+
+/**
+ * The bookmark control. The library decides whether it is filled, and a tap changes it in the
+ * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control,
+ * best effort: its failure never blocks or undoes the library's change. A long press saves when
+ * needed, then opens the folder picker.
+ */
+function useBookmark(post: PostView, actionable: boolean) {
+  const saved = useIsSaved(post.postId);
+  const genesis = useGenesis();
+  const mirror = useCommand<ToggleArgs>("setBookmarked", useRouter().active);
+  const openFolders = useOpenFolders();
+  const { show } = useToast();
+  const [popped, setPopped] = useState(0);
+
+  /** X's own bookmark, when the setting is on and X shows the control in the other state. */
+  const mirrorToX = (next: boolean) => {
+    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || post.bookmarked === next) return;
+    mirror({ id: post.postId, at: post.at, bookmarked: next }).then(result => {
+      if (result.outcome !== "observed") genesis.debug("bookmark.mirror", { outcome: result.outcome, code: result.code ?? null });
+    }, (error: unknown) => genesis.debug("bookmark.mirror", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" }));
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    if (writing.has(post.postId)) return;
+    writing.add(post.postId);
+    try { await work(); } catch (error) { show({ text: libraryMessage(error) }); } finally { writing.delete(post.postId); }
+  };
+
+  const save = (thenOpen: boolean) => run(async () => {
+    setPopped(count => count + 1);
+    const done = actions.save(post);
+    mirrorToX(true);
+    if (thenOpen) openFolders(post.postId);
+    await done;
+    if (!thenOpen) show({ text: "Saved", action: { label: "Add to folder", run: () => openFolders(post.postId) } });
+  });
+
+  const remove = () => run(async () => {
+    const removed = await actions.remove(post.postId);
+    mirrorToX(false);
+    if (!removed) return;
+    show({
+      text: "Removed from Bookmarks",
+      action: { label: "Undo", run: async () => { await actions.restore(removed); mirrorToX(true); } },
+    });
+  });
+
+  const toggle = () => void (saved ? remove() : save(false));
+  const hold = useLongPress(() => { if (saved) openFolders(post.postId); else void save(true); });
+  return { saved, popped, toggle, hold };
 }
 
 /**
@@ -209,10 +266,9 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
   const open = useOpenUrl();
   const genesis = useGenesis();
   const share = useShare(post, focus);
-  const save = useSaveToCategories();
   const repost = useRepost(post);
   const like = useToggle(post, "setLiked", "liked", post.liked);
-  const bookmark = useToggle(post, "setBookmarked", "bookmarked", post.bookmarked);
+  const bookmark = useBookmark(post, actionable);
   return <div className={focus ? "action-bar focus" : "action-bar"}>
     {/* Replies use X's own composer, which shows the post being answered: the website, so it has the cue. */}
     <button type="button" className="action reply" aria-label={`Reply on X${post.replies ? `, ${post.replies} replies` : ""}, opens website`}
@@ -230,12 +286,9 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
       {like.shown && like.popped > 0 && <span key={`burst${like.popped}`} className="burst" aria-hidden="true" />}
       <Count value={post.likes} />
     </button>
-    <button type="button" className={bookmark.shown ? "action mark on" : "action mark"} aria-pressed={bookmark.shown}
-      disabled={!actionable || !post.canBookmark || bookmark.busy} aria-label="Bookmark" onClick={bookmark.toggle}>
-      <Icon name="bookmark" filled={bookmark.shown} key={bookmark.shown ? `on${bookmark.popped}` : "off"} className={bookmark.shown ? "pop" : undefined} />
-    </button>
-    <button type="button" className="action" aria-label="Save to categories" onClick={() => save(post)}>
-      <Icon name="folder" />
+    <button type="button" className={bookmark.saved ? "action mark on" : "action mark"} aria-pressed={bookmark.saved}
+      aria-label={bookmark.saved ? "Remove bookmark" : "Bookmark"} aria-description="Hold to add to a folder" onClick={bookmark.toggle} {...bookmark.hold}>
+      <Icon name="bookmark" filled={bookmark.saved} key={bookmark.saved ? `on${bookmark.popped}` : "off"} className={bookmark.saved ? "pop" : undefined} />
     </button>
     <button type="button" className="action" aria-label={genesis.limits.userActions === true ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
       <Icon name="share" />
