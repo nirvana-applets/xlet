@@ -106,9 +106,10 @@ const writing = new Set<string>();
 
 /**
  * The bookmark control. The library decides whether it is filled, and a tap changes it in the
- * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control,
- * best effort: its failure never blocks or undoes the library's change. A long press, and the
- * private row's File (`file`), save when needed, then open the folder picker.
+ * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control once
+ * the library's change has succeeded, best effort: its failure never undoes the library's change,
+ * and a failed library change leaves X alone. A long press, and the private row's File (`file`),
+ * save when needed, then open the folder picker. Undo of a removal restores the library only.
  */
 export function useBookmark(post: PostView, actionable: boolean) {
   const saved = useIsSaved(post.postId);
@@ -118,12 +119,13 @@ export function useBookmark(post: PostView, actionable: boolean) {
   const { show } = useToast();
   const [popped, setPopped] = useState(0);
 
-  /** X's own bookmark, when the setting is on and X shows the control in the other state. */
-  const mirrorToX = (next: boolean) => {
-    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || post.bookmarked === next) return;
+  /** X's own bookmark, when the setting is on and X shows the control in the other state; true when sent. */
+  const mirrorToX = (next: boolean): boolean => {
+    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || post.bookmarked === next) return false;
     mirror({ id: post.postId, at: post.at, bookmarked: next }).then(result => {
       if (result.outcome !== "observed") genesis.debug("bookmark.mirror", { outcome: result.outcome, code: result.code ?? null });
     }, (error: unknown) => genesis.debug("bookmark.mirror", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" }));
+    return true;
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -134,20 +136,21 @@ export function useBookmark(post: PostView, actionable: boolean) {
 
   const save = (thenOpen: boolean) => run(async () => {
     setPopped(count => count + 1);
-    const done = actions.save(post);
+    // The icon fills at once; X and the folder sheet follow only a save that landed.
+    await actions.save(post);
     mirrorToX(true);
     if (thenOpen) openFolders(post.postId);
-    await done;
-    if (!thenOpen) show({ text: "Saved", action: { label: "Add to folder", run: () => openFolders(post.postId) } });
+    else show({ text: "Saved", action: { label: "Add to folder", run: () => openFolders(post.postId) } });
   });
 
   const remove = () => run(async () => {
     const removed = await actions.remove(post.postId);
-    mirrorToX(false);
+    const onX = mirrorToX(false);
     if (!removed) return;
+    // Undo puts the post back in the library only; X changes only on a tap of its own.
     show({
-      text: "Removed from Bookmarks",
-      action: { label: "Undo", run: async () => { await actions.restore(removed); mirrorToX(true); } },
+      text: onX ? "Removed from Bookmarks and X" : "Removed from Bookmarks",
+      action: { label: onX ? "Undo here" : "Undo", run: async () => { await actions.restore(removed); } },
     });
   });
 
