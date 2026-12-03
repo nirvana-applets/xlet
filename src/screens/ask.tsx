@@ -43,10 +43,14 @@ export function AskScreen({ screen }: { screen: CurrentScreen }) {
     </Notice>
   </Sheet>;
 
+  // Every post the material sends is checked, the included replies too (X-23).
+  const lockedReply = withReplies && !!draft?.replies.some(reply => reply.protected);
+  const locked = !!draft?.post.protected || draft?.earlier.some(post => post.protected) === true || lockedReply;
+
   const send = (text: string, confirmed = false) => {
     const words = text.trim();
     if (!words || !provider) return;
-    if (draft?.post.protected && provider.kind !== "demo" && !confirmed) return setConfirming(words);
+    if (locked && provider.kind !== "demo" && !confirmed) return setConfirming(words);
     const chatId = ask({
       post: draft ? postRefOf(draft.post) : null,
       material: draft ? materialOf(draft.post, draft.earlier, withReplies ? draft.replies : null) : "",
@@ -86,7 +90,8 @@ export function AskScreen({ screen }: { screen: CurrentScreen }) {
         <span className="switch-thumb" aria-hidden="true" />
       </span>
     </label>}
-    {confirming !== null && provider && <Confirm danger={false} text={`This post is from a protected account. Send its text to ${provider.label}?`}
+    {confirming !== null && provider && <Confirm danger={false} text={draft?.post.protected ? `This post is from a protected account. Send its text to ${provider.label}?`
+      : `Some of these posts are from a protected account. Send their text to ${provider.label}?`}
       confirm="Send" cancel="Cancel" onCancel={() => setConfirming(null)} onConfirm={() => { const text = confirming; setConfirming(null); send(text, true); }} />}
   </Sheet>;
 }
