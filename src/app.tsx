@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { attachAsks, resumeCutOff } from "./ai/asks";
+import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
@@ -44,26 +44,29 @@ const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
   export: ExportScreen, provider: ProviderScreen, ask: AskScreen, answer: AnswerScreen, chatmenu: ChatMenuScreen,
 };
 
-type TabId = "home" | "explore" | "chat" | "notifications" | "saved";
+type TabId = "home" | "search" | "chat" | "saved" | "profile";
+/** The start pages of the primary context: Home, Notifications (from the bell in Home's header) and Bookmarks. */
+type PrimaryPage = "home" | "notifications" | "saved";
 
 /**
- * The five tabs, in the order of X's app. Explore has a context of its own; Chat is an overlay
- * screen with no website page. Home, Notifications and Bookmarks share the primary context, whose
- * start page is Home, so Notifications and Bookmarks load their X page in it. The Profile context
- * stays, opened from the side menu.
+ * The five tabs of the redesign, icons only. Search is the Explore context; Chat is an overlay
+ * screen with no website page and a dot when an answer is ready; Profile is the account context,
+ * which opens the signed-in account's profile. Home, Notifications and Bookmarks share the primary
+ * context, whose start page is Home; Notifications is reached from the bell in Home's header and
+ * marks the Home tab.
  */
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
-  { id: "explore", label: "Explore", icon: "search" },
-  { id: "chat", label: "Chat", icon: "ask" },
-  { id: "notifications", label: "Notifications", icon: "bell" },
+  { id: "search", label: "Search", icon: "search" },
+  { id: "chat", label: "Chat", icon: "sparkle" },
   { id: "saved", label: "Bookmarks", icon: "bookmark" },
+  { id: "profile", label: "Profile", icon: "person" },
 ];
 
-const PATHS: Record<string, string> = { home: "/home", notifications: "/notifications", saved: "/i/history" };
+const PATHS: Record<PrimaryPage, string> = { home: "/home", notifications: "/notifications", saved: "/i/history" };
 
-/** The primary tab a URL is the start of, or null for a page opened from one, such as a post. */
-function primaryTab(url: string | null): TabId | null {
+/** The primary start page a URL is, or null for a page opened from one, such as a post. */
+function primaryTab(url: string | null): PrimaryPage | null {
   const path = url ? new URL(url).pathname : "/home";
   if (path === "/home" || path === "/") return "home";
   if (path === "/notifications") return "notifications";
@@ -104,7 +107,7 @@ function Shell() {
   const depth = state.overlay.filter(entry => !SHEETS.has(entry.id)).length;
 
   const primary = primaryTab(state.contexts.primary?.url ?? null);
-  const lastPrimary = useRef<TabId>("home");
+  const lastPrimary = useRef<PrimaryPage>("home");
   if (active === "primary" && depth === 0 && primary) lastPrimary.current = primary;
   if (base?.id === "library") lastPrimary.current = "saved";
   // The Bookmarks tab opens the Library unless On X or Likes was the last segment shown.
@@ -117,14 +120,19 @@ function Shell() {
   const baseMotion = usePlaceMotion(place);
   const sheetMotion = useSheetMotion(sheet);
 
-  // The Profile context has no tab any more: on it, no tab is marked.
+  const page = primary ?? lastPrimary.current;
   const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" ? "saved"
-    : active === "explore" ? "explore" : active === "account" ? null : primary ?? lastPrimary.current;
+    : active === "explore" ? "search" : active === "account" ? "profile" : page === "notifications" ? "home" : page;
+  const answerReady = usePill()?.state === "ready";
 
   const toTop = () => document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   const choose = (tab: TabId) => {
-    if (tab === "explore") return select("explore");
     const here = tab === current;
+    if (tab === "search") return select("explore");
+    if (tab === "profile") {
+      if (here && active === "account" && root) return toTop();
+      return select("account");
+    }
     if (tab === "chat") {
       if (here) return toTop();
       // Over the Library, Chat stacks on it so Back returns to the Library; elsewhere Back closes
@@ -135,6 +143,8 @@ function Shell() {
     if (here) stopHolding();
     // Reselecting the tab on its own page scrolls to the top (Home's start page does that on select).
     if (here && tab !== "home" && (primary === tab || base?.id === "library") && active === "primary") return toTop();
+    // Home from Notifications goes back to the timeline.
+    if (tab === "home" && primary === "notifications" && active === "primary") return navigate({ url: `${ORIGIN}${PATHS.home}`, context: "primary" });
     if (tab === "saved" && lastSaved.current === "library") return navigate({ screen: "library", mode: "root" });
     if (tab === primary || (tab === "home" && active === "primary" && depth === 0)) return select("primary");
     navigate({ url: `${ORIGIN}${PATHS[tab]}`, context: "primary" });
@@ -155,8 +165,8 @@ function Shell() {
     {tabs && <nav className="tabs" aria-label="Sections">
       {TABS.map(tab => {
         const here = tab.id === current;
-        return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} aria-label={tab.label} onClick={() => choose(tab.id)}>
-          <span className="tab-icon"><Icon name={tab.icon} filled={here} /></span>
+        return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} aria-label={tab.id === "chat" && answerReady ? "Chat, answer ready" : tab.label} onClick={() => choose(tab.id)}>
+          <span className="tab-icon"><Icon name={tab.icon} filled={here} />{tab.id === "chat" && answerReady && <span className="tab-dot" />}</span>
         </button>;
       })}
     </nav>}

@@ -6,6 +6,7 @@ import { EmptyNotice, InlineError } from "../components/states";
 import { RichText } from "../components/text";
 import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
+import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
 import { delivered, onScreen, refreshing, useScreenWatch, useSettled, viewOf } from "../screen";
@@ -60,7 +61,8 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
 
   return <>
     <TopBar title={profile?.name ?? `@${handle}`} sub={profile ? `@${profile.handle}` : undefined} back={!root}
-      actions={<RefreshButton busy={busy} />} />
+      actions={<>{root && <button type="button" className="icon-button" aria-label="Settings"
+        onClick={() => { rememberOpener(); navigate({ screen: "settings" }); }}><Icon name="settings" /></button>}<RefreshButton busy={busy} /></>} />
     {view === "error" && !partial ? <LoadError error={page.error} site="X" />
       : view === "loading" ? <ProfileSkeleton />
       : view === "empty" ? <EmptyNotice title={empty.value ?? "This account doesn't exist"} website>

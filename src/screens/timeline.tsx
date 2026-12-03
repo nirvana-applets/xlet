@@ -48,7 +48,10 @@ function kindOf(path: string, account: string | null): { kind: Kind; handle: str
 
 /** Home, Notifications, and X's own Bookmarks or Likes under the Bookmarks tab. */
 export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
-  const page = useRouter().status();
+  const router = useRouter();
+  const page = router.status();
+  // Notifications opens from Home's bell; Back returns to Home even when nothing is behind it.
+  const backHome = () => router.state.contexts.primary?.canGoBack ? router.back() : router.navigate({ url: `${ORIGIN}/home`, context: "primary" });
   // Home is the first screen: Genesis keeps it on the phone, so a start shows the last timeline at once.
   const persist = screen.id === "home";
   const timeline = useScreenWatch<unknown, FeedItem | null>(screen.id, "timeline", { persist });
@@ -70,8 +73,9 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
 
   return <>
     {kind === "home"
-      ? <TopBar actions={view !== "auth" && <RefreshButton busy={busy} />}><HomeTitle /></TopBar>
-      : <TopBar title={title} back={kind === "other-likes"} actions={view !== "auth" && <RefreshButton busy={busy} />} />}
+      ? <TopBar actions={<><NotificationsButton />{view !== "auth" && <RefreshButton busy={busy} />}</>}><HomeTitle /></TopBar>
+      : <TopBar title={title} back={kind === "other-likes" || kind === "notifications"} onBack={kind === "notifications" ? backHome : undefined}
+        actions={view !== "auth" && <RefreshButton busy={busy} />} />}
     {saved && <BookmarkSegments active={kind === "likes" ? "likes" : "x"} />}
     {view === "auth" ? <SignInNotice reason={SIGN_IN[kind]} />
       : view === "error" && !partial ? <LoadError error={page.error} site="X" />
@@ -105,8 +109,15 @@ function HomeTitle() {
       onClick={() => { rememberOpener(); navigate({ screen: "menu" }); }}>
       <Avatar src={avatar.value ?? null} size={32} name="" />
     </button>
-    <h1 className="home-mark"><Icon name="logo" filled /><span className="visually-hidden">Home</span></h1>
+    <h1 className="home-mark display">Home</h1>
   </div>;
+}
+
+/** The bell in Home's header: Notifications left the tab bar for it. */
+function NotificationsButton() {
+  const { navigate } = useRouter();
+  return <button type="button" className="icon-button" aria-label="Notifications"
+    onClick={() => navigate({ url: `${ORIGIN}/notifications`, context: "primary" })}><Icon name="bell" /></button>;
 }
 
 /** X's floating Post button. The composer is the applet's own, over X's hidden composer page. */
