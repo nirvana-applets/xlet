@@ -76,9 +76,30 @@ From `runtime/`, `node android/tools/bench.mjs` on emulator-5554, signed out of 
 
 CPU is lower in both scenarios. The middle cold time is 6 % over the old one; one run of three is 13 % over and one 21 % under, which is the emulator's noise rather than a trend. PSS is up about 3 to 7 MB when idle and 12 to 15 MB in the cold start, from the larger UI bundle; nothing starts the servelet at launch (decision-0034). The cold-start PSS is 8 to 10 % above the old build, at the plan's 10 % limit; recheck it signed in with the journey scenario.
 
+## Phone
+
+On 2026-12-03, on a Samsung SM-M307F with Android 11, both applets were installed with `genesis-applet dev install` into `app.nirvana.genesis`.
+
+- Hacker News passed every check:
+  - The feed loads.
+  - Saving opens the Save screen, a new folder is ticked at once, and a note is kept.
+  - Saved shows All and folder counts, and search matches note text.
+  - Remove with Undo restores the folder and note.
+  - Renaming and deleting a folder both work, and a story in a deleted folder moves to Unfiled.
+  - A saved story survives a force-stop and relaunch, and stays readable offline while the app runs.
+  - The test story and folder were removed afterwards.
+- X installs at revision 2 and launches signed out, with no applet errors in logcat.
+- X sign-in with Google is blocked on X's side:
+  - Google's account chooser works, and X's page receives a valid Google credential.
+  - The page posts it to `jf.x.com/onboarding/web/actions/begin_signup_sso`.
+  - X answers that request with "An unexpected error occurred. Please try again."
+  - The applet and Genesis do not touch that request, so there is nothing to fix on our side. The endpoint is the sign-up one, which suggests the Google account has no X account linked; the other possible cause is that X refuses this sign-in from a WebView.
+  - The error that showed before any tap was left over from an earlier attempt; a fresh load of the login page clears it.
+- The 33 signed-in journeys therefore remain blocked on the phone as well.
+
 ## Not checked
 
 - Every journey above on a signed-in emulator, and the native-feel bar of the plan's section 6 (one-frame icon change, the Library's first page within 300 ms, library requests under 100 ms, 500 bookmarks and a long chat without dropped frames).
 - A live provider with a real key.
 - Pangram, until applets have a network call that CORS does not block.
-- A phone, the dark theme and 200 % text.
+- X signed in on a phone, the dark theme and 200 % text.
