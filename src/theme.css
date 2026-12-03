@@ -23,56 +23,56 @@
   --ground: #12142b; --surface: #1c1f3c; --raised: #262a4e; --text: #f4f1fb; --text-2: #aeadc9;
   --accent: #f6c79b; --on-accent: #1d1730; --accent-2: #c9a0d0; --link: #f6c79b;
   --gradient: linear-gradient(170deg, #3a3a72 0%, #7a6aa8 38%, #d4a2a6 74%, #f5d7be 100%);
-  --glass: rgba(18, 20, 43, .86); --scrim: rgba(5, 6, 16, .6);
+  --glass: rgba(18, 20, 43, .94); --scrim: rgba(5, 6, 16, .6);
 }
 [data-theme="harbor"] {
   color-scheme: dark;
   --ground: #0a1630; --surface: #112146; --raised: #1a2c58; --text: #f2f5fb; --text-2: #a2b2cd;
   --accent: #f0a060; --on-accent: #1d1206; --accent-2: #6e9be0; --link: #f0a060;
   --gradient: linear-gradient(170deg, #1b376f 0%, #3c6cb0 45%, #ecdcbc 72%, #ee8c3c 100%);
-  --glass: rgba(10, 22, 48, .86); --scrim: rgba(2, 6, 16, .6);
+  --glass: rgba(10, 22, 48, .94); --scrim: rgba(2, 6, 16, .6);
 }
 [data-theme="moss"] {
   color-scheme: dark;
   --ground: #0b120d; --surface: #152018; --raised: #1f2d22; --text: #eef2e6; --text-2: #a4b29e;
   --accent: #c9dab1; --on-accent: #142014; --accent-2: #7f9b74; --link: #c9dab1;
   --gradient: linear-gradient(170deg, #cfd9c2 0%, #8aa27e 32%, #4d6a46 62%, #101c0e 100%);
-  --glass: rgba(11, 18, 13, .86); --scrim: rgba(0, 0, 0, .6);
+  --glass: rgba(11, 18, 13, .94); --scrim: rgba(0, 0, 0, .6);
 }
 [data-theme="lagoon"] {
   color-scheme: dark;
   --ground: #06191f; --surface: #0d272f; --raised: #15343e; --text: #e9f6f3; --text-2: #97bab8;
   --accent: #7fd0c6; --on-accent: #052227; --accent-2: #bfe3d2; --link: #7fd0c6;
   --gradient: linear-gradient(170deg, #b2ddd2 0%, #66b1ac 35%, #2c7480 68%, #0d3340 100%);
-  --glass: rgba(6, 25, 31, .86); --scrim: rgba(0, 6, 8, .6);
+  --glass: rgba(6, 25, 31, .94); --scrim: rgba(0, 6, 8, .6);
 }
 [data-theme="ember"] {
   color-scheme: dark;
   --ground: #170d08; --surface: #24160f; --raised: #311f15; --text: #fbefe3; --text-2: #c6a895;
   --accent: #f0a46b; --on-accent: #2a1408; --accent-2: #f9cf98; --link: #f0a46b;
   --gradient: linear-gradient(170deg, #f7c891 0%, #e2925a 35%, #a14f27 68%, #2b130a 100%);
-  --glass: rgba(23, 13, 8, .86); --scrim: rgba(0, 0, 0, .6);
+  --glass: rgba(23, 13, 8, .94); --scrim: rgba(0, 0, 0, .6);
 }
 [data-theme="cherry"] {
   color-scheme: dark;
   --ground: #0d0809; --surface: #1b1113; --raised: #28181c; --text: #fbeef1; --text-2: #c4a6ac;
   --accent: #ee7f99; --on-accent: #2a0910; --accent-2: #dc3b44; --link: #ee7f99;
   --gradient: linear-gradient(170deg, #ebb0be 0%, #e2687f 32%, #b2242c 66%, #350b0e 100%);
-  --glass: rgba(13, 8, 9, .86); --scrim: rgba(0, 0, 0, .62);
+  --glass: rgba(13, 8, 9, .94); --scrim: rgba(0, 0, 0, .62);
 }
 [data-theme="porcelain"] {
   color-scheme: light;
   --ground: #f6efe8; --surface: #ffffff; --raised: #ffffff; --text: #1c2440; --text-2: #58627e;
   --accent: #3c4f84; --on-accent: #ffffff; --accent-2: #c07a63; --link: #3c4f84;
   --gradient: linear-gradient(170deg, #f6dccb 0%, #e8cdc3 34%, #a8b5d0 70%, #4d5e92 100%);
-  --glass: rgba(246, 239, 232, .9); --scrim: rgba(28, 36, 64, .32);
+  --glass: rgba(246, 239, 232, .95); --scrim: rgba(28, 36, 64, .32);
 }
 [data-theme="mist"] {
   color-scheme: light;
   --ground: #eff0f4; --surface: #ffffff; --raised: #ffffff; --text: #16181d; --text-2: #5d6370;
   --accent: #1b1d22; --on-accent: #ffffff; --accent-2: #7e8590; --link: #2f5bb8;
   --gradient: linear-gradient(170deg, #e3e5ea 0%, #c3c7cf 40%, #8d929c 72%, #3b3e45 100%);
-  --glass: rgba(239, 240, 244, .9); --scrim: rgba(22, 24, 29, .32);
+  --glass: rgba(239, 240, 244, .95); --scrim: rgba(22, 24, 29, .32);
 }
 /* Derived from the tokens, for every theme. */
 :root, [data-theme] {
@@ -144,7 +144,7 @@ img { display: block; max-width: 100%; }
 .icon-button svg { width: 24px; height: 24px; }
 
 /* Tabs */
-.tabs { display: flex; flex: none; padding: 2px 8px env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--glass); animation: rise var(--dur-medium) var(--ease-out); }
+.tabs { display: flex; flex: none; padding: 2px 8px env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); animation: rise var(--dur-medium) var(--ease-out); }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; font-size: 12px; color: var(--text-2); }
 .tab[aria-current="page"] { color: var(--text); font-weight: 600; }
 
