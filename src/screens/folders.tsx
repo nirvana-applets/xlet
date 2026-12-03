@@ -22,7 +22,7 @@ function parseIds(value: string | undefined): string[] {
 /**
  * File it (design 10), as a sheet over the screen that opened it. For one post (`params.postId`)
  * each tile files or unfiles it at once, Unfiled takes it out of every folder, and the private note
- * is written with Done. For several (`params.postIds`, a JSON array) a tap files them all and
+ * is written with Done, or as the sheet closes another way. For several (`params.postIds`, a JSON array) a tap files them all and
  * closes. Writes run one after another, each with the revision the last one returned, and always
  * send the checks as they stand.
  */
@@ -45,6 +45,9 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
   const wanted = useRef<string[]>([]);
   const revision = useRef<number | undefined>(undefined);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  /** Done is writing the note. */
+  const noting = useRef(false);
+  const keepNote = useRef(() => {});
   const ns = library.namespace;
 
   useEffect(() => {
@@ -122,6 +125,7 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
     await queue.current;
     const text = (note ?? "").trim();
     if (note !== null && text !== savedNote.current.trim()) {
+      noting.current = true;
       try {
         const saved = await library.actions.setNote(postId, text, revision.current);
         revision.current = saved.revision;
@@ -129,10 +133,26 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
       } catch (error) {
         setMessage(libraryMessage(error));
         return;
+      } finally {
+        noting.current = false;
       }
     }
     back();
   });
+
+  // Closing without Done (Back, the backdrop, a drag) still writes a changed note, after the
+  // folder writes, and says how it went.
+  keepNote.current = () => {
+    if (multi || note === null || noting.current) return;
+    const text = note.trim();
+    if (text === savedNote.current.trim()) return;
+    if ([...text].length > NOTE_LIMIT) { show({ text: `The note wasn't saved: it's over ${NOTE_LIMIT} characters.` }); return; }
+    void queue.current.then(() => library.actions.setNote(postId, text, revision.current)).then(
+      () => show({ text: "Note saved" }),
+      error => show({ text: `Couldn't save the note. ${libraryMessage(error)}` }),
+    );
+  };
+  useEffect(() => () => keepNote.current(), []);
 
   const create = () => run(async () => {
     setMessage("");
