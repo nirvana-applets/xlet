@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useGenesis, useRecords } from "@nirvanacp/sdk/react";
 import { isObject } from "./model";
+import { applyTheme, DEFAULT_LIGHT_THEME, DEFAULT_THEME, isThemeId, watchSystemScheme, type ThemeId } from "./ui/themes";
 
 export interface Settings {
   /** Saving a post also bookmarks it on X. */
@@ -13,6 +14,12 @@ export interface Settings {
   recentFolderIds: string[];
   privateRowHintLeft: number;
   askStay: boolean;
+  /** The theme, when it does not follow the system. */
+  theme: ThemeId;
+  /** Switch between `lightTheme` and `darkTheme` with the system's light and dark mode. */
+  followSystem: boolean;
+  lightTheme: ThemeId;
+  darkTheme: ThemeId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +30,10 @@ export const DEFAULT_SETTINGS: Settings = {
   recentFolderIds: [],
   privateRowHintLeft: 3,
   askStay: false,
+  theme: DEFAULT_THEME,
+  followSystem: false,
+  lightTheme: DEFAULT_LIGHT_THEME,
+  darkTheme: DEFAULT_THEME,
 };
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
@@ -39,12 +50,18 @@ function merge(stored: unknown): Settings {
     recentFolderIds: pick("recentFolderIds", field => Array.isArray(field) && field.every(id => typeof id === "string")).slice(0, 5),
     privateRowHintLeft: pick("privateRowHintLeft", field => Number.isSafeInteger(field) && (field as number) >= 0),
     askStay: pick("askStay", bool),
+    theme: pick("theme", isThemeId),
+    followSystem: pick("followSystem", bool),
+    lightTheme: pick("lightTheme", isThemeId),
+    darkTheme: pick("darkTheme", isThemeId),
   };
 }
 
 /** The settings the last mounted `useSettings` read, for a tap handler on a row that holds no copy. */
 let latestSettings: Settings = DEFAULT_SETTINGS;
 export const currentSettings = () => latestSettings;
+/** True once the stored settings have been read, so a theme is applied from them and not from the defaults. */
+let loaded = false;
 
 const listeners = new Set<() => void>();
 const notify = () => { for (const listener of [...listeners]) listener(); };
@@ -56,6 +73,21 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
  */
 export function useSetting<K extends keyof Settings>(key: K): Settings[K] {
   return useSyncExternalStore(subscribe, () => latestSettings[key]);
+}
+
+/** Applies the stored theme to the document, and again when the system switches light and dark. */
+export function useAppliedTheme() {
+  const ready = useSyncExternalStore(subscribe, () => loaded);
+  const theme = useSetting("theme");
+  const followSystem = useSetting("followSystem");
+  const lightTheme = useSetting("lightTheme");
+  const darkTheme = useSetting("darkTheme");
+  useEffect(() => {
+    if (!ready) return;
+    const choice = { theme, followSystem, lightTheme, darkTheme };
+    applyTheme(choice);
+    return followSystem ? watchSystemScheme(() => applyTheme(choice)) : undefined;
+  }, [ready, theme, followSystem, lightTheme, darkTheme]);
 }
 
 /**
@@ -89,7 +121,7 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
   if (!records.loading) settle(base);
   const overlay = pending;
   const settings = useMemo(() => ({ ...base, ...overlay }), [base, overlay]);
-  if (!records.loading) latestSettings = settings;
+  if (!records.loading) { latestSettings = settings; loaded = true; }
   // Told after the render, so the rows that read one setting redraw outside it.
   useEffect(() => { if (!records.loading) notify(); }, [settings, records.loading]);
   const { storage } = useGenesis();

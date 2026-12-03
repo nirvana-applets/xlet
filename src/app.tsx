@@ -6,7 +6,7 @@ import { stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
-import { useSettings } from "./settings";
+import { useAppliedTheme, useSettings } from "./settings";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
@@ -81,6 +81,7 @@ function Shell() {
   useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   useSettings();
+  useAppliedTheme();
   // The website or time away may have changed the signed-in account. Until the account page
   // loads again, the library shows the last account and writes wait.
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
