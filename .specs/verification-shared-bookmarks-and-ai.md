@@ -23,47 +23,86 @@ X is signed out on the emulator, and no credentials were typed. Signed out, Home
 
 ## Journeys
 
+The journeys were first run on the emulator, signed out, where all of them were blocked. They were then run on the phone (section Phone below), signed in to X with GeckoView as @nirvana_gb_01, at revisions 10 to 18. The results below are from the phone.
+
 | Id | Journey | Result | Note |
 | --- | --- | --- | --- |
-| L1 | Bookmark a Home post | Blocked: needs X sign-in | |
-| L2 | Also bookmark on X, then On X | Blocked: needs X sign-in | |
-| L3 | Add to folder from the toast, create "Test" | Blocked: needs X sign-in | |
-| L4 | Long-press the bookmark | Blocked: needs X sign-in | |
-| L5 | Remove, then Undo | Blocked: needs X sign-in | |
-| L6 | Note and search | Blocked: needs X sign-in | |
-| L7 | Selection: Add to folder, Remove from folder, Remove | Blocked: needs X sign-in | |
-| L8 | Rename, recolour, move and delete a folder | Blocked: needs X sign-in | |
-| L9 | Restart, then flight mode | Blocked: needs X sign-in | The local copy of saved ids is in place (no servelet at launch, above) |
-| N1 | Each tab and Back | Blocked: needs X sign-in | |
-| N2 | Avatar → Profile, Bookmarks, Settings | Blocked: needs X sign-in | |
-| Q1 | Autoplay GIFs off | Blocked: needs X sign-in | |
-| Q2 | Hide video-only posts | Blocked: needs X sign-in | |
-| Q3 | Autoplay on x.com | Blocked: needs X sign-in | Links to X's own page `/settings/autoplay` as the website |
-| P1 | Private row and its caption | Blocked: needs X sign-in | |
-| P2 | No private row in feeds | Blocked: needs X sign-in | |
-| D1 | One-photo download | Blocked: needs X sign-in | |
-| D2 | Four-photo download sheet | Blocked: needs X sign-in | |
-| D3 | GIF download | Blocked: needs X sign-in | |
-| D4 | Video post | Blocked: needs X sign-in | Saving a video is itself blocked by a platform gap (decision-0035); the sheet's "Video can't be saved yet" row is what D4 checks |
-| E1 | Folder export, every Links format and Data | Blocked: needs X sign-in | |
-| E2 | Selection as a Markdown document | Blocked: needs X sign-in | |
-| E3 | Image card, light and dark | Blocked: needs X sign-in | The 4.3 spike (does X's image host keep the canvas clean?) is still open; the first card's `export.card` log line answers it |
-| E4 | Export from the snapshot | Blocked: needs X sign-in | |
-| E5 | Export a chat | Blocked: needs X sign-in | |
-| A1 | Demo provider, Test | Blocked: needs X sign-in | Demo checked off-device, above |
-| A2 | Ask from a post | Blocked: needs X sign-in | |
-| A3 | Scroll while it answers | Blocked: needs X sign-in | |
-| A4 | Pill, follow-up, Stop | Blocked: needs X sign-in | |
-| A5 | Chat tab: search, filter, rename, pin, delete | Blocked: needs X sign-in | |
-| A6 | Three asks and a fourth | Blocked: needs X sign-in | |
-| A7 | Background mid-answer | Blocked: needs X sign-in | |
-| A8 | Wrong key, Test, Ask, Export settings | Blocked: needs X sign-in | The spike shows each provider answers a wrong key from the app page with a status the client maps to "The key was refused" |
-| V1 | Check with no key | Blocked: CORS (decision-0037) | Check is built disabled: a dimmed button whose tap explains the reason, and a disabled Pangram row in Settings → Detection |
-| V2 | Check on a short post | Blocked: CORS (decision-0037) | The 50-word floor is recorded for when Check can be built |
+| L1 | Bookmark a Home post | Verified | |
+| L2 | Also bookmark on X, then On X | Skipped | Not run, so that nothing changes on the X account |
+| L3 | Add to folder from the toast, create "Test" | Verified | The new folder is ticked at once. The New folder field does not take focus |
+| L4 | Long-press the bookmark | Verified | Opens the folder sheet, and bookmarks the post first if it was not saved |
+| L5 | Remove, then Undo | Partly verified | Removal shows "Removed from Bookmarks" with Undo; the toast closed before Undo was tapped, so Undo is unchecked |
+| L6 | Note and search | Verified | Search matches the note. The folder chips keep their full counts while a search filters the list |
+| L7 | Selection: Add to folder, Remove from folder, Remove | Verified after a fix | Add to folder and Export did nothing over a selection, because the leave guard took the tap; fixed in `012eb55` |
+| L8 | Rename, recolour, move and delete a folder | Verified | |
+| L9 | Restart, then flight mode | Verified | Bookmarks survive a force-stop. Offline, the Library works while X runs; a cold start offline is stopped by Genesis, not the applet |
+| N1 | Each tab and Back | Verified after a fix | Back on a screen restored as a tab's first page now goes to the tab's start (`fe72fd0`) |
+| N2 | Avatar → Profile, Bookmarks, Settings | Verified | Profile shows the account after a long skeleton |
+| Q1 | Autoplay GIFs off | Partly verified | The switch persists; its effect on a GIF was not seen, as no GIF post appeared. Switched back on |
+| Q2 | Hide video-only posts | Partly verified | The switch persists; its effect was not seen. Switched back off |
+| Q3 | Autoplay on x.com | Verified | Opens X's own `/settings/autoplay` page with the info banner. Nothing was changed there |
+| P1 | Private row and its caption | Verified | Ask, the dimmed Check, File and the caption, on a video post |
+| P2 | No private row in feeds | Verified | Not on replies or in feeds |
+| D1 | One-photo download | Verified | Saved a 2048×2048 JPEG to Downloads |
+| D2 | Four-photo download sheet | Not run | No four-photo post appeared in Home |
+| D3 | GIF download | Not run | No GIF post appeared in Home |
+| D4 | Video post | Verified | On a video-only post Download is hidden, as the plan says; "Video can't be saved yet" is for mixed posts, and none appeared |
+| E1 | Folder export, every Links format and Data | Verified | Links 48 B, Links as Markdown 232 B, CSV 298 B, Document 853 B and Data 1,566 B, each read back from Downloads. Share opens Android's share sheet |
+| E2 | Selection as a Markdown document | Verified | After `012eb55` |
+| E3 | Image card, light and dark | Verified after a fix | The PNG card was larger than the host's 256 KiB message limit; cards now fall back to JPEG within it (`196d8e6`). X's image host keeps the canvas clean |
+| E4 | Export from the snapshot | Verified | With Wi-Fi and mobile data off and X open: Document, 853 B, saved with the post text, the quoted post and the note |
+| E5 | Export a chat | Verified | |
+| A1 | Demo provider, Test | Verified | "Works, 121 ms" |
+| A2 | Ask from a post | Verified after a fix | The chat write now checks its stored revision (`a00b417`) |
+| A3 | Scroll while it answers | Not run | The Demo answer ends in about two seconds, too short to test |
+| A4 | Pill, follow-up, Stop | Verified | |
+| A5 | Chat tab: search, filter, rename, pin, delete | Verified | After the rename sheet closes, the search field takes focus |
+| A6 | Three asks and a fourth | Not run | Needs long answers; the Demo is too short |
+| A7 | Background mid-answer | Not run | Same reason as A6 |
+| A8 | Wrong key, Test, Ask, Export settings | Not run | Needs a provider key; Export settings saved, see `facf726` |
+| V1 | Check with no key | Verified in its disabled state | The toast reads "Pangram's service doesn't accept requests from an app like this one yet…" with a Settings action; Settings → Detection shows the same, dimmed |
+| V2 | Check on a short post | Blocked: CORS (decision-0037) | |
 | V3 | Check with a key | Blocked: CORS (decision-0037), and needs a key | |
-| Live providers | Ask with a real key (Anthropic, OpenAI, xAI, OpenRouter) | Blocked: needs a key | Not run; only the Demo is keyless |
+| Live providers | Ask with a real key (Anthropic, OpenAI, xAI, OpenRouter) | Blocked: needs a key | |
 
-Counts: 36 journeys. Verified 0, failed 0, deferred 0, blocked 36: 33 need X sign-in on the emulator and 3 (V1 to V3) are blocked by Pangram's CORS answer. Live providers are blocked separately, needing a key.
+Counts: 36 journeys. Verified 23 (5 of them after a fix), partly verified 3 (L5, Q1, Q2), skipped 1 (L2), not run 7 (D2, D3, A3, A6, A7, A8 and live providers aside), blocked 2 (V2, V3). Failed 0.
+
+### Fixes made during the phone run
+
+- `9352a3e`: the account page stays awake until the handle is known, which GeckoView needed for the account to be found.
+- `012eb55`: Add to folder and Export work over a selection.
+- `5d96c2c`, `a00b417`: settings and chat writes check the stored revision.
+- `fe72fd0`: Back goes to the tab's start when nothing is behind.
+- `196d8e6`: card and part sizes follow the host's `messageMaxBytes`, with a JPEG fallback.
+- `facf726`: the toast says "Saved to Downloads" for files written at once; the Image cards row says "An image per post".
+
+### Findings not fixed
+
+- The Library's quoted cards are clipped and overlap. On an image card, "Quoting @AnthropicAI" sits above the post's photo and the quoted text is missing.
+- The quoted text in exports is cut mid-sentence, because the snapshot keeps 1,200 characters of a quote (`store.ts` `snapshotOf`).
+- The folder chips keep their counts while a search filters the list.
+- The New folder field does not take focus.
+- After the Chat rename sheet closes, the search field takes focus.
+- A post with 35 replies showed "No replies yet."
+- A post can take about 20 s to load, and X's page shows through for a moment (`onError: "applet"` is an option).
+- Some avatars show an initial instead of the photo.
+- Notification text overflows, and Settings switches are clipped.
+- The Autoplay GIFs caption does not change with the switch.
+- A tap redirected to `/i/chat/pin/new`.
+- `mirrorToX` defaults on.
+- The mock storage does not enforce revision checks.
+
+### Genesis findings, not changed
+
+- A cold start with no network is stopped by Genesis (`Shell.java:1288`), even for applets whose library works offline.
+- When lmkd kills any Gecko process, even a background one, the whole applet is retired. X on Gecko uses about 1.3 GB per content process on this 3.7 GB phone.
+- EngineFeatures does not detect that X's Google sign-in fails in WebView, so X had to be moved to GeckoView by hand. There is no global engine default.
+- `downloads.save` accepts `data:` URLs up to 2 MiB (`runtime/crates/host/src/files.rs`), but a message can carry only 262,144 bytes (`message_max_bytes`), so anything between the two fails.
+- Chrome tabs from an earlier test were left open.
+
+### Incident
+
+During E1, sharing a file went to Brave, which followed the post link into the official X app. Only view intents were sent; no composer opened and nothing was posted. The CG post shows as bookmarked on X in the official app; this run did not bookmark it on X (L2 was skipped).
 
 ## Speed
 
@@ -95,11 +134,12 @@ On 2026-12-03, on a Samsung SM-M307F with Android 11, both applets were installe
   - X answers that request with "An unexpected error occurred. Please try again."
   - The applet and Genesis do not touch that request, so there is nothing to fix on our side. The endpoint is the sign-up one, which suggests the Google account has no X account linked; the other possible cause is that X refuses this sign-in from a WebView.
   - The error that showed before any tap was left over from an earlier attempt; a fresh load of the login page clears it.
-- The 33 signed-in journeys therefore remain blocked on the phone as well.
+- Google sign-in then worked with X on GeckoView instead of WebView, and the journeys above were run signed in.
 
 ## Not checked
 
-- Every journey above on a signed-in emulator, and the native-feel bar of the plan's section 6 (one-frame icon change, the Library's first page within 300 ms, library requests under 100 ms, 500 bookmarks and a long chat without dropped frames).
+- The native-feel bar of the plan's section 6 (one-frame icon change, the Library's first page within 300 ms, library requests under 100 ms, 500 bookmarks and a long chat without dropped frames).
 - A live provider with a real key.
 - Pangram, until applets have a network call that CORS does not block.
-- X signed in on a phone, the dark theme and 200 % text.
+- The dark theme and 200 % text.
+- The speed bench signed in with the journey scenario.
