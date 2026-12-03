@@ -905,3 +905,12 @@ button.ask-post:active { transform: scale(.98); }
 .download-mark .icon { width: 18px; height: 18px; }
 .download-tag { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(0, 0, 0, .62); color: #fff; font-size: 12px; font-weight: 600; }
 .download-info { margin-bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+/* ---- Edit folder: a tile in the folder's colour, the name, colours and Done ---- */
+.folder-edit { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 8px var(--edge) 12px; }
+.folder-tile { align-self: center; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; background: var(--gradient); color: #fff; }
+.folder-tile[data-color] { background: var(--dot); }
+.folder-tile .icon { width: 34px; height: 34px; }
+.folder-field { padding: 0; }
+.folder-colour-label { margin: 4px 4px -4px; }
+.folder-edit .color-row { padding: 0 0 4px; margin-left: -10px; }
