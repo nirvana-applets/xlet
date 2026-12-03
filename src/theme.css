@@ -431,13 +431,6 @@ a { color: var(--accent); text-decoration: none; }
 .confirm { margin: 8px var(--edge); padding: 14px; border-radius: var(--radius); background: var(--surface); animation: fade var(--dur-medium) var(--ease-out); }
 .confirm p { margin: 0 0 12px; }
 .confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; }
-.category-list { margin: 0; padding: 0; list-style: none; }
-.category { border-top: 1px solid var(--line); }
-.category-head { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 0 4px 0 var(--edge); }
-.category-head .grow { display: flex; flex-direction: column; }
-.category-head .post-meta { font-size: 13px; }
-.category-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); color: var(--accent); }
-.category.editing .field-row { flex-wrap: wrap; }
 
 /* Folders: a colour dot per folder, and the Add to folder rows. */
 .folder-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-3); }
@@ -463,8 +456,7 @@ a { color: var(--accent); text-decoration: none; }
 .dialog h2 { margin: 0 12px 4px; font-size: 20px; font-weight: 800; }
 .dialog .confirm { margin: 0; background: none; padding: 8px 12px; }
 
-/* Categories library */
-.library-tools { padding-bottom: 4px; }
+/* Bookmarks library: the folder rail, saved rows with their note and folders, and selection. */
 .chips { display: flex; gap: 8px; padding: 12px var(--edge) 8px; overflow-x: auto; scrollbar-width: none; }
 .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-size: 14px; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
 .chip:active { transform: scale(.97); }
@@ -472,12 +464,37 @@ a { color: var(--accent); text-decoration: none; }
 .chip.add { color: var(--accent); }
 .chip .icon { width: 16px; height: 16px; }
 .chip-count { opacity: .7; font-weight: 500; }
-.saved-post { padding: 12px var(--edge); }
-.saved-post .post-content { margin-top: 2px; }
-.saved-post .post-meta .icon { width: 14px; height: 14px; vertical-align: -2px; }
-.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.folder-rail .folder-dot { width: 10px; height: 10px; }
+.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; }
 .pill { padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 13px; font-weight: 600; }
-.pills .text-button { min-height: 32px; margin-left: auto; font-size: 14px; }
+.folder-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); color: var(--ink); }
+.folder-pill .folder-dot { width: 8px; height: 8px; }
+.saved-extra { margin-top: 8px; }
+.saved-note { margin: 0; color: var(--ink-2); font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+.library-row { position: relative; transition: background-color var(--dur-short); }
+.library-row.selecting .post { padding-left: calc(var(--edge) + 32px); }
+.library-row.selected { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.select-mark { position: absolute; top: 14px; left: var(--edge); z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-3); background: var(--canvas); pointer-events: none; }
+.select-mark.on { background: var(--accent); box-shadow: none; }
+.select-mark.on::after { content: ""; width: 10px; height: 5px; margin-top: -2px; border: solid #fff; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+.select-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; display: flex; padding: 4px 0 env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--canvas); animation: rise var(--dur-medium) var(--ease-out); }
+.app.has-tabs .select-bar { bottom: calc(65px + env(safe-area-inset-bottom)); padding-bottom: 4px; }
+.app.has-tabs.bars-away .select-bar { bottom: 0; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+.select-action { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; font-size: 13px; font-weight: 600; }
+.select-action .icon { width: 22px; height: 22px; }
+.select-action:disabled { opacity: .5; }
+.add-loaded { padding: 12px var(--edge); border-bottom: 1px solid var(--line); }
+.add-loaded .button { width: 100%; }
+.color-row { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px calc(var(--edge) - 10px) 8px; }
+.color-choice { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.color-choice .folder-dot { width: 22px; height: 22px; }
+.color-choice[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.note-form { display: flex; flex-direction: column; gap: 8px; padding: 0 var(--edge) 8px; }
+.note-input { min-height: 88px; padding: 10px 14px; font: inherit; resize: none; }
+.note-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.note-foot .char-count { margin-right: auto; }
+.sheet-note { margin: 0 var(--edge) 8px; }
+.sheet-pills { margin: 0 var(--edge) 8px; }
 .dimmed { opacity: .6; transition: opacity var(--dur-medium); }
 
 /* Destination-shaped skeletons. Shapes set size only; .sk paints. */
@@ -505,7 +522,6 @@ a { color: var(--accent); text-decoration: none; }
 .sk-pill { flex: none; align-self: center; width: 78px; height: 32px; border-radius: 999px; }
 .sk-chips { display: flex; gap: 8px; padding: 12px var(--edge) 8px; }
 .sk-chip { height: 32px; border-radius: 999px; }
-.sk-field { height: 40px; margin: 8px var(--edge) 4px; border-radius: 999px; }
 .sk-saved { display: flex; flex-direction: column; gap: 8px; padding: 14px var(--edge); border-bottom: 1px solid var(--line); }
 .sk-choice { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 var(--edge); }
 .sk-box { width: 22px; height: 22px; border-radius: 6px; }

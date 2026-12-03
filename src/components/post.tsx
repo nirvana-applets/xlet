@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN, profileUrl, rememberPhotos, type PostView } from "../model";
@@ -164,10 +164,11 @@ function useBookmark(post: PostView, actionable: boolean) {
  * A post in a list, or the focused post of a conversation. `actionable` is false when the page
  * cannot act on it (signed out, or a kept copy while it refreshes); opening things stays enabled.
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
- * post's own screen, since X's page no longer has a player for it.
+ * post's own screen, since X's page no longer has a player for it. A saved post in the library
+ * shows without the action bar (`bar` false) and with its note and folders as `footer`.
  */
-export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true }: {
-  post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean;
+export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer }: {
+  post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode;
 }) {
   const open = useOpenUrl();
   const { viewWebsite } = useRouter();
@@ -228,7 +229,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           {post.time && post.views && " · "}
           {post.views && <><strong>{post.views}</strong> Views</>}
         </p>}
-        <ActionBar post={post} actionable={actionable} focus={focus} />
+        {footer}
+        {bar && <ActionBar post={post} actionable={actionable} focus={focus} />}
       </div>
     </div>
   </article>;

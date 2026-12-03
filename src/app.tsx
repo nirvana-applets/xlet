@@ -10,11 +10,12 @@ import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
-import { CategoriesScreen } from "./screens/categories";
+import { BookmarkScreen } from "./screens/bookmark";
 import { ComposeScreen } from "./screens/compose";
 import { ExploreScreen } from "./screens/explore";
+import { FolderScreen } from "./screens/folder";
 import { FoldersScreen } from "./screens/folders";
-import { ManageScreen } from "./screens/manage";
+import { LibraryScreen } from "./screens/library";
 import { MediaScreen } from "./screens/media";
 import { PostScreen } from "./screens/post";
 import { ProfileScreen } from "./screens/profile";
@@ -25,22 +26,22 @@ type ScreenProps = { screen: CurrentScreen };
 
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
-  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, categories: CategoriesScreen,
+  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
 };
-const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { folders: FoldersScreen, manage: ManageScreen, repost: RepostScreen };
+const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen };
 
 type TabId = "home" | "explore" | "notifications" | "saved" | "profile";
 
 /**
- * The five tabs. Explore and Profile have contexts of their own. Home, Notifications and Saved
- * share the primary context, whose start page is Home, so Notifications and Saved load their X
+ * The five tabs. Explore and Profile have contexts of their own. Home, Notifications and Bookmarks
+ * share the primary context, whose start page is Home, so Notifications and Bookmarks load their X
  * page in it.
  */
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "explore", label: "Explore", icon: "search" },
   { id: "notifications", label: "Notifications", icon: "bell" },
-  { id: "saved", label: "Saved", icon: "bookmark" },
+  { id: "saved", label: "Bookmarks", icon: "bookmark" },
   { id: "profile", label: "Profile", icon: "person" },
 ];
 
@@ -66,7 +67,7 @@ function Shell() {
   // Read once here so a row's tap handler finds the settings without its own subscription.
   useSettings();
   // The website or time away may have changed the signed-in account. Until the account page
-  // loads again, Categories waits instead of using the old account.
+  // loads again, the library shows the last account and writes wait.
   useAppResume(() => reload("account"));
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
@@ -86,9 +87,10 @@ function Shell() {
   const primary = primaryTab(state.contexts.primary?.url ?? null);
   const lastPrimary = useRef<TabId>("home");
   if (active === "primary" && depth === 0 && primary) lastPrimary.current = primary;
-  if (base?.id === "categories") lastPrimary.current = "saved";
-  const lastSaved = useRef<"x" | "categories">("x");
-  if (base?.id === "categories") lastSaved.current = "categories";
+  if (base?.id === "library") lastPrimary.current = "saved";
+  // The Bookmarks tab opens the Library unless On X or Likes was the last segment shown.
+  const lastSaved = useRef<"x" | "library">("library");
+  if (base?.id === "library") lastSaved.current = "library";
   else if (base?.id === "saved" && primary === "saved") lastSaved.current = "x";
 
   const root = isTabRoot(base, state.contexts);
@@ -96,7 +98,7 @@ function Shell() {
   const baseMotion = usePlaceMotion(place);
   const sheetMotion = useSheetMotion(sheet?.key ?? null);
 
-  const current: TabId = base?.id === "categories" ? "saved"
+  const current: TabId = base?.id === "library" ? "saved"
     : active === "explore" ? "explore" : active === "account" ? "profile" : primary ?? lastPrimary.current;
 
   const choose = (tab: TabId) => {
@@ -106,11 +108,11 @@ function Shell() {
     // A reselect goes to the top: a held list putting its row back must not pull the list down again.
     if (here) stopHolding();
     // Reselecting the tab on its own page scrolls to the top (Home's start page does that on select).
-    if (here && tab !== "home" && (primary === tab || base?.id === "categories") && active === "primary") {
+    if (here && tab !== "home" && (primary === tab || base?.id === "library") && active === "primary") {
       document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
       return;
     }
-    if (tab === "saved" && lastSaved.current === "categories") return navigate({ screen: "categories", mode: "root" });
+    if (tab === "saved" && lastSaved.current === "library") return navigate({ screen: "library", mode: "root" });
     if (tab === primary || (tab === "home" && active === "primary" && depth === 0)) return select("primary");
     navigate({ url: `${ORIGIN}${PATHS[tab]}`, context: "primary" });
   };
@@ -146,12 +148,12 @@ function Shell() {
 }
 
 /**
- * The tab roots, where the tab bar shows: Home, Notifications, Saved (Bookmarks, Likes,
- * Categories), Explore's start page and the Profile tab's own profile.
+ * The tab roots, where the tab bar shows: Home, Notifications, Bookmarks (Library, On X, Likes),
+ * Explore's start page and the Profile tab's own profile.
  */
 function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?: string | null; index?: number } | undefined>): boolean {
   if (!screen) return false;
-  if (screen.id === "categories") return true;
+  if (screen.id === "library") return true;
   const atStart = (contexts[screen.context]?.index ?? 0) === 0;
   switch (screen.id) {
     case "home": case "notifications": return true;
