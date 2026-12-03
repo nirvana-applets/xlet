@@ -63,7 +63,9 @@ function ProviderForm({ preset, stored, records, count, onBack }: {
   const ids = { label: useId(), key: useId(), url: useId(), model: useId(), system: useId() };
   const demo = preset.kind === "demo";
   const custom = preset.id === "custom";
-  const apiKey = key.trim() || stored?.apiKey || "";
+  // A stored key goes only to the address it was saved for: a changed address needs the key again.
+  const moved = custom && !!stored && baseUrl.trim().replace(/\/+$/u, "") !== stored.baseUrl;
+  const apiKey = key.trim() || (moved ? "" : stored?.apiKey) || "";
 
   const draft = (): Provider | string => {
     if (!demo && !apiKey) return "Enter the API key.";
@@ -137,7 +139,7 @@ function ProviderForm({ preset, stored, records, count, onBack }: {
     </label>
     {!demo && <label className="field" htmlFor={ids.key}><span>API key</span>
       <input id={ids.key} className="input" type="password" value={key} autoComplete="off" autoCapitalize="none" spellCheck={false}
-        placeholder={stored?.apiKey ? `${maskedKey(stored.apiKey)} (kept unless you enter a new key)` : "Paste your key"}
+        placeholder={moved ? "Enter the key for the new address" : stored?.apiKey ? `${maskedKey(stored.apiKey)} (kept unless you enter a new key)` : "Paste your key"}
         onChange={event => { setKey(event.target.value); setTest(null); }} />
       <small>Kept in this app's storage on this phone and sent only to {custom ? "this address" : preset.label}. Never exported.</small>
     </label>}
