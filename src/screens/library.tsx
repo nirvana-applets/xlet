@@ -1,8 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ScrollMemory, useRouter, VirtualList, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { BookmarkSegments, FolderDot, LibraryGate, onSelectRequest, postOf, takeSelectRequest } from "../components/bookmarks";
 import { PostRow } from "../components/post";
-import { InlineError } from "../components/states";
 import { libraryMessage, listBookmarks, reasonOf, useLibrary, type Bookmark, type Folder, type FolderFilter } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
 import { TopBar } from "../ui/frame";
@@ -11,34 +10,172 @@ import { useLongPress } from "../ui/press";
 import { Confirm, rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, LibrarySkeleton } from "../ui/skeletons";
 import { Notice } from "../ui/states";
+import type { ThemeId } from "../ui/themes";
 
 const PAGE = 30;
 /** How far below the screen the end of the list asks for the next page: about ten rows. */
 const AHEAD_PX = 2000;
 const SEARCH_WAIT_MS = 200;
 
-/** The folder and search kept while the app runs, so coming back to the tab finds them. */
-let lastFilter: FolderFilter = "all";
+/**
+ * A folder's colour as one of the themes' gradients, drawn by putting the theme on the art alone
+ * (`data-theme`). A folder without a colour, All saved too, takes the theme the app shows.
+ */
+const ART: Record<string, ThemeId> = {
+  blue: "harbor", green: "moss", yellow: "ember", orange: "ember", red: "cherry", pink: "porcelain", purple: "dusk", gray: "mist",
+};
+export const artTheme = (color: string): ThemeId | undefined => ART[color];
+
+const count = (n: number, one: string, many: string) => n === 1 ? `1 ${one}` : `${n.toLocaleString("en-US")} ${many}`;
+
+/** "just now", "5 min ago", "3 h ago": how long since the store was read. */
+function since(atMs: number, now: number): string {
+  const minutes = Math.floor(Math.max(0, now - atMs) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return `${Math.floor(minutes / 60)} h ago`;
+}
+
+/**
+ * The library (design 11): a search field, when the store was last read and a grid of folders, All
+ * saved first and Unfiled last. A tap opens the folder's screen; a long press opens a folder's sheet.
+ * Counts are the store's; it keeps no count of notes or chats per folder, so tiles show posts only.
+ */
+export function LibraryScreen() {
+  const { navigate } = useRouter();
+  const library = useLibrary();
+  const folders = library.library?.folders ?? [];
+  const counts = library.library?.counts;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const open = (folder: string) => navigate({ screen: "shelf", params: { folder } });
+  const all = counts?.all ?? 0;
+  return <>
+    <TopBar title="Library" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
+      onClick={() => { rememberOpener(); navigate({ screen: "folder" }); }}><Icon name="plus" /></button>} />
+    <BookmarkSegments active="library" />
+    <ScrollMemory className="screen">
+      <LibraryGate library={library} loading={<LibrarySkeleton />}>
+        <button type="button" className="search-field library-search" onClick={() => navigate({ screen: "libsearch" })}>
+          <Icon name="search" /><span>Search {count(all, "saved post", "saved posts")} and notes</span>
+        </button>
+        <p className="sync-line" role="status">
+          {library.status === "loading" || !library.syncedAtMs ? <><span className="sync-dot busy" aria-hidden="true" />Reading your store</>
+            : library.error ? <><span className="sync-dot bad" aria-hidden="true" />Couldn&apos;t reach your store · showing what was read before</>
+              : <><span className="sync-dot" aria-hidden="true" />Synced with your store · {since(library.syncedAtMs, now)}</>}
+        </p>
+        <div className="shelf-grid">
+          <ShelfTile name="All saved" color="" posts={all} onOpen={() => open("all")} />
+          {folders.map(folder => <ShelfTile key={folder.id} name={folder.name} color={folder.color} posts={folder.count} onOpen={() => open(folder.id)}
+            onHold={target => { rememberOpener(target); navigate({ screen: "folder", params: { folderId: folder.id } }); }} />)}
+          <ShelfTile name="Unfiled" color="gray" posts={counts?.unfiled ?? 0} onOpen={() => open("unfiled")} />
+        </div>
+        {!folders.length && <p className="post-meta hint">Folders you make show here. Hold the bookmark on a post to file it.</p>}
+      </LibraryGate>
+    </ScrollMemory>
+  </>;
+}
+
+function ShelfTile({ name, color, posts, onOpen, onHold }: {
+  name: string; color: string; posts: number; onOpen(): void; onHold?(target: HTMLElement): void;
+}) {
+  const hold = useLongPress(target => onHold?.(target), !!onHold);
+  return <button type="button" className="shelf-tile" onClick={onOpen} aria-description={onHold ? "Hold for folder options" : undefined} {...hold}>
+    <span className="shelf-art" data-theme={artTheme(color)} aria-hidden="true" />
+    <span className="shelf-text"><strong>{name}</strong><span>{count(posts, "post", "posts")}</span></span>
+  </button>;
+}
+
+/**
+ * One folder, All saved or Unfiled (design 12): a hero in the folder's gradient with its name and
+ * counts, Export, and the saved posts with their notes. Ask this folder is not built yet.
+ */
+export function ShelfScreen({ screen: here }: { screen: CurrentScreen }) {
+  const { navigate, back } = useRouter();
+  const library = useLibrary();
+  const filter: FolderFilter = here.params.folder || "all";
+  const folder = library.library?.folders.find(entry => entry.id === filter);
+  const gone = filter !== "all" && filter !== "unfiled" && !!library.library && !folder;
+  const counts = library.library?.counts;
+  const posts = filter === "all" ? counts?.all : filter === "unfiled" ? counts?.unfiled : folder?.count;
+  const name = filter === "all" ? "All saved" : filter === "unfiled" ? "Unfiled" : folder?.name ?? "Folder";
+  const updated = folder ? new Date(folder.updatedAtMs).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  const exportSource: Record<string, string> | null = filter === "all" ? { source: "all" } : folder ? { source: "folder", folderId: folder.id } : null;
+  const toExport = () => { if (exportSource) { rememberOpener(); navigate({ screen: "export", params: exportSource }); } };
+
+  const hero = <header className="shelf-hero" data-theme={artTheme(filter === "unfiled" ? "gray" : folder?.color ?? "")}>
+    <div className="shelf-hero-bar">
+      <button type="button" className="round-button veiled" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>
+      {exportSource && <button type="button" className="round-button veiled" aria-label={`Export ${name}`} onClick={toExport}><Icon name="share" /></button>}
+    </div>
+    <h1 dir="auto">{name}</h1>
+    <p>{posts === undefined ? "" : count(posts, "post", "posts")}{updated ? ` · updated ${updated}` : ""}</p>
+  </header>;
+
+  if (gone) return <>
+    <TopBar back title="Folder" />
+    <div className="screen"><Notice title="This folder is gone"><p>It was deleted, here or on another screen.</p></Notice></div>
+  </>;
+
+  return <SavedList here={here} filter={filter} q="" listId={`shelf:${filter}`} onGone={() => back()}
+    top={null} before={<>
+      {hero}
+      <div className="shelf-actions">
+        <button type="button" className="button primary grow" disabled aria-description="Not built yet"><Icon name="sparkle" />Ask this folder · not yet</button>
+        {exportSource && <button type="button" className="button secondary" onClick={toExport}>Export</button>}
+      </div>
+    </>}
+    empty={filter === "all" ? { title: "Nothing saved yet", text: "Tap the bookmark on any post." }
+      : filter === "unfiled" ? { title: "Nothing unfiled", text: "Every saved post is in a folder." }
+        : { title: "No posts in this folder", text: "Hold the bookmark on a post to add it here." }} />;
+}
+
+/**
+ * Search your library, the words matched by the store in text, authors, notes and folder names.
+ * Rows are the same as a folder's.
+ */
+export function LibrarySearchScreen({ screen: here }: { screen: CurrentScreen }) {
+  const { back } = useRouter();
+  const [draft, setDraft] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQ(draft.trim()), SEARCH_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+  const top = <TopBar actions={<button type="button" className="text-button" onClick={() => back()}>Cancel</button>}>
+    <form className="search-form" role="search" onSubmit={event => { event.preventDefault(); setQ(draft.trim()); }}>
+      <label className="search-field"><Icon name="search" /><span className="visually-hidden">Search your library</span>
+        <input type="search" placeholder="Search your library" value={draft} enterKeyHint="search" autoFocus
+          onChange={event => setDraft(event.target.value)} />
+      </label>
+    </form>
+  </TopBar>;
+  return <SavedList here={here} filter="all" q={q} listId={`libsearch:${q}`} top={top} counted
+    empty={q ? { title: `No results for ‘${q}’`, text: "Try other words. Search looks at text, authors, notes and folder names." }
+      : { title: "Nothing saved yet", text: "Tap the bookmark on any post." }} />;
+}
 
 interface Rows { list: Bookmark[]; next: string | null; loading: boolean; error: unknown; shown: boolean }
 const NO_ROWS: Rows = { list: [], next: null, loading: true, error: null, shown: false };
 
 /**
- * The library: a folder rail, the saved posts newest first, a search in the top bar and a
- * selection mode for changing many posts at once. Rows come from the store one page at a time and
- * are drawn from their snapshots, so they show offline and after a post is gone from X.
+ * Saved posts newest first, with a selection mode for changing many at once. Rows come from the
+ * store one page at a time and are drawn from their snapshots, so they show offline and after a post
+ * is gone from X. `top` is the screen's header, replaced by the selection's while selecting.
  */
-export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
-  const { navigate, setLeaveGuard, onConfirmLeave, screen: top } = useRouter();
-  const onTop = top?.key === here.key;
+function SavedList({ here, filter, q, listId, top, before, empty, counted = false, onGone }: {
+  here: CurrentScreen; filter: FolderFilter; q: string; listId: string; top: ReactNode; before?: ReactNode;
+  empty: { title: string; text: string }; counted?: boolean; onGone?(): void;
+}) {
+  const { navigate, setLeaveGuard, onConfirmLeave, screen: shown } = useRouter();
+  const onTop = shown?.key === here.key;
   const library = useLibrary();
   const { show } = useToast();
   const ns = library.namespace;
   const folders = library.library?.folders ?? [];
-  const [filter, setFilterState] = useState<FolderFilter>(lastFilter);
-  const [searching, setSearching] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [q, setQ] = useState("");
   const [rows, setRows] = useState<Rows>(NO_ROWS);
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -47,22 +184,14 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
   const end = useRef<HTMLDivElement>(null);
   const loaded = useRef(0);
   loaded.current = rows.list.length;
+  const gone = useRef(onGone);
+  gone.current = onGone;
 
-  const setFilter = (next: FolderFilter) => { lastFilter = next; setFilterState(next); setSelected(null); };
-  const folderGone = filter !== "all" && filter !== "unfiled" && !!library.library && !folders.some(folder => folder.id === filter);
-  useEffect(() => { if (folderGone) setFilter("all"); }, [folderGone]);
-
-  // Typing waits a moment, then lists with the words.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQ(draft.trim()), SEARCH_WAIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [draft]);
-
-  // A new folder or search starts the list over; a change to the bookmarks reads the loaded rows
-  // again. Each start is a new generation, so a page from an earlier one is dropped.
+  // A new search starts the list over; a change to the bookmarks reads the loaded rows again. Each
+  // start is a new generation, so a page from an earlier one is dropped.
   const generation = useRef(0);
   const shape = useRef("");
-  const usable = !!ns && !!library.library && !folderGone;
+  const usable = !!ns && !!library.library;
   useEffect(() => {
     if (!usable || !ns) return;
     const key = `${ns}|${filter}|${q}`;
@@ -87,7 +216,7 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
       if (started === generation.current) setRows({ list: page.bookmarks, next: page.next, loading: false, error: null, shown: true });
     }, error => {
       if (started !== generation.current) return;
-      if (reasonOf(error) === "FOLDER_NOT_FOUND") { setFilter("all"); return; }
+      if (reasonOf(error) === "FOLDER_NOT_FOUND") { gone.current?.(); return; }
       setRows(previous => ({ ...previous, loading: false, error }));
     });
   }, [usable, ns, filter, q, library.version, attempt]);
@@ -118,7 +247,7 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
   }, [rows.shown]);
   useEffect(() => { if (near) more(); }, [near, more]);
 
-  // Selection: Back, or leaving the screen, ends it first. The guard holds only while the library is
+  // Selection: Back, or leaving the screen, ends it first. The guard holds only while this list is
   // on top, so a sheet the selection bar opens, such as Add to folder, closes with its own Back.
   const selecting = selected !== null;
   useEffect(() => {
@@ -133,11 +262,13 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
     rememberOpener();
     navigate(target);
   };
+  // A row sheet's Select starts the selection of the list under it: the one on top once the sheet closes.
   useEffect(() => {
+    if (!onTop) return;
     const start = () => { const id = takeSelectRequest(); if (id) setSelected(new Set([id])); };
     start();
     return onSelectRequest(start);
-  }, []);
+  }, [onTop]);
   // Rows that left the list leave the selection.
   useEffect(() => {
     if (!selected) return;
@@ -181,52 +312,25 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
 
   const counts = library.library?.counts;
   // The library's counts take no search, so a search counts only what it found (X-14).
-  const total = q ? rows.list.length : filter === "all" ? counts?.all : filter === "unfiled" ? counts?.unfiled : names.get(filter)?.count;
-  const empty = rows.shown && rows.list.length === 0 && !rows.error;
+  const total = q || counted ? rows.list.length : filter === "all" ? counts?.all : filter === "unfiled" ? counts?.unfiled : names.get(filter)?.count;
+  const none = rows.shown && rows.list.length === 0 && !rows.error;
 
   return <>
     {selecting
       ? <TopBar title={ids.length === 1 ? "1 selected" : `${ids.length} selected`}
         actions={<button type="button" className="icon-button" aria-label="End selection" onClick={() => setSelected(null)}><Icon name="close" /></button>} />
-      : searching
-        ? <TopBar actions={<button type="button" className="icon-button" aria-label="Close search" onClick={() => { setSearching(false); setDraft(""); setQ(""); }}>
-          <Icon name="close" />
-        </button>}>
-          <form className="search-form" role="search" onSubmit={event => { event.preventDefault(); setQ(draft.trim()); }}>
-            <label className="search-field"><Icon name="search" /><span className="visually-hidden">Search bookmarks</span>
-              <input type="search" placeholder="Search bookmarks" value={draft} enterKeyHint="search" autoFocus
-                onChange={event => setDraft(event.target.value)} />
-            </label>
-          </form>
-        </TopBar>
-        : <TopBar title="Bookmarks" large actions={<button type="button" className="icon-button" aria-label="Search bookmarks"
-          disabled={!library.library} onClick={() => setSearching(true)}><Icon name="search" /></button>} />}
-    <BookmarkSegments active="library" />
+      : top}
     <ScrollMemory className="screen" aria-busy={rows.loading}>
       <LibraryGate library={library} loading={<LibrarySkeleton />}>
-        <div className="chips folder-rail" role="group" aria-label="Folders">
-          <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-            All {!q && <span className="chip-count">{counts?.all ?? 0}</span>}
-          </button>
-          <button type="button" className="chip" aria-pressed={filter === "unfiled"} onClick={() => setFilter("unfiled")}>
-            Unfiled {!q && <span className="chip-count">{counts?.unfiled ?? 0}</span>}
-          </button>
-          {folders.map(folder => <FolderChip key={folder.id} folder={folder} on={filter === folder.id} counted={!q} onPick={setFilter} />)}
-          <button type="button" className="chip add" aria-label="New folder" onClick={() => { rememberOpener(); navigate({ screen: "folder" }); }}>
-            <Icon name="plus" />
-          </button>
-        </div>
+        {before}
         {!rows.shown && rows.list.length === 0 ? (rows.error ? null : <FeedSkeleton label="Loading bookmarks" rows={4} />)
-          : empty ? <Notice title={q ? `No results for ‘${q}’` : filter === "all" ? "Nothing saved yet" : filter === "unfiled" ? "Nothing unfiled" : "No posts in this folder"}>
-            <p>{q ? "Try other words. Search looks at text, authors, notes and folder names." : filter === "all" ? "Tap the bookmark on any post."
-              : filter === "unfiled" ? "Every saved post is in a folder." : "Hold the bookmark on a post to add it here."}</p>
-          </Notice>
+          : none ? <Notice title={empty.title}><p>{empty.text}</p></Notice>
           : <div className={rows.loading && !rows.shown ? "dimmed" : undefined}>
-            <VirtualList id={`library:${filter}:${q}`} className="feed virtual" keys={rows.list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} />
+            <VirtualList id={listId} className="feed virtual" keys={rows.list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} />
           </div>}
         {rows.error != null && <div className="more" role="alert">
           <p className="more-note">{libraryMessage(rows.error)}</p>
-          <button type="button" className="button secondary" onClick={() => rows.shown ? more(true) : (shape.current = "", setAttempt(count => count + 1))}>Try again</button>
+          <button type="button" className="button secondary" onClick={() => rows.shown ? more(true) : (shape.current = "", setAttempt(n => n + 1))}>Try again</button>
         </div>}
         <div className="more" ref={end}>
           {rows.loading && rows.shown && <span className="spinner more-spinner" role="status" aria-label="Loading more bookmarks" />}
@@ -256,15 +360,6 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
         </>}
     </div>}
   </>;
-}
-
-/** A folder in the rail: a tap shows it, a long press opens its sheet. */
-function FolderChip({ folder, on, counted, onPick }: { folder: Folder; on: boolean; counted: boolean; onPick(id: string): void }) {
-  const { navigate } = useRouter();
-  const hold = useLongPress(target => { rememberOpener(target); navigate({ screen: "folder", params: { folderId: folder.id } }); });
-  return <button type="button" className="chip" aria-pressed={on} aria-description="Hold for folder options" onClick={() => onPick(folder.id)} {...hold}>
-    <FolderDot color={folder.color} />{folder.name} {counted && <span className="chip-count">{folder.count}</span>}
-  </button>;
 }
 
 /**

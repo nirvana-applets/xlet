@@ -397,6 +397,8 @@ export interface Space {
   cached: boolean;
   /** Rises on every change to the bookmarks, so lists of saved posts read again. */
   version: number;
+  /** When the store was last read in full on this run, for the Library's "Synced" line; null before. */
+  syncedAtMs: number | null;
 }
 
 const spaces = new Map<string, Space>();
@@ -417,7 +419,7 @@ function newest(ns: string, at: number): boolean {
   return true;
 }
 const listeners = new Set<() => void>();
-const EMPTY: Space = { status: "idle", error: null, library: null, savedIds: new Set(), cached: false, version: 0 };
+const EMPTY: Space = { status: "idle", error: null, library: null, savedIds: new Set(), cached: false, version: 0, syncedAtMs: null };
 
 function spaceOf(ns: string | null): Space {
   if (!ns) return EMPTY;
@@ -467,7 +469,7 @@ function load(ns: string): Promise<void> {
       after = page.next as string | null;
     } while (after);
     for (const [id, saved] of changes) { if (saved) ids.add(id); else ids.delete(id); }
-    set(ns, { status: "ready", error: null, library: newest(ns, at) ? library : spaceOf(ns).library ?? library, savedIds: ids, cached: false });
+    set(ns, { status: "ready", error: null, library: newest(ns, at) ? library : spaceOf(ns).library ?? library, savedIds: ids, cached: false, syncedAtMs: Date.now() });
   })().catch(error => {
     set(ns, { status: spaceOf(ns).status === "ready" ? "ready" : "error", error }, false);
   }).finally(() => {
