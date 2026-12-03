@@ -65,7 +65,7 @@ Excluded:
 - sub-folders, spend limits, image attachments, editable prompt chips and a notification when an answer is ready.
 
 Known gaps (platform or repository work, not this applet's):
-- The servelet repository `nirvana-applets/bookmark-servelet` is private and has no default branch; its commit `a44fb5a` sits on a feature branch. CI needs it public or a token, and the workflows pin the full sha. Until then their `with:` blocks stay commented and CI does not build the servelet.
+- The servelet repository `nirvana-applets/bookmark-servelet` is private and has no default branch; the servelets the applet builds with are its commit `c12e729` on a feature branch. CI needs it public or a token, and the workflows pin the full sha. Until then their `with:` blocks stay commented and CI does not build the servelet.
 - No secure secret storage in the SDK: API keys sit in the applet's document storage, masked in the UI and left out of every export and debug line (decision-0038).
 - No clipboard API in the SDK: Copy uses `navigator.clipboard` and falls back to "Use Share".
 - No network call for an applet that a server's CORS answer cannot block: Pangram refuses the app page, so Check is drawn disabled with the reason (decision-0037).
