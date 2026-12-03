@@ -8,6 +8,7 @@ import { actions, libraryMessage, useAccount } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
 import { TopBar } from "../ui/frame";
 import { Group, Row, SwitchRow } from "../ui/list";
+import { Icon } from "../ui/icons";
 import { resolveTheme, THEMES, themeOf, type ThemeId } from "../ui/themes";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
@@ -44,11 +45,7 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
     <TopBar title={TITLES[page]} back large={page === ""} />
     <ScrollMemory className="screen settings-body">
       {page === "" ? <SettingsHome settings={settings} />
-        : page === "quiet" ? <Group label="Media" note="Videos play only when you tap them.">
-          <SwitchRow icon="photo" label="Autoplay GIFs" sub={settings.autoplayGifs ? "On: a GIF plays by itself as it comes into view." : "Off: a GIF shows a still and plays when you tap it."} on={settings.autoplayGifs} onChange={toggle("autoplayGifs")} />
-          <SwitchRow icon="play" label="Hide posts that are only a video" sub="Feeds leave out posts with a video and no text or photos." on={settings.hideVideoOnly} onChange={toggle("hideVideoOnly")} />
-          <AutoplayOnX />
-        </Group>
+        : page === "quiet" ? <QuietPage settings={settings} toggle={toggle} />
         : page === "theme" ? <ThemePage settings={settings} save={save} />
         : page === "assistant" ? <AssistantSection defaultId={settings.defaultProviderId} askStay={settings.askStay} onAskStay={toggle("askStay")} />
         : page === "library" ? <LibrarySection mirror={settings.mirrorToX} onMirror={toggle("mirrorToX")} />
@@ -99,6 +96,36 @@ function Backup({ settings }: { settings: Settings }) {
   const exportSettings = useExportSettings(settings);
   return <BackupPage onExportSettings={exportSettings} canLibrary={!!account}
     onExportLibrary={() => { rememberOpener(); navigate({ screen: "export", params: { source: "all" } }); }} />;
+}
+
+/** The video modes of the redesign; only Tap to play is built, so the others say Not yet. */
+const VIDEO_MODES = [
+  { id: "still", label: "Still", sub: "A poster, never plays" },
+  { id: "tap", label: "Tap to play", sub: "Plays when you tap it" },
+  { id: "wifi", label: "Wi-Fi only", sub: "Plays by itself on Wi-Fi" },
+  { id: "x", label: "As X does", sub: "Autoplay as on x.com" },
+] as const;
+
+/** Quiet: how media behaves, as mode cards and switches. */
+function QuietPage({ settings, toggle }: { settings: Settings; toggle(key: keyof Settings): (on: boolean) => void }) {
+  return <>
+    <Group label="Videos" note="Videos play only when you tap them. The other modes are not built yet.">
+      <div className="mode-cards" role="radiogroup" aria-label="Video mode">
+        {VIDEO_MODES.map(mode => <button key={mode.id} type="button" role="radio" className="mode-card"
+          aria-checked={mode.id === "tap"} disabled={mode.id !== "tap"}>
+          <Icon name={mode.id === "still" ? "photo" : mode.id === "wifi" ? "refresh" : "play"} />
+          <strong>{mode.label}</strong>
+          <span>{mode.id === "tap" ? mode.sub : "Not yet"}</span>
+        </button>)}
+      </div>
+    </Group>
+    <Group label="Calm">
+      <SwitchRow icon="photo" label="Freeze GIFs" sub={settings.autoplayGifs ? "Off: a GIF plays by itself as it comes into view." : "On: a GIF shows a still and plays when you tap it."}
+        on={!settings.autoplayGifs} onChange={on => toggle("autoplayGifs")(!on)} />
+      <SwitchRow icon="filter" label="Hide posts that are only a video" sub="Feeds leave out posts with a video and no text or photos." on={settings.hideVideoOnly} onChange={toggle("hideVideoOnly")} />
+      <AutoplayOnX />
+    </Group>
+  </>;
 }
 
 /** Appearance: the eight themes as live swatches, and a light and a dark one when following the system. */

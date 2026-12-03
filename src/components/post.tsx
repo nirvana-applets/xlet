@@ -166,7 +166,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
  * post's own screen, since X's page no longer has a player for it. A saved post in the library
  * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
- * goes under the action bar: the focused post's private row.
+ * goes above the action bar: the focused post's private row, as the redesign puts it.
  */
 export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below }: {
   post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
@@ -231,8 +231,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           {post.views && <><strong>{post.views}</strong> Views</>}
         </p>}
         {footer}
-        {bar && <ActionBar post={post} actionable={actionable} focus={focus} />}
         {below}
+        {bar && <ActionBar post={post} actionable={actionable} focus={focus} />}
       </div>
     </div>
   </article>;

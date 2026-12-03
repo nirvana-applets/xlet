@@ -59,7 +59,7 @@ function useChatCount(postId: string): number {
 }
 
 /**
- * The private row under the focused post's actions: Ask, Check, Download and File. Nothing here
+ * The private row above the focused post's actions: Ask, Check, Save and File. Nothing here
  * reaches X. It never shows in a feed. For the first few opened posts a caption says so. Ask hands
  * the post and the thread this screen loaded (`earlier`, `replies`) to the Ask sheet. Check stays
  * off: Pangram refuses requests from an app page (decision-0037).
@@ -102,18 +102,19 @@ export function PrivateRow({ post, actionable, earlier, replies }: { post: PostV
   const buttons: { label: string; icon: IconName; run(): void; hidden?: boolean; off?: boolean; badge?: number }[] = [
     { label: "Ask", icon: "ask", run: askAbout, badge: chats },
     { label: "Check", icon: "shield", run: check, off: true },
-    { label: "Download", icon: "download", run: download, hidden: files.length === 0 },
+    { label: "Save", icon: "download", run: download, hidden: files.length === 0 },
     { label: "File", icon: "folder", run: bookmark.file },
   ];
   return <div className="private-row" role="group" aria-label="Only you see these">
+    <p className="private-label" aria-hidden="true"><Icon name="lock" />Only you see these</p>
     <div className="private-buttons">
-      {buttons.filter(button => !button.hidden).map(button => <button type="button" key={button.label} className={`private-button${button.off ? " off" : ""}`}
+      {buttons.filter(button => !button.hidden).map(button => <button type="button" key={button.label} className={`private-button${button.off ? " off" : ""}${button.label === "Ask" ? " ask" : ""}`}
         aria-disabled={button.off || undefined} aria-description={button.off ? DETECTION_BLOCKED : button.badge ? `${button.badge} ${button.badge === 1 ? "chat" : "chats"} about this post` : undefined}
         onClick={button.run}>
         <Icon name={button.icon} /><span>{button.label}</span>
         {button.badge ? <span className="private-badge" aria-hidden="true">{button.badge}</span> : null}
       </button>)}
     </div>
-    {hint && <p className="private-hint">Only you see these</p>}
+    {hint && <p className="private-hint">Nothing here reaches X.</p>}
   </div>;
 }
