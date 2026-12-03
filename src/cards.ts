@@ -1,6 +1,6 @@
 /**
  * Image cards: one PNG per saved post, drawn on a canvas 1 080 px wide from the post's snapshot,
- * in the app's light or dark colours, with the post link at the foot. Nothing here reads the
+ * as a panel in one of the app's eight themes over that theme's gradient, with the post link at the foot. Nothing here reads the
  * website: the avatar and the first photo or poster are the image URLs the snapshot kept.
  *
  * Images load with `crossOrigin = "anonymous"`. When X's image host does not allow that, the
@@ -11,8 +11,10 @@
 import { dayOf, linkOf } from "./export";
 import { imageUrl, validHandle } from "./model";
 import type { Bookmark } from "./store";
+import type { ThemeId } from "./ui/themes";
 
-export type CardTheme = "light" | "dark";
+/** A card is drawn in one of the app's themes. */
+export type CardTheme = ThemeId;
 /** What happened to the card's images: drawn, one failed to load, the canvas was tainted, or the post has none. */
 export type CardImages = "kept" | "load" | "taint" | "none";
 
@@ -31,9 +33,22 @@ const MAX_PHOTO = 1350;
 const IMAGE_WAIT_MS = 10_000;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-const COLORS: Record<CardTheme, { canvas: string; ink: string; ink2: string; line: string }> = {
-  light: { canvas: "#ffffff", ink: "#0f1419", ink2: "#536471", line: "#eff3f4" },
-  dark: { canvas: "#000000", ink: "#e7e9ea", ink2: "#71767b", line: "#2f3336" },
+/** The margin of gradient around the card's panel. */
+const FRAME = 56;
+
+/**
+ * Each theme's panel, ink and gradient, copied from its token block in `theme.css`: the panel is
+ * `--surface`, the ink `--text` and `--text-2`, so text keeps the contrast the theme was checked for.
+ */
+const COLORS: Record<CardTheme, { canvas: string; ink: string; ink2: string; line: string; stops: string[] }> = {
+  dusk: { canvas: "#1c1f3c", ink: "#f4f1fb", ink2: "#aeadc9", line: "#33365a", stops: ["#3a3a72", "#7a6aa8", "#d4a2a6", "#f5d7be"] },
+  harbor: { canvas: "#112146", ink: "#f2f5fb", ink2: "#a2b2cd", line: "#283863", stops: ["#1b376f", "#3c6cb0", "#ecdcbc", "#ee8c3c"] },
+  moss: { canvas: "#152018", ink: "#eef2e6", ink2: "#a4b29e", line: "#2a362c", stops: ["#cfd9c2", "#8aa27e", "#4d6a46", "#101c0e"] },
+  lagoon: { canvas: "#0d272f", ink: "#e9f6f3", ink2: "#97bab8", line: "#233d44", stops: ["#b2ddd2", "#66b1ac", "#2c7480", "#0d3340"] },
+  ember: { canvas: "#24160f", ink: "#fbefe3", ink2: "#c6a895", line: "#3a2c25", stops: ["#f7c891", "#e2925a", "#a14f27", "#2b130a"] },
+  cherry: { canvas: "#1b1113", ink: "#fbeef1", ink2: "#c4a6ac", line: "#312729", stops: ["#ebb0be", "#e2687f", "#b2242c", "#350b0e"] },
+  porcelain: { canvas: "#ffffff", ink: "#1c2440", ink2: "#58627e", line: "#e5e6ea", stops: ["#f6dccb", "#e8cdc3", "#a8b5d0", "#4d5e92"] },
+  mist: { canvas: "#ffffff", ink: "#16181d", ink2: "#5d6370", line: "#e4e4e5", stops: ["#e3e5ea", "#c3c7cf", "#8d929c", "#3b3e45"] },
 };
 
 /** An image, or null when it fails or takes longer than ten seconds. */
@@ -127,11 +142,18 @@ function draw(content: Content, theme: CardTheme, scale: number, avatar: HTMLIma
   const footTop = quoted ? quoteTop + quoteHeight + 40 : photoTop + (photo ? photoHeight + 40 : 16);
   const height = footTop + 32 + 40 + PAD;
 
-  canvas.width = Math.round(WIDTH * scale);
-  canvas.height = Math.round(height * scale);
+  // The theme's gradient fills the frame, and the post sits on a rounded panel inside it.
+  canvas.width = Math.round((WIDTH + FRAME * 2) * scale);
+  canvas.height = Math.round((height + FRAME * 2) * scale);
   context.scale(scale, scale);
+  const glow = context.createLinearGradient((WIDTH + FRAME * 2) * .58, 0, (WIDTH + FRAME * 2) * .42, height + FRAME * 2);
+  colors.stops.forEach((stop, index) => glow.addColorStop(index / (colors.stops.length - 1), stop));
+  context.fillStyle = glow;
+  context.fillRect(0, 0, WIDTH + FRAME * 2, height + FRAME * 2);
+  context.translate(FRAME, FRAME);
   context.fillStyle = colors.canvas;
-  context.fillRect(0, 0, WIDTH, height);
+  roundRect(context, 0, 0, WIDTH, height, 40);
+  context.fill();
   context.textBaseline = "alphabetic";
 
   // Avatar, a circle; without its image a plain disc.

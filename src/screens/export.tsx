@@ -11,7 +11,9 @@ import {
 } from "../export";
 import { getBookmark, libraryMessage, listBookmarks, useLibrary, type Bookmark, type Folder, type LibraryView } from "../store";
 import { useToast } from "../ui/feedback";
-import { FadeImage, Segments } from "../ui/frame";
+import { FadeImage } from "../ui/frame";
+import { currentSettings } from "../settings";
+import { resolveTheme, THEMES } from "../ui/themes";
 import { Icon, type IconName } from "../ui/icons";
 import { Sheet } from "../ui/sheet";
 import { Notice } from "../ui/states";
@@ -242,7 +244,8 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
   const { show } = useToast();
   const posts = useMemo(() => bookmarks.slice(0, CARD_LIMIT), [bookmarks]);
   const [index, setIndex] = useState(0);
-  const [theme, setTheme] = useState<CardTheme>(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  // The card starts in the theme the app shows.
+  const [theme, setTheme] = useState<CardTheme>(() => resolveTheme(currentSettings()));
   const [card, setCard] = useState<{ key: string; card: Card } | null>(null);
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
@@ -282,12 +285,12 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
 
   const done = saved.has(key);
   return <>
-    <Segments label="Card theme" active={theme} options={[
-      { id: "light", label: "Light", go: () => setTheme("light") },
-      { id: "dark", label: "Dark", go: () => setTheme("dark") },
-    ]} />
+    <div className="card-swatches" role="radiogroup" aria-label="Card background">
+      {THEMES.map(option => <button key={option.id} type="button" role="radio" aria-checked={theme === option.id} aria-label={option.name}
+        className="card-swatch" data-theme={option.id} onClick={() => setTheme(option.id)} />)}
+    </div>
     {bookmarks.length > CARD_LIMIT && <p className="post-meta hint">Cards for the first {CARD_LIMIT} of {bookmarks.length.toLocaleString("en-US")} posts.</p>}
-    <div className={`export-card ${theme}`} aria-busy={!ready && !failed}>
+    <div className="export-card" data-theme={theme} aria-busy={!ready && !failed}>
       {ready ? <FadeImage src={ready.url} alt={`Card ${index + 1} of ${posts.length}`} />
         : failed ? <p className="post-meta">This card could not be drawn.</p>
           : <span className="spinner" role="status" aria-label="Drawing the card" />}
