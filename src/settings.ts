@@ -1,5 +1,5 @@
 /** The applet's settings, one document `app` in the `settings` collection of applet storage. */
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useRecords } from "@nirvanacp/sdk/react";
 import { isObject } from "./model";
 
@@ -46,6 +46,18 @@ function merge(stored: unknown): Settings {
 let latestSettings: Settings = DEFAULT_SETTINGS;
 export const currentSettings = () => latestSettings;
 
+const listeners = new Set<() => void>();
+const notify = () => { for (const listener of [...listeners]) listener(); };
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+
+/**
+ * One setting, for a row or list that redraws only when that setting changes. It reads what the
+ * shell's `useSettings` holds, so it opens no storage read of its own.
+ */
+export function useSetting<K extends keyof Settings>(key: K): Settings[K] {
+  return useSyncExternalStore(subscribe, () => latestSettings[key]);
+}
+
 /** `[settings, update]`: `update` merges a change into the stored document. */
 export function useSettings(): [Settings, (change: Partial<Settings>) => Promise<void>] {
   const records = useRecords<Settings>("settings");
@@ -54,11 +66,14 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
   const latest = useRef(settings);
   latest.current = settings;
   if (!records.loading) latestSettings = settings;
+  // Told after the render, so the rows that read one setting redraw outside it.
+  useEffect(() => { if (!records.loading) notify(); }, [settings, records.loading]);
   const { put } = records;
   const update = useCallback(async (change: Partial<Settings>) => {
     const next = { ...latest.current, ...change };
     latest.current = next;
     latestSettings = next;
+    notify();
     await put("app", next);
   }, [put]);
   return [settings, update];
