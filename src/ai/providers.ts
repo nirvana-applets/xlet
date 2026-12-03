@@ -28,7 +28,8 @@ export type Usage = { inputTokens: number; outputTokens: number } | null;
 export type TestResult = { ok: true; ms: number } | { ok: false; message: string };
 
 export interface ProviderClient {
-  send(input: { model: string; system: string; turns: ChatTurn[] }, handlers: StreamHandlers): Promise<{ usage: Usage }>;
+  /** `cut` says why a stream that ended normally is not a whole answer (a length limit). */
+  send(input: { model: string; system: string; turns: ChatTurn[] }, handlers: StreamHandlers): Promise<{ usage: Usage; cut?: string }>;
   test(model: string): Promise<TestResult>;
   /** The provider's model ids, or [] when it gives none. */
   models(): Promise<string[]>;
@@ -91,11 +92,17 @@ export class ProviderError extends Error {
 }
 
 export const REACH_FAILED = "Could not reach the provider";
+/** A stream that closed before its last event: the connection dropped or a proxy closed it. */
+export const STREAM_CUT = "The answer was cut off";
+/** An answer the provider ended at its length limit. */
+export const LENGTH_CUT = "The answer reached the provider's length limit";
 
 /** The sentence for an HTTP status. Some providers (xAI) answer a wrong key with 400 and say so in the body. */
 export function statusMessage(status: number, body = ""): string {
   if (status === 401 || status === 403) return "The key was refused";
   if (status === 400 && /api[ _-]?key|x-api-key|authori[sz]|credential/iu.test(body)) return "The key was refused";
+  if (/insufficient_quota|billing/iu.test(body)) return "The account has no credit left";
+  if (/model_not_found|does not exist|invalid model|unknown model|no such model/iu.test(body)) return "The model was not found. Check its name";
   if (status === 404) return "The model or address was not found";
   if (status === 429) return "The provider is limiting requests. Try again in a moment";
   if (status === 402) return "The account has no credit left";
@@ -134,8 +141,10 @@ async function request(kind: string, url: string, init: RequestInit): Promise<Re
 /**
  * Reads a response body of server-sent events and hands each event's name and data to `onEvent`.
  * A line cut across chunks waits in the buffer for the rest; `onEvent` returning true stops.
+ * Resolves true when `onEvent` ended it, false when the body simply closed. A connection lost while
+ * reading is a `ProviderError` with status 0, like a request that never got through.
  */
-export async function readEvents(response: Response, onEvent: (event: string, data: string) => boolean | void, signal: AbortSignal): Promise<void> {
+export async function readEvents(response: Response, onEvent: (event: string, data: string) => boolean | void, signal: AbortSignal): Promise<boolean> {
   if (!response.body) throw new ProviderError("The provider had a problem", response.status);
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -157,18 +166,26 @@ export async function readEvents(response: Response, onEvent: (event: string, da
   };
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await reader.read();
+      } catch (error) {
+        if (signal.aborted || isAbort(error)) throw new DOMException("Stopped", "AbortError");
+        debug("ai.stream", { status: "lost" });
+        throw new ProviderError(STREAM_CUT, 0);
+      }
+      const { done, value } = chunk;
       if (signal.aborted) throw new DOMException("Stopped", "AbortError");
       buffer += decoder.decode(value, { stream: !done });
       let end: RegExpExecArray | null;
       while ((end = /\r?\n\r?\n|\r\r/u.exec(buffer))) {
         const block = buffer.slice(0, end.index);
         buffer = buffer.slice(end.index + end[0].length);
-        if (dispatch(block)) { stop(); return; }
+        if (dispatch(block)) { stop(); return true; }
       }
       if (done) {
-        if (buffer.trim()) dispatch(buffer);
-        return;
+        if (buffer.trim() && dispatch(buffer)) return true;
+        return false;
       }
     }
   } catch (error) {
@@ -209,7 +226,8 @@ function anthropicClient(provider: Provider): ProviderClient {
       });
       let input = 0;
       let output = 0;
-      await readEvents(response, (event, data) => {
+      let stopReason = "";
+      const ended = await readEvents(response, (event, data) => {
         const value = parse(data);
         if (!value) return;
         const type = value.type ?? event;
@@ -218,8 +236,9 @@ function anthropicClient(provider: Provider): ProviderClient {
           output = num(value.message.usage.output_tokens);
         } else if (type === "content_block_delta" && isObject(value.delta) && value.delta.type === "text_delta" && typeof value.delta.text === "string") {
           onText(value.delta.text);
-        } else if (type === "message_delta" && isObject(value.usage)) {
-          output = num(value.usage.output_tokens) || output;
+        } else if (type === "message_delta") {
+          if (isObject(value.usage)) output = num(value.usage.output_tokens) || output;
+          if (isObject(value.delta) && typeof value.delta.stop_reason === "string") stopReason = value.delta.stop_reason;
         } else if (type === "error") {
           const kind = isObject(value.error) ? value.error.type : "";
           throw new ProviderError(kind === "rate_limit_error" ? statusMessage(429) : statusMessage(500), 0);
@@ -227,7 +246,8 @@ function anthropicClient(provider: Provider): ProviderClient {
           return true;
         }
       }, signal);
-      return { usage: input || output ? { inputTokens: input, outputTokens: output } : null };
+      if (!ended) throw new ProviderError(STREAM_CUT, 0);
+      return { usage: input || output ? { inputTokens: input, outputTokens: output } : null, ...(stopReason === "max_tokens" ? { cut: LENGTH_CUT } : {}) };
     },
     async test(model) {
       const started = performance.now();
@@ -263,16 +283,23 @@ function openaiClient(provider: Provider): ProviderClient {
         body: JSON.stringify({ model, messages: messages(system, turns), stream: true, stream_options: { include_usage: true } }),
       });
       let usage: Usage = null;
-      await readEvents(response, (_, data) => {
+      let finish = "";
+      const ended = await readEvents(response, (_, data) => {
         if (data.trim() === "[DONE]") return true;
         const value = parse(data);
         if (!value) return;
-        if (isObject(value.error)) throw new ProviderError(statusMessage(num(value.error.code) || 500), 0);
+        if (isObject(value.error)) {
+          const code = value.error.code;
+          throw new ProviderError(statusMessage(num(code) || 500, typeof code === "string" ? code : ""), 0);
+        }
         const choice = Array.isArray(value.choices) ? value.choices[0] : null;
         if (isObject(choice) && isObject(choice.delta) && typeof choice.delta.content === "string" && choice.delta.content) onText(choice.delta.content);
+        if (isObject(choice) && typeof choice.finish_reason === "string") finish = choice.finish_reason;
         if (isObject(value.usage)) usage = { inputTokens: num(value.usage.prompt_tokens), outputTokens: num(value.usage.completion_tokens) };
       }, signal);
-      return { usage };
+      // Some compatible servers close without [DONE]; a finish reason still marks a whole answer.
+      if (!ended && !finish) throw new ProviderError(STREAM_CUT, 0);
+      return { usage, ...(finish === "length" ? { cut: LENGTH_CUT } : {}) };
     },
     async test(model) {
       const started = performance.now();

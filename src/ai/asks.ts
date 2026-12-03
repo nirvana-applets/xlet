@@ -162,6 +162,8 @@ interface Job {
   /** True for the one retry after a background stop: a second failure is final. */
   retry: boolean;
   controller: AbortController;
+  /** Settles once the request has ended and its final writes are done. */
+  done?: Promise<void>;
 }
 
 const live = new Map<string, LiveAnswer>();
@@ -169,6 +171,8 @@ const queue: Job[] = [];
 const running = new Map<string, Job>();
 /** Answers a background stop cut off, by message key, retried once on resume. */
 const retried = new Set<string>();
+/** Chats whose Stop came after the tap but before their request was queued: they are not queued. */
+const cancelled = new Set<string>();
 let pill: Pill | null = null;
 
 let snapshot: { live: ReadonlyMap<string, LiveAnswer>; pill: Pill | null } = { live: new Map(live), pill };
@@ -207,12 +211,20 @@ function pump() {
   while (running.size < RUNNING_MAX && queue.length) {
     const job = queue.shift()!;
     running.set(job.chatId, job);
-    void run(job);
+    job.done = run(job);
   }
   if (pill?.state === "thinking") setPill({ ...pill, waiting: waitingCount() });
 }
 
 function enqueue(chatId: string, seq: number, model: string, retry = false) {
+  if (cancelled.delete(chatId)) {
+    // Stop was tapped while the chat was being written: the answer stays stopped, nothing is sent.
+    live.delete(chatId);
+    void writeAnswer(chatId, seq, { state: "stopped" }).catch(() => undefined);
+    if (pill?.chatId === chatId) setPill(null);
+    notify();
+    return;
+  }
   const job: Job = { chatId, seq, model, retry, controller: new AbortController() };
   live.set(chatId, { chatId, seq, text: "", state: "waiting" });
   queue.push(job);
@@ -282,7 +294,10 @@ async function run(job: Job) {
       },
     });
     usage = result.usage;
-    final = { text: storedText(text), state: "done", error: "", usage, model: job.model };
+    // An answer the provider ended at its length limit is kept, marked as cut, with Try again.
+    final = result.cut
+      ? { text: storedText(text), state: "failed", error: result.cut, usage, model: job.model }
+      : { text: storedText(text), state: "done", error: "", usage, model: job.model };
   } catch (error) {
     if (isAbort(error)) final = { text: storedText(text), state: "stopped", error: "" };
     else {
@@ -365,6 +380,7 @@ export function ask(input: AskInput): string {
     } catch (error) {
       client().debug("ask.save", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN", message: error instanceof Error ? error.message.slice(0, 200) : "" });
       live.delete(chatId);
+      cancelled.delete(chatId);
       setPill({ state: "failed", chatId: "", preview: "Couldn't save the chat", waiting: waitingCount() });
     }
   })();
@@ -399,6 +415,7 @@ export async function followUp(chatId: string, text: string, provider?: { provid
     });
   } catch (error) {
     live.delete(chatId);
+    cancelled.delete(chatId);
     notify();
     throw error;
   }
@@ -418,25 +435,41 @@ export async function regenerate(chatId: string, provider?: { providerId: string
   const model = chat?.value.model ?? last.model;
   live.set(chatId, { chatId, seq: last.seq, text: "", state: "waiting" });
   notify();
-  await commit({
-    checks: [{ collection: "messages", key: messageKey(chatId, last.seq), expectedRevision: lastRevision }],
-    puts: [{ collection: "messages", key: messageKey(chatId, last.seq), value: { ...last, text: "", state: "streaming", error: "", model, usage: null, atMs: Date.now() } }],
-  });
+  try {
+    await commit({
+      checks: [{ collection: "messages", key: messageKey(chatId, last.seq), expectedRevision: lastRevision }],
+      puts: [{ collection: "messages", key: messageKey(chatId, last.seq), value: { ...last, text: "", state: "streaming", error: "", model, usage: null, atMs: Date.now() } }],
+    });
+  } catch (error) {
+    live.delete(chatId);
+    cancelled.delete(chatId);
+    notify();
+    throw error;
+  }
   enqueue(chatId, last.seq, model);
 }
 
-/** Stops a chat's answer: a waiting one leaves the queue, a running one keeps what came. */
-export function stop(chatId: string) {
+/**
+ * Stops a chat's answer: a waiting one leaves the queue, a running one keeps what came, and one
+ * still being written is not queued. Settles once the answer's last write is done.
+ */
+export function stop(chatId: string): Promise<void> {
   const waiting = queue.findIndex(job => job.chatId === chatId);
   if (waiting >= 0) {
     const [job] = queue.splice(waiting, 1);
     live.delete(chatId);
-    void writeAnswer(chatId, job.seq, { state: "stopped" }).catch(() => undefined);
+    const written = writeAnswer(chatId, job.seq, { state: "stopped" }).catch(() => undefined);
     if (pill?.chatId === chatId) setPill(null);
     notify();
-    return;
+    return written;
   }
-  running.get(chatId)?.controller.abort();
+  const job = running.get(chatId);
+  if (job) {
+    job.controller.abort();
+    return job.done ?? Promise.resolve();
+  }
+  if (live.has(chatId)) cancelled.add(chatId);
+  return Promise.resolve();
 }
 
 /**
@@ -469,14 +502,16 @@ export const cutOff = (message: StoredMessage) => message.role === "assistant" &
 // ---- Chats ----------------------------------------------------------------------------------
 
 export async function deleteChat(chatId: string): Promise<void> {
-  stop(chatId);
+  // The answer's own last writes go first, so the revisions read below still hold.
+  await stop(chatId);
   const chat = await client().storage.get("chats", chatId);
   const messages = await messageDocuments(chatId);
   const keys = [
-    ...(chat.document ? [{ collection: "chats", key: chatId, expectedRevision: chat.document.revision }] : []),
     ...messages.map(entry => ({ collection: "messages", key: entry.key, expectedRevision: entry.revision })),
+    ...(chat.document ? [{ collection: "chats", key: chatId, expectedRevision: chat.document.revision }] : []),
   ];
-  // A batch stays small: a long chat is deleted in pieces, the chat document first.
+  // A batch stays small: a long chat is deleted in pieces, the chat document last, so a failed
+  // piece leaves the chat in the list to delete again.
   for (let start = 0; start < keys.length; start += 50) {
     const part = keys.slice(start, start + 50);
     await commit({ checks: part, deletes: part.map(({ collection, key }) => ({ collection, key })) });
