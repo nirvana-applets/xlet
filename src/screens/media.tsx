@@ -64,14 +64,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   return <div className="media-viewer" role="dialog" aria-label={`Photo ${position}`}>
     <header className="media-bar">
       <button type="button" className="icon-button" aria-label="Close" onClick={back}><Icon name="close" /></button>
-      <span className="media-count" aria-live="polite">{count}</span>
-      <button type="button" className="icon-button" aria-label={userActions ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
-        <Icon name="share" />
-      </button>
-      <button type="button" className="icon-button" aria-label={userActions ? "Save photo" : "Save photo on X, opens website"} disabled={!download}
-        onClick={() => void save()}>
-        <Icon name="download" />
-      </button>
+      <span className="media-count" aria-live="polite">{count && <span className="media-chip">{known && known.length > 1 ? `${position} of ${known.length}` : count}</span>}</span>
     </header>
     <div className="media-stage"
       onPointerDown={event => { swipe.current = event.clientX; }}
@@ -93,9 +86,19 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
           </div>
           : <PhotoSkeleton />}
     </div>
-    {count && <nav className="media-nav" aria-label="Photos">
+    {known && known.length > 1 && <span className="media-dots" aria-hidden="true">
+      {known.map((_, index) => <span key={index} className={`media-dot${index + 1 === position ? " on" : ""}`} />)}
+    </span>}
+    <nav className="media-nav" aria-label="Photo actions">
       <button type="button" className="icon-button" aria-label="Previous photo" disabled={position <= 1} onClick={() => go(position - 1)}><Icon name="left" /></button>
+      <button type="button" className="media-action" aria-label={userActions ? "Save photo" : "Save photo on X, opens website"} disabled={!download}
+        onClick={() => void save()}>
+        <Icon name="download" /><span aria-hidden="true">Save</span>
+      </button>
+      <button type="button" className="media-action" aria-label={userActions ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
+        <Icon name="share" /><span aria-hidden="true">Share</span>
+      </button>
       <button type="button" className="icon-button" aria-label="Next photo" disabled={!hasNext} onClick={() => go(position + 1)}><Icon name="right" /></button>
-    </nav>}
+    </nav>
   </div>;
 }
