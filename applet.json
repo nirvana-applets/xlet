@@ -27,13 +27,13 @@
     "storage": true,
     "services": [
       {
-        "id": "bookmarks",
+        "id": "library",
         "config": "service.json"
       }
     ]
   },
   "shell": {
-    "accent": "#1d9bf0",
+    "accent": "#f6c79b",
     "icon": "assets/icon.png"
   },
   "build": {

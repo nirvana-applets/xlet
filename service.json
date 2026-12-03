@@ -1,1 +1,1 @@
-{ "serviceId": "bookmarks", "runtime": "local", "servelet": "x-bookmarks" }
+{ "serviceId": "library", "runtime": "local", "servelet": "bookmarks" }

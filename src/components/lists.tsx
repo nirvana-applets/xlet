@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCommand, usePending, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
+import { useSetting } from "../settings";
 import { MIN_BUSY_MS } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
@@ -32,12 +33,30 @@ interface FeedListProps {
   pill?: boolean;
   /** Drops rows X's page no longer lists, as Saved needs when a post is unbookmarked or unliked. */
   exact?: boolean;
+  /** Keeps every post even with "Hide posts that are only a video" on: lists the person saved or liked. */
+  keepAll?: boolean;
 }
 
-function HeldList({ items, actionable, list, persist = false, pill = false, exact = false }: FeedListProps) {
+/**
+ * A post whose only content is a video: no photos, no quote, and no text. A GIF is not counted,
+ * since "Autoplay GIFs" governs those, and neither is a post whose text could not be read.
+ */
+export function videoOnly(post: PostView): boolean {
+  if (!(post.video ? !post.video.gif : post.videos > 0)) return false;
+  if (post.photos.length > 0 || post.quote || post.textState === "unavailable") return false;
+  return post.parts.every(part => part.text.trim() === "");
+}
+
+function HeldList({ items, actionable, list, persist = false, pill = false, exact = false, keepAll = false }: FeedListProps) {
   const id = "feed:" + list;
   const feed = useHeldFeed(id, items, persist, exact);
   const { records } = feed;
+  const hide = useSetting("hideVideoOnly") && !keepAll;
+  // Filtered before the list, so a hidden post takes no room and no row is measured for it.
+  const keys = useMemo(() => !hide ? feed.order : feed.order.filter(key => {
+    const item = records.get(key);
+    return !(item?.kind === "post" && videoOnly(item.post));
+  }), [hide, feed.order, records]);
   const renderItem = useCallback((key: string) => {
     const item = records.get(key);
     if (!item) return null;
@@ -49,7 +68,7 @@ function HeldList({ items, actionable, list, persist = false, pill = false, exac
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
     </button>}
-    <VirtualList id={id} className="feed virtual" keys={feed.order} estimateHeight={240} renderItem={renderItem} />
+    <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} />
     <GoUp host={feed.host} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
   </div>;
 }

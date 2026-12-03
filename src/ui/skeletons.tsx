@@ -95,11 +95,10 @@ export function PeopleSkeleton() {
   </div>)}</Frame>;
 }
 
-/** The Categories library: a chip row, the search field and saved posts. */
+/** The bookmarks library: the folder rail and saved posts. */
 export function LibrarySkeleton() {
-  return <Frame label="Loading categories">
+  return <Frame label="Loading bookmarks">
     <div className="sk-chips" aria-hidden="true">{[56, 88, 72, 64].map(width => <span key={width} className="sk sk-chip" style={{ width }} />)}</div>
-    <span className="sk sk-field" aria-hidden="true" />
     {Array.from({ length: 4 }, (_, index) => <div key={index} className="sk-saved" aria-hidden="true">
       {line("38%")}{line("92%")}{line("64%")}
       <div className="sk-row">{line("18%", "sk sk-chip")}{line("22%", "sk sk-chip")}</div>
@@ -107,8 +106,8 @@ export function LibrarySkeleton() {
   </Frame>;
 }
 
-/** A sheet's list of categories: a checkbox and a name per row. */
-export function ChoiceSkeleton({ label = "Loading categories" }: { label?: string }) {
+/** A sheet's list of folders: a checkbox and a name per row. */
+export function ChoiceSkeleton({ label = "Loading folders" }: { label?: string }) {
   return <Frame label={label}>{Array.from({ length: 4 }, (_, index) => <div key={index} className="sk-choice" aria-hidden="true">
     <span className="sk sk-box" />{line(index % 2 ? "48%" : "62%")}
   </div>)}</Frame>;

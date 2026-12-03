@@ -17,12 +17,19 @@ export function useOpenUrl() {
  * A screen's header. A pushed screen gets Back; a tab root gets none. The right side stays clear
  * for the shell's menu button (the kit's `--menu-corner` padding).
  */
-export function TopBar({ title, sub, back = false, actions, children }: {
-  title?: ReactNode; sub?: ReactNode; back?: boolean; actions?: ReactNode; children?: ReactNode;
+export function TopBar({ title, sub, back = false, large = false, onBack, actions, children }: {
+  title?: ReactNode; sub?: ReactNode; back?: boolean; large?: boolean; onBack?(): void; actions?: ReactNode; children?: ReactNode;
 }) {
   const router = useRouter();
-  return <header className="top-bar">
-    {back ? <button type="button" className="icon-button" aria-label="Back" onClick={() => router.back()}><Icon name="back" /></button>
+  // A screen restored as the first page of its tab has nothing behind it; Back then goes to the tab's start page.
+  const goBack = () => {
+    if (onBack) return onBack();
+    const { state } = router;
+    if (state.overlay.length === 0 && !state.leaveGuard && !state.contexts[state.active]?.canGoBack) router.select(state.active);
+    else router.back();
+  };
+  return <header className={large ? "top-bar large" : "top-bar"}>
+    {back ? <button type="button" className="round-button" aria-label="Back" onClick={goBack}><Icon name="back" /></button>
       : <span className="top-bar-start" aria-hidden="true" />}
     {children ?? <div className="top-bar-title">
       <h1>{title}</h1>

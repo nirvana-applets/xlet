@@ -1,11 +1,13 @@
-import { memo, useState } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
-import { snapshotOf } from "../library";
 import { ORIGIN, profileUrl, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
+import { currentSettings } from "../settings";
+import { actions, libraryMessage, useIsSaved } from "../store";
+import { useLongPress } from "../ui/press";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { RichText } from "./text";
@@ -19,28 +21,24 @@ export function invoked<A>(input: PendingInput, command: string): A | undefined 
 type ToggleArgs = { id: string } & Record<string, unknown>;
 
 /**
- * A like or bookmark: the requested state shows at once from the pending input, then X's. The
- * command clicks X's own control in the context whose page shows the post. Every outcome other
- * than observed says so in a toast; removing a bookmark offers Undo through the same command.
+ * A like: the requested state shows at once from the pending input, then X's. The command clicks
+ * X's own control in the context whose page shows the post. Every outcome other than observed says
+ * so in a toast. Bookmarks go to the shared library instead (see `src/store.ts`).
  */
-function useToggle(post: PostView, name: "setLiked" | "setBookmarked", field: "liked" | "bookmarked", value: boolean) {
+function useToggle(post: PostView, value: boolean) {
+  const name = "setLiked", field = "liked";
   const { shown, busy } = usePendingToggle(post, name, field, value);
   const act = useCommand<ToggleArgs>(name, useRouter().active);
   const { show } = useToast();
   const [popped, setPopped] = useState(0);
 
-  const send = async (next: boolean, undo: boolean) => {
+  const send = async (next: boolean) => {
     if (next) setPopped(count => count + 1);
     const result = await act({ id: post.postId, at: post.at, [field]: next });
-    const noun = field === "liked" ? "like" : "bookmark";
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "add" : "remove"} the ${noun}. Try again.` });
-    else if (result.outcome === "unknown") show({ text: `X didn't confirm the ${noun}. It shows again once the post reloads.` });
-    else if (result.outcome === "observed" && field === "bookmarked" && !undo) {
-      show(next ? { text: "Added to your Bookmarks" }
-        : { text: "Removed from your Bookmarks", action: { label: "Undo", run: () => send(true, true) } });
-    }
+    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
+    else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
   };
-  return { shown, busy, popped, toggle: () => void send(!shown, false) };
+  return { shown, busy, popped, toggle: () => void send(!shown) };
 }
 
 /** The state a toggle shows: the last pending `name` command's for this post, else X's. */
@@ -94,23 +92,84 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
   };
 }
 
-/** Opens the Save to categories sheet for a post read from the current page. */
-export function useSaveToCategories() {
+/** Opens the folder picker for one post, as a sheet over the current screen. */
+export function useOpenFolders() {
   const { navigate } = useRouter();
-  return (post: PostView) => {
+  return (postId: string) => {
     rememberOpener();
-    navigate({ screen: "save", params: { post: JSON.stringify({ postId: post.postId, url: post.url, snapshot: snapshotOf(post) }) } });
+    navigate({ screen: "folders", params: { postId } });
   };
+}
+
+/** Posts with a library write under way; a second tap waits for the first to finish. */
+const writing = new Set<string>();
+
+/**
+ * The bookmark control. The library decides whether it is filled, and a tap changes it in the
+ * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control once
+ * the library's change has succeeded, best effort: its failure never undoes the library's change,
+ * and a failed library change leaves X alone. A long press, and the private row's File (`file`),
+ * save when needed, then open the folder picker. Undo of a removal restores the library only.
+ */
+export function useBookmark(post: PostView, actionable: boolean) {
+  const saved = useIsSaved(post.postId);
+  const genesis = useGenesis();
+  const mirror = useCommand<ToggleArgs>("setBookmarked", useRouter().active);
+  const openFolders = useOpenFolders();
+  const { show } = useToast();
+  const [popped, setPopped] = useState(0);
+
+  /** X's own bookmark, when the setting is on and X shows the control in the other state; true when sent. */
+  const mirrorToX = (next: boolean): boolean => {
+    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || post.bookmarked === next) return false;
+    mirror({ id: post.postId, at: post.at, bookmarked: next }).then(result => {
+      if (result.outcome !== "observed") genesis.debug("bookmark.mirror", { outcome: result.outcome, code: result.code ?? null });
+    }, (error: unknown) => genesis.debug("bookmark.mirror", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" }));
+    return true;
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    if (writing.has(post.postId)) return;
+    writing.add(post.postId);
+    try { await work(); } catch (error) { show({ text: libraryMessage(error) }); } finally { writing.delete(post.postId); }
+  };
+
+  const save = (thenOpen: boolean) => run(async () => {
+    setPopped(count => count + 1);
+    // The icon fills at once; X and the folder sheet follow only a save that landed.
+    await actions.save(post);
+    mirrorToX(true);
+    if (thenOpen) openFolders(post.postId);
+    else show({ text: "Saved", action: { label: "Add to folder", run: () => openFolders(post.postId) } });
+  });
+
+  const remove = () => run(async () => {
+    const removed = await actions.remove(post.postId);
+    const onX = mirrorToX(false);
+    if (!removed) return;
+    // Undo puts the post back in the library only; X changes only on a tap of its own.
+    show({
+      text: onX ? "Removed from Bookmarks and X" : "Removed from Bookmarks",
+      action: { label: onX ? "Undo here" : "Undo", run: async () => { await actions.restore(removed); } },
+    });
+  });
+
+  const toggle = () => void (saved ? remove() : save(false));
+  const file = () => { if (saved) openFolders(post.postId); else void save(true); };
+  const hold = useLongPress(file);
+  return { saved, popped, toggle, hold, file };
 }
 
 /**
  * A post in a list, or the focused post of a conversation. `actionable` is false when the page
  * cannot act on it (signed out, or a kept copy while it refreshes); opening things stays enabled.
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
- * post's own screen, since X's page no longer has a player for it.
+ * post's own screen, since X's page no longer has a player for it. A saved post in the library
+ * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
+ * goes above the action bar: the focused post's private row, as the redesign puts it.
  */
-export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true }: {
-  post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean;
+export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below }: {
+  post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
 }) {
   const open = useOpenUrl();
   const { viewWebsite } = useRouter();
@@ -171,7 +230,9 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           {post.time && post.views && " · "}
           {post.views && <><strong>{post.views}</strong> Views</>}
         </p>}
-        <ActionBar post={post} actionable={actionable} focus={focus} />
+        {footer}
+        {below}
+        {bar && <ActionBar post={post} actionable={actionable} focus={focus} />}
       </div>
     </div>
   </article>;
@@ -209,10 +270,9 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
   const open = useOpenUrl();
   const genesis = useGenesis();
   const share = useShare(post, focus);
-  const save = useSaveToCategories();
   const repost = useRepost(post);
-  const like = useToggle(post, "setLiked", "liked", post.liked);
-  const bookmark = useToggle(post, "setBookmarked", "bookmarked", post.bookmarked);
+  const like = useToggle(post, post.liked);
+  const bookmark = useBookmark(post, actionable);
   return <div className={focus ? "action-bar focus" : "action-bar"}>
     {/* Replies use X's own composer, which shows the post being answered: the website, so it has the cue. */}
     <button type="button" className="action reply" aria-label={`Reply on X${post.replies ? `, ${post.replies} replies` : ""}, opens website`}
@@ -230,12 +290,9 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
       {like.shown && like.popped > 0 && <span key={`burst${like.popped}`} className="burst" aria-hidden="true" />}
       <Count value={post.likes} />
     </button>
-    <button type="button" className={bookmark.shown ? "action mark on" : "action mark"} aria-pressed={bookmark.shown}
-      disabled={!actionable || !post.canBookmark || bookmark.busy} aria-label="Bookmark" onClick={bookmark.toggle}>
-      <Icon name="bookmark" filled={bookmark.shown} key={bookmark.shown ? `on${bookmark.popped}` : "off"} className={bookmark.shown ? "pop" : undefined} />
-    </button>
-    <button type="button" className="action" aria-label="Save to categories" onClick={() => save(post)}>
-      <Icon name="folder" />
+    <button type="button" className={bookmark.saved ? "action mark on" : "action mark"} aria-pressed={bookmark.saved}
+      aria-label={bookmark.saved ? "Remove bookmark" : "Bookmark"} aria-description="Hold to add to a folder" onClick={bookmark.toggle} {...bookmark.hold}>
+      <Icon name="bookmark" filled={bookmark.saved} key={bookmark.saved ? `on${bookmark.popped}` : "off"} className={bookmark.saved ? "pop" : undefined} />
     </button>
     <button type="button" className="action" aria-label={genesis.limits.userActions === true ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
       <Icon name="share" />

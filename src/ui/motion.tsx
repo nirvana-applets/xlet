@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 
-export type Motion = "push" | "pop" | "fade" | "drawer-in" | "drawer-out" | "sheet-close" | "sheet-swap" | "none";
+export type Motion = "push" | "pop" | "fade" | "drawer-in" | "drawer-out" | "sheet-close" | "sheet-close-left" | "sheet-swap" | "none";
 
 /** Read per change, so a settings change applies without a restart. */
 export function reducedMotion(): boolean {
@@ -29,6 +29,10 @@ const EXIT: Partial<Record<Motion, Play[] & { above?: boolean }>> = {
   "sheet-close": Object.assign([
     { frames: [{ transform: "translateY(100%)" }], ms: 220, easing: EASE_IN, target: ".sheet" },
     { frames: [{ opacity: 1 }, { opacity: 0 }], ms: 220, easing: "linear", target: ".sheet-backdrop" },
+  ], { above: true }),
+  "sheet-close-left": Object.assign([
+    { frames: [{ transform: "translateX(-100%)" }], ms: 250, easing: EASE_IN, target: ".sheet" },
+    { frames: [{ opacity: 1 }, { opacity: 0 }], ms: 250, easing: "linear", target: ".sheet-backdrop" },
   ], { above: true }),
   "sheet-swap": [
     { frames: [{ opacity: 1 }, { opacity: 0, transform: "translateY(24px)" }], ms: 160, easing: EASE_IN, target: ".sheet" },

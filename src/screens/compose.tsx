@@ -9,7 +9,7 @@ import { Avatar } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { Confirm } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
-import { useAccount } from "../library";
+import { useAccount } from "../store";
 import { onScreen, useScreenWatch } from "../screen";
 
 /** X's own limits: four photos per post, and 280 characters for most accounts. */

@@ -1,51 +1,76 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { useAppResume, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
+import { AskPill } from "./components/pill";
+import { FirstRun } from "./components/intro";
 import { stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
+import { useAppliedTheme, useSettings } from "./settings";
+import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
-import { CategoriesScreen } from "./screens/categories";
+import { BookmarkScreen } from "./screens/bookmark";
+import { AskScreen } from "./screens/ask";
+import { ChatMenuScreen, ChatScreen } from "./screens/chat";
+import { AnswerScreen, ConversationScreen } from "./screens/conversation";
 import { ComposeScreen } from "./screens/compose";
+import { DownloadScreen } from "./screens/download";
+import { ExportScreen } from "./screens/export";
 import { ExploreScreen } from "./screens/explore";
-import { ManageScreen } from "./screens/manage";
+import { FolderScreen } from "./screens/folder";
+import { FoldersScreen } from "./screens/folders";
+import { KeepScreen } from "./screens/keep";
+import { KeyRefusedScreen } from "./screens/keyrefused";
+import { LibraryScreen, LibrarySearchScreen, ShelfScreen } from "./screens/library";
 import { MediaScreen } from "./screens/media";
+import { MenuScreen } from "./screens/menu";
 import { PostScreen } from "./screens/post";
+import { ProviderScreen } from "./screens/provider";
 import { ProfileScreen } from "./screens/profile";
 import { RepostScreen } from "./screens/repost";
-import { SaveScreen } from "./screens/save";
+import { SettingsScreen } from "./screens/settings";
 import { TimelineScreen } from "./screens/timeline";
 
 type ScreenProps = { screen: CurrentScreen };
 
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
-  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, categories: CategoriesScreen,
+  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
+  shelf: ShelfScreen, libsearch: LibrarySearchScreen, keep: KeepScreen,
+  chat: ChatScreen, conversation: ConversationScreen, settings: SettingsScreen,
 };
-const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { save: SaveScreen, manage: ManageScreen, repost: RepostScreen };
+const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
+  folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
+  export: ExportScreen, provider: ProviderScreen, ask: AskScreen, answer: AnswerScreen, chatmenu: ChatMenuScreen, keyrefused: KeyRefusedScreen,
+};
 
-type TabId = "home" | "explore" | "notifications" | "saved" | "profile";
+type TabId = "home" | "search" | "chat" | "saved" | "profile";
+/** The start pages of the primary context: Home, Notifications (from the bell in Home's header) and Bookmarks. */
+type PrimaryPage = "home" | "notifications" | "saved";
 
 /**
- * The five tabs. Explore and Profile have contexts of their own. Home, Notifications and Saved
- * share the primary context, whose start page is Home, so Notifications and Saved load their X
- * page in it.
+ * The five tabs of the redesign, icons only. Search is the Explore context; Chat is an overlay
+ * screen with no website page and a dot when an answer is ready; Profile is the account context,
+ * which opens the signed-in account's profile. Home, Notifications and Bookmarks share the primary
+ * context, whose start page is Home; Notifications is reached from the bell in Home's header and
+ * marks the Home tab.
  */
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "home" },
-  { id: "explore", label: "Explore", icon: "search" },
-  { id: "notifications", label: "Notifications", icon: "bell" },
-  { id: "saved", label: "Saved", icon: "bookmark" },
+  { id: "search", label: "Search", icon: "search" },
+  { id: "chat", label: "Chat", icon: "sparkle" },
+  { id: "saved", label: "Bookmarks", icon: "bookmark" },
   { id: "profile", label: "Profile", icon: "person" },
 ];
 
-const PATHS: Record<string, string> = { home: "/home", notifications: "/notifications", saved: "/i/history" };
+const PATHS: Record<PrimaryPage, string> = { home: "/home", notifications: "/notifications", saved: "/i/history" };
 
-/** The primary tab a URL is the start of, or null for a page opened from one, such as a post. */
-function primaryTab(url: string | null): TabId | null {
+/** The primary start page a URL is, or null for a page opened from one, such as a post. */
+function primaryTab(url: string | null): PrimaryPage | null {
   const path = url ? new URL(url).pathname : "/home";
   if (path === "/home" || path === "/") return "home";
   if (path === "/notifications") return "notifications";
@@ -60,9 +85,16 @@ export function App() {
 function Shell() {
   const { screen, active, state, select, navigate, reload, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
+  useAccountWatch();
+  // Read once here so a row's tap handler finds the settings without its own subscription.
+  useSettings();
+  useAppliedTheme();
   // The website or time away may have changed the signed-in account. Until the account page
-  // loads again, Categories waits instead of using the old account.
-  useAppResume(() => reload("account"));
+  // loads again, the library shows the last account and writes wait.
+  // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
+  // again, once, for an answer that going to the background cut off.
+  attachAsks(useGenesis());
+  useAppResume(() => { reload("account"); void resumeCutOff().catch(() => undefined); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
 
@@ -79,33 +111,45 @@ function Shell() {
   const depth = state.overlay.filter(entry => !SHEETS.has(entry.id)).length;
 
   const primary = primaryTab(state.contexts.primary?.url ?? null);
-  const lastPrimary = useRef<TabId>("home");
+  const lastPrimary = useRef<PrimaryPage>("home");
   if (active === "primary" && depth === 0 && primary) lastPrimary.current = primary;
-  if (base?.id === "categories") lastPrimary.current = "saved";
-  const lastSaved = useRef<"x" | "categories">("x");
-  if (base?.id === "categories") lastSaved.current = "categories";
+  if (base?.id === "library") lastPrimary.current = "saved";
+  // The Bookmarks tab opens the Library unless On X or Likes was the last segment shown.
+  const lastSaved = useRef<"x" | "library">("library");
+  if (base?.id === "library") lastSaved.current = "library";
   else if (base?.id === "saved" && primary === "saved") lastSaved.current = "x";
 
   const root = isTabRoot(base, state.contexts);
   const place: Place = { id: base?.key ?? "website", index: index.current, depth, tab: root, drawer: false };
   const baseMotion = usePlaceMotion(place);
-  const sheetMotion = useSheetMotion(sheet?.key ?? null);
+  const sheetMotion = useSheetMotion(sheet);
 
-  const current: TabId = base?.id === "categories" ? "saved"
-    : active === "explore" ? "explore" : active === "account" ? "profile" : primary ?? lastPrimary.current;
+  const page = primary ?? lastPrimary.current;
+  const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" || base?.id === "shelf" || base?.id === "libsearch" || base?.id === "keep" ? "saved"
+    : active === "explore" ? "search" : active === "account" ? "profile" : page === "notifications" ? "home" : page;
+  const answerReady = usePill()?.state === "ready";
 
+  const toTop = () => document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   const choose = (tab: TabId) => {
-    if (tab === "explore") return select("explore");
-    if (tab === "profile") return select("account");
     const here = tab === current;
+    if (tab === "search") return select("explore");
+    if (tab === "profile") {
+      if (here && active === "account" && root) return toTop();
+      return select("account");
+    }
+    if (tab === "chat") {
+      if (here) return toTop();
+      // Over the Library, Chat stacks on it so Back returns to the Library; elsewhere Back closes
+      // it and shows the tab under it.
+      return navigate({ screen: "chat", mode: base?.id === "library" ? "push" : "root" });
+    }
     // A reselect goes to the top: a held list putting its row back must not pull the list down again.
     if (here) stopHolding();
     // Reselecting the tab on its own page scrolls to the top (Home's start page does that on select).
-    if (here && tab !== "home" && (primary === tab || base?.id === "categories") && active === "primary") {
-      document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
-      return;
-    }
-    if (tab === "saved" && lastSaved.current === "categories") return navigate({ screen: "categories", mode: "root" });
+    if (here && tab !== "home" && (primary === tab || base?.id === "library") && active === "primary") return toTop();
+    // Home from Notifications goes back to the timeline.
+    if (tab === "home" && primary === "notifications" && active === "primary") return navigate({ url: `${ORIGIN}${PATHS.home}`, context: "primary" });
+    if (tab === "saved" && lastSaved.current === "library") return navigate({ screen: "library", mode: "root" });
     if (tab === primary || (tab === "home" && active === "primary" && depth === 0)) return select("primary");
     navigate({ url: `${ORIGIN}${PATHS[tab]}`, context: "primary" });
   };
@@ -125,8 +169,8 @@ function Shell() {
     {tabs && <nav className="tabs" aria-label="Sections">
       {TABS.map(tab => {
         const here = tab.id === current;
-        return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} aria-label={tab.label} onClick={() => choose(tab.id)}>
-          <span className="tab-icon"><Icon name={tab.icon} filled={here} /></span>
+        return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} aria-label={tab.id === "chat" && answerReady ? "Chat, answer ready" : tab.label} onClick={() => choose(tab.id)}>
+          <span className="tab-icon"><Icon name={tab.icon} filled={here} />{tab.id === "chat" && answerReady && <span className="tab-dot" />}</span>
         </button>;
       })}
     </nav>}
@@ -136,17 +180,20 @@ function Shell() {
       </Stage>
       <GhostLayer layer={sheetLayer} />
     </div>
+    <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
+    <FirstRun />
   </div>;
 }
 
 /**
- * The tab roots, where the tab bar shows: Home, Notifications, Saved (Bookmarks, Likes,
- * Categories), Explore's start page and the Profile tab's own profile.
+ * The tab roots, where the tab bar shows: Home, Notifications, Bookmarks (Library, On X, Likes),
+ * Chat, Explore's start page, and the Profile context's own profile, reached when the side menu
+ * opened Profile before the account was known (no tab is marked there).
  */
 function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?: string | null; index?: number } | undefined>): boolean {
   if (!screen) return false;
-  if (screen.id === "categories") return true;
+  if (screen.id === "library" || screen.id === "chat") return true;
   const atStart = (contexts[screen.context]?.index ?? 0) === 0;
   switch (screen.id) {
     case "home": case "notifications": return true;
@@ -198,12 +245,17 @@ function useBarsAway(placeId: string): boolean {
   return away;
 }
 
+/** Sheets drawn from the start edge, which leave the way they came. */
+const SIDE_SHEETS = new Set(["menu"]);
+
 /** A sheet rises with CSS on mount, sinks when it closes, and swaps when another replaces it. */
-function useSheetMotion(key: string | null): Motion {
-  const last = useRef<{ key: string | null; motion: Motion }>({ key: null, motion: "none" });
+function useSheetMotion(sheet: CurrentScreen | null): Motion {
+  const key = sheet?.key ?? null;
+  const last = useRef<{ key: string | null; id: string | null; motion: Motion }>({ key: null, id: null, motion: "none" });
   if (last.current.key !== key) {
-    const from = last.current.key;
-    last.current = { key, motion: from === null ? "none" : key === null ? "sheet-close" : "sheet-swap" };
+    const from = last.current;
+    const close: Motion = from.id && SIDE_SHEETS.has(from.id) ? "sheet-close-left" : "sheet-close";
+    last.current = { key, id: sheet?.id ?? null, motion: from.key === null ? "none" : key === null ? close : "sheet-swap" };
   }
   return last.current.motion;
 }

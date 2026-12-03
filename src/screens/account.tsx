@@ -26,7 +26,7 @@ export function AccountScreen(_: { screen: CurrentScreen }) {
 
   if (page.status === "auth") return <>
     <TopBar title="Profile" />
-    <SignInNotice reason="Sign in to see your profile and keep Saved categories." />
+    <SignInNotice reason="Sign in to see your profile and keep your bookmarks." />
   </>;
   if (page.status === "error" || unread) return <>
     <TopBar title="Profile" />

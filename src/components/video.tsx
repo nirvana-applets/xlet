@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { VideoView } from "../model";
+import { useSetting } from "../settings";
 import { FadeImage } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { reducedMotion } from "../ui/motion";
@@ -39,12 +40,33 @@ document.addEventListener("visibilitychange", lead);
 
 /**
  * A feed video at its own shape. A GIF plays here; any other video shows its poster with X's play
- * button and length, and a tap opens it in X's own full-screen player with sound.
+ * button and length, and a tap opens it in X's own full-screen player with sound. With "Autoplay
+ * GIFs" off, a GIF shows its still with the GIF label and plays in place on a tap, as a video's
+ * poster does; another tap stops it.
  */
 export function InlineVideo({ video, poster, label, onOpen }: { video: VideoView; poster: string | null; label: string; onOpen(): void }) {
   const element = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
-  useEffect(() => { const node = element.current; return node ? watch(node) : undefined; }, []);
+  const autoplay = useSetting("autoplayGifs");
+  const still = video.gif && !autoplay && !!video.file;
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    if (!still) return watch(node);
+    // Turning autoplay off while one plays leaves it on its still.
+    node.pause();
+    setStarted(false);
+    return undefined;
+  }, [still]);
+
+  const toggle = () => {
+    const node = element.current;
+    if (!node) return;
+    if (started) { node.pause(); setStarted(false); return; }
+    setStarted(true);
+    void node.play().catch(() => setStarted(false));
+  };
 
   // Tall videos stop at a 4:5 frame, as X's feed crops them.
   const shape = Math.max(video.aspect, .8);
@@ -52,9 +74,13 @@ export function InlineVideo({ video, poster, label, onOpen }: { video: VideoView
     {poster && !playing && <FadeImage src={poster} />}
     {video.file && <video ref={element} src={video.file} muted playsInline loop preload="metadata" disableRemotePlayback
       aria-hidden="true" onPlaying={() => setPlaying(true)} />}
-    <button type="button" className="video-open" aria-label={video.gif ? `${label}, GIF` : `Play ${label}${video.length ? `, ${video.length}` : ""}, opens X's player`} onClick={onOpen}>
-      {!video.gif && <span className="video-play-badge"><Icon name="play" filled /></span>}
-    </button>
+    {still
+      ? <button type="button" className="video-open" aria-label={started ? `Stop ${label}, GIF` : `Play ${label}, GIF`} aria-pressed={started} onClick={toggle}>
+        {!started && <span className="video-play-badge"><Icon name="play" filled /></span>}
+      </button>
+      : <button type="button" className="video-open" aria-label={video.gif ? `${label}, GIF` : `Play ${label}${video.length ? `, ${video.length}` : ""}, opens X's player`} onClick={onOpen}>
+        {!video.gif && <span className="video-play-badge"><Icon name="play" filled /></span>}
+      </button>}
     {video.gif ? <span className="video-badge">GIF</span> : video.length && <span className="video-badge">{video.length}</span>}
   </div>;
 }
