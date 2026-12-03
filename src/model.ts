@@ -17,6 +17,8 @@ export interface PostView {
   name: string;
   avatar: string | null;
   verified: boolean;
+  /** The author's posts are protected: X shows a lock beside the name. */
+  protected: boolean;
   /** X's short relative time ("3h") and the machine-readable time, when shown. */
   time: string;
   dateTime: string | null;

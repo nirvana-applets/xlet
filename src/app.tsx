@@ -4,6 +4,7 @@ import { stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
+import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
@@ -60,6 +61,7 @@ export function App() {
 function Shell() {
   const { screen, active, state, select, navigate, reload, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
+  useAccountWatch();
   // The website or time away may have changed the signed-in account. Until the account page
   // loads again, Categories waits instead of using the old account.
   useAppResume(() => reload("account"));

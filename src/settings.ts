@@ -1,0 +1,62 @@
+/** The applet's settings, one document `app` in the `settings` collection of applet storage. */
+import { useCallback, useMemo, useRef } from "react";
+import { useRecords } from "@nirvanacp/sdk/react";
+import { isObject } from "./model";
+
+export interface Settings {
+  /** Saving a post also bookmarks it on X. */
+  mirrorToX: boolean;
+  autoplayGifs: boolean;
+  hideVideoOnly: boolean;
+  defaultProviderId: string;
+  /** Folders last filed into, newest first, at most five. */
+  recentFolderIds: string[];
+  privateRowHintLeft: number;
+  askStay: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  mirrorToX: true,
+  autoplayGifs: true,
+  hideVideoOnly: false,
+  defaultProviderId: "",
+  recentFolderIds: [],
+  privateRowHintLeft: 3,
+  askStay: false,
+};
+
+/** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
+function merge(stored: unknown): Settings {
+  const value = isObject(stored) ? stored : {};
+  const pick = <K extends keyof Settings>(key: K, check: (field: unknown) => boolean): Settings[K] =>
+    check(value[key]) ? value[key] as Settings[K] : DEFAULT_SETTINGS[key];
+  const bool = (field: unknown) => typeof field === "boolean";
+  return {
+    mirrorToX: pick("mirrorToX", bool),
+    autoplayGifs: pick("autoplayGifs", bool),
+    hideVideoOnly: pick("hideVideoOnly", bool),
+    defaultProviderId: pick("defaultProviderId", field => typeof field === "string"),
+    recentFolderIds: pick("recentFolderIds", field => Array.isArray(field) && field.every(id => typeof id === "string")).slice(0, 5),
+    privateRowHintLeft: pick("privateRowHintLeft", field => Number.isSafeInteger(field) && (field as number) >= 0),
+    askStay: pick("askStay", bool),
+  };
+}
+
+/** `[settings, update]`: `update` merges a change into the stored document. */
+export function useSettings(): [Settings, (change: Partial<Settings>) => Promise<void>] {
+  const records = useRecords<Settings>("settings");
+  const stored = records.records.find(record => record.key === "app")?.value;
+  const settings = useMemo(() => merge(stored), [stored]);
+  const latest = useRef(settings);
+  latest.current = settings;
+  const { put } = records;
+  const update = useCallback(async (change: Partial<Settings>) => {
+    const next = { ...latest.current, ...change };
+    latest.current = next;
+    await put("app", next);
+  }, [put]);
+  return [settings, update];
+}
+
+/** Puts a folder first among the recent ones. */
+export const recentWith = (recent: string[], folderId: string) => [folderId, ...recent.filter(id => id !== folderId)].slice(0, 5);

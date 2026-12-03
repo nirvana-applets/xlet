@@ -176,6 +176,8 @@ export function readPost(article: Element): PostView | null {
     name: clean(nameLink?.textContent, 200) || identity.handle,
     avatar: imageUrl(owned(article, '[data-testid="Tweet-User-Avatar"] img')[0]?.getAttribute("src")),
     verified: owned(article, '[data-testid="User-Name"] [data-testid="icon-verified"]').length > 0,
+    // X marks an account whose posts are protected with a lock beside its name.
+    protected: owned(article, '[data-testid="User-Name"] [data-testid="icon-lock"]').length > 0,
     time: clean(time?.textContent, 60),
     dateTime: time?.getAttribute("datetime")?.slice(0, 40) ?? null,
     parts,
