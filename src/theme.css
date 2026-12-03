@@ -625,3 +625,99 @@ a { color: var(--accent); text-decoration: none; }
 .export-card img { display: block; max-width: 100%; max-height: 46vh; object-fit: contain; }
 .export-card-bar { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px var(--edge) 0; font-variant-numeric: tabular-nums; }
 .export-card-bar .icon-button:disabled { opacity: .4; }
+
+/* Assistant: the provider sheet. */
+.sheet-spinner { display: block; margin: 32px auto; color: var(--ink-2); }
+.provider-form { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 calc(12px + env(safe-area-inset-bottom)); }
+.provider-form > .hint { margin: 0 var(--edge); }
+.provider-back { align-self: flex-start; margin: 0 8px; }
+.field { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--edge); }
+.field > span:first-child { font-size: 14px; font-weight: 600; }
+.field small { color: var(--ink-2); font-size: 13px; }
+.field .text-button { align-self: flex-start; margin-left: -8px; }
+.field-line { display: flex; align-items: center; gap: 8px; }
+.field-line .input { flex: 1; min-width: 0; }
+.test-line { padding: 0 var(--edge); flex-wrap: wrap; }
+.field-note { margin: -4px var(--edge) 0; font-size: 13px; color: var(--ink-2); }
+.field-note.error, .test-result.error { color: var(--danger); }
+.test-result { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+.test-result.ok { color: var(--repost); }
+.model-chips { padding-top: 0; flex-wrap: wrap; overflow: visible; }
+.textarea { min-height: 44px; padding: 10px 14px; resize: vertical; line-height: 1.4; }
+.provider-buttons { padding: 0 var(--edge); }
+
+/* Ask: the sheet, the post card and the send bar. */
+.ask-post { display: flex; flex-direction: column; gap: 4px; width: calc(100% - 2 * var(--edge)); box-sizing: border-box; margin: 8px var(--edge); padding: 12px 14px; border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--line); text-align: start; transition: transform var(--dur-short) var(--ease-out); }
+button.ask-post:active { transform: scale(.98); }
+.ask-post-who { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-post-who span { color: var(--ink-2); }
+.ask-post-text { color: var(--ink-2); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ask-chips { flex-wrap: wrap; overflow: visible; }
+.ask-provider { padding: 0 8px; }
+.ask-provider .chips { padding-top: 4px; }
+.ask-send { flex: 1; display: flex; align-items: flex-end; gap: 8px; }
+.ask-send .textarea, .follow-up .textarea { flex: 1; min-width: 0; max-height: 132px; resize: none; }
+
+/* A conversation: bubbles, the answer as Markdown, and the follow-up bar. */
+.conversation { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 16px; }
+.conversation > .ask-post { margin-top: 0; margin-bottom: 0; }
+.bubble { margin: 0 var(--edge); overflow-wrap: anywhere; }
+.bubble.user { align-self: flex-end; max-width: 85%; padding: 10px 14px; border-radius: 18px 18px 4px 18px; background: var(--accent); color: var(--on-accent); }
+.bubble.user p { margin: 0; white-space: pre-wrap; }
+.bubble.assistant { align-self: stretch; }
+.thinking { margin: 0; color: var(--ink-2); animation: breathe 1.6s ease-in-out infinite; }
+.answer-error { margin: 8px 0 0; color: var(--danger); font-size: 14px; }
+.answer-note { margin: 8px 0 0; color: var(--ink-2); font-size: 14px; }
+.answer-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--ink-2); font-size: 13px; }
+.answer-meta > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.answer-actions { display: flex; align-items: center; gap: 2px; }
+.icon-button.small { width: 40px; height: 40px; }
+.icon-button.small .icon { width: 18px; height: 18px; }
+.provider-removed { margin: 0 var(--edge); padding: 12px 14px; border-radius: var(--radius); background: var(--surface); }
+.provider-removed p { margin: 0; }
+.provider-removed .chips { padding: 8px 0 0; flex-wrap: wrap; }
+.follow-up { display: flex; align-items: flex-end; gap: 8px; padding: 0 var(--edge); }
+.answer-open { align-self: center; }
+.conversation-screen { display: flex; flex-direction: column; }
+.markdown { line-height: 1.45; }
+.markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown pre { margin: 0 0 10px; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown ul, .markdown ol { padding-left: 22px; }
+.markdown li + li { margin-top: 4px; }
+.markdown blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink-2); }
+.markdown code { padding: 1px 4px; border-radius: 4px; background: var(--surface); font: 13px/1.4 ui-monospace, Menlo, monospace; }
+.md-code { padding: 10px 12px; border-radius: 8px; background: var(--surface); overflow-x: auto; }
+.md-code code { padding: 0; background: none; white-space: pre; }
+.md-heading { font-size: 16px; }
+.md-link { display: inline; padding: 0; color: var(--accent); font: inherit; text-align: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+
+/* Chat: the list. */
+.chat-tools { display: flex; flex-direction: column; padding: 8px var(--edge) 0; }
+.chat-tools .chips { padding: 8px 0; }
+.chat-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 10px var(--edge); border-bottom: 1px solid var(--line); text-align: start; transition: background-color var(--dur-short); }
+.chat-row:active { background: var(--press); }
+.chat-row-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface); color: var(--ink-2); }
+.chat-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.chat-row-title { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.chat-row-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-pin { width: 14px; height: 14px; color: var(--ink-2); }
+.chat-row-sub { color: var(--ink-2); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-row-time { flex: none; align-self: flex-start; color: var(--ink-2); font-size: 13px; }
+.sheet-action.danger, .sheet-action.danger .icon { color: var(--danger); }
+
+/* The private row: the chat count on Ask, and Check while it is off. */
+.private-button { position: relative; }
+.private-button.off { opacity: .45; }
+.private-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; animation: count-pop var(--dur-medium) var(--ease-spring); }
+
+/* The answer pill, bottom right, above the tab bar and the new-post button. */
+.ask-pill { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 35; display: flex; align-items: center; max-width: min(320px, calc(100% - 32px)); height: 48px; padding-left: 4px; border-radius: 24px; background: var(--strong); color: var(--on-strong); box-shadow: var(--shadow); touch-action: pan-y; animation: pill-rise var(--dur-medium) var(--ease-out); transition: transform var(--dur-medium) var(--ease-out), opacity var(--dur-medium); }
+.app.has-tabs .ask-pill { bottom: calc(69px + 72px + env(safe-area-inset-bottom)); }
+.app:has(.toast:not(.leaving)) .ask-pill { transform: translateY(-64px); }
+.ask-pill-open { display: flex; align-items: center; gap: 8px; min-width: 0; height: 48px; padding: 0 4px 0 12px; color: inherit; font-weight: 600; font-size: 14px; }
+.ask-pill-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-pill .icon-button { color: inherit; }
+.ask-pill.thinking .ask-pill-open .icon { animation: breathe 1.6s ease-in-out infinite; }
+.ask-pill.failed .ask-pill-open .icon { color: var(--danger); }
+@keyframes breathe { 50% { opacity: .35; } }
+@keyframes pill-rise { from { opacity: 0; transform: translateY(16px); } }

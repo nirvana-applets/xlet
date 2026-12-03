@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ScrollMemory, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN } from "../model";
+import { DETECTION_BLOCKED, maskedKey, useProviders } from "../ai/providers";
 import { useSettings, type Settings } from "../settings";
 import { actions, libraryMessage, useAccount } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
@@ -44,11 +45,9 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
           <AutoplayOnX />
           <p>Videos play only when you tap them.</p>
         </Section>
-        <Section id="assistant" title="Assistant">
-          <p>Asking an AI model about a post needs a provider and your own API key. Adding one comes in a later version.</p>
-        </Section>
+        <AssistantSection defaultId={settings.defaultProviderId} askStay={settings.askStay} onAskStay={toggle("askStay")} />
         <Section id="detection" title="Detection">
-          <p>Checking whether a post's photos or text were made by AI comes in a later version.</p>
+          <Row label="Pangram" sub={DETECTION_BLOCKED} disabled icon="shield" />
         </Section>
         <DataSection settings={settings} />
       </div>
@@ -83,6 +82,22 @@ function Row({ label, sub, icon, disabled, children, onClick }: {
     {children}
     {icon && <Icon name={icon} />}
   </button>;
+}
+
+/** The AI providers, the default marked, and Add provider; a row opens its sheet. */
+function AssistantSection({ defaultId, askStay, onAskStay }: { defaultId: string; askStay: boolean; onAskStay(on: boolean): void }) {
+  const { navigate } = useRouter();
+  const { providers, loading, defaultProvider } = useProviders(defaultId);
+  const open = (id?: string) => { rememberOpener(); navigate({ screen: "provider", params: id ? { id } : {} }); };
+  return <Section id="assistant" title="Assistant">
+    <p>Ask a model about a post with your own API key. Keys stay in this app on this phone; questions go straight to the provider you choose.</p>
+    {!loading && providers.map(provider => <Row key={provider.id} label={provider.label}
+      sub={[provider.id === defaultProvider?.id ? "Default" : "", provider.kind === "demo" ? "Sends nothing" : provider.model,
+        provider.apiKey ? maskedKey(provider.apiKey) : ""].filter(Boolean).join(" · ")}
+      icon="right" onClick={() => open(provider.id)} />)}
+    <Row label="Add provider" sub="Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible address, or the demo." icon="plus" onClick={() => open()} />
+    <Switch label="Keep Ask open while it answers" sub="Off: Ask closes when you send, and the answer waits in Chat." on={askStay} onChange={onAskStay} />
+  </Section>;
 }
 
 function LibrarySection({ mirror, onMirror }: { mirror: boolean; onMirror(on: boolean): void }) {
@@ -167,6 +182,7 @@ function DataSection({ settings }: { settings: Settings }) {
     {limits && <ul className="settings-limits">
       <li>Save videos. X's player holds them in a way an app can't save yet.</li>
       <li>Keep API keys in the phone's secure storage. They are kept in this app's own storage.</li>
+      <li>Check text with Pangram. {DETECTION_BLOCKED}</li>
     </ul>}
   </Section>;
 }

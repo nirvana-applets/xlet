@@ -5,8 +5,9 @@ import { actionMessage } from "../actions";
 import { CARD_LIMIT, drawCard, type Card, type CardTheme } from "../cards";
 import { LibraryGate } from "../components/bookmarks";
 import { InlineError } from "../components/states";
+import { useChat, useChatMessages } from "../ai/asks";
 import {
-  SHARE_CHARS, TEXT_BUILDERS, byteLength, dataUrl, exportFileName, sizeLabel, splitParts, type TextFormat,
+  SHARE_CHARS, TEXT_BUILDERS, byteLength, chatJson, chatMarkdown, dataUrl, exportFileName, sizeLabel, splitParts, type TextFormat,
 } from "../export";
 import { getBookmark, libraryMessage, listBookmarks, useLibrary, type Bookmark, type Folder, type LibraryView } from "../store";
 import { useToast } from "../ui/feedback";
@@ -47,6 +48,11 @@ type Source = { kind: "all" } | { kind: "folder"; folderId: string } | { kind: "
  * parts when it is large, one tap per part (decision-0036). Image cards are drawn one at a time.
  */
 export function ExportScreen({ screen }: { screen: CurrentScreen }) {
+  if (screen.params.source === "chat") return <Sheet title="Export chat"><ChatExport chatId={screen.params.chatId ?? ""} /></Sheet>;
+  return <LibraryExport screen={screen} />;
+}
+
+function LibraryExport({ screen }: { screen: CurrentScreen }) {
   const library = useLibrary();
   const { source: kind = "all", folderId = "", postIds } = screen.params;
   const ids = useMemo(() => parseIds(postIds), [postIds]);
@@ -296,6 +302,80 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
       </button>
       {index < posts.length - 1 && <button type="button" className="sheet-action" onClick={() => setIndex(index + 1)}><Icon name="right" />Next</button>}
       <button type="button" className="sheet-action" onClick={onBack}><Icon name="left" />Change format</button>
+    </div>
+  </>;
+}
+
+/**
+ * One chat as Markdown or JSON, from Chat's long press or the conversation's Export. It reads the
+ * chat from this phone's storage; nothing about the provider, and never its key, is in it.
+ */
+function ChatExport({ chatId }: { chatId: string }) {
+  const genesis = useGenesis();
+  const { active } = useRouter();
+  const { show } = useToast();
+  const { chat, loading } = useChat(chatId || null);
+  const { messages, loading: reading, error } = useChatMessages(chatId || null);
+  const [format, setFormat] = useState<"md" | "json" | null>(null);
+  const [atMs] = useState(() => Date.now());
+  const [saved, setSaved] = useState<ReadonlySet<number>>(new Set());
+  const built = useMemo(() => {
+    if (!chat || !format) return null;
+    const text = format === "md" ? chatMarkdown(chat, messages) : chatJson(chat, messages, atMs);
+    return { text, parts: splitParts(text) };
+  }, [chat, messages, format, atMs]);
+
+  if (loading || (chat && reading)) return <span className="spinner sheet-spinner" role="status" aria-label="Loading the chat" />;
+  if (!chat) return <Notice title="This chat is gone"><p>It was deleted.</p></Notice>;
+  if (error) return <InlineError>Couldn't read this chat.</InlineError>;
+  const userActions = genesis.limits.userActions === true;
+
+  if (!built) return <>
+    <p className="post-meta hint">{messages.length === 1 ? "1 message" : `${messages.length.toLocaleString("en-US")} messages`}. Exports never include keys.</p>
+    <div className="sheet-actions">
+      <button type="button" className="sheet-action export-format" onClick={() => setFormat("md")}><Icon name="edit" />
+        <span className="setting-text"><strong>Markdown</strong><span>The post, your questions and the answers</span></span></button>
+      <button type="button" className="sheet-action export-format" onClick={() => setFormat("json")}><Icon name="download" />
+        <span className="setting-text"><strong>Data</strong><span>JSON with the chat and every message</span></span></button>
+    </div>
+  </>;
+
+  const { text, parts } = built;
+  const shareText = parts.length === 1 && parts[0].length <= SHARE_CHARS ? parts[0] : null;
+  const bytes = parts.reduce((sum, part) => sum + byteLength(part), 0);
+  const name = `chat-${chat.title || "chat"}`;
+  const failed = (error: unknown, fallback: string) =>
+    show({ text: actionMessage(error, error instanceof GenesisError && error.message ? `${fallback} ${error.message}` : fallback) });
+  // Share and save must start in the tap, with nothing awaited before them.
+  const share = () => {
+    if (!shareText) return;
+    if (!userActions) return show({ text: "Sharing isn't available on this phone." });
+    genesis.share({ title: chat.title, text: shareText }).catch((error: unknown) => failed(error, "Couldn't share this chat."));
+  };
+  const save = (index: number) => {
+    if (!userActions) return show({ text: "Saving files isn't available on this phone." });
+    genesis.downloads.save({ context: active, url: dataUrl(parts[index], text.mime), filename: exportFileName(name, atMs, index + 1, text.extension) }).then(() => {
+      show({ text: "Saving to Downloads" });
+      setSaved(all => new Set(all).add(index));
+    }, (error: unknown) => failed(error, "Couldn't save this file."));
+  };
+  return <>
+    <div className="export-summary">
+      <strong>{format === "md" ? "Markdown" : "Data"}</strong>
+      <span className="post-meta">{sizeLabel(bytes)}{parts.length > 1 ? ` · ${parts.length} parts` : ""}</span>
+    </div>
+    <div className="sheet-actions">
+      {shareText !== null && <button type="button" className="sheet-action" onClick={share}><Icon name="share" />Share</button>}
+      {parts.map((_, index) => {
+        const done = saved.has(index);
+        const label = parts.length === 1 ? "Save to Downloads" : `Save part ${index + 1} of ${parts.length}`;
+        return <button key={index} type="button" className="sheet-action" aria-label={done ? `${label}, saved` : label} onClick={() => save(index)}>
+          <Icon name={done ? "check" : "download"} className={done ? "pop" : undefined} />
+          <span className="grow">{label}</span>
+          {done && <span className="post-meta">Saved</span>}
+        </button>;
+      })}
+      <button type="button" className="sheet-action" onClick={() => setFormat(null)}><Icon name="left" />Change format</button>
     </div>
   </>;
 }

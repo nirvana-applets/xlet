@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GenesisError } from "@nirvanacp/sdk";
-import { useGenesis, useRouter } from "@nirvanacp/sdk/react";
+import { useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { setAskDraft, validChat, type StoredChat } from "../ai/asks";
+import { DETECTION_BLOCKED } from "../ai/providers";
 import { actionMessage, gifDownload, photoDownload, type Download } from "../actions";
 import type { PostView } from "../model";
 import { currentSettings, useSettings } from "../settings";
@@ -50,12 +52,22 @@ export function useSaveFile() {
   };
 }
 
+/** How many stored chats are about this post. */
+function useChatCount(postId: string): number {
+  const { records } = useRecords<StoredChat>("chats");
+  return useMemo(() => records.filter(record => validChat(record.value) && record.value.post?.postId === postId).length, [records, postId]);
+}
+
 /**
  * The private row under the focused post's actions: Ask, Check, Download and File. Nothing here
- * reaches X. It never shows in a feed. For the first few opened posts a caption says so.
+ * reaches X. It never shows in a feed. For the first few opened posts a caption says so. Ask hands
+ * the post and the thread this screen loaded (`earlier`, `replies`) to the Ask sheet. Check stays
+ * off: Pangram refuses requests from an app page (decision-0037).
  */
-export function PrivateRow({ post, actionable }: { post: PostView; actionable: boolean }) {
+export function PrivateRow({ post, actionable, earlier, replies }: { post: PostView; actionable: boolean; earlier: PostView[]; replies: PostView[] }) {
   const { navigate } = useRouter();
+  const { show } = useToast();
+  const chats = useChatCount(post.postId);
   const [, update] = useSettings();
   const bookmark = useBookmark(post, actionable);
   const saveFile = useSaveFile();
@@ -80,16 +92,26 @@ export function PrivateRow({ post, actionable }: { post: PostView; actionable: b
   };
   const settingsAt = (section: string) => () => navigate({ screen: "settings", params: { section } });
 
-  const buttons: { label: string; icon: IconName; run(): void; hidden?: boolean }[] = [
-    { label: "Ask", icon: "ask", run: settingsAt("assistant") },
-    { label: "Check", icon: "shield", run: settingsAt("detection") },
+  const askAbout = () => {
+    setAskDraft({ post, earlier, replies });
+    rememberOpener();
+    navigate({ screen: "ask", params: { postId: post.postId } });
+  };
+  const check = () => show({ text: DETECTION_BLOCKED, action: { label: "Settings", run: settingsAt("detection") } });
+
+  const buttons: { label: string; icon: IconName; run(): void; hidden?: boolean; off?: boolean; badge?: number }[] = [
+    { label: "Ask", icon: "ask", run: askAbout, badge: chats },
+    { label: "Check", icon: "shield", run: check, off: true },
     { label: "Download", icon: "download", run: download, hidden: files.length === 0 },
     { label: "File", icon: "folder", run: bookmark.file },
   ];
   return <div className="private-row" role="group" aria-label="Only you see these">
     <div className="private-buttons">
-      {buttons.filter(button => !button.hidden).map(button => <button type="button" key={button.label} className="private-button" onClick={button.run}>
+      {buttons.filter(button => !button.hidden).map(button => <button type="button" key={button.label} className={`private-button${button.off ? " off" : ""}`}
+        aria-disabled={button.off || undefined} aria-description={button.off ? DETECTION_BLOCKED : button.badge ? `${button.badge} ${button.badge === 1 ? "chat" : "chats"} about this post` : undefined}
+        onClick={button.run}>
         <Icon name={button.icon} /><span>{button.label}</span>
+        {button.badge ? <span className="private-badge" aria-hidden="true">{button.badge}</span> : null}
       </button>)}
     </div>
     {hint && <p className="private-hint">Only you see these</p>}

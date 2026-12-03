@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { useAppResume, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { attachAsks, resumeCutOff } from "./ai/asks";
+import { AskPill } from "./components/pill";
 import { stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
@@ -11,7 +13,9 @@ import { Icon, type IconName } from "./ui/icons";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
 import { BookmarkScreen } from "./screens/bookmark";
-import { ChatScreen } from "./screens/chat";
+import { AskScreen } from "./screens/ask";
+import { ChatMenuScreen, ChatScreen } from "./screens/chat";
+import { AnswerScreen, ConversationScreen } from "./screens/conversation";
 import { ComposeScreen } from "./screens/compose";
 import { DownloadScreen } from "./screens/download";
 import { ExportScreen } from "./screens/export";
@@ -22,6 +26,7 @@ import { LibraryScreen } from "./screens/library";
 import { MediaScreen } from "./screens/media";
 import { MenuScreen } from "./screens/menu";
 import { PostScreen } from "./screens/post";
+import { ProviderScreen } from "./screens/provider";
 import { ProfileScreen } from "./screens/profile";
 import { RepostScreen } from "./screens/repost";
 import { SettingsScreen } from "./screens/settings";
@@ -32,11 +37,11 @@ type ScreenProps = { screen: CurrentScreen };
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
   profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
-  chat: ChatScreen, settings: SettingsScreen,
+  chat: ChatScreen, conversation: ConversationScreen, settings: SettingsScreen,
 };
 const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
   folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
-  export: ExportScreen,
+  export: ExportScreen, provider: ProviderScreen, ask: AskScreen, answer: AnswerScreen, chatmenu: ChatMenuScreen,
 };
 
 type TabId = "home" | "explore" | "chat" | "notifications" | "saved";
@@ -78,7 +83,10 @@ function Shell() {
   useSettings();
   // The website or time away may have changed the signed-in account. Until the account page
   // loads again, the library shows the last account and writes wait.
-  useAppResume(() => reload("account"));
+  // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
+  // again, once, for an answer that going to the background cut off.
+  attachAsks(useGenesis());
+  useAppResume(() => { reload("account"); void resumeCutOff().catch(() => undefined); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
 
@@ -157,6 +165,7 @@ function Shell() {
       </Stage>
       <GhostLayer layer={sheetLayer} />
     </div>
+    <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
   </div>;
 }

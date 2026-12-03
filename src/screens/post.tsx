@@ -49,7 +49,8 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           <div className="feed thread">
             {posts.slice(0, focus).map(entry => row(entry, { threaded: true }))}
             {focused && <PostRow key={focused.key} post={focused.post} actionable={actionable} focus
-              below={<PrivateRow key={focused.post.postId} post={focused.post} actionable={actionable} />} />}
+              below={<PrivateRow key={focused.post.postId} post={focused.post} actionable={actionable}
+                earlier={posts.slice(0, focus).map(entry => entry.post)} replies={replies.map(entry => entry.post)} />} />}
           </div>
           {replies.length > 0 && <div className="feed replies">{replies.map(entry => row(entry))}</div>}
           {noReplies && <p className="list-end">No replies yet.</p>}
