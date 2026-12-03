@@ -1011,3 +1011,10 @@ button.ask-post:active { transform: scale(.98); }
 .search-row mark { padding: 0 3px; border-radius: 6px; background: var(--tint); color: var(--accent); }
 .search-row-folders { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-2); font-size: 13px; }
 .search-row-folders > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- A provider's detail: key and status, models, uses, spend and Remove key ---- */
+.provider-detail { padding: 8px 0 calc(12px + env(safe-area-inset-bottom)); }
+.provider-detail .setting-value code { font-family: ui-monospace, monospace; font-size: 14px; }
+.provider-detail .setting-value { max-width: 55%; white-space: normal; text-align: end; }
+.provider-detail .setting > .icon { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.provider-detail .confirm { margin: 0 var(--edge); }

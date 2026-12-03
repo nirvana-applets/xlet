@@ -8,14 +8,16 @@ import {
 import { currentSettings, useSettings } from "../settings";
 import { useBusy, useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
-import { Sheet } from "../ui/sheet";
+import { Group, Row, SwitchRow } from "../ui/list";
+import { Confirm, Sheet } from "../ui/sheet";
 import { Notice } from "../ui/states";
 
 /**
- * Add or change an AI provider, as a sheet over Settings: a preset, then the label, the key (a
- * password field; a saved key shows only as `••••` and its last four characters), the address for
- * Custom, the model with Fetch models, Test, the instructions for the model, Save and Remove.
- * `params.id` names a stored provider; without it the sheet adds one.
+ * Add or change an AI provider, as a sheet over Settings. A stored provider (`params.id`) opens on
+ * its detail (design 34): the key as `••••` and its last four characters, its status from Test,
+ * the models to choose from, what it is used for and Remove key; Edit opens the form. Adding one
+ * starts with a preset, then the form: the label, the key (a password field), the address for
+ * Custom, the model with Fetch models, Test, the instructions for the model and Save.
  */
 export function ProviderScreen({ screen }: { screen: CurrentScreen }) {
   const [settings] = useSettings();
@@ -23,11 +25,13 @@ export function ProviderScreen({ screen }: { screen: CurrentScreen }) {
   const id = screen.params.id ?? "";
   const stored = id ? providers.find(provider => provider.id === id) ?? null : null;
   const [preset, setPreset] = useState<Preset | null>(null);
+  const [editing, setEditing] = useState(screen.params.edit === "1");
   const title = stored ? stored.label : preset ? `Add ${preset.id === "demo" ? "Demo" : preset.label}` : "Add provider";
 
   return <Sheet title={title}>
     {id && loading ? <span className="spinner sheet-spinner" role="status" aria-label="Loading" />
       : id && !stored ? <Notice title="This provider is gone"><p>It was removed.</p></Notice>
+      : stored && !editing ? <ProviderDetail key={stored.id} stored={stored} records={records} count={providers.length} onEdit={() => setEditing(true)} />
       : stored ? <ProviderForm key={stored.id} preset={presetOf(stored)} stored={stored} records={records} count={providers.length} />
       : preset ? <ProviderForm key={preset.id} preset={preset} stored={null} records={records} count={providers.length} onBack={() => setPreset(null)} />
       : <div className="sheet-actions">
@@ -40,6 +44,115 @@ export function ProviderScreen({ screen }: { screen: CurrentScreen }) {
 }
 
 type TestState = { busy: true } | { busy: false; ok: boolean; text: string } | null;
+
+/** The last Test of each provider on this run, so the detail can say how it went and when. Never stored. */
+const tested = new Map<string, { ok: boolean; text: string; atMs: number; key: string; model: string }>();
+
+function ago(atMs: number): string {
+  const minutes = Math.floor((Date.now() - atMs) / 60_000);
+  return minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`;
+}
+
+/**
+ * A stored provider at a glance (design 34). A model tap and the Ask and chat switch write at once.
+ * The other uses in the design (Catch me up, Mute rules, Who is this) and spend are not built: the
+ * app keeps each answer's token counts but no prices, so it says so rather than guess.
+ */
+function ProviderDetail({ stored, records, count, onEdit }: {
+  stored: Provider; count: number; onEdit(): void; records: ReturnType<typeof useProviders>["records"];
+}) {
+  const { back } = useRouter();
+  const { show } = useToast();
+  const [settings, update] = useSettings();
+  const preset = presetOf(stored);
+  const demo = stored.kind === "demo";
+  const [models, setModels] = useState<string[]>(() => [...new Set([stored.model, ...preset.models])].filter(Boolean));
+  const [fetching, setFetching] = useState(false);
+  const [note, setNote] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [, redraw] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, run] = useBusy();
+  const last = tested.get(stored.id);
+  // A test of another key or model says nothing about this one.
+  const status = last && last.key === stored.apiKey && last.model === stored.model ? last : null;
+  const isDefault = settings.defaultProviderId === stored.id || (!settings.defaultProviderId && count === 1);
+
+  const runTest = () => {
+    setTesting(true);
+    const at = { key: stored.apiKey, model: stored.model };
+    clientFor(stored).test(stored.model).then(result => result.ok
+      ? { ok: true, text: `Working · ${result.ms.toLocaleString("en-US")} ms` } : { ok: false, text: result.message },
+    () => ({ ok: false, text: REACH_FAILED })).then(result => {
+      tested.set(stored.id, { ...result, ...at, atMs: Date.now() });
+      setTesting(false);
+      redraw(n => n + 1);
+    });
+  };
+
+  const choose = (model: string) => run(async () => {
+    if (model === stored.model) return;
+    try {
+      await records.put(stored.id, { ...stored, model }, undefined);
+      show({ text: `Now using ${model}` });
+    } catch {
+      setNote("Couldn't save the model. Try again.");
+    }
+  });
+
+  const fetchModels = () => {
+    setFetching(true);
+    setNote("");
+    clientFor(stored).models().then(found => {
+      if (found.length) setModels([...new Set([stored.model, ...found])]);
+      else setNote("The provider gave no list of models. Edit the provider to type the model's id.");
+    }, (error: unknown) => setNote(error instanceof ProviderError ? error.message : REACH_FAILED)).finally(() => setFetching(false));
+  };
+
+  const setDefault = (on: boolean) => void update({ defaultProviderId: on ? stored.id : "" }).catch(() => setNote("Couldn't save the setting. Try again."));
+
+  const remove = () => run(async () => {
+    try {
+      await records.remove(stored.id);
+      if (currentSettings().defaultProviderId === stored.id) await update({ defaultProviderId: "" });
+      show({ text: "Provider removed. Its chats stay in Chat." });
+      back();
+    } catch {
+      setNote("Couldn't remove the provider. Try again.");
+    }
+  });
+
+  return <div className="provider-detail">
+    <Group>
+      <Row label="Key" value={demo ? "None, sends nothing" : <code>{maskedKey(stored.apiKey)}</code>} />
+      <Row label="Status" value={testing ? "Testing…" : status
+        ? <span className={`test-result${status.ok ? " ok" : " error"}`}>{status.text} · {ago(status.atMs)}</span> : "Not tested yet"}>
+        <button type="button" className="button secondary small" disabled={testing} aria-busy={testing} onClick={runTest}>Test</button>
+      </Row>
+    </Group>
+    {!demo && <Group label="Model" note={<button type="button" className="text-button" disabled={fetching} aria-busy={fetching} onClick={fetchModels}>
+      {fetching ? "Fetching models…" : "Fetch models from the provider"}</button>}>
+      {models.slice(0, 40).map(model => <Row key={model} label={model} sub={model === stored.model && isDefault ? "Used for Ask and chat" : undefined}
+        trailing={model === stored.model ? "check" : undefined} disabled={busy} onClick={() => void choose(model)} />)}
+    </Group>}
+    <Group label="Use for" note="Catch me up, Mute rules and Who is this are not built yet.">
+      <SwitchRow label="Ask and chat" sub="The default for new chats" on={isDefault} onChange={setDefault} />
+      <Row label="Catch me up" value="Not yet" />
+      <Row label="Mute rules" value="Not yet" />
+      <Row label="Who is this?" value="Not yet" />
+    </Group>
+    <Group>
+      <Row label="Spend" sub="Each answer's token counts are kept on this phone, but not prices, so no cost is shown." value="Not tracked" />
+    </Group>
+    {note && <InlineError>{note}</InlineError>}
+    <Group>
+      <Row label="Edit name, key and instructions" chevron onClick={onEdit} />
+      {!confirming && <Row label={demo ? "Remove" : "Remove key"} danger disabled={busy} onClick={() => setConfirming(true)} />}
+    </Group>
+    {confirming && <Confirm text={`Remove ${stored.label}? Its chats stay in Chat.`} confirm="Remove" busy={busy}
+      onCancel={() => setConfirming(false)} onConfirm={() => void remove()} />}
+  </div>;
+}
 
 function ProviderForm({ preset, stored, records, count, onBack }: {
   preset: Preset; stored: Provider | null; count: number; onBack?(): void;
