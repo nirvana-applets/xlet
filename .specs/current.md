@@ -39,14 +39,15 @@ The UI was first written as a separate applet, X2, to compare it with the earlie
 - **Posts and profiles:** post detail with its conversation, and profiles with Posts, Replies and Media.
 - **Media:** a media viewer with Save photo and Share.
 - **Post actions:** like, bookmark (one control: a tap saves to the Library, a long press opens Add to folder), repost, quote and Show more.
-- **Private row** on the opened post only: Ask, Check (off, see Known gaps), Download and File (decision-0043).
+- **Private row** on the opened post only, above the public actions under an "Only you see these" label: Ask, Check (off, see Known gaps), Save and File (decisions 0043, 0046).
 - **Explore:** search with Top, Latest, People and Media.
 - **Bookmarks:** segments Library, On X and Likes. Library has a folder rail (All, Unfiled, the folders, +), search over the store, rows drawn from snapshots with their note and folders, and selection with Add to folder, Remove from folder, Export and Remove. On X can add its loaded posts to the Library (decision-0040).
 - **Quiet:** videos play only on a tap; "Autoplay GIFs" off stills GIFs; "Hide posts that are only a video" filters Home, Notifications and profile posts (decision-0042).
 - **Download:** photos at their original size and a GIF's MP4, one save per tap, named `x-<handle>-<postId>-<n>.<ext>`. Videos cannot be saved (decision-0035).
 - **Export:** links as text, Markdown or CSV, Data as JSON, a Markdown document and PNG image cards, by Share or Save to Downloads in parts (decision-0036). Chats export as Markdown or JSON.
 - **Ask:** questions about a post or general chats to Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible `https` address or the Demo provider, with the user's own key; answers stream in the background behind a pill and are kept in Chat (decisions 0038, 0039).
-- **Settings:** Library, Media, Assistant, Detection and Data.
+- **Settings:** This build (Quiet, Appearance, Downloads, Mute), Your services (AI providers, Writing check, Bookmark store, Library), You (Your stats, Backup and restore) and About (Self-test, About). Pages without data or capability say Not yet (decision-0046).
+- **First run:** welcome, Connect your AI and a self-test, shown once and skippable; stored as `introDone` (decision-0046).
 - **Composer:** new posts with up to four photos, and quotes.
 
 Data authority:
@@ -130,7 +131,7 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | Private row: Check | Drawn dimmed; a tap explains that Pangram refuses the app page, with Settings (decision-0037) | | | blocked | static |
 | Private row: Download | One file saves at once; several open the Download sheet with one Save per file; a video shows "Video can't be saved yet" (decisions 0035, 0043) | `genesis.downloads.save` first in the tap | A toast with the reason; the button stays ready | implemented | static |
 | Ask sheet, pill, answer sheet, conversation, Chat | Send closes the sheet with "Asked. The answer will be in Chat." (or streams in place with "Keep Ask open while it answers"); the pill shows thinking, ready or failed; the conversation streams with Stop, Copy, Share, Regenerate, Try again and follow-ups; Chat lists chats with search, All/Posts/General and Rename, Pin, Export, Delete (decision-0039) | `fetch` to the provider; `chats`, `messages` storage | At most three requests at once, the rest wait; an answer cut by a background stop is asked again once on resume | implemented | static; the Demo provider's stream checked off-device |
-| Export sheet | Choose a format, load the source in pages of 100 with Cancel, then Share (up to 100 000 characters) or Save part n of m; image cards one at a time with Light/Dark (decision-0036) | `genesis.share`, `genesis.downloads.save` first in the tap | "Loading n of total"; "Images could not be included" | implemented | static |
+| Export sheet | Choose a format, load the source in pages of 100 with Cancel, then Share (up to 100 000 characters) or Save part n of m; image cards one at a time in any of the eight themes (decisions 0036, 0046) | `genesis.share`, `genesis.downloads.save` first in the tap | "Loading n of total"; "Images could not be included" | implemented | static |
 | Settings | Library (Also bookmark on X, Export everything, Clear library with a typed "clear"), Media (Autoplay GIFs, Hide posts that are only a video, Autoplay on x.com), Assistant (providers, Add provider, Keep Ask open), Detection (Pangram, disabled), Data (Export settings without keys, What this app cannot do yet) (decision-0041) | `settings`, `providers` storage; `library` service only on Export or Clear | | implemented | static |
 | Provider sheet | Preset, label, key (masked as `••••` and the last four), base URL for Custom, model with Fetch models, Test, instructions, Save, Remove (decision-0038) | `providers` storage; `fetch` to the provider | "Works, n ms" or the plain error | implemented | static |
 | Repost button | Open the `repost` sheet: Repost or Undo repost, and Quote, which opens the composer holding the post (decision-0025) | `setReposted`, `quote` | The row shows the requested state until X confirms; failure and unconfirmed toasts; "Couldn't open the quote" | implemented | device |
@@ -199,6 +200,8 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 - [ ] Website cue on every control that shows the website: implemented, not checked.
 
 ## Current work and verification
+
+- Redesign phase B, 2026-12-03 ([plan](plan-redesign.md), decision-0046): the Settings pages of the redesign (Downloads, Mute, Your stats, Bookmark store, Backup and restore, Self-test, About, Quiet with video modes), the first run, the private row above the public actions, the Save media grid, Edit folder, themed image cards and the photo viewer's action bar. `tsc` and `build` pass with no warnings. Not run on a device.
 
 - Redesign phase A, 2026-12-03 ([plan](plan-redesign.md), decision-0045): eight themes with the Appearance screen, Space Grotesk, themed components (`src/ui/list.tsx`, round Back, large titles, the full-width answer pill), the five tabs and grouped Settings. `typecheck`, `check` and `build` pass with no warnings. Not run on a device.
 - Shared bookmarks and AI, 2026-12-03 ([plan](plan-shared-bookmarks-and-ai.md), decisions 0033 to 0043, branch `feat/shared-bookmarks-and-ai`): the Library in the shared bookmark store, the Chat tab, the side menu and Settings, quiet feeds, the private row with Download, export, and Ask with the user's own key. Implemented; `typecheck`, `check` and `build` pass with no warnings, and the build installs on emulator-5554 with status `current`. The emulator is signed out of X, and signed out the applet shows X's login page, so every journey that needs an applet screen is blocked until X is signed in there; see [the verification](verification-shared-bookmarks-and-ai.md). Live AI providers need a key. Check is off (decision-0037) and video download is blocked (decision-0035).
