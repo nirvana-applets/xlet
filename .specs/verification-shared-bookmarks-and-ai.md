@@ -6,9 +6,9 @@ Spirit animal: 🦫 Beaver
 
 Plan: [plan-shared-bookmarks-and-ai.md](plan-shared-bookmarks-and-ai.md). Decisions 0033 to 0043.
 
-Checked on 2026-12-03 on the emulator Genesis_Verify_API_37 (`emulator-5554`, Android 17), with the Genesis debug build (`app.nirvana.genesis`) and the servelet from `nirvana-applets/bookmark-servelet` at a44fb5ac1f0d486b3e4e743636860c4a9c2fdbba. No physical phone was used. Nothing was posted, liked, reposted, followed or bookmarked on X.
+Checked on 2026-12-03 on the emulator Genesis_Verify_API_37 (`emulator-5554`, Android 17), with the Genesis debug build (`app.nirvana.genesis`) and the servelet from `nirvana-applets/bookmark-servelet` at a44fb5ac1f0d486b3e4e743636860c4a9c2fdbba. The emulator run used no phone; the phone run is below. Nothing was posted, liked, reposted, followed or bookmarked on X.
 
-X is signed out on the emulator, and no credentials were typed. Signed out, Home requires an account, so the applet opens on X's own login page and shows no applet screen. Every journey below needs an applet screen, so each is **blocked: needs X sign-in on the emulator** unless its row says otherwise. Each is implemented in the code named by its decision; "implemented" alone is not a pass.
+X is signed out on the emulator, and no credentials were typed. Signed out, Home requires an account, so the applet opens on X's own login page and shows no applet screen. On the emulator every journey was therefore blocked; the Journeys section gives the phone results.
 
 ## Checks without an applet screen
 
@@ -65,7 +65,7 @@ The journeys were first run on the emulator, signed out, where all of them were 
 | V3 | Check with a key | Blocked: CORS (decision-0037), and needs a key | |
 | Live providers | Ask with a real key (Anthropic, OpenAI, xAI, OpenRouter) | Blocked: needs a key | |
 
-Counts: 36 journeys. Verified 23 (5 of them after a fix), partly verified 3 (L5, Q1, Q2), skipped 1 (L2), not run 7 (D2, D3, A3, A6, A7, A8 and live providers aside), blocked 2 (V2, V3). Failed 0.
+Counts: 36 journeys. Verified 24 (4 of them after a fix, V1 in its disabled state), partly verified 3 (L5, Q1, Q2), skipped 1 (L2), not run 6 (D2, D3, A3, A6, A7, A8), blocked 2 (V2, V3), failed 0. Live providers are counted apart and need a key.
 
 ### Fixes made during the phone run
 
