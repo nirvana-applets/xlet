@@ -984,3 +984,20 @@ button.ask-post:active { transform: scale(.98); }
 .file-foot-wrap { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 8px; }
 .file-done { min-height: 52px; font-size: 16px; }
 .file-foot { margin: 0; text-align: center; font-size: 13px; }
+
+/* ---- A saved post: the folders chip, the kept copy as a card, the note, Ask and Open on X ---- */
+.keep-head { display: flex; align-items: center; min-width: 0; }
+.keep-folders { max-width: 100%; }
+.keep-folders span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keep-folders .icon { width: 14px; height: 14px; opacity: .7; }
+.keep-card { margin: 8px var(--edge); border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.keep-card .post { padding: 14px 14px 10px; }
+.keep-note { display: flex; flex-direction: column; gap: 8px; margin: 12px var(--edge); padding: 12px 14px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.keep-note:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.keep-note label { display: flex; flex-direction: column; gap: 6px; }
+.keep-note label > span { color: var(--text-2); font-size: 13px; font-weight: 600; }
+.keep-note textarea { width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; resize: none; outline: none; }
+.keep-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px var(--edge) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--ground); }
+.keep-foot .post-meta { margin: 0; text-align: center; font-size: 13px; }
+.keep-buttons { display: flex; gap: 10px; }
+.keep-buttons .button { flex: 1; min-height: 52px; font-size: 16px; }

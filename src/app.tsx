@@ -23,6 +23,7 @@ import { ExportScreen } from "./screens/export";
 import { ExploreScreen } from "./screens/explore";
 import { FolderScreen } from "./screens/folder";
 import { FoldersScreen } from "./screens/folders";
+import { KeepScreen } from "./screens/keep";
 import { LibraryScreen, LibrarySearchScreen, ShelfScreen } from "./screens/library";
 import { MediaScreen } from "./screens/media";
 import { MenuScreen } from "./screens/menu";
@@ -38,7 +39,7 @@ type ScreenProps = { screen: CurrentScreen };
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
   profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
-  shelf: ShelfScreen, libsearch: LibrarySearchScreen,
+  shelf: ShelfScreen, libsearch: LibrarySearchScreen, keep: KeepScreen,
   chat: ChatScreen, conversation: ConversationScreen, settings: SettingsScreen,
 };
 const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
@@ -123,7 +124,7 @@ function Shell() {
   const sheetMotion = useSheetMotion(sheet);
 
   const page = primary ?? lastPrimary.current;
-  const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" || base?.id === "shelf" || base?.id === "libsearch" ? "saved"
+  const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" || base?.id === "shelf" || base?.id === "libsearch" || base?.id === "keep" ? "saved"
     : active === "explore" ? "search" : active === "account" ? "profile" : page === "notifications" ? "home" : page;
   const answerReady = usePill()?.state === "ready";
 

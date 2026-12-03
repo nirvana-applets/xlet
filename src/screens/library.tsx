@@ -275,14 +275,15 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
     rememberOpener();
     navigate({ screen: "bookmark", params: { postId: id } });
   }, [navigate]);
+  const openSaved = useCallback((id: string) => navigate({ screen: "keep", params: { postId: id } }), [navigate]);
 
   const byId = useMemo(() => new Map(rows.list.map(entry => [entry.itemId, entry])), [rows.list]);
   const names = useMemo(() => new Map(folders.map(folder => [folder.id, folder])), [folders]);
   const renderItem = useCallback((key: string) => {
     const bookmark = byId.get(key);
     return bookmark ? <LibraryRow bookmark={bookmark} folders={names} selected={selected?.has(key) ?? false}
-      selecting={selecting} onToggle={toggle} onHold={hold} /> : null;
-  }, [byId, names, selected, selecting, toggle, hold]);
+      selecting={selecting} onToggle={toggle} onHold={hold} onOpen={openSaved} /> : null;
+  }, [byId, names, selected, selecting, toggle, hold, openSaved]);
 
   const ids = [...selected ?? []];
   const inFolder = filter !== "all" && filter !== "unfiled" ? names.get(filter) ?? null : null;
@@ -353,19 +354,28 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
 }
 
 /**
- * A saved post as a feed row without its action bar, with its note and folders under it. A tap
- * opens the post; a long press opens its sheet. While selecting, a tap selects instead.
+ * A saved post as a feed row without its action bar, with its note and folders under it. A tap on
+ * its text, time or note opens the saved post; its photos, links and author open as in a feed. A
+ * long press opens its sheet. While selecting, a tap selects instead.
  */
-const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selecting, onToggle, onHold }: {
+const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selecting, onToggle, onHold, onOpen }: {
   bookmark: Bookmark; folders: Map<string, Folder>; selected: boolean; selecting: boolean;
-  onToggle(id: string): void; onHold(id: string): void;
+  onToggle(id: string): void; onHold(id: string): void; onOpen(id: string): void;
 }) {
   const post = useMemo(() => postOf(bookmark), [bookmark]);
   const id = bookmark.itemId;
   const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
   const capture = (event: MouseEvent<HTMLElement>) => {
     hold.onClickCapture(event);
-    if (event.isPropagationStopped() || !selecting) return;
+    if (event.isPropagationStopped()) return;
+    if (!selecting) {
+      const target = event.target as HTMLElement;
+      if (!target.closest(".post-time") && !(target.closest(".post-content, .saved-extra") && !target.closest(".post-content a"))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onOpen(id);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     onToggle(id);
