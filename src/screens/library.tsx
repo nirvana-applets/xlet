@@ -248,7 +248,7 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
 /** A folder in the rail: a tap shows it, a long press opens its sheet. */
 function FolderChip({ folder, on, onPick }: { folder: Folder; on: boolean; onPick(id: string): void }) {
   const { navigate } = useRouter();
-  const hold = useLongPress(() => { rememberOpener(); navigate({ screen: "folder", params: { folderId: folder.id } }); });
+  const hold = useLongPress(target => { rememberOpener(target); navigate({ screen: "folder", params: { folderId: folder.id } }); });
   return <button type="button" className="chip" aria-pressed={on} aria-description="Hold for folder options" onClick={() => onPick(folder.id)} {...hold}>
     <FolderDot color={folder.color} />{folder.name} <span className="chip-count">{folder.count}</span>
   </button>;

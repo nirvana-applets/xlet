@@ -1,6 +1,6 @@
 import { memo, useCallback, useDeferredValue, useId, useMemo, useState } from "react";
 import { ScrollMemory, useRecords, useRouter, VirtualList, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { deleteChat, pinChat, renameChat, useChat, usePill, validChat, type StoredChat } from "../ai/asks";
+import { deleteChat, pinChat, renameChat, useChat, useLiveAnswer, validChat, type StoredChat } from "../ai/asks";
 import { InlineError } from "../components/states";
 import { shortTime } from "../components/bookmarks";
 import { useBusy, useToast } from "../ui/feedback";
@@ -40,7 +40,7 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
   const byId = useMemo(() => new Map(shown.map(chat => [chat.id, chat])), [shown]);
 
   const open = useCallback((id: string) => navigate({ screen: "conversation", params: { id } }), [navigate]);
-  const hold = useCallback((id: string) => { rememberOpener(); navigate({ screen: "chatmenu", params: { id } }); }, [navigate]);
+  const hold = useCallback((id: string, row: HTMLElement) => { rememberOpener(row); navigate({ screen: "chatmenu", params: { id } }); }, [navigate]);
   const renderItem = useCallback((id: string) => {
     const chat = byId.get(id);
     return chat ? <ChatRow chat={chat} onOpen={open} onHold={hold} /> : null;
@@ -76,10 +76,10 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
   </>;
 }
 
-const ChatRow = memo(function ChatRow({ chat, onOpen, onHold }: { chat: StoredChat; onOpen(id: string): void; onHold(id: string): void }) {
-  const pill = usePill();
-  const hold = useLongPress(() => onHold(chat.id));
-  const thinking = pill?.state === "thinking" && pill.chatId === chat.id;
+const ChatRow = memo(function ChatRow({ chat, onOpen, onHold }: { chat: StoredChat; onOpen(id: string): void; onHold(id: string, row: HTMLElement): void }) {
+  // Each chat with an answer under way says so, however many run at once.
+  const thinking = useLiveAnswer(chat.id) !== null;
+  const hold = useLongPress(target => onHold(chat.id, target));
   const sub = thinking ? "Thinking…" : chat.lastAnswer || (chat.post ? `@${chat.post.handle}: ${chat.post.text}` : "");
   return <button type="button" className="chat-row" aria-description="Hold for chat options" onClick={() => onOpen(chat.id)} {...hold}>
     <span className="chat-row-icon" aria-hidden="true"><Icon name={chat.post ? "ask" : "reply"} /></span>

@@ -5,10 +5,17 @@ import { Icon } from "./icons";
 /** The control that opened the last sheet, so closing it can return focus there. */
 let opener: HTMLElement | null = null;
 
-/** Call from the tap that opens a sheet. */
-export function rememberOpener() {
-  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+/**
+ * Call from the tap that opens a sheet. A long press focuses nothing, so it passes the pressed
+ * element; a tap's control has focus.
+ */
+export function rememberOpener(element?: HTMLElement) {
+  opener = element ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 }
+
+/** A text field: focusing it again would open the keyboard the person did not ask for. */
+const typesText = (element: HTMLElement) => element instanceof HTMLTextAreaElement || element.isContentEditable
+  || (element instanceof HTMLInputElement && !["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"].includes(element.type));
 
 const CLOSE_SHARE = .25;   // drag past a quarter of the height (or width) to close
 const FLICK = .6;          // px per ms
@@ -33,12 +40,13 @@ export function Sheet({ title, footer, side = "bottom", children }: {
   const left = side === "left";
 
   useEffect(() => {
-    sheet.current?.focus({ preventScroll: true });
+    // A field that took focus as the sheet mounted (`autoFocus`) keeps it.
+    if (!sheet.current?.contains(document.activeElement)) sheet.current?.focus({ preventScroll: true });
     return () => {
       const target = opener;
       opener = null;
       // The screen under the sheet stays mounted, so its control is still there.
-      if (target?.isConnected) requestAnimationFrame(() => target.focus({ preventScroll: true }));
+      if (target?.isConnected && !typesText(target)) requestAnimationFrame(() => target.focus({ preventScroll: true }));
     };
   }, []);
 

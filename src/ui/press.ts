@@ -5,10 +5,10 @@ const SLOP_PX = 10;
 
 /**
  * A long press on a control: `onLongPress` runs after 450 ms of a still finger. Moving 10 px, a
- * scroll, or lifting the finger first cancels it. The click that follows a long press is
+ * scroll, or lifting the finger first cancels it. It is handed the pressed element. The click that follows a long press is
  * swallowed, so the control's tap action does not run as well. Spread the handlers on the element.
  */
-export function useLongPress(onLongPress: () => void, enabled = true) {
+export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled = true) {
   const start = useRef<{ x: number; y: number; timer: number } | null>(null);
   const fired = useRef(false);
   const latest = useRef(onLongPress);
@@ -31,10 +31,11 @@ export function useLongPress(onLongPress: () => void, enabled = true) {
       if (!enabled || (event.pointerType === "mouse" && event.button !== 0)) return;
       cancel();
       fired.current = false;
+      const target = event.currentTarget;
       const timer = window.setTimeout(() => {
         start.current = null;
         fired.current = true;
-        latest.current();
+        latest.current(target);
       }, HOLD_MS);
       start.current = { x: event.clientX, y: event.clientY, timer };
     },
