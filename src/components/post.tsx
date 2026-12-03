@@ -21,28 +21,24 @@ export function invoked<A>(input: PendingInput, command: string): A | undefined 
 type ToggleArgs = { id: string } & Record<string, unknown>;
 
 /**
- * A like or bookmark: the requested state shows at once from the pending input, then X's. The
- * command clicks X's own control in the context whose page shows the post. Every outcome other
- * than observed says so in a toast; removing a bookmark offers Undo through the same command.
+ * A like: the requested state shows at once from the pending input, then X's. The command clicks
+ * X's own control in the context whose page shows the post. Every outcome other than observed says
+ * so in a toast. Bookmarks go to the shared library instead (see `src/store.ts`).
  */
-function useToggle(post: PostView, name: "setLiked" | "setBookmarked", field: "liked" | "bookmarked", value: boolean) {
+function useToggle(post: PostView, value: boolean) {
+  const name = "setLiked", field = "liked";
   const { shown, busy } = usePendingToggle(post, name, field, value);
   const act = useCommand<ToggleArgs>(name, useRouter().active);
   const { show } = useToast();
   const [popped, setPopped] = useState(0);
 
-  const send = async (next: boolean, undo: boolean) => {
+  const send = async (next: boolean) => {
     if (next) setPopped(count => count + 1);
     const result = await act({ id: post.postId, at: post.at, [field]: next });
-    const noun = field === "liked" ? "like" : "bookmark";
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "add" : "remove"} the ${noun}. Try again.` });
-    else if (result.outcome === "unknown") show({ text: `X didn't confirm the ${noun}. It shows again once the post reloads.` });
-    else if (result.outcome === "observed" && field === "bookmarked" && !undo) {
-      show(next ? { text: "Added to your Bookmarks" }
-        : { text: "Removed from your Bookmarks", action: { label: "Undo", run: () => send(true, true) } });
-    }
+    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
+    else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
   };
-  return { shown, busy, popped, toggle: () => void send(!shown, false) };
+  return { shown, busy, popped, toggle: () => void send(!shown) };
 }
 
 /** The state a toggle shows: the last pending `name` command's for this post, else X's. */
@@ -272,7 +268,7 @@ function ActionBar({ post, actionable, focus }: { post: PostView; actionable: bo
   const genesis = useGenesis();
   const share = useShare(post, focus);
   const repost = useRepost(post);
-  const like = useToggle(post, "setLiked", "liked", post.liked);
+  const like = useToggle(post, post.liked);
   const bookmark = useBookmark(post, actionable);
   return <div className={focus ? "action-bar focus" : "action-bar"}>
     {/* Replies use X's own composer, which shows the post being answered: the website, so it has the cue. */}

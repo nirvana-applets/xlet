@@ -95,7 +95,7 @@ Record each as a decision in `.specs/decisions.md`, numbered from 0033, before t
 
 - Use the emulator named `Genesis_Verify_API_37` (or `Genesis_Verify_API_37_<n>`), found with the `device_list` tool and opened with `device_open`. Drive taps, text and screenshots only through the command `device_open` returns. `adb -s <serial>` is for installs and logs.
 - If no emulator is listed, start the AVD as `runtime/AGENTS.md` describes. If none can be started, **stop and report**; do not fall back to a phone.
-- Install: `npx genesis-applet dev install . --device <serial> --application app.nirvana.genesis.dev`. The receipt must name the new revision with status `current`.
+- Install: `npx genesis-applet dev install . --device <serial> --application app.nirvana.genesis` (the emulator's Genesis has no `.dev` package). The receipt must name the new revision with status `current`.
 - X must be signed in on the emulator for most journeys. Never type credentials. If the emulator is signed out, verify what works signed out, then stop and ask the developer to sign in on the emulator.
 - Turn the applet's debug log on while verifying.
 
