@@ -78,7 +78,7 @@ export function PrivateRow({ post, actionable, earlier, replies }: { post: PostV
     // The shell's copy: this hook's own read may still be loading.
     const left = currentSettings().privateRowHintLeft;
     setHint(left > 0);
-    if (left > 0) void update({ privateRowHintLeft: left - 1 });
+    if (left > 0) update({ privateRowHintLeft: left - 1 }).catch(() => undefined);
   }, [hint, update]);
 
   const files = postFiles(post);

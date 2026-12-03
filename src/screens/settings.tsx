@@ -23,6 +23,7 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
   const [settings, update] = useSettings();
   const section = screen.params.section ?? "";
   const scroller = useRef<HTMLDivElement>(null);
+  const { show } = useToast();
 
   useEffect(() => {
     if (!section) return;
@@ -32,7 +33,10 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
     target.classList.add("flash");
   }, [section]);
 
-  const toggle = (key: keyof Settings) => (on: boolean) => void update({ [key]: on });
+  // A failed write puts the switch back (the settings take it back) and says so.
+  const toggle = (key: keyof Settings) => (on: boolean) => {
+    update({ [key]: on }).catch(() => show({ text: "Couldn't save the setting. Try again." }));
+  };
 
   return <>
     <TopBar title="Settings" back />
@@ -40,7 +44,7 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
       <div ref={scroller}>
         <LibrarySection mirror={settings.mirrorToX} onMirror={toggle("mirrorToX")} />
         <Section id="media" title="Media">
-          <Switch label="Autoplay GIFs" sub="Off: a GIF shows a still and plays when you tap it." on={settings.autoplayGifs} onChange={toggle("autoplayGifs")} />
+          <Switch label="Autoplay GIFs" sub={settings.autoplayGifs ? "On: a GIF plays by itself as it comes into view." : "Off: a GIF shows a still and plays when you tap it."} on={settings.autoplayGifs} onChange={toggle("autoplayGifs")} />
           <Switch label="Hide posts that are only a video" sub="Feeds leave out posts with a video and no text or photos." on={settings.hideVideoOnly} onChange={toggle("hideVideoOnly")} />
           <AutoplayOnX />
           <p>Videos play only when you tap them.</p>

@@ -16,7 +16,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  mirrorToX: true,
+  mirrorToX: false,
   autoplayGifs: true,
   hideVideoOnly: false,
   defaultProviderId: "",
@@ -58,20 +58,48 @@ export function useSetting<K extends keyof Settings>(key: K): Settings[K] {
   return useSyncExternalStore(subscribe, () => latestSettings[key]);
 }
 
+/**
+ * Changes made here that the stored document does not carry yet. They lie over the stored values
+ * in every render, so a settings host that renders between a change and its write never puts the
+ * old value back (X-3), and each write sends them over the document it reads just before.
+ */
+let pending: Partial<Settings> = {};
+/** Rises when a change is made or taken back, so every settings host draws it. */
+let changes = 0;
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Drops the pending changes the stored document now carries. */
+function settle(stored: Settings) {
+  let changed = false;
+  const next: Partial<Settings> = {};
+  for (const key of Object.keys(pending) as (keyof Settings)[]) {
+    if (same(stored[key], pending[key])) changed = true;
+    else (next as Record<string, unknown>)[key] = pending[key];
+  }
+  if (changed) pending = next;
+}
+
 /** `[settings, update]`: `update` merges a change into the stored document. */
 export function useSettings(): [Settings, (change: Partial<Settings>) => Promise<void>] {
   const records = useRecords<Settings>("settings");
   const stored = records.records.find(record => record.key === "app")?.value;
-  const settings = useMemo(() => merge(stored), [stored]);
+  const base = useMemo(() => merge(stored), [stored]);
+  useSyncExternalStore(subscribe, () => changes);
+  if (!records.loading) settle(base);
+  const overlay = pending;
+  const settings = useMemo(() => ({ ...base, ...overlay }), [base, overlay]);
   if (!records.loading) latestSettings = settings;
   // Told after the render, so the rows that read one setting redraw outside it.
   useEffect(() => { if (!records.loading) notify(); }, [settings, records.loading]);
   const { storage } = useGenesis();
   const update = useCallback((change: Partial<Settings>) => {
     // Over the shell's copy, which is loaded, so a hook still loading never writes the defaults back.
+    pending = { ...pending, ...change };
+    changes++;
     latestSettings = { ...latestSettings, ...change };
     notify();
-    return write(storage);
+    return write(storage, change);
   }, [storage]);
   return [settings, update];
 }
@@ -80,17 +108,33 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
 let writing: Promise<void> = Promise.resolve();
 
 /**
- * Writes the shell's copy, after any write before it. Each write checks the revision it reads just
- * before, not the one the calling hook loaded: a hook that has just mounted holds none yet, and its
- * write would fail with `CONFLICT` against the stored document.
+ * Writes the pending changes over the stored document, after any write before it. Each write
+ * checks the revision it reads just before, not the one the calling hook loaded: a hook that has
+ * just mounted holds none yet, and its write would fail with `CONFLICT` against the stored
+ * document. A failed write takes its change back, so the screen shows what is stored.
  */
-function write(storage: ReturnType<typeof useGenesis>["storage"]): Promise<void> {
+function write(storage: ReturnType<typeof useGenesis>["storage"], change: Partial<Settings>): Promise<void> {
+  let stored: Settings | null = null;
   const run = writing.then(async () => {
     const { document } = await storage.get<Settings>("settings", "app");
+    stored = merge(document?.value);
     await storage.commit({
       checks: [{ collection: "settings", key: "app", expectedRevision: document?.revision ?? null }],
-      puts: [{ collection: "settings", key: "app", value: latestSettings }],
+      puts: [{ collection: "settings", key: "app", value: { ...stored, ...pending } }],
     });
+  }).catch(error => {
+    const next: Partial<Settings> = { ...pending };
+    const restored: Partial<Settings> = {};
+    for (const key of Object.keys(change) as (keyof Settings)[]) {
+      if (!same(pending[key], change[key])) continue;
+      delete next[key];
+      (restored as Record<string, unknown>)[key] = (stored ?? latestSettings)[key];
+    }
+    pending = next;
+    changes++;
+    latestSettings = { ...latestSettings, ...restored };
+    notify();
+    throw error;
   });
   writing = run.catch(() => undefined);
   return run;
