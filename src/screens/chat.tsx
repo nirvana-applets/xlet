@@ -48,7 +48,7 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
   const compose = () => { rememberOpener(); navigate({ screen: "ask" }); };
 
   return <>
-    <TopBar title="Chat" actions={<button type="button" className="icon-button" aria-label="New chat" onClick={compose}><Icon name="edit" /></button>} />
+    <TopBar title="Chat" large actions={<button type="button" className="icon-button" aria-label="New chat" onClick={compose}><Icon name="edit" /></button>} />
     <ScrollMemory className="screen chat-screen">
       {records.loading ? <span className="spinner sheet-spinner" role="status" aria-label="Loading chats" />
         : records.error != null ? <InlineError>Couldn't read your chats.</InlineError>
@@ -69,7 +69,7 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
           </div>
           {shown.length === 0 ? <p className="list-end">No chats match.</p>
             : shown.length > VIRTUAL_FROM
-              ? <VirtualList id={`chats:${filter}:${search}`} className="chat-list virtual" keys={shown.map(chat => chat.id)} estimateHeight={76} renderItem={renderItem} />
+              ? <VirtualList id={`chats:${filter}:${search}`} className="chat-list virtual" keys={shown.map(chat => chat.id)} estimateHeight={86} renderItem={renderItem} />
               : <div className="chat-list">{shown.map(chat => <ChatRow key={chat.id} chat={chat} onOpen={open} onHold={hold} />)}</div>}
         </>}
     </ScrollMemory>
@@ -82,7 +82,7 @@ const ChatRow = memo(function ChatRow({ chat, onOpen, onHold }: { chat: StoredCh
   const hold = useLongPress(target => onHold(chat.id, target));
   const sub = thinking ? "Thinking…" : chat.lastAnswer || (chat.post ? `@${chat.post.handle}: ${chat.post.text}` : "");
   return <button type="button" className="chat-row" aria-description="Hold for chat options" onClick={() => onOpen(chat.id)} {...hold}>
-    <span className="chat-row-icon" aria-hidden="true"><Icon name={chat.post ? "ask" : "reply"} /></span>
+    <span className="chat-row-icon" aria-hidden="true"><Icon name={chat.post ? "sparkle" : "reply"} /></span>
     <span className="chat-row-text">
       <span className="chat-row-title">{chat.pinned && <Icon name="pin" className="chat-pin" />}<strong>{chat.title || "Chat"}</strong></span>
       {sub && <span className="chat-row-sub">{sub}</span>}

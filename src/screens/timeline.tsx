@@ -74,7 +74,7 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
   return <>
     {kind === "home"
       ? <TopBar actions={<><NotificationsButton />{view !== "auth" && <RefreshButton busy={busy} />}</>}><HomeTitle /></TopBar>
-      : <TopBar title={title} back={kind === "other-likes" || kind === "notifications"} onBack={kind === "notifications" ? backHome : undefined}
+      : <TopBar title={title} large={saved} back={kind === "other-likes" || kind === "notifications"} onBack={kind === "notifications" ? backHome : undefined}
         actions={view !== "auth" && <RefreshButton busy={busy} />} />}
     {saved && <BookmarkSegments active={kind === "likes" ? "likes" : "x"} />}
     {view === "auth" ? <SignInNotice reason={SIGN_IN[kind]} />

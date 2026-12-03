@@ -199,7 +199,7 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
             </label>
           </form>
         </TopBar>
-        : <TopBar title="Bookmarks" actions={<button type="button" className="icon-button" aria-label="Search bookmarks"
+        : <TopBar title="Bookmarks" large actions={<button type="button" className="icon-button" aria-label="Search bookmarks"
           disabled={!library.library} onClick={() => setSearching(true)}><Icon name="search" /></button>} />}
     <BookmarkSegments active="library" />
     <ScrollMemory className="screen" aria-busy={rows.loading}>
