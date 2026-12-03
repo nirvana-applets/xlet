@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { ScrollMemory, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN } from "../model";
-import { DETECTION_BLOCKED, maskedKey, useProviders } from "../ai/providers";
+import { maskedKey, useProviders } from "../ai/providers";
 import { useSettings, type Settings } from "../settings";
 import { actions, libraryMessage, useAccount } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
@@ -11,12 +11,16 @@ import { Group, Row, SwitchRow } from "../ui/list";
 import { resolveTheme, THEMES, themeOf, type ThemeId } from "../ui/themes";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
+import { AboutPage, BackupPage, DownloadsPage, MutePage, SelfTestPage, StatsPage, StorePage, VERSION } from "./settings-pages";
 
 /** The word the person types to clear the library. */
 const CLEAR_WORD = "clear";
 
-type Page = "" | "quiet" | "theme" | "assistant" | "library" | "about";
-const TITLES: Record<Page, string> = { "": "Settings", quiet: "Quiet", theme: "Appearance", assistant: "AI providers", library: "Library", about: "What this app cannot do yet" };
+type Page = "" | "quiet" | "theme" | "assistant" | "library" | "about" | "downloads" | "mute" | "stats" | "store" | "backup" | "selftest";
+const TITLES: Record<Page, string> = {
+  "": "Settings", quiet: "Quiet", theme: "Appearance", assistant: "AI providers", library: "Library", about: "About",
+  downloads: "Downloads", mute: "Mute", stats: "Your stats", store: "Bookmark store", backup: "Backup and restore", selftest: "Self-test",
+};
 /** Older section names still open their page: `media` is Quiet, `detection` is About. */
 const pageOf = (section: string): Page => section === "media" ? "quiet" : section === "detection" ? "about"
   : section in TITLES ? section as Page : "";
@@ -48,7 +52,13 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
         : page === "theme" ? <ThemePage settings={settings} save={save} />
         : page === "assistant" ? <AssistantSection defaultId={settings.defaultProviderId} askStay={settings.askStay} onAskStay={toggle("askStay")} />
         : page === "library" ? <LibrarySection mirror={settings.mirrorToX} onMirror={toggle("mirrorToX")} />
-        : <Limits />}
+        : page === "downloads" ? <DownloadsPage />
+        : page === "mute" ? <MutePage settings={settings} save={save} />
+        : page === "stats" ? <StatsPage />
+        : page === "store" ? <StorePage />
+        : page === "backup" ? <Backup settings={settings} />
+        : page === "selftest" ? <SelfTestPage defaultId={settings.defaultProviderId} />
+        : <AboutPage />}
     </ScrollMemory>
   </>;
 }
@@ -60,18 +70,35 @@ function SettingsHome({ settings }: { settings: Settings }) {
   const theme = settings.followSystem ? "Follows the system" : themeOf(settings.theme).name;
   return <>
     <Group label="This build">
-      <Row icon="play" label="Quiet" sub="GIFs, videos and autoplay" chevron onClick={() => open("quiet")} />
+      <Row icon="play" label="Quiet" value={settings.autoplayGifs ? "GIFs play" : "Still"} chevron onClick={() => open("quiet")} />
       <Row icon="sparkle" tone="gradient" label="Appearance" value={theme} chevron onClick={() => open("theme")} />
+      <Row icon="download" label="Downloads" value="Original" chevron onClick={() => open("downloads")} />
+      <Row icon="filter" label="Mute" value={settings.hideVideoOnly ? "1 rule" : "No rules"} chevron onClick={() => open("mute")} />
     </Group>
     <Group label="Your services">
       <Row icon="ask" label="AI providers" value={loading ? "" : defaultProvider?.label ?? "None yet"} chevron onClick={() => open("assistant")} />
-      <Row icon="bookmark" label="Library" sub="Bookmark on X, export, clear" chevron onClick={() => open("library")} />
+      <Row icon="check" label="Writing check" value="Not yet" chevron onClick={() => open("about")} />
+      <Row icon="bookmark" label="Bookmark store" value="This phone" chevron onClick={() => open("store")} />
+      <Row icon="folder" label="Library" sub="Bookmark on X, export, clear" chevron onClick={() => open("library")} />
+    </Group>
+    <Group label="You">
+      <Row icon="chart" label="Your stats" chevron onClick={() => open("stats")} />
+      <Row icon="cloud" label="Backup and restore" chevron onClick={() => open("backup")} />
     </Group>
     <Group label="About" note="Chats, keys and settings are kept on this phone.">
-      <ExportSettings settings={settings} />
-      <Row icon="shield" label="What this app cannot do yet" chevron onClick={() => open("about")} />
+      <Row icon="shield" label="Self-test" chevron onClick={() => open("selftest")} />
+      <Row icon="info" label="About" value={VERSION} chevron onClick={() => open("about")} />
     </Group>
   </>;
+}
+
+/** Backup and restore, over the file saves the applet already has. */
+function Backup({ settings }: { settings: Settings }) {
+  const { navigate } = useRouter();
+  const { account } = useAccount();
+  const exportSettings = useExportSettings(settings);
+  return <BackupPage onExportSettings={exportSettings} canLibrary={!!account}
+    onExportLibrary={() => { rememberOpener(); navigate({ screen: "export", params: { source: "all" } }); }} />;
 }
 
 /** Appearance: the eight themes as live swatches, and a light and a dark one when following the system. */
@@ -190,26 +217,17 @@ function base64(text: string): string {
 }
 
 /** Export settings: a direct save, the first call of its tap. */
-function ExportSettings({ settings }: { settings: Settings }) {
+function useExportSettings(settings: Settings) {
   const genesis = useGenesis();
   const { active } = useRouter();
   const { show } = useToast();
 
   // Saving a file must start in the tap, with nothing awaited before it.
-  const exportSettings = () => {
+  return () => {
     if (genesis.limits.userActions !== true) return show({ text: "Saving files isn't available on this phone." });
     const json = JSON.stringify({ app: "x", kind: "settings", version: 1, settings }, null, 2);
     const url = `data:application/json;base64,${base64(json)}`;
     genesis.downloads.save({ context: active, url, filename: "x-settings.json" })
       .then(() => show({ text: "Saved to Downloads" }), error => show({ text: actionMessage(error, "Couldn't save the settings.") }));
   };
-  return <Row icon="download" label="Export settings" sub="A JSON file, without keys." onClick={exportSettings} />;
-}
-
-function Limits() {
-  return <Group label="Not yet" note="Chats, keys and settings are kept on this phone.">
-    <Row icon="play" label="Save videos" sub="X's player holds them in a way an app can't save yet." />
-    <Row icon="shield" label="Keep API keys in secure storage" sub="They are kept in this app's own storage." />
-    <Row icon="check" label="Check text with Pangram" sub={DETECTION_BLOCKED} />
-  </Group>;
 }

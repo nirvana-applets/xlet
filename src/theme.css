@@ -834,3 +834,28 @@ button.ask-post:active { transform: scale(.98); }
 .ask-pill.thinking .ask-pill-orb { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .35; } }
 @keyframes pill-rise { from { opacity: 0; transform: translateY(16px); } }
+
+/* ---- Settings pages of phase B: stats, store, self-test, about ---- */
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 140px; padding: 16px 16px 12px; }
+.bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.bar-fill { width: 100%; min-height: 3px; border-radius: 8px 8px 3px 3px; background: var(--gradient); }
+.bar-label { color: var(--text-2); font-size: 12px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 var(--edge) 20px; }
+.tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.tile strong { font-size: 26px; font-weight: 700; }
+.tile span { color: var(--text-2); font-size: 13px; }
+.status-card { display: flex; align-items: center; gap: 12px; margin: 4px var(--edge) 20px; padding: 16px; border-radius: var(--radius-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.status-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--text-2); }
+.status-card.ok .status-dot { background: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 22%, transparent); }
+.status-card.bad .status-dot { background: var(--danger); }
+.settings-buttons { margin: 0 var(--edge) 24px; }
+.settings-error { margin: 0 var(--edge) 20px; }
+.check-row { cursor: default; }
+.check-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); color: var(--text-2); }
+.check-mark .icon, .setting .check-mark .icon { width: 16px; height: 16px; color: inherit; }
+.check-mark.ok { background: var(--success); color: #fff; }
+.check-mark.bad { background: var(--danger); color: #fff; }
+.version-card { display: flex; align-items: center; gap: 14px; margin: 4px var(--edge) 20px; padding: 18px 16px; border-radius: var(--radius-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.version-card strong { font-size: 20px; }
+.version-logo { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--gradient); color: #fff; }
+.version-logo .icon { width: 26px; height: 26px; stroke: none; }

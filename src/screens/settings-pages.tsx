@@ -1,0 +1,236 @@
+import { useEffect, useMemo, useState } from "react";
+import { useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
+import { validChat, type StoredChat } from "../ai/asks";
+import { ORIGIN } from "../model";
+import { useSettings, type Settings } from "../settings";
+import { libraryMessage, useAccount, useLibrary } from "../store";
+import { Group, Row, SwitchRow } from "../ui/list";
+import { Icon } from "../ui/icons";
+import { WebsiteCue } from "../ui/states";
+
+/**
+ * The Settings pages the redesign adds: Downloads, Mute, Your stats, Bookmark store, Backup,
+ * Self-test and About. Each one shows only what the applet really keeps or does; what it cannot
+ * do yet says so, and nothing here is sample data.
+ */
+
+/** Downloads: how a save works today. The save itself stays the first call of its own tap. */
+export function DownloadsPage() {
+  const genesis = useGenesis();
+  const can = genesis.limits.userActions === true;
+  return <>
+    <Group label="Quality" note="Each photo saves as the original file X keeps, at its full size.">
+      <Row icon="photo" label="Photos" value="Original" />
+    </Group>
+    <Group label="Save to" note={can ? "The phone's Downloads folder. Other places are not offered yet." : "Saving files isn't available on this phone."}>
+      <Row icon="download" label="Downloads" sub="Files are named x-handle-post-number" value={can ? "In use" : "Off"} />
+    </Group>
+    <Group label="What saves" note="One tap saves one file, so the phone can ask you about each one.">
+      <Row icon="photo" label="Photos" value="Yes" />
+      <Row icon="play" label="GIFs" sub="As the MP4 file X serves" value="Yes" />
+      <Row icon="play" label="Videos" sub="X's player holds them in a way an app can't save yet." value="Not yet" />
+    </Group>
+  </>;
+}
+
+/** Mute in plain words: the one rule the applet keeps, X's own muted words, and what is not built. */
+export function MutePage({ settings, save }: { settings: Settings; save(change: Partial<Settings>): void }) {
+  const { navigate } = useRouter();
+  return <>
+    <Group label="Rules on this phone" note="Rules hide posts from your feeds here only. Nothing is sent to X.">
+      <SwitchRow icon="filter" label="Hide posts that are only a video" sub="A post with a video and no words or photos is left out."
+        on={settings.hideVideoOnly} onChange={on => save({ hideVideoOnly: on })} />
+    </Group>
+    <Group label="Not yet" note="Word, account and topic rules are planned. Until then, X's own muted words still apply to what X sends.">
+      <Row icon="filter" label="Hide posts that mention a word" value="Not yet" />
+      <Row icon="person" label="Hide an account without muting it on X" value="Not yet" />
+    </Group>
+    <Group label="On X">
+      <Row icon="settings" label="Muted words on x.com" sub="X's own list, on X's page." onClick={() => navigate({ url: `${ORIGIN}/settings/muted_keywords` })}>
+        <WebsiteCue />
+      </Row>
+    </Group>
+  </>;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAYS = 7;
+
+/** Your stats: counts this phone really has. Nothing is tracked beyond what Chat and the library keep. */
+export function StatsPage() {
+  const chats = useRecords<StoredChat>("chats");
+  const library = useLibrary();
+  const list = useMemo(() => chats.records.flatMap(record => validChat(record.value) ? [record.value] : []), [chats.records]);
+  const days = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const first = start.getTime() - (DAYS - 1) * DAY_MS;
+    const counts = Array.from({ length: DAYS }, (_, index) => ({ at: first + index * DAY_MS, count: 0 }));
+    for (const chat of list) {
+      const index = Math.floor((chat.createdAtMs - first) / DAY_MS);
+      if (index >= 0 && index < DAYS) counts[index].count++;
+    }
+    return counts;
+  }, [list]);
+  const most = Math.max(1, ...days.map(day => day.count));
+  const week = days.reduce((sum, day) => sum + day.count, 0);
+  const questions = list.reduce((sum, chat) => sum + Math.ceil(chat.messageCount / 2), 0);
+  const counts = library.library?.counts;
+  const libraryValue = (value: number | undefined) => library.status === "error" ? "—" : value === undefined ? "…" : value.toLocaleString("en-US");
+
+  return <>
+    <Group label="Chats started, last 7 days" note={week ? undefined : "No chats in the last 7 days. Ask about a post to start one."}>
+      <div className="bars" role="img" aria-label={days.map(day => `${weekday(day.at)}: ${day.count}`).join(", ")}>
+        {days.map(day => <span key={day.at} className="bar">
+          <span className="bar-fill" style={{ height: `${Math.round(day.count / most * 100)}%` }} />
+          <span className="bar-label">{weekday(day.at)}</span>
+        </span>)}
+      </div>
+    </Group>
+    <div className="tiles">
+      <Tile value={chats.loading ? "…" : list.length.toLocaleString("en-US")} label="Chats kept" />
+      <Tile value={chats.loading ? "…" : questions.toLocaleString("en-US")} label="Questions asked" />
+      <Tile value={libraryValue(counts?.all)} label="Posts saved" />
+      <Tile value={libraryValue(library.library?.folders.length)} label="Folders" />
+    </div>
+    <Group label="Not counted" note="The app keeps no record of what you read, so time spent and posts seen are not shown.">
+      <Row icon="chart" label="Time in the app" value="Not kept" />
+      <Row icon="views" label="Posts seen" value="Not kept" />
+    </Group>
+    {library.status === "error" && <p className="group-note settings-error" role="alert">{libraryMessage(library.error)}</p>}
+  </>;
+}
+
+const weekday = (at: number) => new Date(at).toLocaleDateString("en-US", { weekday: "short" });
+
+function Tile({ value, label }: { value: string; label: string }) {
+  return <div className="tile"><strong className="display">{value}</strong><span>{label}</span></div>;
+}
+
+/** Bookmark store: the store on this phone, and the remote store that is not built yet. */
+export function StorePage() {
+  const library = useLibrary();
+  const { account, signedOut } = useAccount();
+  const state = library.status === "ready" ? "Working" : library.status === "error" ? "Not reachable" : signedOut ? "Signed out" : "Starting";
+  return <>
+    <div className={`status-card${library.status === "ready" ? " ok" : library.status === "error" ? " bad" : ""}`} role="status">
+      <span className="status-dot" aria-hidden="true" />
+      <span className="setting-text"><strong>{state}</strong>
+        <span>{library.status === "error" ? libraryMessage(library.error)
+          : account ? `@${account.handle} · ${(library.library?.counts.all ?? 0).toLocaleString("en-US")} posts, ${(library.library?.folders.length ?? 0).toLocaleString("en-US")} folders`
+          : signedOut ? "Sign in to X to open your library." : "Waiting for your account."}</span>
+      </span>
+    </div>
+    <Group label="Where bookmarks are kept" note="The bookmark store is a small service on this phone. It keeps each account's library apart.">
+      <Row icon="bookmark" label="On this phone" value="In use" />
+      <Row icon="cloud" label="Your own server" sub="Keeping the library on a server you run needs a runtime this app doesn't have yet." value="Not yet" />
+    </Group>
+    {library.status === "error" && <div className="row-buttons settings-buttons">
+      <button type="button" className="button secondary" onClick={() => void library.reload()}>Try again</button>
+    </div>}
+  </>;
+}
+
+/** Backup: what a backup holds and the files that can be saved today; restore is not built yet. */
+export function BackupPage({ onExportSettings, onExportLibrary, canLibrary }: { onExportSettings(): void; onExportLibrary(): void; canLibrary: boolean }) {
+  return <>
+    <Group label="What a backup holds">
+      <Row icon="settings" label="Settings and theme" value="Yes" />
+      <Row icon="bookmark" label="Saved posts, notes and folders" sub="With Export everything, as a data file" value="Yes" />
+      <Row icon="ask" label="Chats" sub="Each chat exports from its own menu" value="One by one" />
+      <Row icon="key" label="API keys" sub="Never exported" value="No" />
+    </Group>
+    <Group label="Back up now">
+      <Row icon="download" label="Save settings" sub="A JSON file in Downloads, without keys." onClick={onExportSettings} />
+      <Row icon="download" label="Export everything" sub={canLibrary ? "Every saved post as a data file." : "Sign in to X first."} disabled={!canLibrary} chevron onClick={onExportLibrary} />
+    </Group>
+    <Group label="Restore" note="Reading a file back needs a file picker this app doesn't have yet.">
+      <Row icon="refresh" label="Restore from a file" value="Not yet" />
+    </Group>
+  </>;
+}
+
+type Check = { label: string; state: "ok" | "bad" | "off"; text: string };
+
+/**
+ * Self-test: what the applet can see of its own parts. It reads the library and asks the default
+ * provider only when the person taps Run, so nothing starts on its own.
+ */
+export function SelfTestPage({ defaultId }: { defaultId: string }) {
+  const genesis = useGenesis();
+  const { status, active } = useRouter();
+  const { defaultProvider, loading } = useProviders(defaultId);
+  const [ran, setRan] = useState(false);
+  return <>
+    <Group label="Checks" note="The app reads X's own page and patches nothing on X. These checks look at this phone only.">
+      <CheckRow check={{ label: "X page", state: status(active).signedIn === false ? "bad" : "ok",
+        text: status(active).signedIn === false ? "Signed out of X" : "Readable" }} />
+      <CheckRow check={{ label: "File saves", state: genesis.limits.userActions === true ? "ok" : "bad",
+        text: genesis.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
+      <CheckRow check={{ label: "Writing check", state: "off", text: DETECTION_BLOCKED }} />
+      {ran ? <RanChecks providerId={defaultProvider?.id ?? ""} />
+        : <CheckRow check={{ label: "Library and AI", state: "off", text: loading ? "…" : "Tap Run self-test to check them" }} />}
+    </Group>
+    <div className="row-buttons settings-buttons">
+      <button type="button" className="button primary" onClick={() => setRan(true)} disabled={ran}>{ran ? "Checked" : "Run self-test"}</button>
+    </div>
+  </>;
+}
+
+/** The checks that reach a service: the bookmark store, and the default provider with its own key. */
+export function RanChecks({ providerId }: { providerId: string }) {
+  const library = useLibrary();
+  const { defaultProvider, loading } = useProviders(providerId);
+  const [ai, setAi] = useState<Check | null>(null);
+  // Once the providers are read, the default one is asked once, with its own key, to its own address.
+  const ready = !loading;
+  useEffect(() => {
+    if (!ready) return;
+    if (!defaultProvider) return setAi({ label: "AI provider", state: "off", text: "None set up" });
+    let live = true;
+    setAi({ label: "AI provider", state: "off", text: "Testing…" });
+    clientFor(defaultProvider).test(defaultProvider.model).then(
+      result => live && setAi({ label: "AI provider", state: result.ok ? "ok" : "bad", text: result.ok ? `${defaultProvider.label} works` : result.message }),
+      () => live && setAi({ label: "AI provider", state: "bad", text: REACH_FAILED }));
+    return () => { live = false; };
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const store: Check = { label: "Bookmark store", state: library.status === "ready" ? "ok" : library.status === "error" ? "bad" : "off",
+    text: library.status === "ready" ? "Working" : library.status === "error" ? libraryMessage(library.error) : library.signedOut ? "Signed out of X" : "Starting…" };
+  return <>
+    <CheckRow check={store} />
+    {ai && <CheckRow check={ai} />}
+  </>;
+}
+
+export function CheckRow({ check }: { check: Check }) {
+  return <div className="setting check-row" role="status">
+    <span className={`check-mark ${check.state}`} aria-hidden="true"><Icon name={check.state === "ok" ? "check" : check.state === "bad" ? "close" : "info"} /></span>
+    <span className="setting-text"><strong>{check.label}</strong><span>{check.text}</span></span>
+    <span className="visually-hidden">{check.state === "ok" ? "Passed" : check.state === "bad" ? "Failed" : "Not checked"}</span>
+  </div>;
+}
+
+/** The build's version; keep it with `package.json`. */
+export const VERSION = "0.3.0";
+
+/** About: the build, where each kind of data goes, and what the app cannot do yet. */
+export function AboutPage() {
+  return <>
+    <div className="version-card">
+      <span className="version-logo" aria-hidden="true"><Icon name="logo" filled /></span>
+      <span className="setting-text"><strong className="display">X, calmer</strong><span>Version {VERSION} · alpha</span></span>
+    </div>
+    <Group label="Where your data goes">
+      <Row icon="lock" label="Bookmarks, notes, folders" sub="The bookmark store on this phone" />
+      <Row icon="key" label="API keys" sub="This app's storage; sent only to their provider" />
+      <Row icon="ask" label="Questions about a post" sub="Straight to the provider you chose" />
+      <Row icon="shield" label="Reading and posting" sub="X's own page; this app never posts, likes or follows for you" />
+    </Group>
+    <Group label="Not yet" note="Chats, keys and settings are kept on this phone.">
+      <Row icon="play" label="Save videos" sub="X's player holds them in a way an app can't save yet." />
+      <Row icon="shield" label="Keep API keys in secure storage" sub="They are kept in this app's own storage." />
+      <Row icon="check" label="Check text with Pangram" sub={DETECTION_BLOCKED} />
+    </Group>
+  </>;
+}
