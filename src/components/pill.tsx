@@ -21,7 +21,7 @@ function useTyping(): boolean {
 }
 
 /**
- * The answer pill, bottom right: "Thinking…" with a soft pulse while a request runs, then the
+ * The answer pill, full width above the tabs: "Thinking…" with a soft pulse while a request runs, then the
  * start of the answer or the failure. A tap opens the answer; a swipe right or Close dismisses it.
  * It stays out of the way of sheets, the composer and the keyboard. It moves only by transform
  * and opacity.
@@ -35,8 +35,9 @@ export function AskPill({ hidden }: { hidden: boolean }) {
   const moved = useRef(false);
   if (!pill || hidden || typing) return null;
 
-  const label = pill.state === "thinking" ? `Thinking…${pill.waiting ? ` ${pill.waiting} waiting` : ""}`
-    : pill.state === "failed" ? pill.preview || "The answer failed" : pill.preview ? `Answer: ${pill.preview}` : "Answer ready";
+  const title = pill.state === "thinking" ? `Thinking…${pill.waiting ? ` ${pill.waiting} waiting` : ""}`
+    : pill.state === "failed" ? "The answer failed" : "Answer ready";
+  const detail = pill.state === "thinking" ? "Keep reading; it will wait here" : pill.preview || (pill.state === "failed" ? "Tap to see why" : "Tap to read it");
   const open = () => {
     if (!pill.chatId) return dismissPill();
     if (pill.state !== "thinking") dismissPill();
@@ -64,9 +65,10 @@ export function AskPill({ hidden }: { hidden: boolean }) {
   return <div className={`ask-pill ${pill.state}`} ref={node} role="status" aria-live="polite"
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     <button type="button" className="ask-pill-open" onClick={() => { if (!moved.current) open(); moved.current = false; }}>
-      <Icon name={pill.state === "failed" ? "close" : "ask"} />
-      <span>{label}</span>
+      <span className="ask-pill-orb" aria-hidden="true" />
+      <span className="ask-pill-text"><strong>{title}</strong><span>{detail}</span></span>
+      {pill.state === "ready" && <span className="ask-pill-go">Open</span>}
     </button>
-    <button type="button" className="icon-button small" aria-label="Dismiss" onClick={() => dismissPill()}><Icon name="close" /></button>
+    {pill.state !== "ready" && <button type="button" className="icon-button small" aria-label="Dismiss" onClick={() => dismissPill()}><Icon name="close" /></button>}
   </div>;
 }
