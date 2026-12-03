@@ -15,6 +15,7 @@ import { FadeImage } from "../ui/frame";
 import { currentSettings } from "../settings";
 import { resolveTheme, THEMES } from "../ui/themes";
 import { Icon, type IconName } from "../ui/icons";
+import { Group, SwitchRow } from "../ui/list";
 import { Sheet } from "../ui/sheet";
 import { Notice } from "../ui/states";
 
@@ -256,17 +257,19 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
   const [card, setCard] = useState<{ key: string; card: Card } | null>(null);
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  // Likes and views as the post showed them when it was saved (design 14).
+  const [stats, setStats] = useState(true);
   const bookmark = posts[index];
-  const key = `${bookmark.itemId}:${theme}`;
+  const key = `${bookmark.itemId}:${theme}:${stats ? "stats" : "plain"}`;
   const ready = card?.key === key ? card.card : null;
 
   useEffect(() => {
     let live = true;
     const started = performance.now();
     setFailed(false);
-    drawCard(bookmark, theme, saveUrlMax(genesis.limits.messageMaxBytes)).then(drawn => {
+    drawCard(bookmark, theme, saveUrlMax(genesis.limits.messageMaxBytes), stats).then(drawn => {
       if (!live) return;
-      setCard({ key: `${bookmark.itemId}:${theme}`, card: drawn });
+      setCard({ key: `${bookmark.itemId}:${theme}:${stats ? "stats" : "plain"}`, card: drawn });
       genesis.debug("export.card", { images: drawn.images, scale: drawn.scale, format: drawn.filename.endsWith(".jpg") ? "jpg" : "png", kb: Math.round(drawn.url.length / 1024), ms: Math.round(performance.now() - started) });
     }, () => {
       if (!live) return;
@@ -274,7 +277,7 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
       genesis.debug("export.card", { images: "none", scale: 0, ms: Math.round(performance.now() - started), outcome: "failed" });
     });
     return () => { live = false; };
-  }, [genesis, bookmark, theme]);
+  }, [genesis, bookmark, theme, stats]);
 
   // Saving must start in the tap: the card is drawn before the Save button is enabled.
   const save = () => {
@@ -296,6 +299,7 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
       {THEMES.map(option => <button key={option.id} type="button" role="radio" aria-checked={theme === option.id} aria-label={option.name}
         className="card-swatch" data-theme={option.id} onClick={() => setTheme(option.id)} />)}
     </div>
+    <Group><SwitchRow label="Show likes and views" on={stats} onChange={setStats} /></Group>
     {bookmarks.length > CARD_LIMIT && <p className="post-meta hint">Cards for the first {CARD_LIMIT} of {bookmarks.length.toLocaleString("en-US")} posts.</p>}
     <div className="export-card" data-theme={theme} aria-busy={!ready && !failed}>
       {ready ? <FadeImage src={ready.url} alt={`Card ${index + 1} of ${posts.length}`} />

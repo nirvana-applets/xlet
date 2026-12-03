@@ -105,10 +105,13 @@ interface Content {
   quote: string;
   /** The quoted post's text, empty when it quotes nothing. */
   quoteText: string;
+  /** "86K views · 2.1K likes" as the post showed them when saved; empty when hidden or unknown. */
+  stats: string;
 }
 
-function contentOf(bookmark: Bookmark): Content {
+function contentOf(bookmark: Bookmark, stats: boolean): Content {
   const post = bookmark.post;
+  const counts = stats && post ? [post.views && `${post.views} views`, post.likes && `${post.likes} likes`].filter(Boolean).join(" · ") : "";
   return {
     name: post?.name || (post?.handle ? `@${post.handle}` : "Post"),
     handle: post?.handle ? `@${post.handle}` : "",
@@ -117,6 +120,7 @@ function contentOf(bookmark: Bookmark): Content {
     link: linkOf(bookmark),
     quote: post?.quote?.handle ? `Quoting @${post.quote.handle}` : "",
     quoteText: post?.quote?.text ?? "",
+    stats: counts,
   };
 }
 
@@ -211,7 +215,13 @@ function draw(content: Content, theme: CardTheme, scale: number, avatar: HTMLIma
   context.fillRect(PAD, footTop, INNER, 2);
   context.fillStyle = colors.ink2;
   context.font = `400 28px ${FONT}`;
-  context.fillText(fit(context, content.link, INNER), PAD, footTop + 32 + 28);
+  const statsWidth = content.stats ? Math.min(context.measureText(content.stats).width, INNER / 2) : 0;
+  if (content.stats) {
+    context.textAlign = "right";
+    context.fillText(fit(context, content.stats, statsWidth), PAD + INNER, footTop + 32 + 28);
+    context.textAlign = "left";
+  }
+  context.fillText(fit(context, content.link, INNER - (statsWidth ? statsWidth + 24 : 0)), PAD, footTop + 32 + 28);
   return canvas;
 }
 
@@ -260,9 +270,9 @@ export function cardFileName(bookmark: Bookmark, theme: CardTheme, extension: "p
   return `x-${handle}-${bookmark.itemId}-card-${theme}.${extension}`;
 }
 
-/** One card for a saved post whose `data:` URL is at most `maxUrl` characters. Rejects only when the canvas cannot be drawn at all. */
-export async function drawCard(bookmark: Bookmark, theme: CardTheme, maxUrl: number): Promise<Card> {
-  const content = contentOf(bookmark);
+/** One card for a saved post, with its saved likes and views when `stats`, whose `data:` URL is at most `maxUrl` characters. Rejects only when the canvas cannot be drawn at all. */
+export async function drawCard(bookmark: Bookmark, theme: CardTheme, maxUrl: number, stats = false): Promise<Card> {
+  const content = contentOf(bookmark, stats);
   const post = bookmark.post;
   const avatarSrc = imageUrl(post?.avatar ?? "");
   const photoSrc = imageUrl(post?.photos[0] ?? "") ?? imageUrl(post?.poster ?? "");

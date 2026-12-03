@@ -167,7 +167,7 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 
 | Collection or service path | Owner | Key | Shape version | Notes |
 | --- | --- | --- | --- | --- |
-| `library` service, `/v1/namespaces/x:<handle>/bookmarks/{postId}` | Shared `bookmarks` servelet, local | Post id | Snapshot `v: 2`, `kind: "x.post"` | Snapshot (author, text up to 4 000 characters, rich parts while under 24 KiB, photos, poster, media, quote, `protected`), `searchText`, note (280 characters), folder ids, `savedAtMs`, revision. A snapshot that fails `validSnapshot` shows as a plain row with its link |
+| `library` service, `/v1/namespaces/x:<handle>/bookmarks/{postId}` | Shared `bookmarks` servelet, local | Post id | Snapshot `v: 2`, `kind: "x.post"` | Snapshot (author, text up to 4 000 characters, rich parts while under 24 KiB, photos, poster, media, quote, `protected`, optional `likes` and `views` as shown when saved), `searchText`, note (280 characters), folder ids, `savedAtMs`, revision. A snapshot that fails `validSnapshot` shows as a plain row with its link |
 | `library` service, `/v1/namespaces/x:<handle>/folders/{id}` | Shared `bookmarks` servelet, local | Random UUID | Store's | Name unique in the namespace, colour, position, count; at most 200; deleting keeps the posts |
 | Local storage `x:saved-ids:v1:<namespace>` | Applet | Namespace | 1 | Every saved post id, for the feeds' bookmark icons, so the servelet does not start at launch (decision-0034) |
 | `settings` | Applet document storage | `app` | 1 | `mirrorToX`, `autoplayGifs`, `hideVideoOnly`, `defaultProviderId`, `recentFolderIds`, `privateRowHintLeft`, `askStay`; stored values merge over the defaults |

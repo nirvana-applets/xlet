@@ -31,6 +31,9 @@ export interface PostSnapshot {
   media: "none" | "photo" | "gif" | "video";
   quote: { handle: string; name: string; text: string; url: string } | null;
   capturedAtMs: number;
+  /** Likes and views as X showed them when saved, such as "2.1K"; absent on posts saved before they were kept. */
+  likes?: string;
+  views?: string;
 }
 
 export interface Namespace { id: string; label: string; revision: number; createdAtMs: number; updatedAtMs: number }
@@ -100,6 +103,7 @@ export function validSnapshot(value: unknown): value is PostSnapshot {
   if (!Array.isArray(value.photos) || value.photos.length > 4 || !value.photos.every(photo => imageUrl(photo) === photo)) return false;
   if ((value.avatar && imageUrl(value.avatar) !== value.avatar) || (value.poster && imageUrl(value.poster) !== value.poster)) return false;
   if (!["none", "photo", "gif", "video"].includes(value.media as string)) return false;
+  if ((value.likes !== undefined && !isString(value.likes)) || (value.views !== undefined && !isString(value.views))) return false;
   const quote = value.quote;
   return quote === null || (isObject(quote) && isString(quote.handle) && isString(quote.name) && isString(quote.text) && isString(quote.url)
     && (!quote.url || postUrl(quote.url) !== null));
@@ -172,6 +176,8 @@ export function snapshotOf(post: PostView): PostSnapshot {
     media: post.video?.gif ? "gif" : post.videos > 0 ? "video" : post.photos.length ? "photo" : "none",
     quote,
     capturedAtMs: Date.now(),
+    likes: post.likes.slice(0, 20),
+    views: post.views.slice(0, 20),
   };
   // Long posts keep their plain text; the rich runs go when they would take the snapshot past 24 KiB.
   if (bytes(JSON.stringify(snapshot)) > PARTS_BUDGET) snapshot.parts = [];
