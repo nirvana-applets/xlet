@@ -24,7 +24,7 @@ const FORMATS: { id: Format; label: string; sub: string; icon: IconName }[] = [
   { id: "links-csv", label: "Links as CSV", sub: "A table for a spreadsheet", icon: "share" },
   { id: "document-md", label: "Document", sub: "Markdown with each post's text, media links and note", icon: "edit" },
   { id: "data-json", label: "Data", sub: "JSON with every saved snapshot, note and folder", icon: "download" },
-  { id: "cards", label: "Image cards", sub: `A PNG per post, at most ${CARD_LIMIT}`, icon: "photo" },
+  { id: "cards", label: "Image cards", sub: `An image per post, at most ${CARD_LIMIT}`, icon: "photo" },
 ];
 
 const PAGE = 100;
@@ -206,7 +206,7 @@ function TextStep({ format, name, title, ns, folders, loaded, onBack }: {
     const url = dataUrl(parts[index], text.mime);
     const filename = exportFileName(name, loaded.atMs, index + 1, text.extension);
     genesis.downloads.save({ context: active, url, filename }).then(() => {
-      show({ text: "Saving to Downloads" });
+      show({ text: "Saved to Downloads" });
       setSaved(all => new Set(all).add(index));
     }, (error: unknown) => failed(error, "Couldn't save this file."));
   };
@@ -272,7 +272,7 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
     if (genesis.limits.userActions !== true) return show({ text: "Saving files isn't available on this phone." });
     const done = key;
     genesis.downloads.save({ context: active, url: ready.url, filename: ready.filename }).then(() => {
-      show({ text: "Saving to Downloads" });
+      show({ text: "Saved to Downloads" });
       setSaved(all => new Set(all).add(done));
     }, (error: unknown) => {
       genesis.debug("export.save", { kind: "card", outcome: "failed", code: (error as { code?: string } | null)?.code ?? "unknown" });
@@ -360,7 +360,7 @@ function ChatExport({ chatId }: { chatId: string }) {
   const save = (index: number) => {
     if (!userActions) return show({ text: "Saving files isn't available on this phone." });
     genesis.downloads.save({ context: active, url: dataUrl(parts[index], text.mime), filename: exportFileName(name, atMs, index + 1, text.extension) }).then(() => {
-      show({ text: "Saving to Downloads" });
+      show({ text: "Saved to Downloads" });
       setSaved(all => new Set(all).add(index));
     }, (error: unknown) => failed(error, "Couldn't save this file."));
   };

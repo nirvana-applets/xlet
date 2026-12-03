@@ -172,7 +172,7 @@ function DataSection({ settings }: { settings: Settings }) {
     const json = JSON.stringify({ app: "x", kind: "settings", version: 1, settings }, null, 2);
     const url = `data:application/json;base64,${base64(json)}`;
     genesis.downloads.save({ context: active, url, filename: "x-settings.json" })
-      .then(() => show({ text: "Saving to Downloads" }), error => show({ text: actionMessage(error, "Couldn't save the settings.") }));
+      .then(() => show({ text: "Saved to Downloads" }), error => show({ text: actionMessage(error, "Couldn't save the settings.") }));
   };
 
   return <Section id="data" title="Data">

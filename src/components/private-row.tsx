@@ -45,7 +45,7 @@ export function useSaveFile() {
       return;
     }
     genesis.downloads.save({ context: active, url: file.url, filename: file.filename }).then(() => {
-      show({ text: "Saving to Downloads" });
+      show({ text: file.url.startsWith("data:") ? "Saved to Downloads" : "Saving to Downloads" });
       done?.();
     }, (error: unknown) => show({ text: actionMessage(error, error instanceof GenesisError && error.message
       ? `Couldn't save this file: ${error.message}` : "Couldn't save this file. Tap to try again.") }));
