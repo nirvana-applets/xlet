@@ -105,19 +105,24 @@ export async function getChat(id: string): Promise<StoredDocument<StoredChat> | 
 
 /** Every message of a chat in order, read in pages by its key prefix. */
 export async function listMessages(chatId: string): Promise<StoredMessage[]> {
+  return (await messageDocuments(chatId)).map(entry => entry.value);
+}
+
+/** The stored documents of a chat's messages in order, with the revisions a write checks. */
+async function messageDocuments(chatId: string): Promise<StoredDocument<StoredMessage>[]> {
   const prefix = `${chatId}:`;
-  const all: StoredMessage[] = [];
+  const all: StoredDocument<StoredMessage>[] = [];
   let after: string | null = prefix;
   while (after) {
     const page: { entries: StoredDocument<unknown>[]; nextAfterKey: string | null } = await client().storage.list("messages", { afterKey: after, limit: 100 });
     let ended = false;
     for (const entry of page.entries) {
       if (!entry.key.startsWith(prefix)) { ended = true; break; }
-      if (validMessage(entry.value)) all.push(entry.value);
+      if (validMessage(entry.value)) all.push(entry as StoredDocument<StoredMessage>);
     }
     after = ended ? null : page.nextAfterKey;
   }
-  return all.sort((a, b) => a.seq - b.seq);
+  return all.sort((a, b) => a.value.seq - b.value.seq);
 }
 
 async function listChats(): Promise<StoredDocument<StoredChat>[]> {
@@ -234,8 +239,11 @@ async function writeAnswer(chatId: string, seq: number, value: Partial<StoredMes
   const key = messageKey(chatId, seq);
   const { document } = await client().storage.get<StoredMessage>("messages", key);
   if (!document || !validMessage(document.value)) return;
-  // The manager is the only writer of an answer while it runs, so this write needs no check.
-  await commit({ puts: [{ collection: "messages", key, value: { ...document.value, ...value } }] });
+  // The manager is the only writer of an answer while it runs, so the revision just read still holds.
+  await commit({
+    checks: [{ collection: "messages", key, expectedRevision: document.revision }],
+    puts: [{ collection: "messages", key, value: { ...document.value, ...value } }],
+  });
 }
 
 async function run(job: Job) {
@@ -342,7 +350,11 @@ export function ask(input: AskInput): string {
     try {
       await makeRoom();
       await commit({
-        checks: [{ collection: "chats", key: chatId, expectedRevision: null }],
+        checks: [
+          { collection: "chats", key: chatId, expectedRevision: null },
+          { collection: "messages", key: messageKey(chatId, 0), expectedRevision: null },
+          { collection: "messages", key: messageKey(chatId, 1), expectedRevision: null },
+        ],
         puts: [
           { collection: "chats", key: chatId, value: chat },
           { collection: "messages", key: messageKey(chatId, 0), value: user },
@@ -350,7 +362,8 @@ export function ask(input: AskInput): string {
         ],
       });
       enqueue(chatId, 1, input.model);
-    } catch {
+    } catch (error) {
+      client().debug("ask.save", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN", message: error instanceof Error ? error.message.slice(0, 200) : "" });
       live.delete(chatId);
       setPill({ state: "failed", chatId: "", preview: "Couldn't save the chat", waiting: waitingCount() });
     }
@@ -373,7 +386,11 @@ export async function followUp(chatId: string, text: string, provider?: { provid
   notify();
   try {
     await commit({
-      checks: [{ collection: "chats", key: chatId, expectedRevision: found.revision }],
+      checks: [
+        { collection: "chats", key: chatId, expectedRevision: found.revision },
+        { collection: "messages", key: messageKey(chatId, seq), expectedRevision: null },
+        { collection: "messages", key: messageKey(chatId, seq + 1), expectedRevision: null },
+      ],
       puts: [
         { collection: "chats", key: chatId, value: { ...found.value, ...(provider ?? {}), messageCount: seq + 2, updatedAtMs: now } },
         { collection: "messages", key: messageKey(chatId, seq), value: { chatId, seq, role: "user", text: question, state: "done", error: "", model: "", atMs: now } satisfies StoredMessage },
@@ -391,15 +408,20 @@ export async function followUp(chatId: string, text: string, provider?: { provid
 /** Asks for the last answer again, replacing it; also the Try again of a failed answer. */
 export async function regenerate(chatId: string, provider?: { providerId: string; model: string }): Promise<void> {
   if (live.has(chatId)) return;
-  const messages = await listMessages(chatId);
-  const last = messages[messages.length - 1];
+  const messages = await messageDocuments(chatId);
+  const lastDocument = messages[messages.length - 1];
+  const last = lastDocument?.value;
   if (!last || last.role !== "assistant") return;
+  const lastRevision = lastDocument.revision;
   if (provider) await changeChat(chatId, chat => ({ ...chat, ...provider }));
   const chat = await getChat(chatId);
   const model = chat?.value.model ?? last.model;
   live.set(chatId, { chatId, seq: last.seq, text: "", state: "waiting" });
   notify();
-  await commit({ puts: [{ collection: "messages", key: messageKey(chatId, last.seq), value: { ...last, text: "", state: "streaming", error: "", model, usage: null, atMs: Date.now() } }] });
+  await commit({
+    checks: [{ collection: "messages", key: messageKey(chatId, last.seq), expectedRevision: lastRevision }],
+    puts: [{ collection: "messages", key: messageKey(chatId, last.seq), value: { ...last, text: "", state: "streaming", error: "", model, usage: null, atMs: Date.now() } }],
+  });
   enqueue(chatId, last.seq, model);
 }
 
@@ -448,10 +470,17 @@ export const cutOff = (message: StoredMessage) => message.role === "assistant" &
 
 export async function deleteChat(chatId: string): Promise<void> {
   stop(chatId);
-  const messages = await listMessages(chatId);
-  const keys = [{ collection: "chats", key: chatId }, ...messages.map(message => ({ collection: "messages", key: messageKey(chatId, message.seq) }))];
+  const chat = await client().storage.get("chats", chatId);
+  const messages = await messageDocuments(chatId);
+  const keys = [
+    ...(chat.document ? [{ collection: "chats", key: chatId, expectedRevision: chat.document.revision }] : []),
+    ...messages.map(entry => ({ collection: "messages", key: entry.key, expectedRevision: entry.revision })),
+  ];
   // A batch stays small: a long chat is deleted in pieces, the chat document first.
-  for (let start = 0; start < keys.length; start += 50) await commit({ deletes: keys.slice(start, start + 50) });
+  for (let start = 0; start < keys.length; start += 50) {
+    const part = keys.slice(start, start + 50);
+    await commit({ checks: part, deletes: part.map(({ collection, key }) => ({ collection, key })) });
+  }
   if (pill?.chatId === chatId) setPill(null);
 }
 
