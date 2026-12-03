@@ -45,6 +45,9 @@ export function ProviderScreen({ screen }: { screen: CurrentScreen }) {
 
 type TestState = { busy: true } | { busy: false; ok: boolean; text: string } | null;
 
+/** Why the only provider has no Ask and chat switch: Ask and Chat fall back to it. */
+const ONLY_PROVIDER = "Your only provider, so Ask and Chat use it. Add another to choose.";
+
 /** The last Test of each provider on this run, so the detail can say how it went and when. Never stored. */
 const tested = new Map<string, { ok: boolean; text: string; atMs: number; key: string; model: string }>();
 
@@ -136,7 +139,10 @@ function ProviderDetail({ stored, records, count, onEdit }: {
         trailing={model === stored.model ? "check" : undefined} disabled={busy} onClick={() => void choose(model)} />)}
     </Group>}
     <Group label="Use for" note="Catch me up, Mute rules and Who is this are not built yet.">
-      <SwitchRow label="Ask and chat" sub="The default for new chats" on={isDefault} onChange={setDefault} />
+      {count === 1
+        // Ask and chat fall back to the only provider, so a switch here could not turn it off.
+        ? <Row label="Ask and chat" sub={ONLY_PROVIDER} value="Always" />
+        : <SwitchRow label="Ask and chat" sub="The default for new chats" on={isDefault} onChange={setDefault} />}
       <Row label="Catch me up" value="Not yet" />
       <Row label="Mute rules" value="Not yet" />
       <Row label="Who is this?" value="Not yet" />
@@ -167,7 +173,9 @@ function ProviderForm({ preset, stored, records, count, onBack }: {
   const [model, setModel] = useState(stored?.model ?? preset.models[0] ?? "");
   const [models, setModels] = useState<string[]>(preset.models);
   const [system, setSystem] = useState(stored?.systemPrompt ?? DEFAULT_SYSTEM_PROMPT);
-  const [makeDefault, setMakeDefault] = useState(!stored ? count === 0 : settings.defaultProviderId === stored.id || (!settings.defaultProviderId && count === 1));
+  /** The only provider once saved: Ask and Chat use it whatever the switch says. */
+  const only = stored ? count === 1 : count === 0;
+  const [makeDefault, setMakeDefault] = useState(only || (!!stored && settings.defaultProviderId === stored.id));
   const [test, setTest] = useState<TestState>(null);
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState("");
@@ -279,14 +287,16 @@ function ProviderForm({ preset, stored, records, count, onBack }: {
       <textarea id={ids.system} className="input textarea" rows={4} value={system} maxLength={4000} onChange={event => setSystem(event.target.value)} />
       {system.trim() !== DEFAULT_SYSTEM_PROMPT && <button type="button" className="text-button" onClick={() => setSystem(DEFAULT_SYSTEM_PROMPT)}>Use the default</button>}
     </label>
-    <label className="setting">
+    {only ? <div className="setting">
+      <span className="setting-text"><strong>Use for new chats</strong><span>{ONLY_PROVIDER}</span></span>
+    </div> : <label className="setting">
       <span className="setting-text"><strong>Use for new chats</strong><span>The default provider in Ask and Chat.</span></span>
       <span className="switch">
         <input type="checkbox" role="switch" checked={makeDefault} onChange={event => setMakeDefault(event.target.checked)} />
         <span className="switch-track" aria-hidden="true" />
         <span className="switch-thumb" aria-hidden="true" />
       </span>
-    </label>
+    </label>}
     {message && <InlineError>{message}</InlineError>}
     <div className="confirm-buttons provider-buttons">
       {stored && <button type="button" className="button danger" disabled={saving} onClick={() => void remove()}>Remove</button>}
