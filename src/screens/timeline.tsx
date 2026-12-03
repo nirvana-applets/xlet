@@ -98,7 +98,8 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
 function HomeTitle() {
   const { navigate } = useRouter();
   const avatar = useScreenWatch<string | null>("home", "selfAvatar", { persist: true });
-  rememberOwnAvatar(avatar.value ?? null);
+  // Only a fresh read is remembered: a kept copy may be from before an account change.
+  rememberOwnAvatar(avatar.stale ? null : avatar.value ?? null);
   return <div className="home-title">
     <button type="button" className="home-avatar" aria-label="Menu" aria-haspopup="dialog"
       onClick={() => { rememberOpener(); navigate({ screen: "menu" }); }}>

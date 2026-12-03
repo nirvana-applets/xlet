@@ -202,3 +202,5 @@ export const photosOf = (postId: string) => openedPhotos.get(postId) ?? null;
 let ownAvatar: string | null = null;
 export const rememberOwnAvatar = (src: string | null) => { if (src) ownAvatar = src; };
 export const lastOwnAvatar = () => ownAvatar;
+/** Forgets the picture when the account signs out or changes, so no other account sees it. */
+export const forgetOwnAvatar = () => { ownAvatar = null; };

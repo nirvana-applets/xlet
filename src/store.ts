@@ -8,7 +8,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
 import { useAppResume, useGenesis, useHold, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
-import { imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
+import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
 
 // ---- Records --------------------------------------------------------------------------------
 
@@ -134,14 +134,24 @@ function cutBytes(value: string, limit: number): string {
   return value.slice(0, end);
 }
 
+/** The start of `value` within `limit` UTF-16 units (the measure the validator uses), never splitting a pair. */
+function cutUnits(value: string, limit: number): string {
+  if (value.length <= limit) return value;
+  const end = /[\uD800-\uDBFF]/u.test(value[limit - 1] ?? "") ? limit - 1 : limit;
+  return value.slice(0, end);
+}
+
+/** `value` within `limit` units, ending in an ellipsis when it was cut. */
+const cutWithMark = (value: string, limit: number) => value.length <= limit ? value : `${cutUnits(value, limit - 1)}…`;
+
 /** What the library keeps about a post when it is saved. */
 export function snapshotOf(post: PostView): PostSnapshot {
-  const text = [...post.parts.map(part => part.text).join("")].slice(0, TEXT_LIMIT).join("");
+  const text = cutUnits(post.parts.map(part => part.text).join(""), TEXT_LIMIT);
   const parts = post.parts.map(part => part.href && safeLink(part.href) === part.href ? { text: part.text, href: part.href } : { text: part.text });
   const quote = post.quote ? {
     handle: post.quote.handle && validHandle(post.quote.handle) ? post.quote.handle : "",
     name: post.quote.name.slice(0, 200),
-    text: post.quote.text.slice(0, 1200),
+    text: cutWithMark(post.quote.text, TEXT_LIMIT),
     url: postUrl(post.quote.url)?.url ?? "",
   } : null;
   const snapshot: PostSnapshot = {
@@ -266,11 +276,17 @@ async function request(ns: string, path: string, method = "GET", body?: unknown)
  * time away may have changed the account.
  */
 const account = { handle: null as string | null, signedOut: false, listeners: new Set<() => void>() };
+/** The last handle the pages confirmed, kept across a resume, to notice a change of account. */
+let confirmedHandle: string | null = null;
 
 function setAccount(handle: string | null, signedOut: boolean) {
   if (account.handle === handle && account.signedOut === signedOut) return;
   account.handle = handle;
   account.signedOut = signedOut;
+  // Nothing of one account shows after it signs out or to another account (X-16, X-24).
+  if (signedOut || (handle && confirmedHandle && handle.toLowerCase() !== confirmedHandle.toLowerCase())) forgetOwnAvatar();
+  if (handle) confirmedHandle = handle;
+  if (signedOut) confirmedHandle = null;
   if (handle) rememberNamespace(namespaceOf(handle));
   if (signedOut) rememberNamespace(null);
   for (const listener of [...account.listeners]) listener();
@@ -287,16 +303,22 @@ const subscribeAccount = (listener: () => void) => {
  */
 export function useAccountWatch() {
   session = useGenesis();
-  const status = useRouter().status("account");
+  const router = useRouter();
+  const status = router.status("account");
+  // The shown context's page also says when X has no account, as on a sign-in page reached from
+  // any tab: the last account's library is forgotten then, not shown to the next one (X-16).
+  const shown = router.status(router.active).signedIn;
   // The handle the page module's `account` reader sees on the Profile tab's current page.
   const watch = useWatch<string | false | null>("library:account", { reader: "account" }, { context: "account" });
   const fresh = watch.status === "ready" && !watch.stale && !watch.idle;
-  const signedOut = status.status === "auth";
+  const signedOut = status.status === "auth" || shown === false;
   const seen = fresh && watch.value !== null ? watch.value : null;
   useEffect(() => {
     if (signedOut || seen === false) setAccount(null, true);
     else if (typeof seen === "string" && validHandle(seen)) setAccount(seen, false);
-  }, [signedOut, seen]);
+    // Signed in again: the account is unknown, with no last library, until its page shows the handle.
+    else if (account.signedOut && shown === true) setAccount(null, false);
+  }, [signedOut, seen, shown]);
   useAppResume(() => setAccount(null, false));
   // A covered page rests a few seconds after loading and its watch goes idle, so X may draw the
   // account screen after the last read. Keep the page awake until the handle is known.
@@ -379,6 +401,21 @@ export interface Space {
 
 const spaces = new Map<string, Space>();
 const loading = new Map<string, Promise<void>>();
+/**
+ * The saves and removals made while a load runs, by namespace: the id list it fetched may predate
+ * them, so they are laid over it (X-5).
+ */
+const changedDuringLoad = new Map<string, Map<string, boolean>>();
+/** When each namespace's shown folders and counts were requested: an older answer never replaces a newer one. */
+const libraryAsked = new Map<string, number>();
+let asks = 0;
+
+/** True, and noted, when an answer to a request made at `at` is the newest for `ns`. */
+function newest(ns: string, at: number): boolean {
+  if ((libraryAsked.get(ns) ?? 0) > at) return false;
+  libraryAsked.set(ns, at);
+  return true;
+}
 const listeners = new Set<() => void>();
 const EMPTY: Space = { status: "idle", error: null, library: null, savedIds: new Set(), cached: false, version: 0 };
 
@@ -416,7 +453,10 @@ function load(ns: string): Promise<void> {
   const running = loading.get(ns);
   if (running) return running;
   if (spaceOf(ns).status !== "ready") set(ns, { status: "loading" }, false);
+  const changes = new Map<string, boolean>();
+  changedDuringLoad.set(ns, changes);
   const work = (async () => {
+    const at = ++asks;
     const library = readLibrary(await request(ns, ""));
     const ids = new Set<string>();
     let after: string | null = null;
@@ -426,10 +466,14 @@ function load(ns: string): Promise<void> {
       for (const id of page.itemIds) ids.add(id);
       after = page.next as string | null;
     } while (after);
-    set(ns, { status: "ready", error: null, library, savedIds: ids, cached: false });
+    for (const [id, saved] of changes) { if (saved) ids.add(id); else ids.delete(id); }
+    set(ns, { status: "ready", error: null, library: newest(ns, at) ? library : spaceOf(ns).library ?? library, savedIds: ids, cached: false });
   })().catch(error => {
     set(ns, { status: spaceOf(ns).status === "ready" ? "ready" : "error", error }, false);
-  }).finally(() => { loading.delete(ns); });
+  }).finally(() => {
+    loading.delete(ns);
+    if (changedDuringLoad.get(ns) === changes) changedDuringLoad.delete(ns);
+  });
   loading.set(ns, work);
   return work;
 }
@@ -437,7 +481,9 @@ function load(ns: string): Promise<void> {
 /** Rereads the folders and counts only, after a write that changed them. */
 async function reloadLibrary(ns: string) {
   try {
-    set(ns, { library: readLibrary(await request(ns, "")) });
+    const at = ++asks;
+    const library = readLibrary(await request(ns, ""));
+    if (newest(ns, at)) set(ns, { library });
   } catch {
     void load(ns);
   }
@@ -445,7 +491,8 @@ async function reloadLibrary(ns: string) {
 
 function markSaved(ns: string, ids: string[], saved: boolean) {
   const next = new Set(spaceOf(ns).savedIds);
-  for (const id of ids) { if (saved) next.add(id); else next.delete(id); }
+  const during = changedDuringLoad.get(ns);
+  for (const id of ids) { if (saved) next.add(id); else next.delete(id); during?.set(id, saved); }
   set(ns, { savedIds: next });
 }
 
@@ -658,7 +705,8 @@ async function deleteFolder(folder: Folder): Promise<void> {
         .catch(again => { throw reasonOf(again) === "REVISION_CONFLICT" ? changedElsewhere() : again; });
     }
   } catch (error) {
-    if (library) set(ns, { library });
+    // Read the store again rather than put back a copy older than changes made meanwhile.
+    void load(ns);
     throw error;
   } finally {
     void reloadLibrary(ns);
@@ -678,7 +726,6 @@ async function reorderFolders(folderIds: string[]): Promise<void> {
     if (!isObject(answer) || !Array.isArray(answer.folders) || !answer.folders.every(validFolder)) throw invalidAnswer();
     setFoldersOf(ns, answer.folders);
   } catch (error) {
-    if (library) set(ns, { library });
     void load(ns);
     throw error;
   }
