@@ -1,5 +1,6 @@
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
+import { ShowMore } from "../components/lists";
 import { PostRow } from "../components/post";
 import { PrivateRow } from "../components/private-row";
 import { EmptyNotice, InlineError } from "../components/states";
@@ -33,8 +34,12 @@ export function PostScreen(_: { screen: CurrentScreen }) {
     <PostRow key={key} post={post} actionable={actionable} {...extra} />;
   const focused = focus >= 0 ? posts[focus]! : null;
   const replies = focus >= 0 ? posts.slice(focus + 1) : [];
-  // X can show the post before its replies, so "No replies yet" waits until the list has stayed empty.
-  const noReplies = useSettled(focus >= 0 && delivered(thread) && replies.length === 0 && !page.stale ? page.url ?? "" : null);
+  // The post's own reply count, as X draws it: empty or "0" when it has none.
+  const count = focused?.post.replies.trim() ?? "";
+  const counted = count !== "" && count !== "0";
+  // X can show the post before its replies, so "No replies yet" waits until the list has stayed
+  // empty, and never shows for a post X counts replies for: those load more below (X-4).
+  const noReplies = useSettled(focus >= 0 && !counted && delivered(thread) && replies.length === 0 && !page.stale ? page.url ?? "" : null);
 
   return <>
     <TopBar title="Post" back actions={<RefreshButton busy={busy} />} />
@@ -54,6 +59,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           </div>
           {replies.length > 0 && <div className="feed replies">{replies.map(entry => row(entry))}</div>}
           {noReplies && <p className="list-end">No replies yet.</p>}
+          {(counted || replies.length > 0) && <ShowMore stale={page.stale} busy={busy} />}
         </div>}
       </PageScroller>}
     {focus >= 0 && actionable && <footer className="reply-bar">
