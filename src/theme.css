@@ -891,3 +891,17 @@ button.ask-post:active { transform: scale(.98); }
 .radio { flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--text-2); }
 .radio.on { box-shadow: inset 0 0 0 7px var(--accent); }
 .group-card > .radio-row + .radio-row, .group-card > .check-row + .check-row { border-top: 1px solid var(--border); }
+
+/* ---- Save media: a grid of tiles, one tap per file ---- */
+.download-lead { margin: 4px var(--edge) 12px; color: var(--text-2); font-size: 14px; }
+.download-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0 var(--edge) 16px; padding: 0; list-style: none; }
+.download-tile { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--skeleton); color: var(--text-2); transition: transform var(--dur-short) var(--ease-out); }
+.download-tile:active { transform: scale(.97); }
+.download-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.download-tile.done { box-shadow: inset 0 0 0 3px var(--accent); }
+.download-tile.off { opacity: .7; }
+.download-mark { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; }
+.download-tile.done .download-mark { background: var(--accent); color: var(--on-accent); }
+.download-mark .icon { width: 18px; height: 18px; }
+.download-tag { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; background: rgba(0, 0, 0, .62); color: #fff; font-size: 12px; font-weight: 600; }
+.download-info { margin-bottom: calc(16px + env(safe-area-inset-bottom)); }
