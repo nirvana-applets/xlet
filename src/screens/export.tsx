@@ -21,12 +21,12 @@ import { Notice } from "../ui/states";
 type Format = TextFormat | "cards";
 
 const FORMATS: { id: Format; label: string; sub: string; icon: IconName }[] = [
-  { id: "links-text", label: "Links", sub: "One link per line", icon: "share" },
-  { id: "links-md", label: "Links as Markdown", sub: "Author, date, the start of the text and your note", icon: "share" },
-  { id: "links-csv", label: "Links as CSV", sub: "A table for a spreadsheet", icon: "share" },
-  { id: "document-md", label: "Document", sub: "Markdown with each post's text, media links and note", icon: "edit" },
-  { id: "data-json", label: "Data", sub: "JSON with every saved snapshot, note and folder", icon: "download" },
+  { id: "links-text", label: "Links", sub: "A plain list, one link per line", icon: "link" },
+  { id: "links-md", label: "Links as Markdown", sub: "Author, date, the start of the text and your note", icon: "link" },
+  { id: "links-csv", label: "Links as CSV", sub: "A table for a spreadsheet", icon: "table" },
+  { id: "data-json", label: "Data", sub: "JSON with every saved snapshot, note and folder", icon: "braces" },
   { id: "cards", label: "Image cards", sub: `An image per post, at most ${CARD_LIMIT}`, icon: "photo" },
+  { id: "document-md", label: "Document", sub: "Markdown with each post's text, media links and note", icon: "document" },
 ];
 
 const PAGE = 100;
@@ -156,13 +156,20 @@ function ExportFlow({ library, source }: { library: LibraryView; source: Source 
   return <>
     {message && <InlineError>{message}</InlineError>}
     <p className="post-meta hint">{total === 1 ? "1 post" : `${total.toLocaleString("en-US")} posts`}. Exports come from this phone's library, without keys.</p>
-    <div className="sheet-actions">
-      {FORMATS.map(option => <button key={option.id} type="button" className="sheet-action export-format" onClick={() => choose(option.id)}>
-        <Icon name={option.icon} />
-        <span className="setting-text"><strong>{option.label}</strong><span>{option.sub}</span></span>
-      </button>)}
+    <h3 className="format-heading">Format</h3>
+    <div className="format-cards">
+      {FORMATS.map(option => <FormatCard key={option.id} icon={option.icon} label={option.label} sub={option.sub} onClick={() => choose(option.id)} />)}
     </div>
   </>;
+}
+
+/** A format as a card (design 13): icon tile, name and what's in it. A tap goes on to that format's step. */
+function FormatCard({ icon, label, sub, onClick }: { icon: IconName; label: string; sub: string; onClick: () => void }) {
+  return <button type="button" className="format-card" onClick={onClick}>
+    <span className="format-icon" aria-hidden="true"><Icon name={icon} /></span>
+    <span className="format-text"><strong>{label}</strong><span>{sub}</span></span>
+    <Icon name="right" className="format-go" />
+  </button>;
 }
 
 const LABELS: Record<TextFormat, string> = {
@@ -340,11 +347,10 @@ function ChatExport({ chatId }: { chatId: string }) {
 
   if (!built) return <>
     <p className="post-meta hint">{messages.length === 1 ? "1 message" : `${messages.length.toLocaleString("en-US")} messages`}. Exports never include keys.</p>
-    <div className="sheet-actions">
-      <button type="button" className="sheet-action export-format" onClick={() => setFormat("md")}><Icon name="edit" />
-        <span className="setting-text"><strong>Markdown</strong><span>The post, your questions and the answers</span></span></button>
-      <button type="button" className="sheet-action export-format" onClick={() => setFormat("json")}><Icon name="download" />
-        <span className="setting-text"><strong>Data</strong><span>JSON with the chat and every message</span></span></button>
+    <h3 className="format-heading">Format</h3>
+    <div className="format-cards">
+      <FormatCard icon="document" label="Markdown" sub="The post, your questions and the answers" onClick={() => setFormat("md")} />
+      <FormatCard icon="braces" label="Data" sub="JSON with the chat and every message" onClick={() => setFormat("json")} />
     </div>
   </>;
 
