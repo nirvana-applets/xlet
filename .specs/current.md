@@ -26,7 +26,7 @@ Spirit animal: 🦉 Owl
 | Protocol | 2 (a bundle built before it shows "Needs update" until rebuilt) |
 | Page control API (`adapterApi`) | 1 |
 | SDK and tools | 0.1.0-alpha.1 |
-| Kit | 0.0.0 (the in-repository kit; not exported) |
+| Kit | 0.2.0 (see `let/kit.json`) |
 
 ## Product scope
 
