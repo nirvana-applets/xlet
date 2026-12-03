@@ -478,6 +478,17 @@ function load(ns: string): Promise<void> {
   return work;
 }
 
+/**
+ * Reads again after a write failed. A load already running may have fetched before the write's real
+ * outcome (the write may have landed when only its answer was lost), so one more load runs after it
+ * settles rather than joining it (APP2-4).
+ */
+function reloadAfterFailure(ns: string) {
+  const running = loading.get(ns);
+  if (running) void running.then(() => load(ns));
+  else void load(ns);
+}
+
 /** Rereads the folders and counts only, after a write that changed them. */
 async function reloadLibrary(ns: string) {
   try {
@@ -583,7 +594,7 @@ async function sendSave(snapshot: PostSnapshot, options: { folderIds?: string[];
   } catch (error) {
     // The save may have landed when the answer was lost; the reread settles the icon.
     markSaved(ns, [snapshot.postId], false);
-    void load(ns);
+    reloadAfterFailure(ns);
     throw error;
   }
 }
@@ -607,6 +618,7 @@ async function removePost(postId: string): Promise<Bookmark | null> {
     throw changedElsewhere();
   } catch (error) {
     markSaved(ns, [postId], true);
+    reloadAfterFailure(ns);
     throw error;
   }
 }
@@ -706,7 +718,7 @@ async function deleteFolder(folder: Folder): Promise<void> {
     }
   } catch (error) {
     // Read the store again rather than put back a copy older than changes made meanwhile.
-    void load(ns);
+    reloadAfterFailure(ns);
     throw error;
   } finally {
     void reloadLibrary(ns);
@@ -726,7 +738,7 @@ async function reorderFolders(folderIds: string[]): Promise<void> {
     if (!isObject(answer) || !Array.isArray(answer.folders) || !answer.folders.every(validFolder)) throw invalidAnswer();
     setFoldersOf(ns, answer.folders);
   } catch (error) {
-    void load(ns);
+    reloadAfterFailure(ns);
     throw error;
   }
 }
@@ -749,7 +761,7 @@ async function batch(itemIds: string[], change: { addFolderIds?: string[]; remov
       changed += answer.changed;
     }
   } catch (error) {
-    void load(ns);
+    reloadAfterFailure(ns);
     throw error;
   } finally {
     void reloadLibrary(ns);
