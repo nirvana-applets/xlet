@@ -31,8 +31,17 @@ export interface ExportInput {
   exportedAtMs: number;
 }
 
-/** A `data:` URL may hold 2 MiB; a part of at most this many UTF-8 bytes fits once in base64. */
-export const PART_BYTES = 1_400_000;
+/**
+ * The longest `data:` URL one save can carry. The contract allows 2 MiB, but the save travels in
+ * one bridge message and the host refuses a message over `messageMaxBytes` (256 KiB in Genesis),
+ * so the lower of the two wins, less room for the request around the URL.
+ */
+export function saveUrlMax(messageMaxBytes: number | undefined): number {
+  return Math.min(2 * 1024 * 1024, messageMaxBytes ?? Infinity) - 4096;
+}
+
+/** The most UTF-8 bytes of one part whose base64 `data:` URL fits `saveUrlMax`. */
+export const partBytes = (urlMax: number) => Math.floor((urlMax - 128) / 4) * 3;
 /** Android's share sheet carries text up to this length; a longer export is saved instead. */
 export const SHARE_CHARS = 100_000;
 
@@ -238,7 +247,7 @@ export const fullText = (text: ExportText) => text.head + text.records.join(text
  * the head and foot so it is a whole file. A record larger than a part on its own (none is: a
  * snapshot is at most 32 KiB) takes a part alone. Always at least one part.
  */
-export function splitParts(text: ExportText, limit = PART_BYTES): string[] {
+export function splitParts(text: ExportText, limit: number): string[] {
   const fixed = byteLength(text.head) + byteLength(text.foot);
   const gap = byteLength(text.separator);
   const parts: string[] = [];

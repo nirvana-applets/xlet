@@ -5,8 +5,8 @@
  *
  * Images load with `crossOrigin = "anonymous"`. When X's image host does not allow that, the
  * canvas is tainted and `toDataURL` throws, so the card is drawn again without images and says
- * so (decision-0036). A save is a `data:` URL of at most 2 MiB, so the card is scaled down
- * until its PNG fits.
+ * so (decision-0036). A save is a `data:` URL that must fit one bridge message (`saveUrlMax`),
+ * so a card too large as a PNG is saved as a JPEG, and scaled down only when neither fits.
  */
 import { dayOf, linkOf } from "./export";
 import { imageUrl, validHandle } from "./model";
@@ -26,8 +26,6 @@ const INNER = WIDTH - PAD * 2;
 const AVATAR = 96;
 const MAX_LINES = 30;
 const MAX_PHOTO = 1350;
-/** A `data:` URL a save takes is at most 2 MiB; leave room for the prefix. */
-const MAX_URL = 2 * 1024 * 1024 - 1024;
 const IMAGE_WAIT_MS = 10_000;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -187,24 +185,35 @@ function fit(context: CanvasRenderingContext2D, text: string, width: number): st
   return chars.join("") + "…";
 }
 
-/** The PNG at the largest scale whose `data:` URL fits a save, or null when even a small one does not. Throws on a tainted canvas. */
-function encode(render: (scale: number) => HTMLCanvasElement): { url: string; scale: number; width: number; height: number } | null {
+type Encoded = { url: string; extension: "png" | "jpg"; scale: number; width: number; height: number };
+
+/**
+ * The card at the largest scale whose `data:` URL is at most `maxUrl` characters: a PNG, else a
+ * JPEG, which keeps a photo sharp at a fraction of the size. Null when even a small one does not
+ * fit. Throws on a tainted canvas.
+ */
+function encode(render: (scale: number) => HTMLCanvasElement, maxUrl: number): Encoded | null {
   for (let scale = 1; scale >= 0.3; scale = Math.round(scale * 80) / 100) {
     const canvas = render(scale);
-    const url = canvas.toDataURL("image/png");
-    if (url.length <= MAX_URL) return { url, scale, width: canvas.width, height: canvas.height };
+    const fits = (url: string) => url.length <= maxUrl;
+    const png = canvas.toDataURL("image/png");
+    if (fits(png)) return { url: png, extension: "png", scale, width: canvas.width, height: canvas.height };
+    for (const quality of [0.92, 0.8]) {
+      const jpeg = canvas.toDataURL("image/jpeg", quality);
+      if (fits(jpeg)) return { url: jpeg, extension: "jpg", scale, width: canvas.width, height: canvas.height };
+    }
   }
   return null;
 }
 
 /** File name such as `x-XDevelopers-123-card-light.png`. */
-export function cardFileName(bookmark: Bookmark, theme: CardTheme): string {
+export function cardFileName(bookmark: Bookmark, theme: CardTheme, extension: "png" | "jpg" = "png"): string {
   const handle = bookmark.post?.handle && validHandle(bookmark.post.handle) ? bookmark.post.handle : "post";
-  return `x-${handle}-${bookmark.itemId}-card-${theme}.png`;
+  return `x-${handle}-${bookmark.itemId}-card-${theme}.${extension}`;
 }
 
-/** One card for a saved post. Rejects only when the canvas cannot be drawn at all. */
-export async function drawCard(bookmark: Bookmark, theme: CardTheme): Promise<Card> {
+/** One card for a saved post whose `data:` URL is at most `maxUrl` characters. Rejects only when the canvas cannot be drawn at all. */
+export async function drawCard(bookmark: Bookmark, theme: CardTheme, maxUrl: number): Promise<Card> {
   const content = contentOf(bookmark);
   const post = bookmark.post;
   const avatarSrc = imageUrl(post?.avatar ?? "");
@@ -216,14 +225,15 @@ export async function drawCard(bookmark: Bookmark, theme: CardTheme): Promise<Ca
   let result: ReturnType<typeof encode> = null;
   if (loaded > 0) {
     try {
-      result = encode(scale => draw(content, theme, scale, avatar, photo));
+      result = encode(scale => draw(content, theme, scale, avatar, photo), maxUrl);
     } catch (error) {
       // A tainted canvas throws a SecurityError; anything else is a real failure.
       if (!(error instanceof DOMException)) throw error;
       images = "taint";
     }
   }
-  result ??= encode(scale => draw(content, theme, scale, null, null));
+  result ??= encode(scale => draw(content, theme, scale, null, null), maxUrl);
   if (!result) throw new Error("CARD_TOO_LARGE");
-  return { ...result, filename: cardFileName(bookmark, theme), images };
+  const { extension, ...card } = result;
+  return { ...card, filename: cardFileName(bookmark, theme, extension), images };
 }

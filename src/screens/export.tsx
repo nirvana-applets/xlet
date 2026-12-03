@@ -7,7 +7,7 @@ import { LibraryGate } from "../components/bookmarks";
 import { InlineError } from "../components/states";
 import { useChat, useChatMessages } from "../ai/asks";
 import {
-  SHARE_CHARS, TEXT_BUILDERS, byteLength, chatJson, chatMarkdown, dataUrl, exportFileName, sizeLabel, splitParts, type TextFormat,
+  SHARE_CHARS, TEXT_BUILDERS, byteLength, chatJson, chatMarkdown, dataUrl, exportFileName, partBytes, saveUrlMax, sizeLabel, splitParts, type TextFormat,
 } from "../export";
 import { getBookmark, libraryMessage, listBookmarks, useLibrary, type Bookmark, type Folder, type LibraryView } from "../store";
 import { useToast } from "../ui/feedback";
@@ -175,13 +175,14 @@ function TextStep({ format, name, title, ns, folders, loaded, onBack }: {
   const { active } = useRouter();
   const { show } = useToast();
   const [saved, setSaved] = useState<ReadonlySet<number>>(new Set());
+  const limit = partBytes(saveUrlMax(genesis.limits.messageMaxBytes));
   const built = useMemo(() => {
     const started = performance.now();
     const text = TEXT_BUILDERS[format]({ namespace: ns, title, folders, bookmarks: loaded.bookmarks, exportedAtMs: loaded.atMs });
-    const parts = splitParts(text);
+    const parts = splitParts(text, limit);
     const bytes = parts.reduce((sum, part) => sum + byteLength(part), 0);
     return { text, parts, bytes, ms: Math.round(performance.now() - started) };
-  }, [format, ns, title, folders, loaded]);
+  }, [format, ns, title, folders, loaded, limit]);
   const { text, parts, bytes } = built;
   const shareText = parts.length === 1 && parts[0].length <= SHARE_CHARS ? parts[0] : null;
   const userActions = genesis.limits.userActions === true;
@@ -216,7 +217,7 @@ function TextStep({ format, name, title, ns, folders, loaded, onBack }: {
       <strong>{LABELS[format]}</strong>
       <span className="post-meta">{posts === 1 ? "1 post" : `${posts.toLocaleString("en-US")} posts`} · {sizeLabel(bytes)}{parts.length > 1 ? ` · ${parts.length} parts` : ""}</span>
     </div>
-    {parts.length > 1 && <p className="post-meta hint">A file can hold about 1.4 MB, so this export comes in {parts.length} parts. Each part is a whole file; save each with its own tap.</p>}
+    {parts.length > 1 && <p className="post-meta hint">A file can hold about {sizeLabel(limit)}, so this export comes in {parts.length} parts. Each part is a whole file; save each with its own tap.</p>}
     {!shareText && parts.length === 1 && <p className="post-meta hint">Too long to share as text. Save it to Downloads instead.</p>}
     <div className="sheet-actions">
       {shareText !== null && <button type="button" className="sheet-action" onClick={share}><Icon name="share" />Share</button>}
@@ -253,10 +254,10 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
     let live = true;
     const started = performance.now();
     setFailed(false);
-    drawCard(bookmark, theme).then(drawn => {
+    drawCard(bookmark, theme, saveUrlMax(genesis.limits.messageMaxBytes)).then(drawn => {
       if (!live) return;
       setCard({ key: `${bookmark.itemId}:${theme}`, card: drawn });
-      genesis.debug("export.card", { images: drawn.images, scale: drawn.scale, ms: Math.round(performance.now() - started) });
+      genesis.debug("export.card", { images: drawn.images, scale: drawn.scale, format: drawn.filename.endsWith(".jpg") ? "jpg" : "png", kb: Math.round(drawn.url.length / 1024), ms: Math.round(performance.now() - started) });
     }, () => {
       if (!live) return;
       setFailed(true);
@@ -273,7 +274,10 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
     genesis.downloads.save({ context: active, url: ready.url, filename: ready.filename }).then(() => {
       show({ text: "Saving to Downloads" });
       setSaved(all => new Set(all).add(done));
-    }, (error: unknown) => show({ text: actionMessage(error, "Couldn't save this card.") }));
+    }, (error: unknown) => {
+      genesis.debug("export.save", { kind: "card", outcome: "failed", code: (error as { code?: string } | null)?.code ?? "unknown" });
+      show({ text: actionMessage(error, "Couldn't save this card.") });
+    });
   };
 
   const done = saved.has(key);
@@ -319,11 +323,12 @@ function ChatExport({ chatId }: { chatId: string }) {
   const [format, setFormat] = useState<"md" | "json" | null>(null);
   const [atMs] = useState(() => Date.now());
   const [saved, setSaved] = useState<ReadonlySet<number>>(new Set());
+  const limit = partBytes(saveUrlMax(genesis.limits.messageMaxBytes));
   const built = useMemo(() => {
     if (!chat || !format) return null;
     const text = format === "md" ? chatMarkdown(chat, messages) : chatJson(chat, messages, atMs);
-    return { text, parts: splitParts(text) };
-  }, [chat, messages, format, atMs]);
+    return { text, parts: splitParts(text, limit) };
+  }, [chat, messages, format, atMs, limit]);
 
   if (loading || (chat && reading)) return <span className="spinner sheet-spinner" role="status" aria-label="Loading the chat" />;
   if (!chat) return <Notice title="This chat is gone"><p>It was deleted.</p></Notice>;
