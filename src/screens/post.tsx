@@ -1,6 +1,7 @@
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
 import { PostRow } from "../components/post";
+import { PrivateRow } from "../components/private-row";
 import { EmptyNotice, InlineError } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
 import { PostSkeleton } from "../ui/skeletons";
@@ -30,6 +31,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   const actionable = page.signedIn === true && !page.stale;
   const row = ({ key, post }: { key: string; post: PostView }, extra: { focus?: boolean; threaded?: boolean } = {}) =>
     <PostRow key={key} post={post} actionable={actionable} {...extra} />;
+  const focused = focus >= 0 ? posts[focus]! : null;
   const replies = focus >= 0 ? posts.slice(focus + 1) : [];
   // X can show the post before its replies, so "No replies yet" waits until the list has stayed empty.
   const noReplies = useSettled(focus >= 0 && delivered(thread) && replies.length === 0 && !page.stale ? page.url ?? "" : null);
@@ -46,7 +48,8 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           {partial && <InlineError>Some replies couldn't be read.</InlineError>}
           <div className="feed thread">
             {posts.slice(0, focus).map(entry => row(entry, { threaded: true }))}
-            {row(posts[focus]!, { focus: true })}
+            {focused && <PostRow key={focused.key} post={focused.post} actionable={actionable} focus
+              below={<PrivateRow key={focused.post.postId} post={focused.post} actionable={actionable} />} />}
           </div>
           {replies.length > 0 && <div className="feed replies">{replies.map(entry => row(entry))}</div>}
           {noReplies && <p className="list-end">No replies yet.</p>}

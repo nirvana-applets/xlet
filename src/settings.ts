@@ -1,5 +1,5 @@
 /** The applet's settings, one document `app` in the `settings` collection of applet storage. */
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useRecords } from "@nirvanacp/sdk/react";
 import { isObject } from "./model";
 
@@ -63,15 +63,13 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
   const records = useRecords<Settings>("settings");
   const stored = records.records.find(record => record.key === "app")?.value;
   const settings = useMemo(() => merge(stored), [stored]);
-  const latest = useRef(settings);
-  latest.current = settings;
   if (!records.loading) latestSettings = settings;
   // Told after the render, so the rows that read one setting redraw outside it.
   useEffect(() => { if (!records.loading) notify(); }, [settings, records.loading]);
   const { put } = records;
   const update = useCallback(async (change: Partial<Settings>) => {
-    const next = { ...latest.current, ...change };
-    latest.current = next;
+    // Over the shell's copy, which is loaded, so a hook still loading never writes the defaults back.
+    const next = { ...latestSettings, ...change };
     latestSettings = next;
     notify();
     await put("app", next);

@@ -111,10 +111,10 @@ const writing = new Set<string>();
 /**
  * The bookmark control. The library decides whether it is filled, and a tap changes it in the
  * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control,
- * best effort: its failure never blocks or undoes the library's change. A long press saves when
- * needed, then opens the folder picker.
+ * best effort: its failure never blocks or undoes the library's change. A long press, and the
+ * private row's File (`file`), save when needed, then open the folder picker.
  */
-function useBookmark(post: PostView, actionable: boolean) {
+export function useBookmark(post: PostView, actionable: boolean) {
   const saved = useIsSaved(post.postId);
   const genesis = useGenesis();
   const mirror = useCommand<ToggleArgs>("setBookmarked", useRouter().active);
@@ -156,8 +156,9 @@ function useBookmark(post: PostView, actionable: boolean) {
   });
 
   const toggle = () => void (saved ? remove() : save(false));
-  const hold = useLongPress(() => { if (saved) openFolders(post.postId); else void save(true); });
-  return { saved, popped, toggle, hold };
+  const file = () => { if (saved) openFolders(post.postId); else void save(true); };
+  const hold = useLongPress(file);
+  return { saved, popped, toggle, hold, file };
 }
 
 /**
@@ -165,10 +166,11 @@ function useBookmark(post: PostView, actionable: boolean) {
  * cannot act on it (signed out, or a kept copy while it refreshes); opening things stays enabled.
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
  * post's own screen, since X's page no longer has a player for it. A saved post in the library
- * shows without the action bar (`bar` false) and with its note and folders as `footer`.
+ * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
+ * goes under the action bar: the focused post's private row.
  */
-export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer }: {
-  post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode;
+export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below }: {
+  post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
 }) {
   const open = useOpenUrl();
   const { viewWebsite } = useRouter();
@@ -231,6 +233,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         </p>}
         {footer}
         {bar && <ActionBar post={post} actionable={actionable} focus={focus} />}
+        {below}
       </div>
     </div>
   </article>;

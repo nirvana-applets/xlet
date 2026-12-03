@@ -13,6 +13,7 @@ import { AccountScreen } from "./screens/account";
 import { BookmarkScreen } from "./screens/bookmark";
 import { ChatScreen } from "./screens/chat";
 import { ComposeScreen } from "./screens/compose";
+import { DownloadScreen } from "./screens/download";
 import { ExploreScreen } from "./screens/explore";
 import { FolderScreen } from "./screens/folder";
 import { FoldersScreen } from "./screens/folders";
@@ -33,7 +34,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   chat: ChatScreen, settings: SettingsScreen,
 };
 const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
-  folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen,
+  folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
 };
 
 type TabId = "home" | "explore" | "chat" | "notifications" | "saved";

@@ -1,27 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { actionMessage } from "../actions";
-import { imageUrl, ORIGIN, photosOf, type MediaData } from "../model";
+import { actionMessage, photoDownload } from "../actions";
+import { ORIGIN, photosOf, type MediaData } from "../model";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
 import { PhotoSkeleton } from "../ui/skeletons";
 import { WebsiteCue } from "../ui/states";
 import { delivered, onScreen, useScreenWatch } from "../screen";
-
-/**
- * The original-size copy of an X photo and a file name for it, such as `x-XDevelopers-123-1.jpg`,
- * or null when the URL is not one of X's photos.
- */
-function photoDownload(src: string, handle: string, id: string, position: number) {
-  const safe = imageUrl(src);
-  if (!safe) return null;
-  const url = new URL(safe);
-  if (!url.pathname.startsWith("/media/")) return null;
-  const format = url.searchParams.get("format") ?? /\.(jpg|jpeg|png|webp|gif)$/i.exec(url.pathname)?.[1] ?? "jpg";
-  if (!/^(jpg|jpeg|png|webp|gif)$/i.test(format)) return null;
-  url.searchParams.set("name", "orig");
-  return { url: url.href, filename: `x-${handle}-${id}-${position}.${format.toLowerCase()}` };
-}
 
 const SWIPE = 60;
 
