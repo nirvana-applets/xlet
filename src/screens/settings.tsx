@@ -7,6 +7,7 @@ import { actions, libraryMessage, useAccount } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
 import { TopBar } from "../ui/frame";
 import { Icon, type IconName } from "../ui/icons";
+import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 
 /** The word the person types to clear the library. */
@@ -86,6 +87,7 @@ function Row({ label, sub, icon, disabled, children, onClick }: {
 
 function LibrarySection({ mirror, onMirror }: { mirror: boolean; onMirror(on: boolean): void }) {
   const { account, signedOut } = useAccount();
+  const { navigate } = useRouter();
   const { show } = useToast();
   const [busy, run] = useBusy();
   const [confirming, setConfirming] = useState(false);
@@ -108,7 +110,9 @@ function LibrarySection({ mirror, onMirror }: { mirror: boolean; onMirror(on: bo
 
   return <Section id="library" title="Library">
     <Switch label="Also bookmark on X" sub="Saving a post also bookmarks it on X." on={mirror} onChange={onMirror} />
-    <Row label="Export everything" sub="Comes in a later version." disabled />
+    <Row label="Export everything" sub={account ? "Links, a document, data or image cards of every saved post."
+      : signedOut ? "Sign in to X first." : "Waiting for your account."}
+      disabled={!account} icon="download" onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "all" } }); }} />
     <Row label="Clear library" sub={account ? `Deletes every bookmark, folder and note of @${account.handle} in this app. X's own bookmarks stay.`
       : signedOut ? "Sign in to X first." : "Waiting for your account."}
       disabled={!account || confirming} onClick={() => { setConfirming(true); setTyped(""); setMessage(""); }} icon="trash" />

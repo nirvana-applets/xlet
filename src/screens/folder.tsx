@@ -5,7 +5,7 @@ import { InlineError } from "../components/states";
 import { FOLDER_COLORS, FOLDER_LIMIT, libraryMessage, useLibrary, type Folder, type FolderColor } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
-import { Confirm, Sheet } from "../ui/sheet";
+import { Confirm, rememberOpener, Sheet } from "../ui/sheet";
 import { Notice } from "../ui/states";
 
 const COLOR_NAMES: Record<FolderColor, string> = {
@@ -29,7 +29,7 @@ export function FolderScreen({ screen }: { screen: CurrentScreen }) {
 }
 
 function FolderForm({ folder }: { folder: Folder | null }) {
-  const { back } = useRouter();
+  const { back, navigate } = useRouter();
   const { show } = useToast();
   const library = useLibrary();
   const folders = library.library?.folders ?? [];
@@ -80,6 +80,9 @@ function FolderForm({ folder }: { folder: Folder | null }) {
     {folder && <div className="sheet-actions">
       <button type="button" className="sheet-action" disabled={busy || index <= 0} onClick={() => void move(-1)}><Icon name="left" />Move left</button>
       <button type="button" className="sheet-action" disabled={busy || index < 0 || index >= folders.length - 1} onClick={() => void move(1)}><Icon name="right" />Move right</button>
+      <button type="button" className="sheet-action" disabled={busy} onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "folder", folderId: folder.id } }); }}>
+        <Icon name="download" />Export
+      </button>
       {confirmDelete
         ? <Confirm text="Delete folder? Its posts stay in Bookmarks." confirm="Delete" busy={busy} onCancel={() => setConfirmDelete(false)} onConfirm={() => void remove()} />
         : <button type="button" className="sheet-action danger-text" disabled={busy} onClick={() => setConfirmDelete(true)}><Icon name="trash" />Delete folder</button>}

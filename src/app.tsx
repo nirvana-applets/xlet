@@ -14,6 +14,7 @@ import { BookmarkScreen } from "./screens/bookmark";
 import { ChatScreen } from "./screens/chat";
 import { ComposeScreen } from "./screens/compose";
 import { DownloadScreen } from "./screens/download";
+import { ExportScreen } from "./screens/export";
 import { ExploreScreen } from "./screens/explore";
 import { FolderScreen } from "./screens/folder";
 import { FoldersScreen } from "./screens/folders";
@@ -35,6 +36,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
 };
 const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
   folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
+  export: ExportScreen,
 };
 
 type TabId = "home" | "explore" | "chat" | "notifications" | "saved";

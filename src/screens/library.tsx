@@ -221,6 +221,10 @@ export function LibraryScreen(_: { screen: CurrentScreen }) {
             onClick={() => { rememberOpener(); navigate({ screen: "folders", params: { postIds: JSON.stringify(ids) } }); }}>
             <Icon name="folder" /><span>Add to folder</span>
           </button>
+          <button type="button" className="select-action" disabled={!ids.length || busy}
+            onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "selection", postIds: JSON.stringify(ids) } }); }}>
+            <Icon name="download" /><span>Export</span>
+          </button>
           {inFolder && <button type="button" className="select-action" disabled={!ids.length || busy} onClick={() => void unfileSelected()}>
             <Icon name="close" /><span>Remove from folder</span>
           </button>}

@@ -610,3 +610,18 @@ a { color: var(--accent); text-decoration: none; }
 .download-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
 .download-name .post-meta { font-weight: 400; font-size: 13px; }
 .download-row .button { min-width: 88px; }
+
+/* Export sheet */
+.export-format { min-height: 64px; }
+.export-format .setting-text strong { font-weight: 700; }
+.export-format .setting-text span { font-weight: 400; }
+.export-loading { display: flex; flex-direction: column; gap: 12px; padding: 24px var(--edge) calc(16px + env(safe-area-inset-bottom)); text-align: center; }
+.export-loading p { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.export-meter { height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.export-meter i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--dur-short) var(--ease-out); }
+.export-summary { display: flex; flex-direction: column; gap: 2px; padding: 12px var(--edge) 0; }
+.export-summary strong { font-size: 17px; }
+.export-card { display: grid; place-items: center; margin: 12px var(--edge) 0; min-height: 200px; max-height: 46vh; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); }
+.export-card img { display: block; max-width: 100%; max-height: 46vh; object-fit: contain; }
+.export-card-bar { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 4px var(--edge) 0; font-variant-numeric: tabular-nums; }
+.export-card-bar .icon-button:disabled { opacity: .4; }

@@ -90,6 +90,10 @@ export function BookmarkScreen({ screen }: { screen: CurrentScreen }) {
             {!editing && <button type="button" className="sheet-action" disabled={busy} onClick={() => { setNote(bookmark.note); setEditing(true); }}>
               <Icon name="edit" />{bookmark.note ? "Edit note" : "Add note"}
             </button>}
+            <button type="button" className="sheet-action" disabled={busy}
+              onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "selection", postIds: JSON.stringify([postId]) } }); }}>
+              <Icon name="download" />Export
+            </button>
             <button type="button" className="sheet-action" disabled={busy} onClick={() => { requestSelect(postId); back(); }}>
               <Icon name="check" />Select
             </button>
