@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { ScrollMemory, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN } from "../model";
@@ -7,101 +7,124 @@ import { useSettings, type Settings } from "../settings";
 import { actions, libraryMessage, useAccount } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
 import { TopBar } from "../ui/frame";
-import { Icon, type IconName } from "../ui/icons";
+import { Group, Row, SwitchRow } from "../ui/list";
+import { resolveTheme, THEMES, themeOf, type ThemeId } from "../ui/themes";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 
 /** The word the person types to clear the library. */
 const CLEAR_WORD = "clear";
 
+type Page = "" | "quiet" | "theme" | "assistant" | "library" | "about";
+const TITLES: Record<Page, string> = { "": "Settings", quiet: "Quiet", theme: "Appearance", assistant: "AI providers", library: "Library", about: "What this app cannot do yet" };
+/** Older section names still open their page: `media` is Quiet, `detection` is About. */
+const pageOf = (section: string): Page => section === "media" ? "quiet" : section === "detection" ? "about"
+  : section in TITLES ? section as Page : "";
+
 /**
- * Settings, an overlay screen opened from the side menu, the Chat tab and the private row.
- * `params.section` scrolls to one section (`assistant`, `detection`). Everything here is kept in
- * applet storage on the phone; the applet never writes X's own settings, it only opens them.
+ * Settings, an overlay screen opened from the Profile tab, the side menu, Chat and the private row.
+ * Its start page groups rows as the redesign does (This build, Your services, About); each row
+ * opens a page of the same screen, `params.section`. Everything here is kept in applet storage on
+ * the phone; the applet never writes X's own settings, it only opens them.
  */
 export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
   const [settings, update] = useSettings();
-  const section = screen.params.section ?? "";
-  const scroller = useRef<HTMLDivElement>(null);
+  const page = pageOf(screen.params.section ?? "");
   const { show } = useToast();
 
-  useEffect(() => {
-    if (!section) return;
-    const target = scroller.current?.querySelector<HTMLElement>(`#settings-${CSS.escape(section)}`);
-    if (!target) return;
-    target.scrollIntoView({ block: "start" });
-    target.classList.add("flash");
-  }, [section]);
-
   // A failed write puts the switch back (the settings take it back) and says so.
-  const toggle = (key: keyof Settings) => (on: boolean) => {
-    update({ [key]: on }).catch(() => show({ text: "Couldn't save the setting. Try again." }));
-  };
+  const save = (change: Partial<Settings>) => { update(change).catch(() => show({ text: "Couldn't save the setting. Try again." })); };
+  const toggle = (key: keyof Settings) => (on: boolean) => save({ [key]: on });
 
   return <>
-    <TopBar title="Settings" back />
+    <TopBar title={TITLES[page]} back large={page === ""} />
     <ScrollMemory className="screen settings-body">
-      <div ref={scroller}>
-        <LibrarySection mirror={settings.mirrorToX} onMirror={toggle("mirrorToX")} />
-        <Section id="media" title="Media">
-          <Switch label="Autoplay GIFs" sub={settings.autoplayGifs ? "On: a GIF plays by itself as it comes into view." : "Off: a GIF shows a still and plays when you tap it."} on={settings.autoplayGifs} onChange={toggle("autoplayGifs")} />
-          <Switch label="Hide posts that are only a video" sub="Feeds leave out posts with a video and no text or photos." on={settings.hideVideoOnly} onChange={toggle("hideVideoOnly")} />
+      {page === "" ? <SettingsHome settings={settings} />
+        : page === "quiet" ? <Group label="Media" note="Videos play only when you tap them.">
+          <SwitchRow icon="photo" label="Autoplay GIFs" sub={settings.autoplayGifs ? "On: a GIF plays by itself as it comes into view." : "Off: a GIF shows a still and plays when you tap it."} on={settings.autoplayGifs} onChange={toggle("autoplayGifs")} />
+          <SwitchRow icon="play" label="Hide posts that are only a video" sub="Feeds leave out posts with a video and no text or photos." on={settings.hideVideoOnly} onChange={toggle("hideVideoOnly")} />
           <AutoplayOnX />
-          <p>Videos play only when you tap them.</p>
-        </Section>
-        <AssistantSection defaultId={settings.defaultProviderId} askStay={settings.askStay} onAskStay={toggle("askStay")} />
-        <Section id="detection" title="Detection">
-          <Row label="Pangram" sub={DETECTION_BLOCKED} disabled icon="shield" />
-        </Section>
-        <DataSection settings={settings} />
-      </div>
+        </Group>
+        : page === "theme" ? <ThemePage settings={settings} save={save} />
+        : page === "assistant" ? <AssistantSection defaultId={settings.defaultProviderId} askStay={settings.askStay} onAskStay={toggle("askStay")} />
+        : page === "library" ? <LibrarySection mirror={settings.mirrorToX} onMirror={toggle("mirrorToX")} />
+        : <Limits />}
     </ScrollMemory>
   </>;
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  const heading = useId();
-  return <section id={`settings-${id}`} className="settings-section" aria-labelledby={heading}>
-    <h2 id={heading}>{title}</h2>
-    {children}
-  </section>;
+function SettingsHome({ settings }: { settings: Settings }) {
+  const { navigate } = useRouter();
+  const { defaultProvider, loading } = useProviders(settings.defaultProviderId);
+  const open = (section: Page) => navigate({ screen: "settings", params: { section } });
+  const theme = settings.followSystem ? "Follows the system" : themeOf(settings.theme).name;
+  return <>
+    <Group label="This build">
+      <Row icon="play" label="Quiet" sub="GIFs, videos and autoplay" chevron onClick={() => open("quiet")} />
+      <Row icon="sparkle" tone="gradient" label="Appearance" value={theme} chevron onClick={() => open("theme")} />
+    </Group>
+    <Group label="Your services">
+      <Row icon="ask" label="AI providers" value={loading ? "" : defaultProvider?.label ?? "None yet"} chevron onClick={() => open("assistant")} />
+      <Row icon="bookmark" label="Library" sub="Bookmark on X, export, clear" chevron onClick={() => open("library")} />
+    </Group>
+    <Group label="About" note="Chats, keys and settings are kept on this phone.">
+      <ExportSettings settings={settings} />
+      <Row icon="shield" label="What this app cannot do yet" chevron onClick={() => open("about")} />
+    </Group>
+  </>;
 }
 
-function Switch({ label, sub, on, onChange }: { label: string; sub?: string; on: boolean; onChange(on: boolean): void }) {
-  return <label className="setting">
-    <span className="setting-text"><strong>{label}</strong>{sub && <span>{sub}</span>}</span>
-    <span className="switch">
-      <input type="checkbox" role="switch" checked={on} onChange={event => onChange(event.target.checked)} />
-      <span className="switch-track" aria-hidden="true" />
-      <span className="switch-thumb" aria-hidden="true" />
-    </span>
-  </label>;
+/** Appearance: the eight themes as live swatches, and a light and a dark one when following the system. */
+function ThemePage({ settings, save }: { settings: Settings; save(change: Partial<Settings>): void }) {
+  const [slot, setSlot] = useState<"light" | "dark">(() => systemDark() ? "dark" : "light");
+  const follow = settings.followSystem;
+  const chosen = follow ? (slot === "light" ? settings.lightTheme : settings.darkTheme) : settings.theme;
+  const showing = themeOf(follow ? resolveTheme(settings) : settings.theme);
+  const pick = (id: ThemeId) => save(follow ? (slot === "light" ? { lightTheme: id } : { darkTheme: id }) : { theme: id });
+  return <>
+    <div className="theme-preview" data-theme={showing.id}>
+      <span className="theme-preview-orb" aria-hidden="true" />
+      <div className="theme-preview-text"><strong className="display">{showing.name}</strong><span>{showing.note}</span></div>
+    </div>
+    <Group label="Theme">
+      {follow && <div className="theme-slots">
+        {(["light", "dark"] as const).map(id => <button key={id} type="button" className="chip" aria-pressed={slot === id} onClick={() => setSlot(id)}>
+          {id === "light" ? "Light" : "Dark"}: {themeOf(id === "light" ? settings.lightTheme : settings.darkTheme).name}
+        </button>)}
+      </div>}
+      <div className="swatches" role="radiogroup" aria-label={follow ? `${slot === "light" ? "Light" : "Dark"} theme` : "Theme"}>
+        {THEMES.map(theme => <button key={theme.id} type="button" role="radio" aria-checked={chosen === theme.id}
+          className="swatch" onClick={() => pick(theme.id)}>
+          <span className="swatch-face" data-theme={theme.id} aria-hidden="true"><span className="swatch-card" /><span className="swatch-dot" /></span>
+          <span className="swatch-name">{theme.name}</span>
+        </button>)}
+      </div>
+    </Group>
+    <Group note="On: Light and Dark each keep a theme, and the phone's setting picks between them.">
+      <SwitchRow icon="settings" label="Follow system" on={follow} onChange={on => save({ followSystem: on })} />
+    </Group>
+  </>;
 }
 
-function Row({ label, sub, icon, disabled, children, onClick }: {
-  label: string; sub?: string; icon?: IconName; disabled?: boolean; children?: ReactNode; onClick?(): void;
-}) {
-  return <button type="button" className="setting" disabled={disabled} onClick={onClick}>
-    <span className="setting-text"><strong>{label}</strong>{sub && <span>{sub}</span>}</span>
-    {children}
-    {icon && <Icon name={icon} />}
-  </button>;
-}
+const systemDark = () => { try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { return true; } };
 
 /** The AI providers, the default marked, and Add provider; a row opens its sheet. */
 function AssistantSection({ defaultId, askStay, onAskStay }: { defaultId: string; askStay: boolean; onAskStay(on: boolean): void }) {
   const { navigate } = useRouter();
   const { providers, loading, defaultProvider } = useProviders(defaultId);
   const open = (id?: string) => { rememberOpener(); navigate({ screen: "provider", params: id ? { id } : {} }); };
-  return <Section id="assistant" title="Assistant">
-    <p>Ask a model about a post with your own API key. Keys stay in this app on this phone; questions go straight to the provider you choose.</p>
-    {!loading && providers.map(provider => <Row key={provider.id} label={provider.label}
+  return <>
+  <Group label="Providers" note="Ask a model about a post with your own API key. Keys stay in this app on this phone; questions go straight to the provider you choose.">
+    {!loading && providers.map(provider => <Row key={provider.id} icon="ask" tone={provider.id === defaultProvider?.id ? "gradient" : undefined} label={provider.label}
       sub={[provider.id === defaultProvider?.id ? "Default" : "", provider.kind === "demo" ? "Sends nothing" : provider.model,
         provider.apiKey ? maskedKey(provider.apiKey) : ""].filter(Boolean).join(" · ")}
-      icon="right" onClick={() => open(provider.id)} />)}
-    <Row label="Add provider" sub="Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible address, or the demo." icon="plus" onClick={() => open()} />
-    <Switch label="Keep Ask open while it answers" sub="Off: Ask closes when you send, and the answer waits in Chat." on={askStay} onChange={onAskStay} />
-  </Section>;
+      chevron onClick={() => open(provider.id)} />)}
+    <Row icon="plus" tone="accent" label="Add provider" sub="Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible address, or the demo." onClick={() => open()} />
+  </Group>
+  <Group label="Asking">
+    <SwitchRow label="Keep Ask open while it answers" sub="Off: Ask closes when you send, and the answer waits in Chat." on={askStay} onChange={onAskStay} />
+  </Group>
+  </>;
 }
 
 function LibrarySection({ mirror, onMirror }: { mirror: boolean; onMirror(on: boolean): void }) {
@@ -127,14 +150,16 @@ function LibrarySection({ mirror, onMirror }: { mirror: boolean; onMirror(on: bo
     }
   });
 
-  return <Section id="library" title="Library">
-    <Switch label="Also bookmark on X" sub="Saving a post also bookmarks it on X." on={mirror} onChange={onMirror} />
+  return <><Group label="Saving">
+    <SwitchRow icon="bookmark" label="Also bookmark on X" sub="Saving a post also bookmarks it on X." on={mirror} onChange={onMirror} />
+  </Group>
+  <Group label="Your library">
     <Row label="Export everything" sub={account ? "Links, a document, data or image cards of every saved post."
       : signedOut ? "Sign in to X first." : "Waiting for your account."}
-      disabled={!account} icon="download" onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "all" } }); }} />
+      disabled={!account} icon="download" chevron onClick={() => { rememberOpener(); navigate({ screen: "export", params: { source: "all" } }); }} />
     <Row label="Clear library" sub={account ? `Deletes every bookmark, folder and note of @${account.handle} in this app. X's own bookmarks stay.`
       : signedOut ? "Sign in to X first." : "Waiting for your account."}
-      disabled={!account || confirming} onClick={() => { setConfirming(true); setTyped(""); setMessage(""); }} icon="trash" />
+      disabled={!account || confirming} danger onClick={() => { setConfirming(true); setTyped(""); setMessage(""); }} icon="trash" />
     {confirming && account && <div className="settings-confirm" role="group" aria-label="Clear library">
       <label htmlFor={field}><p>This can't be undone. Type <strong>{CLEAR_WORD}</strong> to delete your whole library.</p></label>
       <input id={field} className="input" value={typed} autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="done"
@@ -147,13 +172,13 @@ function LibrarySection({ mirror, onMirror }: { mirror: boolean; onMirror(on: bo
         </button>
       </div>
     </div>}
-  </Section>;
+  </Group></>;
 }
 
 /** X's own autoplay setting, opened as X's page: the applet never changes X's settings itself. */
 function AutoplayOnX() {
   const { navigate } = useRouter();
-  return <Row label="Autoplay on x.com" sub="X's own setting, on X's page." onClick={() => navigate({ url: `${ORIGIN}/settings/autoplay` })}>
+  return <Row icon="settings" label="Autoplay on x.com" sub="X's own setting, on X's page." onClick={() => navigate({ url: `${ORIGIN}/settings/autoplay` })}>
     <WebsiteCue />
   </Row>;
 }
@@ -164,11 +189,11 @@ function base64(text: string): string {
   return btoa(binary);
 }
 
-function DataSection({ settings }: { settings: Settings }) {
+/** Export settings: a direct save, the first call of its tap. */
+function ExportSettings({ settings }: { settings: Settings }) {
   const genesis = useGenesis();
   const { active } = useRouter();
   const { show } = useToast();
-  const [limits, setLimits] = useState(false);
 
   // Saving a file must start in the tap, with nothing awaited before it.
   const exportSettings = () => {
@@ -178,15 +203,13 @@ function DataSection({ settings }: { settings: Settings }) {
     genesis.downloads.save({ context: active, url, filename: "x-settings.json" })
       .then(() => show({ text: "Saved to Downloads" }), error => show({ text: actionMessage(error, "Couldn't save the settings.") }));
   };
+  return <Row icon="download" label="Export settings" sub="A JSON file, without keys." onClick={exportSettings} />;
+}
 
-  return <Section id="data" title="Data">
-    <p>Chats, keys and settings are kept on this phone.</p>
-    <Row label="Export settings" sub="A JSON file, without keys." icon="download" onClick={exportSettings} />
-    <Row label="What this app cannot do yet" icon={limits ? "up" : "right"} onClick={() => setLimits(open => !open)} />
-    {limits && <ul className="settings-limits">
-      <li>Save videos. X's player holds them in a way an app can't save yet.</li>
-      <li>Keep API keys in the phone's secure storage. They are kept in this app's own storage.</li>
-      <li>Check text with Pangram. {DETECTION_BLOCKED}</li>
-    </ul>}
-  </Section>;
+function Limits() {
+  return <Group label="Not yet" note="Chats, keys and settings are kept on this phone.">
+    <Row icon="play" label="Save videos" sub="X's player holds them in a way an app can't save yet." />
+    <Row icon="shield" label="Keep API keys in secure storage" sub="They are kept in this app's own storage." />
+    <Row icon="check" label="Check text with Pangram" sub={DETECTION_BLOCKED} />
+  </Group>;
 }
