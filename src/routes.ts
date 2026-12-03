@@ -44,8 +44,8 @@ export const ROUTES: RouterRoute[] = [
 ];
 
 /** Applet-only screens. Save, Manage and Repost draw as sheets over the screen that opened them. */
-export const OVERLAY_SCREENS = ["categories", "save", "manage", "repost"];
-export const SHEETS = new Set(["save", "manage", "repost"]);
+export const OVERLAY_SCREENS = ["categories", "folders", "manage", "repost"];
+export const SHEETS = new Set(["folders", "manage", "repost"]);
 
 /** X's sign-in. X returns to the page that asked for it afterwards. */
 export const signInUrl = () => "/i/flow/login";

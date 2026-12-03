@@ -13,12 +13,12 @@ import { AccountScreen } from "./screens/account";
 import { CategoriesScreen } from "./screens/categories";
 import { ComposeScreen } from "./screens/compose";
 import { ExploreScreen } from "./screens/explore";
+import { FoldersScreen } from "./screens/folders";
 import { ManageScreen } from "./screens/manage";
 import { MediaScreen } from "./screens/media";
 import { PostScreen } from "./screens/post";
 import { ProfileScreen } from "./screens/profile";
 import { RepostScreen } from "./screens/repost";
-import { SaveScreen } from "./screens/save";
 import { TimelineScreen } from "./screens/timeline";
 
 type ScreenProps = { screen: CurrentScreen };
@@ -27,7 +27,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
   profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, categories: CategoriesScreen,
 };
-const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { save: SaveScreen, manage: ManageScreen, repost: RepostScreen };
+const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = { folders: FoldersScreen, manage: ManageScreen, repost: RepostScreen };
 
 type TabId = "home" | "explore" | "notifications" | "saved" | "profile";
 

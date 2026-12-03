@@ -439,6 +439,24 @@ a { color: var(--accent); text-decoration: none; }
 .category-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); color: var(--accent); }
 .category.editing .field-row { flex-wrap: wrap; }
 
+/* Folders: a colour dot per folder, and the Add to folder rows. */
+.folder-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-3); }
+.folder-dot[data-color] { box-shadow: none; background: var(--dot); }
+[data-color="blue"] { --dot: #1d9bf0; } [data-color="green"] { --dot: #00ba7c; } [data-color="yellow"] { --dot: #ffd400; }
+[data-color="orange"] { --dot: #ff7a00; } [data-color="red"] { --dot: #f4212e; } [data-color="pink"] { --dot: #f91880; }
+[data-color="purple"] { --dot: #7856ff; } [data-color="gray"] { --dot: #8b98a5; }
+.folder-list { margin: 0; padding: 0; list-style: none; }
+.folder-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 var(--edge); text-align: left; font-size: 16px; }
+.folder-row:disabled { opacity: .5; }
+.folder-row.add { color: var(--accent); font-weight: 700; }
+.folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-new { display: grid; place-items: center; width: 12px; }
+.folder-new .icon { width: 20px; height: 20px; }
+.folder-check { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-3); color: transparent; transition: background-color var(--dur-short), box-shadow var(--dur-short); }
+.folder-check .icon { width: 16px; height: 16px; stroke-width: 3; }
+.folder-check.on { background: var(--accent); box-shadow: none; color: #fff; }
+.folder-check.on .icon { animation: pop .28s var(--ease-spring); }
+
 /* An in-app dialog, such as Discard post. */
 .dialog-layer { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; padding: 24px; }
 .dialog { position: relative; width: 100%; max-width: 320px; padding: 20px 8px 8px; border-radius: 16px; background: var(--canvas); box-shadow: var(--shadow); animation: dialog-in var(--dur-medium) var(--ease-out); }

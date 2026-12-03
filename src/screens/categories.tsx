@@ -145,7 +145,7 @@ function SavedRow({ entry, names }: { entry: Bookmark; names: Map<string, string
       {entry.categoryIds.map(id => names.has(id) && <span key={id} className="pill">{names.get(id)}</span>)}
       <button type="button" className="text-button" onClick={() => {
         rememberOpener();
-        navigate({ screen: "save", params: { post: JSON.stringify({ postId: entry.postId, url: entry.url, snapshot }) } });
+        navigate({ screen: "folders", params: { postId: entry.postId } });
       }}>Edit</button>
     </div>
   </article>;
