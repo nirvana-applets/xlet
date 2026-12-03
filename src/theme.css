@@ -1001,3 +1001,13 @@ button.ask-post:active { transform: scale(.98); }
 .keep-foot .post-meta { margin: 0; text-align: center; font-size: 13px; }
 .keep-buttons { display: flex; gap: 10px; }
 .keep-buttons .button { flex: 1; min-height: 52px; font-size: 16px; }
+
+/* ---- Search your library: chips, the count line and results with the words marked ---- */
+.search-heading { margin: 8px var(--edge) 0; color: var(--text-2); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.search-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px var(--edge); border-bottom: 1px solid var(--border); text-align: start; }
+.library-row.selecting .search-row { padding-left: calc(var(--edge) + 32px); }
+.search-row-main { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.search-row-text { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.search-row mark { padding: 0 3px; border-radius: 6px; background: var(--tint); color: var(--accent); }
+.search-row-folders { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-2); font-size: 13px; }
+.search-row-folders > span { display: inline-flex; align-items: center; gap: 6px; }
