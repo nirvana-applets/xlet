@@ -21,8 +21,14 @@ export function TopBar({ title, sub, back = false, actions, children }: {
   title?: ReactNode; sub?: ReactNode; back?: boolean; actions?: ReactNode; children?: ReactNode;
 }) {
   const router = useRouter();
+  // A screen restored as the first page of its tab has nothing behind it; Back then goes to the tab's start page.
+  const goBack = () => {
+    const { state } = router;
+    if (state.overlay.length === 0 && !state.leaveGuard && !state.contexts[state.active]?.canGoBack) router.select(state.active);
+    else router.back();
+  };
   return <header className="top-bar">
-    {back ? <button type="button" className="icon-button" aria-label="Back" onClick={() => router.back()}><Icon name="back" /></button>
+    {back ? <button type="button" className="icon-button" aria-label="Back" onClick={goBack}><Icon name="back" /></button>
       : <span className="top-bar-start" aria-hidden="true" />}
     {children ?? <div className="top-bar-title">
       <h1>{title}</h1>
