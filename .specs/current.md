@@ -8,15 +8,17 @@ Spirit animal: 🦉 Owl
 
 - Name X, applet id `x-bookmarks`, origin `https://x.com`. The UI was rebuilt on 2026-11-15 from the factory guidance (decision-0012); the page module, adapter, routes and backend are the earlier ones.
 - Contexts, each with its own website history:
-  - `primary` (`/home`): Home, Notifications, Saved and the composer.
+  - `primary` (`/home`): Home, Notifications, On X and Likes (screen `saved`), profiles opened from the side menu, and the composer.
   - `explore` (`/explore`).
-  - `account` (`/settings/account`): the Profile tab.
+  - `account` (`/settings/account`): finds the signed-in account's profile when the side menu opens Profile before the account is known. It is no longer a tab (decision-0041).
+- Tabs: Home, Explore, Chat, Notifications and Bookmarks, X's app's order with Chat where it has Grok (decision-0041).
 - Route screens: `home`, `notifications`, `saved`, `explore`, `post`, `profile`, `media`, `compose` and `account`.
-- Overlay screens: `categories`, plus the `save` and `manage` sheets.
-- Service: `bookmarks`, the `x-bookmarks` servelet, which runs on the phone (decision-0018). Its database is in Genesis's private storage for this applet.
+- Overlay screens: `library` (the Bookmarks tab's root), `chat`, `conversation` and `settings`.
+- Sheets (overlay screens drawn as sheets): `folders` (Add to folder), `folder` (a folder's menu), `bookmark` (a library row's menu), `repost`, `menu` (the side menu, from the start edge), `download`, `export`, `provider`, `ask`, `answer` and `chatmenu`.
+- Service: `library`, the shared `bookmarks` servelet from the repository `nirvana-applets/bookmark-servelet`, which runs on the phone (decision-0033). Every request goes under the namespace `x:<handle in lower case>` (decision-0034). The applet has no servelet code and no `servelets/` directory. The database is in Genesis's private storage for this applet; the old `bookmarks` service's database is not read or imported.
 - Published release: 0.0.4 in `published/`. Raise the version and publish again before the pull request for the revamp.
 - Installed for development with `dev install`; it is not bundled into the APK.
-- Storage collections: `preferences` (the last Categories filter) and `operations` (pending library writes).
+- Storage collections: `settings`, `providers`, `chats` and `messages` (see Data). The earlier `preferences` and `operations` are no longer written; their documents are left alone.
 - The [manifest](../applet.json) is the authority for origins and contexts, and [src/routes.ts](../src/routes.ts) for routes.
 
 | Compatibility | Value |
@@ -32,25 +34,42 @@ Spirit animal: 🦉 Owl
 
 The UI was first written as a separate applet, X2, to compare it with the earlier X UI. The developer preferred it, so it replaced the earlier UI here and X2 was removed (decision-0012).
 
-- **Tabs:** Home, Explore, Notifications, Saved and Profile.
+- **Tabs:** Home, Explore, Chat, Notifications and Bookmarks. The avatar in Home's top bar opens a side menu with Profile, Bookmarks and Settings.
 - **Timelines:** the Home and Notifications timelines.
 - **Posts and profiles:** post detail with its conversation, and profiles with Posts, Replies and Media.
 - **Media:** a media viewer with Save photo and Share.
-- **Post actions:** like, bookmark, repost, quote and Show more.
+- **Post actions:** like, bookmark (one control: a tap saves to the Library, a long press opens Add to folder), repost, quote and Show more.
+- **Private row** on the opened post only: Ask, Check (off, see Known gaps), Download and File (decision-0043).
 - **Explore:** search with Top, Latest, People and Media.
-- **Saved:** Bookmarks, Likes and Categories.
-- **Categories:** Save to categories and Manage categories.
+- **Bookmarks:** segments Library, On X and Likes. Library has a folder rail (All, Unfiled, the folders, +), search over the store, rows drawn from snapshots with their note and folders, and selection with Add to folder, Remove from folder, Export and Remove. On X can add its loaded posts to the Library (decision-0040).
+- **Quiet:** videos play only on a tap; "Autoplay GIFs" off stills GIFs; "Hide posts that are only a video" filters Home, Notifications and profile posts (decision-0042).
+- **Download:** photos at their original size and a GIF's MP4, one save per tap, named `x-<handle>-<postId>-<n>.<ext>`. Videos cannot be saved (decision-0035).
+- **Export:** links as text, Markdown or CSV, Data as JSON, a Markdown document and PNG image cards, by Share or Save to Downloads in parts (decision-0036). Chats export as Markdown or JSON.
+- **Ask:** questions about a post or general chats to Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible `https` address or the Demo provider, with the user's own key; answers stream in the background behind a pill and are kept in Chat (decisions 0038, 0039).
+- **Settings:** Library, Media, Assistant, Detection and Data.
 - **Composer:** new posts with up to four photos, and quotes.
 
 Data authority:
-- X owns accounts, posts, likes and bookmarks.
-- The `bookmarks` service owns categories and the post snapshots filed in them. It is bound to one X handle: the first signed-in account that opens Categories claims the library, and any other account sees "Different account". It never uses website cookies.
-- Filing a post never bookmarks it on X.
+- X owns accounts, posts, likes and its own bookmarks.
+- The `library` service owns this applet's bookmarks, folders, notes and the post snapshots, one namespace per X handle (`x:<handle>`). The library, not X, decides whether a post's bookmark icon is filled. It never uses website cookies.
+- Saving also bookmarks the post on X while "Also bookmark on X" is on (default on); that write is best effort and never blocks or undoes the save.
+- AI requests go from the app page straight to the provider the user chose, after a tap on that post or chat. Nothing passes through a servelet or a server of ours.
 
 Excluded:
-- importing X bookmarks;
+- importing bookmarks from the old `x-bookmarks` servelet;
+- paging through X's bookmarks automatically (On X adds what is loaded);
 - an offline write queue;
-- a media archive.
+- a media archive;
+- PDF, archives and background export;
+- sub-folders, spend limits, image attachments, editable prompt chips and a notification when an answer is ready.
+
+Known gaps (platform or repository work, not this applet's):
+- The servelet repository `nirvana-applets/bookmark-servelet` is private and has no default branch; its commit `a44fb5a` sits on a feature branch. CI needs it public or a token, and the workflows pin the full sha. Until then their `with:` blocks stay commented and CI does not build the servelet.
+- No secure secret storage in the SDK: API keys sit in the applet's document storage, masked in the UI and left out of every export and debug line (decision-0038).
+- No clipboard API in the SDK: Copy uses `navigator.clipboard` and falls back to "Use Share".
+- No network call for an applet that a server's CORS answer cannot block: Pangram refuses the app page, so Check is drawn disabled with the reason (decision-0037).
+- No way to save a media stream the website's player holds, so videos cannot be downloaded (decision-0035).
+- `genesis.share` carries text and a link, not files: image cards are saved to Downloads, not shared.
 
 ## Defaults and overrides
 
@@ -62,7 +81,7 @@ Excluded:
 | default-website-cue | The kit's external-link cue on every button that opens X: Edit profile, video tiles, profile links, Reply and the error states' View on X | Factory default | |
 | default-theme-and-layout | X's palette, light and dark: canvas `#fff`/`#000`, ink `#0f1419`/`#e7e9ea`, accent `#1d9bf0`, like `#f91880`. System font at 15px, 40px avatars, hairline separators, X's black pill for chosen chips | Agent choice from X's mobile app | decision-0014 |
 | default-attachment-preview | The composer shows photo thumbnails, each with a Remove button, plus a count out of 4 and a character count | Factory default | |
-| Category editors | `save` and `manage` are sheets over the screen that opened them, with a grab handle; Android Back closes them first | Agent choice; the earlier UI used full screens | decision-0015 |
+| Library editors | Add to folder, a folder's menu, a bookmark's menu, Export, Ask and the provider editor are sheets over the screen that opened them, with a grab handle; Android Back closes them first. The side menu is a sheet from the start edge | Agent choice; the earlier UI used full screens | decision-0015, decision-0041 |
 | Discard draft | An in-app dialog "Discard post?" (Discard or Keep editing) through `onConfirmLeave` | Agent choice | decision-0016 |
 
 ## Routes
@@ -72,7 +91,7 @@ The router table and its order are in [src/routes.ts](../src/routes.ts). It list
 | Route id | Screen | Loading, empty, sign-in and error | Back | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | home, root, notifications | `home`, `notifications` | Feed or notification skeleton, X's empty text, sign-in prompt, error with Try again and View on X, stale notice | Context start or history | implemented | static |
-| bookmarks, own-likes, bookmarks-alias, likes | `saved` with the Bookmarks, Likes and Categories row | As above | Context history | implemented | static |
+| bookmarks, own-likes, bookmarks-alias, likes | `saved`: the On X and Likes segments of the Bookmarks tab, beside the Library (decision-0040) | As above | Context history | implemented | static |
 | explore, search, hashtag | `explore` | Trends, people or feed skeleton, "No results" empty state, error | Context history; Back leaves a search | implemented | static |
 | compose | `compose` | Progress bar while X's composer opens; sign-in prompt; error line | A draft asks "Discard post?" first | implemented | static |
 | account | `account`, then replaced by the profile | Profile skeleton; sign-in prompt; an error with Try again and View on X when the page shows no handle | Context start | implemented | static |
@@ -98,10 +117,22 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | --- | --- | --- | --- | --- | --- |
 | Tabs | Select the tab's context or URL | `select`, `navigate` | | implemented | static |
 | Scrolling a tab root | The top bar and tab bar move away on a scroll down and return on a scroll up or near the top (decision-0023) | | | implemented | device |
-| Home avatar | Open the Profile tab (decision-0023) | `select("account")` | | implemented | device |
+| Home avatar | Open the side menu: Profile, Bookmarks, Settings; each row closes it and goes there (decision-0041) | `navigate({ screen: "menu" })` | | implemented | static |
 | Post body, avatar, quote | Open the post or profile at once with its skeleton | `navigate({ url })` | | implemented | static |
 | Notification row | Open the post it names; the headline is bold, the post's text grey, with X's own type icon (decision-0026) | `navigate({ url })` | | implemented | device |
-| Like, Bookmark | Toggle on X; a post X dropped from its page is scrolled back to first (decision-0025) | `setLiked`, `setBookmarked` | Optimistic state with a pop animation; a bookmark shows a toast, and removing one offers Undo; a failure or unconfirmed result reverts and says so in a toast | implemented | static |
+| Like | Toggle on X; a post X dropped from its page is scrolled back to first (decision-0025) | `setLiked` | Optimistic state with a pop animation; a failure or unconfirmed result reverts and says so in a toast | implemented | static |
+| Bookmark (tap) | Save to or remove from the Library; also bookmark or un-bookmark on X while "Also bookmark on X" is on (decisions 0034, 0040) | `library` service `PUT`/`DELETE bookmarks/{postId}`; `setBookmarked` best effort | The icon changes in the same frame; "Saved" with Add to folder, or "Removed from Bookmarks" with Undo; a failed store write rolls back with a toast; an X failure logs its code only | implemented | static |
+| Bookmark (long press, 450 ms), private row File | Save if needed, then open Add to folder | `folders` sheet | | implemented | static |
+| Add to folder sheet | New folder, then folders (recent first) with colour, count and a tick; a tap toggles at once; several posts get the folder in one batch | `library` service | "You already have a folder with that name"; "You have reached 200 folders"; a conflict rereads once, then "This changed elsewhere. Try again." | implemented | static |
+| Library: search, folder rail, rows, selection | Search the store after 200 ms; filter by All, Unfiled or a folder; open a post; a row's long press opens its sheet (folders, note of 280 characters, Select, Remove with Undo); a chip's long press opens Rename, Colour, Move left, Move right, Export, Delete; selection offers Add to folder, Remove from folder, Export, Remove (decision-0040) | `library` service, pages of 30 | Skeleton rows; distinct empty texts for the library, a folder and a search; a retry row; sign-in state with no handle | implemented | static |
+| On X: Add loaded posts to Library | Saves the loaded posts not yet saved, one at a time, oldest first; leaving the screen stops it | `library` service | "Added n" | implemented | static |
+| Private row: Ask | Open the Ask sheet; with chats on the post, a badge and a choice of New question or a chat (decision-0039) | `ask` sheet | Without a provider, "Add a provider to ask" with Settings | implemented | static |
+| Private row: Check | Drawn dimmed; a tap explains that Pangram refuses the app page, with Settings (decision-0037) | | | blocked | static |
+| Private row: Download | One file saves at once; several open the Download sheet with one Save per file; a video shows "Video can't be saved yet" (decisions 0035, 0043) | `genesis.downloads.save` first in the tap | A toast with the reason; the button stays ready | implemented | static |
+| Ask sheet, pill, answer sheet, conversation, Chat | Send closes the sheet with "Asked. The answer will be in Chat." (or streams in place with "Keep Ask open while it answers"); the pill shows thinking, ready or failed; the conversation streams with Stop, Copy, Share, Regenerate, Try again and follow-ups; Chat lists chats with search, All/Posts/General and Rename, Pin, Export, Delete (decision-0039) | `fetch` to the provider; `chats`, `messages` storage | At most three requests at once, the rest wait; an answer cut by a background stop is asked again once on resume | implemented | static; the Demo provider's stream checked off-device |
+| Export sheet | Choose a format, load the source in pages of 100 with Cancel, then Share (up to 100 000 characters) or Save part n of m; image cards one at a time with Light/Dark (decision-0036) | `genesis.share`, `genesis.downloads.save` first in the tap | "Loading n of total"; "Images could not be included" | implemented | static |
+| Settings | Library (Also bookmark on X, Export everything, Clear library with a typed "clear"), Media (Autoplay GIFs, Hide posts that are only a video, Autoplay on x.com), Assistant (providers, Add provider, Keep Ask open), Detection (Pangram, disabled), Data (Export settings without keys, What this app cannot do yet) (decision-0041) | `settings`, `providers` storage; `library` service only on Export or Clear | | implemented | static |
+| Provider sheet | Preset, label, key (masked as `••••` and the last four), base URL for Custom, model with Fetch models, Test, instructions, Save, Remove (decision-0038) | `providers` storage; `fetch` to the provider | "Works, n ms" or the plain error | implemented | static |
 | Repost button | Open the `repost` sheet: Repost or Undo repost, and Quote, which opens the composer holding the post (decision-0025) | `setReposted`, `quote` | The row shows the requested state until X confirms; failure and unconfirmed toasts; "Couldn't open the quote" | implemented | device |
 | Reply bar | Pinned under a post's conversation when signed in: the account's picture and "Post your reply", which opens X's reply composer for the focus post, with the cue (decision-0027) | `navigate({ url })` | | implemented | device |
 | Like motion | A like made here pops the heart and opens a pink ring around it; the count takes the action's color (decision-0028) | `setLiked` | | implemented | device |
@@ -111,9 +142,6 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | New posts pill, go-up button | The pill shows newer rows waiting above on Home and Notifications; go-up shows on the reader's scroll up three screens down; both go to the top (decision-0032) | | | implemented | device |
 | Photo, media tile | Open the media viewer; swipe, Previous and Next move through the post's photos in the viewer, or replace the entry for a photo opened from a link (decision-0017) | `navigate` | "Photo N of M" | implemented | static |
 | Media viewer: Save photo, Share | Downloads, Android share sheet | `genesis.downloads.save`, `genesis.share`, the first await of the tap | "Saving to Downloads"; a toast on errors; without `limits.userActions`, View on X | implemented | static |
-| Post menu: Save to categories, Edit | Open the `save` sheet | `bookmarks` service | Busy Save; "Saved to …" toast; Remove asks for confirmation, then offers Undo | implemented | static |
-| Categories: chips, search, Load more, Manage | Filter and page filed posts; open `manage` | `bookmarks` service; `preferences` store | Skeleton; dimmed list while it reloads; unavailable notice with Try again | implemented | static |
-| Manage: create, rename, delete | Change categories | `bookmarks` service | Delete asks for confirmation and offers Undo, which recreates the category by name. A category that still has posts explains why it can't be deleted | implemented | static |
 | New post button | Open the composer | `navigate` to `/compose/post` | Lifts above a toast | implemented | static |
 | Compose: photo, Remove, Post | Pick up to four photos; post | `useFilePicker`, then `read`/`type`/`attachFiles`/`click` on X's composer | Progress bar and Post spinner; refuses when X's composer holds other content; "Your post was sent" toast. With a quote, the card shows and Discard goes through X's own (decision-0025) | implemented | device |
 | Edit profile, profile links, Reply, Sign in | X's page in the context | `navigate({ url })` or `viewWebsite`, with the cue | | implemented | static |
@@ -126,7 +154,11 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | Repost and Quote, the repost menu | The `repost` sheet; Quote uses X's composer with the applet's over it (decision-0025) | implemented | device |
 | Save photo | `genesis.downloads.save` of the `name=orig` URL | implemented | static |
 | Share post | `genesis.share({ url })` | implemented | static |
-| Video playback | The feed draws each video at its shape with its length; a tap plays it full screen in X's player over the applet, with no page change (decision-0030). GIFs play inline, silent (decision-0021) | implemented | device |
+| Video playback | The feed draws each video at its shape with its length; a tap plays it full screen in X's player over the applet, with no page change (decision-0030). GIFs play inline, silent, while "Autoplay GIFs" is on, and on a tap otherwise (decisions 0021, 0042) | implemented | device |
+| Save a post's photos and GIF | The private row's Download: photos at `name=orig`, a GIF's MP4 from `video.twimg.com` (decision-0043) | implemented | static |
+| Save a video | Not possible: X streams videos to its own player from `blob:` sources (decision-0035) | blocked | static |
+| Bookmark on X | `setBookmarked`, best effort beside the Library save while "Also bookmark on X" is on | implemented | static |
+| Autoplay setting, `/settings/autoplay` | X's page, opened from Settings → Media; the applet never writes X's settings | implemented | static |
 | Reply composer, `/compose/post?in_reply_to=` | X's page (website on purpose) | implemented | static |
 | Sign-in, `/i/flow/login` | X's page through `signInUrl` | implemented | static |
 
@@ -134,9 +166,16 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 
 | Collection or service path | Owner | Key | Shape version | Notes |
 | --- | --- | --- | --- | --- |
-| `bookmarks` service: categories, filed posts | Servelet on the phone, one X handle | Category id; post id | 1 | Revisions; conflicts reread. Same API as before the revamp |
-| `preferences` | Device storage | `categories` | 1 | The last chip and search |
-| `operations` | Device storage | Operation id | 1 | A pending write is checked before new writes |
+| `library` service, `/v1/namespaces/x:<handle>/bookmarks/{postId}` | Shared `bookmarks` servelet, local | Post id | Snapshot `v: 2`, `kind: "x.post"` | Snapshot (author, text up to 4 000 characters, rich parts while under 24 KiB, photos, poster, media, quote, `protected`), `searchText`, note (280 characters), folder ids, `savedAtMs`, revision. A snapshot that fails `validSnapshot` shows as a plain row with its link |
+| `library` service, `/v1/namespaces/x:<handle>/folders/{id}` | Shared `bookmarks` servelet, local | Random UUID | Store's | Name unique in the namespace, colour, position, count; at most 200; deleting keeps the posts |
+| Local storage `x:saved-ids:v1:<namespace>` | Applet | Namespace | 1 | Every saved post id, for the feeds' bookmark icons, so the servelet does not start at launch (decision-0034) |
+| `settings` | Applet document storage | `app` | 1 | `mirrorToX`, `autoplayGifs`, `hideVideoOnly`, `defaultProviderId`, `recentFolderIds`, `privateRowHintLeft`, `askStay`; stored values merge over the defaults |
+| `providers` | Applet document storage | Provider id (UUID) | 1 | `{ id, kind, label, baseUrl, model, apiKey, systemPrompt, createdAtMs }`; the key is never shown, logged or exported (decision-0038) |
+| `chats` | Applet document storage | Chat id (UUID) | 1 | `{ id, title, providerId, model, post, messageCount, pinned, createdAtMs, updatedAtMs, lastAnswer }`; at most 200, the oldest unpinned goes first |
+| `messages` | Applet document storage | `<chatId>:<seq, five digits>` | 1 | `{ chatId, seq, role, text, state, error, model, atMs, usage }`, the first user message with `context`; an answer is cut at 24 000 characters and 26 000 bytes (decision-0039) |
+| `preferences`, `operations` | Applet document storage | | 1 | No longer written; earlier documents are left alone |
+
+The namespace is created with `PUT /v1/namespaces/x:<handle>` once per run before its first other request. The servelet starts only when Bookmarks, the folder picker, an export or Clear library opens, or on a write. The store's routes and limits are in the servelet repository's `bookmarks/README.md`. The plan's `checks` collection for Pangram results is not created, since Check is off.
 
 ## Native feel
 
@@ -161,11 +200,12 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 
 ## Current work and verification
 
+- Shared bookmarks and AI, 2026-12-03 ([plan](plan-shared-bookmarks-and-ai.md), decisions 0033 to 0043, branch `feat/shared-bookmarks-and-ai`): the Library in the shared bookmark store, the Chat tab, the side menu and Settings, quiet feeds, the private row with Download, export, and Ask with the user's own key. Implemented; `typecheck`, `check` and `build` pass with no warnings, and the build installs on emulator-5554 with status `current`. The emulator is signed out of X, and signed out the applet shows X's login page, so every journey that needs an applet screen is blocked until X is signed in there; see [the verification](verification-shared-bookmarks-and-ai.md). Live AI providers need a key. Check is off (decision-0037) and video download is blocked (decision-0035).
 - Video and feed position, 2026-11-19 ([plan](plan-video-and-feed-position.md), decisions 0030 to 0032): videos play full screen in X's player over the applet, feed lists hold the reading position, and Home and Notifications have the New posts pill and the go-up button. [The design](design-video-and-feed.md) maps each finding; [the verification](verification-video-and-feed.md) holds the phone checks and [the review](review-video-and-feed.md) the code review. Genesis keeps a suspended applet through the background memory trim (F-01) and keeps a page awake while its video shows.
 - Official app parity, 2026-11-19 (decisions 0021 to 0029): implemented and checked on a physical phone against the official app; see [the verification](verification-official-app-parity.md). Left: autoplay of non-GIF feed videos (needs a developer decision or platform work), For you and Following, side-by-side recordings of every journey, most native-feel items, and G-010 to G-012.
 - Runtime speed upgrade, 2026-11-18 (decision-0020): implemented, not checked on a device. Rebuilt for Genesis's protocol 2, where Genesis keeps each watch's last value and shows it at once as stale; screens already draw content over loading, and `delivered` now reads the watch's data state (`watchStatus`). Home's timeline watches are kept on the phone for the next start. When X shows no account and the applet last saw one, the applet forgets the kept pages. The feed list (Home, Notifications, Saved, Likes and profile posts) draws only the rows near the screen with `VirtualList`. Timeline images keep `referrerPolicy="no-referrer"`. `typecheck`, `check` and `build` pass with no warnings. To check on a device: a cold start shows the last Home timeline before X loads; Back to Home lands on the same post; Show more several times, then scroll up and down; dividers between rows; sign out, restart, and no earlier timeline shows.
 
-- Local servelet, 2026-11-16 (decision-0018): implemented. The `bookmarks` service is the `x-bookmarks` servelet; the Node backend moved to `legacy/`. The servelet passes its 32 contract checks and installs on the emulator; the on-device journey is blocked because X answers the Google sign-in with "An unexpected error occurred", so the claim, a category write and a restart remain unverified on a device.
+- Local servelet, 2026-11-16 (decision-0018): superseded by decision-0033; the `x-bookmarks` servelet is deleted. The `bookmarks` service is the `x-bookmarks` servelet; the Node backend moved to `legacy/`. The servelet passes its 32 contract checks and installs on the emulator; the on-device journey is blocked because X answers the Google sign-in with "An unexpected error occurred", so the claim, a category write and a restart remain unverified on a device.
 - 2026-11-15, static: `npm run check`, `npm run typecheck` and `npm run build` pass.
 - Not run:
   - device installation;
