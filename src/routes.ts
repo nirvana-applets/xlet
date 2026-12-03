@@ -45,15 +45,15 @@ export const ROUTES: RouterRoute[] = [
 
 /**
  * Applet-only screens. The Library is the Bookmarks tab, which pushes a folder (`shelf`), its search
- * (`libsearch`) and a saved post (`keep`), and Chat is the Chat tab, which pushes a conversation; Settings opens over any screen. Ask, an answer, a provider and a chat's options are
- * sheets too. The folder pickers, the row and folder sheets, Repost, the side menu and
+ * (`libsearch`) and a saved post (`keep`), and Chat is the Chat tab, which pushes a conversation; Settings opens over any screen. Ask, an answer, a provider, a chat's options and
+ * a refused key are sheets too. The folder pickers, the row and folder sheets, Repost, the side menu and
  * Download draw as sheets over the screen that opened them.
  */
 export const OVERLAY_SCREENS = [
   "library", "shelf", "libsearch", "keep", "chat", "conversation", "settings", "folders", "folder", "bookmark", "repost", "menu", "download", "export",
-  "provider", "ask", "answer", "chatmenu",
+  "provider", "ask", "answer", "chatmenu", "keyrefused",
 ];
-export const SHEETS = new Set(["folders", "folder", "bookmark", "repost", "menu", "download", "export", "provider", "ask", "answer", "chatmenu"]);
+export const SHEETS = new Set(["folders", "folder", "bookmark", "repost", "menu", "download", "export", "provider", "ask", "answer", "chatmenu", "keyrefused"]);
 
 /** X's sign-in. X returns to the page that asked for it afterwards. */
 export const signInUrl = () => "/i/flow/login";

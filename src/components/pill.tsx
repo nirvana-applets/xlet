@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useRouter } from "@nirvanacp/sdk/react";
 import { dismissPill, usePill } from "../ai/asks";
+import { KEY_REFUSED } from "../ai/providers";
 import { Icon } from "../ui/icons";
 
 const DISMISS_PX = 72;
@@ -41,7 +42,8 @@ export function AskPill({ hidden }: { hidden: boolean }) {
   const open = () => {
     if (!pill.chatId) return dismissPill();
     if (pill.state !== "thinking") dismissPill();
-    navigate({ screen: "answer", params: { id: pill.chatId } });
+    // A refused key opens what to do about it; any other answer opens the answer.
+    navigate({ screen: pill.state === "failed" && pill.preview === KEY_REFUSED ? "keyrefused" : "answer", params: { id: pill.chatId } });
   };
   const down = (event: PointerEvent<HTMLDivElement>) => { drag.current = { x: event.clientX, d: 0 }; };
   const move = (event: PointerEvent<HTMLDivElement>) => {

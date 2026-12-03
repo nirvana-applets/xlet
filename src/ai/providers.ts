@@ -92,6 +92,8 @@ export class ProviderError extends Error {
 }
 
 export const REACH_FAILED = "Could not reach the provider";
+/** A key the provider turned down; a failed answer with it offers the Key rejected sheet. */
+export const KEY_REFUSED = "The key was refused";
 /** A stream that closed before its last event: the connection dropped or a proxy closed it. */
 export const STREAM_CUT = "The answer was cut off";
 /** An answer the provider ended at its length limit. */
@@ -104,8 +106,8 @@ export const LENGTH_CUT = "The answer reached the provider's length limit";
  * may link to the billing page; a missing model is read only from a 400 or 404.
  */
 export function statusMessage(status: number, body = ""): string {
-  if (status === 401 || status === 403) return "The key was refused";
-  if (status === 400 && /api[ _-]?key|x-api-key|authori[sz]|credential/iu.test(body)) return "The key was refused";
+  if (status === 401 || status === 403) return KEY_REFUSED;
+  if (status === 400 && /api[ _-]?key|x-api-key|authori[sz]|credential/iu.test(body)) return KEY_REFUSED;
   const outOfCredit = /insufficient_quota|credit balance/iu.test(body);
   if (status === 402 || ((status === 429 || status === 400) && outOfCredit)) return "The account has no credit left";
   if (status === 429) return "The provider is limiting requests. Try again in a moment";

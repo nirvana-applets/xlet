@@ -24,6 +24,7 @@ import { ExploreScreen } from "./screens/explore";
 import { FolderScreen } from "./screens/folder";
 import { FoldersScreen } from "./screens/folders";
 import { KeepScreen } from "./screens/keep";
+import { KeyRefusedScreen } from "./screens/keyrefused";
 import { LibraryScreen, LibrarySearchScreen, ShelfScreen } from "./screens/library";
 import { MediaScreen } from "./screens/media";
 import { MenuScreen } from "./screens/menu";
@@ -44,7 +45,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
 };
 const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
   folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
-  export: ExportScreen, provider: ProviderScreen, ask: AskScreen, answer: AnswerScreen, chatmenu: ChatMenuScreen,
+  export: ExportScreen, provider: ProviderScreen, ask: AskScreen, answer: AnswerScreen, chatmenu: ChatMenuScreen, keyrefused: KeyRefusedScreen,
 };
 
 type TabId = "home" | "search" | "chat" | "saved" | "profile";

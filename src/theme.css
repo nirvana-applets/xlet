@@ -1018,3 +1018,16 @@ button.ask-post:active { transform: scale(.98); }
 .provider-detail .setting-value { max-width: 55%; white-space: normal; text-align: end; }
 .provider-detail .setting > .icon { flex: none; width: 20px; height: 20px; color: var(--accent); }
 .provider-detail .confirm { margin: 0 var(--edge); }
+
+/* Key rejected (design 29): what happened, the kept question and what to do. */
+.key-refused { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 4px 0 8px; }
+.key-refused h3 { margin: 4px 0 0; font-size: 1.25rem; line-height: 1.25; }
+.key-refused p { margin: 0; }
+.key-refused-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+.key-refused-icon svg { width: 26px; height: 26px; }
+.key-refused-kept { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 12px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.key-refused-kept svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--accent); }
+.key-refused-kept q { font-style: italic; }
+.key-refused-buttons { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px; }
+.key-refused-buttons .button { width: 100%; justify-content: center; }
+.key-refused-buttons .text-button { align-self: center; }

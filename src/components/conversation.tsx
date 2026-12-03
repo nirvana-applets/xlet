@@ -4,12 +4,13 @@ import {
   cutOff, followUp, isBusy, regenerate, stop, useChatMessages, useLiveAnswer, type StoredChat, type StoredMessage,
 } from "../ai/asks";
 import { Markdown } from "../ai/markdown";
-import { useProviders, type Provider } from "../ai/providers";
+import { KEY_REFUSED, useProviders, type Provider } from "../ai/providers";
 import type { PostRef } from "../export";
 import { ORIGIN } from "../model";
 import { currentSettings } from "../settings";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
+import { rememberOpener } from "../ui/sheet";
 import { InlineError } from "./states";
 
 /** Opens a link from an answer: an x.com address through the route table, any other https address in another app. */
@@ -46,7 +47,8 @@ const tokensLabel = (message: StoredMessage) => message.usage ? `${(message.usag
  * the list follows the end while it streams unless the reader scrolled up. `scroller` is the
  * element that scrolls (the screen or the sheet body).
  */
-export function Conversation({ chatId, chat, scroller }: { chatId: string; chat: StoredChat; scroller: () => HTMLElement | null }) {
+/** `sheet`: shown in the answer sheet, so another sheet replaces it instead of stacking. */
+export function Conversation({ chatId, chat, scroller, sheet = false }: { chatId: string; chat: StoredChat; scroller: () => HTMLElement | null; sheet?: boolean }) {
   const genesis = useGenesis();
   const { navigate } = useRouter();
   const { show } = useToast();
@@ -125,6 +127,11 @@ export function Conversation({ chatId, chat, scroller }: { chatId: string; chat:
           <span className="answer-actions">
             {answer && <button type="button" className="icon-button small" aria-label="Copy" onClick={() => copy(answer)}><Icon name="copy" /></button>}
             {answer && <button type="button" className="icon-button small" aria-label="Share" onClick={() => share(answer)}><Icon name="share" /></button>}
+            {isLast && !busy && failed && !cut && entry.error === KEY_REFUSED
+              && <button type="button" className="button secondary small" onClick={() => {
+                if (!sheet) rememberOpener();
+                navigate({ screen: "keyrefused", params: { id: chatId }, mode: sheet ? "replace" : "push" });
+              }}>Fix the key</button>}
             {isLast && !busy && (failed
               ? <button type="button" className="button secondary small" onClick={again}>Try again</button>
               : <button type="button" className="icon-button small" aria-label="Regenerate" onClick={again}><Icon name="refresh" /></button>)}

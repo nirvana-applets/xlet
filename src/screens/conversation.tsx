@@ -35,7 +35,7 @@ export function AnswerScreen({ screen }: { screen: CurrentScreen }) {
   return <Sheet title={chat?.title ?? "Answer"}>
     {loading ? <span className="spinner sheet-spinner" role="status" aria-label="Loading the chat" />
       : chat ? <>
-        <Conversation chatId={id} chat={chat} scroller={node} />
+        <Conversation chatId={id} chat={chat} scroller={node} sheet />
         <button type="button" className="text-button answer-open" onClick={() => navigate({ screen: "conversation", params: { id }, mode: "replace" })}>Open in Chat</button>
       </>
       : <Notice title="This chat is gone"><p>It was deleted.</p></Notice>}
