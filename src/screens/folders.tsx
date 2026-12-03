@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { FolderDot, LibraryGate, orderFolders } from "../components/bookmarks";
+import { artTheme, LibraryGate, orderFolders } from "../components/bookmarks";
 import { InlineError } from "../components/states";
 import { recentWith, useSettings } from "../settings";
-import { FOLDER_LIMIT, FOLDERS_PER_POST, getBookmark, libraryMessage, useLibrary, whenSaved, type Folder } from "../store";
+import { FOLDER_LIMIT, FOLDERS_PER_POST, NOTE_LIMIT, getBookmark, libraryMessage, useLibrary, whenSaved, type Folder } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
 import { Sheet } from "../ui/sheet";
@@ -20,10 +20,11 @@ function parseIds(value: string | undefined): string[] {
 }
 
 /**
- * Add to folder, as a sheet over the screen that opened it. For one post (`params.postId`) each
- * row is a check that files or unfiles it at once; for several (`params.postIds`, a JSON array)
- * a tap files them all and closes. Writes run one after another, each with the revision the last
- * one returned, and always send the checks as they stand.
+ * File it (design 10), as a sheet over the screen that opened it. For one post (`params.postId`)
+ * each tile files or unfiles it at once, Unfiled takes it out of every folder, and the private note
+ * is written with Done. For several (`params.postIds`, a JSON array) a tap files them all and
+ * closes. Writes run one after another, each with the revision the last one returned, and always
+ * send the checks as they stand.
  */
 export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
   const { back } = useRouter();
@@ -38,6 +39,8 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
   const [message, setMessage] = useState("");
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  const [note, setNoteDraft] = useState<string | null>(null);
+  const savedNote = useRef("");
   const [busy, run] = useBusy();
   const wanted = useRef<string[]>([]);
   const revision = useRef<number | undefined>(undefined);
@@ -52,6 +55,8 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
       if (!bookmark) { setMissing(true); return; }
       revision.current = bookmark.revision;
       wanted.current = bookmark.folderIds;
+      savedNote.current = bookmark.note;
+      setNoteDraft(bookmark.note);
       setChecked(bookmark.folderIds);
     }, error => { if (active) setMessage(libraryMessage(error)); });
     return () => { active = false; };
@@ -103,6 +108,32 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
     send();
   };
 
+  /** Unfiled: out of every folder. */
+  const unfile = () => {
+    setMessage("");
+    wanted.current = [];
+    setChecked([]);
+    send();
+  };
+
+  /** Done waits for the folder writes, then writes the note when it changed. */
+  const done = () => run(async () => {
+    setMessage("");
+    await queue.current;
+    const text = (note ?? "").trim();
+    if (note !== null && text !== savedNote.current.trim()) {
+      try {
+        const saved = await library.actions.setNote(postId, text, revision.current);
+        revision.current = saved.revision;
+        savedNote.current = saved.note;
+      } catch (error) {
+        setMessage(libraryMessage(error));
+        return;
+      }
+    }
+    back();
+  });
+
   const create = () => run(async () => {
     setMessage("");
     try {
@@ -119,43 +150,64 @@ export function FoldersScreen({ screen }: { screen: CurrentScreen }) {
 
   const atLimit = folders.length >= FOLDER_LIMIT;
   const ready = multi || checked !== null;
+  const noteLength = [...(note ?? "")].length;
+  const footer = !multi && ready && !missing ? <div className="file-foot-wrap">
+    <button type="button" className="button primary file-done" disabled={busy || noteLength > NOTE_LIMIT} aria-busy={busy} onClick={() => void done()}>
+      {choice.length === 0 ? "Done · unfiled" : choice.length === 1 ? "Done · in 1 folder" : `Done · in ${choice.length} folders`}
+    </button>
+    <p className="post-meta file-foot">{settings.mirrorToX ? "Saved to your bookmark store. X's own bookmark is kept too." : "Saved to your bookmark store. Nothing changes on X."}</p>
+  </div> : undefined;
 
-  return <Sheet title="Add to folder">
+  const newFolder = creating
+    ? <form className="field-row" onSubmit={event => { event.preventDefault(); void create(); }}>
+      <label className="grow"><span className="visually-hidden">Folder name</span>
+        <input className="input" placeholder="Folder name" value={name} maxLength={80} enterKeyHint="done" autoFocus disabled={busy}
+          onChange={event => { setName(event.target.value); setMessage(""); }} />
+      </label>
+      <button type="submit" className="button primary" disabled={busy || !name.trim()} aria-busy={busy}>{busy ? "Creating…" : "Create"}</button>
+    </form>
+    : <button type="button" className="chip add file-new" disabled={atLimit || busy} onClick={() => { setMessage(""); setCreating(true); }}>
+      <Icon name="plus" />New folder
+    </button>;
+
+  return <Sheet title={multi ? "Add to folder" : "File it"} footer={footer}>
     <LibraryGate library={library} loading={<ChoiceSkeleton label="Loading folders" />}>
       {missing ? <Notice title="Not in your bookmarks"><p>Save the post first, then add it to a folder.</p></Notice>
         : !ready ? <>{message ? <InlineError>{message}</InlineError> : <ChoiceSkeleton label="Loading folders" />}</>
         : <>
-          {multi && <p className="post-meta hint">{many.length === 1 ? "1 post" : `${many.length} posts`} selected</p>}
-          {creating
-            ? <form className="field-row" onSubmit={event => { event.preventDefault(); void create(); }}>
-              <label className="grow"><span className="visually-hidden">Folder name</span>
-                <input className="input" placeholder="Folder name" value={name} maxLength={80} enterKeyHint="done" autoFocus disabled={busy}
-                  onChange={event => { setName(event.target.value); setMessage(""); }} />
-              </label>
-              <button type="submit" className="button primary" disabled={busy || !name.trim()} aria-busy={busy}>{busy ? "Creating…" : "Create"}</button>
-            </form>
-            : <button type="button" className="folder-row row-press add" disabled={atLimit || busy} onClick={() => { setMessage(""); setCreating(true); }}>
-              <span className="folder-new" aria-hidden="true"><Icon name="plus" /></span>
-              <span className="grow">New folder</span>
-            </button>}
+          <div className="file-head">
+            <p className="post-meta">{multi ? (many.length === 1 ? "1 post selected" : `${many.length} posts selected`)
+              : settings.recentFolderIds.length ? "The folders you filed into last come first." : "Tap the folders this post belongs in."}</p>
+            {!creating && newFolder}
+          </div>
+          {creating && newFolder}
           {message && <InlineError>{message}</InlineError>}
           {atLimit && <p className="post-meta hint">You have reached {FOLDER_LIMIT} folders.</p>}
-          <ul className="folder-list" aria-label="Folders">
+          <div className="file-grid" role="group" aria-label="Folders">
             {folders.map(folder => {
               const on = !multi && choice.includes(folder.id);
-              return <li key={folder.id}>
-                <button type="button" className="folder-row row-press" aria-pressed={multi ? undefined : on}
-                  disabled={busy || (!multi && !on && full)} onClick={() => toggle(folder)}>
-                  <FolderDot color={folder.color} />
-                  <span className="grow folder-name">{folder.name}</span>
-                  <span className="post-meta">{folder.count}</span>
-                  {!multi && <span className={`folder-check${on ? " on" : ""}`} aria-hidden="true"><Icon name="check" /></span>}
-                </button>
-              </li>;
+              return <button key={folder.id} type="button" className="file-tile" aria-pressed={multi ? undefined : on}
+                disabled={busy || (!multi && !on && full)} onClick={() => toggle(folder)}>
+                <span className="file-swatch" data-theme={artTheme(folder.color)} aria-hidden="true" />
+                {on && <span className="file-check" aria-hidden="true"><Icon name="check" /></span>}
+                <strong>{folder.name}</strong>
+                <span>{folder.count === 1 ? "1 post" : `${folder.count} posts`}</span>
+              </button>;
             })}
-          </ul>
+            {!multi && <button type="button" className="file-tile" aria-pressed={choice.length === 0} disabled={busy || choice.length === 0} onClick={unfile}>
+              <span className="file-swatch" data-theme="mist" aria-hidden="true" />
+              {choice.length === 0 && <span className="file-check" aria-hidden="true"><Icon name="check" /></span>}
+              <strong>Unfiled</strong>
+              <span>In no folder</span>
+            </button>}
+          </div>
           {folders.length === 0 && !creating && <p className="post-meta hint">No folders yet. Create one to sort your bookmarks.</p>}
           {!multi && full && <p className="post-meta hint">A post can be in up to {FOLDERS_PER_POST} folders.</p>}
+          {!multi && note !== null && <label className="file-note">
+            <span>Note, private</span>
+            <textarea rows={3} value={note} placeholder="Why you saved it" dir="auto" onChange={event => setNoteDraft(event.target.value)} />
+            {noteLength > NOTE_LIMIT - 40 && <span className={noteLength > NOTE_LIMIT ? "danger-text" : undefined}>{noteLength} of {NOTE_LIMIT}</span>}
+          </label>}
         </>}
     </LibraryGate>
   </Sheet>;

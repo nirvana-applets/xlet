@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ScrollMemory, useRouter, VirtualList, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { BookmarkSegments, FolderDot, LibraryGate, onSelectRequest, postOf, takeSelectRequest } from "../components/bookmarks";
+import { artTheme, BookmarkSegments, FolderDot, LibraryGate, onSelectRequest, postOf, takeSelectRequest } from "../components/bookmarks";
 import { PostRow } from "../components/post";
 import { libraryMessage, listBookmarks, reasonOf, useLibrary, type Bookmark, type Folder, type FolderFilter } from "../store";
 import { useBusy, useToast } from "../ui/feedback";
@@ -10,21 +10,11 @@ import { useLongPress } from "../ui/press";
 import { Confirm, rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, LibrarySkeleton } from "../ui/skeletons";
 import { Notice } from "../ui/states";
-import type { ThemeId } from "../ui/themes";
 
 const PAGE = 30;
 /** How far below the screen the end of the list asks for the next page: about ten rows. */
 const AHEAD_PX = 2000;
 const SEARCH_WAIT_MS = 200;
-
-/**
- * A folder's colour as one of the themes' gradients, drawn by putting the theme on the art alone
- * (`data-theme`). A folder without a colour, All saved too, takes the theme the app shows.
- */
-const ART: Record<string, ThemeId> = {
-  blue: "harbor", green: "moss", yellow: "ember", orange: "ember", red: "cherry", pink: "porcelain", purple: "dusk", gray: "mist",
-};
-export const artTheme = (color: string): ThemeId | undefined => ART[color];
 
 const count = (n: number, one: string, many: string) => n === 1 ? `1 ${one}` : `${n.toLocaleString("en-US")} ${many}`;
 

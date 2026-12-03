@@ -6,6 +6,7 @@ import { RetryButton } from "../ui/feedback";
 import { Segments } from "../ui/frame";
 import { ChoiceSkeleton } from "../ui/skeletons";
 import { Notice } from "../ui/states";
+import type { ThemeId } from "../ui/themes";
 import { SignInNotice } from "./states";
 
 /**
@@ -21,6 +22,15 @@ export function BookmarkSegments({ active }: { active: "library" | "x" | "likes"
     { id: "likes", label: "Likes", go: () => navigate({ url: `${ORIGIN}/i/history/likes`, context: "primary", mode }) },
   ]} />;
 }
+
+/**
+ * A folder's colour as one of the themes' gradients, drawn by putting the theme on the art alone
+ * (`data-theme`). A folder without a colour, All saved too, takes the theme the app shows.
+ */
+const ART: Record<string, ThemeId> = {
+  blue: "harbor", green: "moss", yellow: "ember", orange: "ember", red: "cherry", pink: "porcelain", purple: "dusk", gray: "mist",
+};
+export const artTheme = (color: string): ThemeId | undefined => ART[color];
 
 /** A folder's colour as a small dot; a folder with no colour shows a ring. */
 export function FolderDot({ color }: { color: string }) {
