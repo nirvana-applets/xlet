@@ -25,6 +25,8 @@ const PAD = 64;
 const INNER = WIDTH - PAD * 2;
 const AVATAR = 96;
 const MAX_LINES = 30;
+/** The quoted post's text is clamped to this many lines. */
+const QUOTE_LINES = 4;
 const MAX_PHOTO = 1350;
 const IMAGE_WAIT_MS = 10_000;
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -82,7 +84,13 @@ function readableDate(dateTime: string, fallbackMs: number): string {
   return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-interface Content { name: string; handle: string; date: string; text: string; link: string; quote: string }
+interface Content {
+  name: string; handle: string; date: string; text: string; link: string;
+  /** "Quoting @handle", empty when the post quotes nothing or the handle is unknown. */
+  quote: string;
+  /** The quoted post's text, empty when it quotes nothing. */
+  quoteText: string;
+}
 
 function contentOf(bookmark: Bookmark): Content {
   const post = bookmark.post;
@@ -92,7 +100,8 @@ function contentOf(bookmark: Bookmark): Content {
     date: readableDate(post?.dateTime ?? "", bookmark.savedAtMs),
     text: post?.text ?? "",
     link: linkOf(bookmark),
-    quote: post?.quote ? `Quoting @${post.quote.handle}` : "",
+    quote: post?.quote?.handle ? `Quoting @${post.quote.handle}` : "",
+    quoteText: post?.quote?.text ?? "",
   };
 }
 
@@ -108,9 +117,14 @@ function draw(content: Content, theme: CardTheme, scale: number, avatar: HTMLIma
   const textTop = PAD + AVATAR + 40;
   const textHeight = lines.length * 60;
   const photoHeight = photo ? Math.min(MAX_PHOTO, Math.round(INNER * photo.naturalHeight / photo.naturalWidth)) : 0;
-  const quoteHeight = content.quote ? 56 : 0;
-  const photoTop = textTop + textHeight + (lines.length ? 24 : 0) + quoteHeight;
-  const footTop = photoTop + (photo ? photoHeight + 40 : 16);
+  const photoTop = textTop + textHeight + (lines.length ? 24 : 0);
+  // The quoted post, after the photo, in a bordered block: its "Quoting @" line and a few lines of its text (X-10).
+  context.font = `400 34px ${FONT}`;
+  const quoteLines = content.quoteText ? wrapText(context, content.quoteText, INNER - 48, QUOTE_LINES) : [];
+  const quoted = Boolean(content.quote || quoteLines.length);
+  const quoteTop = photo ? photoTop + photoHeight + 24 : photoTop;
+  const quoteHeight = quoted ? 24 + (content.quote ? 44 : 0) + quoteLines.length * 46 + 20 : 0;
+  const footTop = quoted ? quoteTop + quoteHeight + 40 : photoTop + (photo ? photoHeight + 40 : 16);
   const height = footTop + 32 + 40 + PAD;
 
   canvas.width = Math.round(WIDTH * scale);
@@ -143,12 +157,6 @@ function draw(content: Content, theme: CardTheme, scale: number, avatar: HTMLIma
   context.font = `400 44px ${FONT}`;
   lines.forEach((line, index) => context.fillText(line, PAD, textTop + 44 + index * 60));
 
-  if (content.quote) {
-    context.fillStyle = colors.ink2;
-    context.font = `400 32px ${FONT}`;
-    context.fillText(fit(context, content.quote, INNER), PAD, textTop + textHeight + (lines.length ? 24 : 0) + 36);
-  }
-
   if (photo) {
     context.save();
     roundRect(context, PAD, photoTop, INNER, photoHeight, 24);
@@ -157,6 +165,24 @@ function draw(content: Content, theme: CardTheme, scale: number, avatar: HTMLIma
     const sourceHeight = Math.min(photo.naturalHeight, photo.naturalWidth * photoHeight / INNER);
     context.drawImage(photo, 0, (photo.naturalHeight - sourceHeight) / 2, photo.naturalWidth, sourceHeight, PAD, photoTop, INNER, photoHeight);
     context.restore();
+  }
+
+  if (quoted) {
+    context.strokeStyle = colors.line;
+    context.lineWidth = 2;
+    roundRect(context, PAD + 1, quoteTop + 1, INNER - 2, quoteHeight - 2, 24);
+    context.stroke();
+    let baseline = quoteTop + 24;
+    if (content.quote) {
+      context.fillStyle = colors.ink2;
+      context.font = `400 32px ${FONT}`;
+      baseline += 34;
+      context.fillText(fit(context, content.quote, INNER - 48), PAD + 24, baseline);
+      baseline += 10;
+    }
+    context.fillStyle = colors.ink;
+    context.font = `400 34px ${FONT}`;
+    quoteLines.forEach((line, index) => context.fillText(line, PAD + 24, baseline + 36 + index * 46));
   }
 
   context.fillStyle = colors.line;
