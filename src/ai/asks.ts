@@ -17,6 +17,8 @@ import { clientFor, isAbort, ProviderError, setProviderDebug, validProvider, typ
 export interface StoredMessage extends ChatMessage {
   context?: string;
   usage?: Usage;
+  /** An answer asked of another provider this once; the chat keeps its own. */
+  providerId?: string;
 }
 
 /** A stored chat; `lastAnswer` is the start of the newest answer, for the Chat list. */
@@ -159,6 +161,8 @@ interface Job {
   chatId: string;
   seq: number;
   model: string;
+  /** Another provider than the chat's, for this answer only. */
+  providerId?: string;
   /** True for the one retry after a background stop: a second failure is final. */
   retry: boolean;
   controller: AbortController;
@@ -216,7 +220,7 @@ function pump() {
   if (pill?.state === "thinking") setPill({ ...pill, waiting: waitingCount() });
 }
 
-function enqueue(chatId: string, seq: number, model: string, retry = false) {
+function enqueue(chatId: string, seq: number, model: string, retry = false, providerId?: string) {
   if (cancelled.delete(chatId)) {
     // Stop was tapped while the chat was being written: the answer stays stopped, nothing is sent.
     live.delete(chatId);
@@ -225,7 +229,7 @@ function enqueue(chatId: string, seq: number, model: string, retry = false) {
     notify();
     return;
   }
-  const job: Job = { chatId, seq, model, retry, controller: new AbortController() };
+  const job: Job = { chatId, seq, model, providerId, retry, controller: new AbortController() };
   live.set(chatId, { chatId, seq, text: "", state: "waiting" });
   queue.push(job);
   setPill({ state: "thinking", chatId, preview: "", waiting: 0 });
@@ -277,7 +281,7 @@ async function run(job: Job) {
   let usage: Usage = null;
   try {
     const chat = await getChat(chatId);
-    const provider = chat ? await getProvider(chat.value.providerId) : null;
+    const provider = chat ? await getProvider(job.providerId ?? chat.value.providerId) : null;
     if (!chat || !provider) throw new ProviderError("Provider removed. Choose another provider to continue", 0);
     const messages = await listMessages(chatId);
     const system = provider.systemPrompt.trim();
@@ -422,23 +426,29 @@ export async function followUp(chatId: string, text: string, provider?: { provid
   enqueue(chatId, seq + 1, model);
 }
 
-/** Asks for the last answer again, replacing it; also the Try again of a failed answer. */
-export async function regenerate(chatId: string, provider?: { providerId: string; model: string }): Promise<void> {
+/**
+ * Asks for the last answer again, replacing it; also the Try again of a failed answer. `provider`
+ * switches the chat to another provider first, or with `once` asks it for this answer only.
+ */
+export async function regenerate(chatId: string, provider?: { providerId: string; model: string }, once = false): Promise<void> {
   if (live.has(chatId)) return;
   const messages = await messageDocuments(chatId);
   const lastDocument = messages[messages.length - 1];
   const last = lastDocument?.value;
   if (!last || last.role !== "assistant") return;
   const lastRevision = lastDocument.revision;
-  if (provider) await changeChat(chatId, chat => ({ ...chat, ...provider }));
+  if (provider && !once) await changeChat(chatId, chat => ({ ...chat, ...provider }));
   const chat = await getChat(chatId);
-  const model = chat?.value.model ?? last.model;
+  const model = once && provider ? provider.model : chat?.value.model ?? last.model;
+  const providerId = once ? provider?.providerId : undefined;
+  // An earlier answer's own provider is not kept: this one goes where `providerId` says.
+  const { providerId: _earlier, ...previous } = last;
   live.set(chatId, { chatId, seq: last.seq, text: "", state: "waiting" });
   notify();
   try {
     await commit({
       checks: [{ collection: "messages", key: messageKey(chatId, last.seq), expectedRevision: lastRevision }],
-      puts: [{ collection: "messages", key: messageKey(chatId, last.seq), value: { ...last, text: "", state: "streaming", error: "", model, usage: null, atMs: Date.now() } }],
+      puts: [{ collection: "messages", key: messageKey(chatId, last.seq), value: { ...previous, text: "", state: "streaming", error: "", model, usage: null, ...(providerId ? { providerId } : {}), atMs: Date.now() } }],
     });
   } catch (error) {
     live.delete(chatId);
@@ -446,7 +456,7 @@ export async function regenerate(chatId: string, provider?: { providerId: string
     notify();
     throw error;
   }
-  enqueue(chatId, last.seq, model);
+  enqueue(chatId, last.seq, model, false, providerId);
 }
 
 /**
@@ -492,7 +502,7 @@ export async function resumeCutOff(): Promise<void> {
     }
     retried.add(key);
     client().debug("ask.resume", { retry: 1 });
-    enqueue(chat.key, last.seq, last.model || chat.value.model, true);
+    enqueue(chat.key, last.seq, last.model || chat.value.model, true, last.providerId);
   }
 }
 

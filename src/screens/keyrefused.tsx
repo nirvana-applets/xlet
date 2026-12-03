@@ -28,7 +28,7 @@ export function KeyRefusedScreen({ screen }: { screen: CurrentScreen }) {
   const elsewhere = () => {
     if (!other) return;
     back();
-    regenerate(chatId, { providerId: other.id, model: other.model }).then(
+    regenerate(chatId, { providerId: other.id, model: other.model }, true).then(
       () => show({ text: `Asked ${other.label}. The answer will be in Chat.` }),
       () => show({ text: "Couldn't ask again. Try again." }),
     );
