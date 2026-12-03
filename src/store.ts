@@ -7,7 +7,7 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
-import { useAppResume, useGenesis, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
+import { useAppResume, useGenesis, useHold, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
 import { imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
 
 // ---- Records --------------------------------------------------------------------------------
@@ -298,6 +298,10 @@ export function useAccountWatch() {
     else if (typeof seen === "string" && validHandle(seen)) setAccount(seen, false);
   }, [signedOut, seen]);
   useAppResume(() => setAccount(null, false));
+  // A covered page rests a few seconds after loading and its watch goes idle, so X may draw the
+  // account screen after the last read. Keep the page awake until the handle is known.
+  const unknown = useSyncExternalStore(subscribeAccount, () => account.handle === null && !account.signedOut);
+  useHold(unknown, { context: "account", level: "awake" });
 }
 
 /** The signed-in X account as the pages last showed it; X shows the same account in every context. */
