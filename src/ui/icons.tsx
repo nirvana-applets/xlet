@@ -26,13 +26,17 @@ const PATHS = {
   trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13",
   play: "M8 5.5v13l10.5-6.5z",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
+  /** A speech bubble with a spark: asking an AI model. Its spark is a hole when filled. */
+  ask: "M4 11.5a7.2 7.2 0 0 1 7.2-7.2h1.6a7.2 7.2 0 0 1 0 14.4H11l-4.8 3v-3.6A7.2 7.2 0 0 1 4 11.5zM12 7.6l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z",
+  shield: "M12 3.5 19 6v5.6c0 4.3-2.9 7.6-7 8.9-4.1-1.3-7-4.6-7-8.9V6zM9 12l2.2 2.2 3.8-4",
+  settings: "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",
   logo: "M17.8 3h3.1l-6.8 7.8 8 10.2h-6.3l-4.9-6.4L5.3 21H2.2l7.3-8.3L1.9 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.5z",
 };
 export type IconName = keyof typeof PATHS;
 
 export function Icon({ name, filled = false, className }: { name: IconName; filled?: boolean; className?: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${filled ? " filled" : ""}${className ? ` ${className}` : ""}`}>
-    <path d={PATHS[name]} />
+    <path d={PATHS[name]} fillRule={name === "ask" ? "evenodd" : undefined} />
   </svg>;
 }
 

@@ -706,6 +706,31 @@ async function batch(itemIds: string[], change: { addFolderIds?: string[]; remov
   return changed;
 }
 
+/**
+ * Deletes the account's whole library (bookmarks, folders, notes) and creates its namespace
+ * again, empty. The delete sends the namespace's revision; on a conflict it reads it once more.
+ */
+async function clearLibrary(): Promise<void> {
+  const ns = writable();
+  const remove = async () => {
+    const library = readLibrary(await request(ns, ""));
+    await call(`${base(ns)}?revision=${library.namespace.revision}`, "DELETE");
+  };
+  try {
+    await remove();
+  } catch (error) {
+    if (reasonOf(error) !== "REVISION_CONFLICT") throw error;
+    try {
+      await remove();
+    } catch (again) {
+      throw reasonOf(again) === "REVISION_CONFLICT" ? changedElsewhere() : again;
+    }
+  }
+  ensured.delete(ns);
+  set(ns, { status: "loading", error: null, library: null, savedIds: new Set(), cached: false });
+  await load(ns);
+}
+
 export const actions = {
   save: (post: PostView, folderIds?: string[]) => savePost(snapshotOf(post), { folderIds }),
   remove: removePost,
@@ -717,6 +742,7 @@ export const actions = {
   deleteFolder,
   reorderFolders,
   batch,
+  clearLibrary,
 };
 
 // ---- Hooks ----------------------------------------------------------------------------------

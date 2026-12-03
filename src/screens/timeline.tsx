@@ -10,6 +10,7 @@ import { BookmarkSegments } from "../components/bookmarks";
 import { EmptyNotice, InlineError, SignInNotice } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
+import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, NotificationsSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
 import { delivered, onScreen, refreshing, useScreenWatch, viewOf } from "../screen";
@@ -91,15 +92,16 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
 }
 
 /**
- * Home's header as X's app draws it: the account's picture, which opens the Profile tab, and the X
+ * Home's header as X's app draws it: the account's picture, which opens the side menu, and the X
  * mark in the middle. X's tabs above the feed (For you, Following) are not drawn yet.
  */
 function HomeTitle() {
-  const { select } = useRouter();
+  const { navigate } = useRouter();
   const avatar = useScreenWatch<string | null>("home", "selfAvatar", { persist: true });
   rememberOwnAvatar(avatar.value ?? null);
   return <div className="home-title">
-    <button type="button" className="home-avatar" aria-label="Your profile" onClick={() => select("account")}>
+    <button type="button" className="home-avatar" aria-label="Menu" aria-haspopup="dialog"
+      onClick={() => { rememberOpener(); navigate({ screen: "menu" }); }}>
       <Avatar src={avatar.value ?? null} size={32} name="" />
     </button>
     <h1 className="home-mark"><Icon name="logo" filled /><span className="visually-hidden">Home</span></h1>

@@ -43,9 +43,13 @@ export const ROUTES: RouterRoute[] = [
   { id: "profile", pattern: "/:handle", ...PROFILE },
 ];
 
-/** Applet-only screens. The Library is the Bookmarks tab; the folder pickers, the row and folder sheets and Repost draw as sheets over the screen that opened them. */
-export const OVERLAY_SCREENS = ["library", "folders", "folder", "bookmark", "repost"];
-export const SHEETS = new Set(["folders", "folder", "bookmark", "repost"]);
+/**
+ * Applet-only screens. The Library is the Bookmarks tab and Chat is the Chat tab; Settings opens
+ * over any screen. The folder pickers, the row and folder sheets, Repost and the side menu draw as
+ * sheets over the screen that opened them.
+ */
+export const OVERLAY_SCREENS = ["library", "chat", "settings", "folders", "folder", "bookmark", "repost", "menu"];
+export const SHEETS = new Set(["folders", "folder", "bookmark", "repost", "menu"]);
 
 /** X's sign-in. X returns to the page that asked for it afterwards. */
 export const signInUrl = () => "/i/flow/login";
