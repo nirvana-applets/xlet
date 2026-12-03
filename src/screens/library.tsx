@@ -70,8 +70,20 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
     shape.current = key;
     const started = ++generation.current;
     setRows(previous => fresh ? { ...NO_ROWS, list: previous.list, shown: false } : { ...previous, loading: true, error: null });
-    const limit = fresh ? PAGE : Math.min(100, Math.max(PAGE, loaded.current));
-    listBookmarks(ns, { folder: filter, q, limit }).then(page => {
+    // A change reads again as many rows as were loaded, in pages of at most 100, so a long list
+    // keeps its length, its scroll position and its selection (X-13).
+    const wanted = fresh ? PAGE : Math.max(PAGE, loaded.current);
+    const read = async () => {
+      let page = await listBookmarks(ns, { folder: filter, q, limit: Math.min(100, wanted) });
+      const list = [...page.bookmarks];
+      while (page.next && list.length < wanted && started === generation.current) {
+        page = await listBookmarks(ns, { folder: filter, q, after: page.next, limit: Math.min(100, wanted - list.length) });
+        const have = new Set(list.map(entry => entry.itemId));
+        list.push(...page.bookmarks.filter(entry => !have.has(entry.itemId)));
+      }
+      return { bookmarks: list, next: page.next };
+    };
+    read().then(page => {
       if (started === generation.current) setRows({ list: page.bookmarks, next: page.next, loading: false, error: null, shown: true });
     }, error => {
       if (started !== generation.current) return;
@@ -168,7 +180,8 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
     count => `Removed ${count === 1 ? "1 post" : `${count} posts`} from ${inFolder.name}`);
 
   const counts = library.library?.counts;
-  const total = filter === "all" ? counts?.all : filter === "unfiled" ? counts?.unfiled : names.get(filter)?.count;
+  // The library's counts take no search, so a search counts only what it found (X-14).
+  const total = q ? rows.list.length : filter === "all" ? counts?.all : filter === "unfiled" ? counts?.unfiled : names.get(filter)?.count;
   const empty = rows.shown && rows.list.length === 0 && !rows.error;
 
   return <>
@@ -193,12 +206,12 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
       <LibraryGate library={library} loading={<LibrarySkeleton />}>
         <div className="chips folder-rail" role="group" aria-label="Folders">
           <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-            All <span className="chip-count">{counts?.all ?? 0}</span>
+            All {!q && <span className="chip-count">{counts?.all ?? 0}</span>}
           </button>
           <button type="button" className="chip" aria-pressed={filter === "unfiled"} onClick={() => setFilter("unfiled")}>
-            Unfiled <span className="chip-count">{counts?.unfiled ?? 0}</span>
+            Unfiled {!q && <span className="chip-count">{counts?.unfiled ?? 0}</span>}
           </button>
-          {folders.map(folder => <FolderChip key={folder.id} folder={folder} on={filter === folder.id} onPick={setFilter} />)}
+          {folders.map(folder => <FolderChip key={folder.id} folder={folder} on={filter === folder.id} counted={!q} onPick={setFilter} />)}
           <button type="button" className="chip add" aria-label="New folder" onClick={() => { rememberOpener(); navigate({ screen: "folder" }); }}>
             <Icon name="plus" />
           </button>
@@ -246,11 +259,11 @@ export function LibraryScreen({ screen: here }: { screen: CurrentScreen }) {
 }
 
 /** A folder in the rail: a tap shows it, a long press opens its sheet. */
-function FolderChip({ folder, on, onPick }: { folder: Folder; on: boolean; onPick(id: string): void }) {
+function FolderChip({ folder, on, counted, onPick }: { folder: Folder; on: boolean; counted: boolean; onPick(id: string): void }) {
   const { navigate } = useRouter();
   const hold = useLongPress(target => { rememberOpener(target); navigate({ screen: "folder", params: { folderId: folder.id } }); });
   return <button type="button" className="chip" aria-pressed={on} aria-description="Hold for folder options" onClick={() => onPick(folder.id)} {...hold}>
-    <FolderDot color={folder.color} />{folder.name} <span className="chip-count">{folder.count}</span>
+    <FolderDot color={folder.color} />{folder.name} {counted && <span className="chip-count">{folder.count}</span>}
   </button>;
 }
 
