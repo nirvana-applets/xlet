@@ -1,6 +1,6 @@
 /** The applet's settings, one document `app` in the `settings` collection of applet storage. */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useRecords } from "@nirvanacp/sdk/react";
+import { useGenesis, useRecords } from "@nirvanacp/sdk/react";
 import { isObject } from "./model";
 
 export interface Settings {
@@ -66,15 +66,34 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
   if (!records.loading) latestSettings = settings;
   // Told after the render, so the rows that read one setting redraw outside it.
   useEffect(() => { if (!records.loading) notify(); }, [settings, records.loading]);
-  const { put } = records;
-  const update = useCallback(async (change: Partial<Settings>) => {
+  const { storage } = useGenesis();
+  const update = useCallback((change: Partial<Settings>) => {
     // Over the shell's copy, which is loaded, so a hook still loading never writes the defaults back.
-    const next = { ...latestSettings, ...change };
-    latestSettings = next;
+    latestSettings = { ...latestSettings, ...change };
     notify();
-    await put("app", next);
-  }, [put]);
+    return write(storage);
+  }, [storage]);
   return [settings, update];
+}
+
+/** The settings writes in flight, one after another. */
+let writing: Promise<void> = Promise.resolve();
+
+/**
+ * Writes the shell's copy, after any write before it. Each write checks the revision it reads just
+ * before, not the one the calling hook loaded: a hook that has just mounted holds none yet, and its
+ * write would fail with `CONFLICT` against the stored document.
+ */
+function write(storage: ReturnType<typeof useGenesis>["storage"]): Promise<void> {
+  const run = writing.then(async () => {
+    const { document } = await storage.get<Settings>("settings", "app");
+    await storage.commit({
+      checks: [{ collection: "settings", key: "app", expectedRevision: document?.revision ?? null }],
+      puts: [{ collection: "settings", key: "app", value: latestSettings }],
+    });
+  });
+  writing = run.catch(() => undefined);
+  return run;
 }
 
 /** Puts a folder first among the recent ones. */
