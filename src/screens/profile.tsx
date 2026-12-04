@@ -16,9 +16,14 @@ const SECTIONS = [{ id: "", label: "Posts" }, { id: "/with_replies", label: "Rep
 
 const HEADER = screenWatch("profile", "header", { entity: { kind: "profile", key: "handle" } });
 const EMPTY = screenWatch("profile", "empty", { required: false });
-/** Posts and Replies are lists of posts the screen waits for; Media is X's grid, of posts or of tiles. */
+/**
+ * Posts and Replies are lists of posts the screen waits for, until X states the section is empty:
+ * then an empty list is the answer and the page is not held awake for rows. Media is X's grid, of
+ * posts or of tiles.
+ */
 const LISTS = {
   posts: { posts: screenWatch("profile", "posts", { entity: { kind: "item" } }) },
+  empty: { posts: screenWatch("profile", "posts", { entity: { kind: "item" }, required: false }) },
   media: {
     posts: screenWatch("profile", "posts", { entity: { kind: "item" }, required: false }),
     tiles: screenWatch("profile", "tiles", { required: false }),
@@ -45,10 +50,11 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   const media = section === "/media";
   const known = useKnownAuthor(handle);
   const empty = useScreenWatch<string | null>("profile", "empty");
+  const stated = empty.bound && empty.value != null && readFrom(empty, route.url);
   const same = (header: ProfileHeader | null | undefined) => header?.handle.toLowerCase() === handle.toLowerCase() ? header : null;
   const screen = useScreenData({
     // Only the section on screen is read: the tile grid only on Media.
-    watches: { header: HEADER, empty: EMPTY, ...(media ? LISTS.media : LISTS.posts) } as Record<string, ScreenWatch>,
+    watches: { header: HEADER, empty: EMPTY, ...(media ? LISTS.media : stated ? LISTS.empty : LISTS.posts) } as Record<string, ScreenWatch>,
     select: (values, seed: ProfileHeader | undefined): Profile | undefined => {
       const header = same(values.header?.value as ProfileHeader | null);
       const profile = header ?? seed ?? null;
