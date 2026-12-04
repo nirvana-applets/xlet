@@ -1,4 +1,4 @@
-import type { CurrentScreen } from "@nirvanacp/sdk/react";
+import { useScreenData, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
 import { ShowMore } from "../components/lists";
 import { PostRow } from "../components/post";
@@ -7,63 +7,85 @@ import { EmptyNotice, InlineError } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
 import { PostSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, useSettled, viewOf } from "../screen";
+import { busyOf, keptAfterError, screenWatch, useKnownPost, useRoute, useScreenWatch } from "../screen";
+
+type Entry = { key: string; post: PostView };
+/** The conversation as drawn: the posts above the focused one, the post, and its replies. */
+type Thread = { earlier: Entry[]; focused: Entry; replies: Entry[]; read: boolean };
+
+const WATCHES = {
+  thread: screenWatch("post", "thread", { entity: { kind: "item" } }),
+  empty: screenWatch("post", "empty", { required: false }),
+};
+
+/** Splits a thread read at the post the URL names; undefined while the read does not hold it. */
+function split(thread: WatchValue, id: string): Thread | undefined {
+  const posts = thread.order.flatMap(key => {
+    const item = thread.records[key] as FeedItem | null | undefined;
+    return item?.kind === "post" ? [{ key, post: item.post }] : [];
+  });
+  const focus = posts.findIndex(({ post }) => post.postId === id);
+  return focus < 0 ? undefined : { earlier: posts.slice(0, focus), focused: posts[focus]!, replies: posts.slice(focus + 1), read: true };
+}
 
 /**
  * A post in its conversation. X shows one column; the post the URL names splits it into the
  * posts above it (drawn joined by a thread line) and the replies below. As in X's app, a bar
- * pinned under the conversation opens X's reply composer for the post.
+ * pinned under the conversation opens X's reply composer for the post. A post opened from a list
+ * draws at once from that list's record (`seed`) while X's page loads its replies.
  */
 export function PostScreen(_: { screen: CurrentScreen }) {
-  const page = usePage();
+  const route = useRoute();
   const open = useOpenUrl();
-  const thread = useScreenWatch<unknown, FeedItem | null>("post", "thread");
+  const id = route.params.id ?? "";
+  const known = useKnownPost(id);
   const empty = useScreenWatch<string | null>("post", "empty");
-  const here = onScreen(page, "post");
-  const posts = (here ? thread.order : []).flatMap(key => {
-    const item = thread.records[key];
-    return item?.kind === "post" ? [{ key, post: item.post }] : [];
+  const screen = useScreenData({
+    watches: WATCHES,
+    select: ({ thread }, seed: PostView | undefined): Thread | undefined =>
+      split(thread, id) ?? (seed ? { earlier: [], focused: { key: seed.postId, post: seed }, replies: [], read: false } : undefined),
+    // X has nothing for the URL: its own empty state, or a thread that does not hold the post.
+    emptyWhen: ({ thread, empty }) => !split(thread, id) && (empty.value !== null || thread.order.length > 0),
+    seed: () => known,
   });
-  const focus = posts.findIndex(({ post }) => post.postId === page.params.id);
-  const partial = here && thread.status === "error";
-  const view = viewOf(page, focus >= 0, here && delivered(thread), partial);
-  const busy = refreshing(page);
-  const fadeIn = useSawLoading(view === "loading");
-  const actionable = page.signedIn === true && !page.stale;
-  const row = ({ key, post }: { key: string; post: PostView }, extra: { focus?: boolean; threaded?: boolean } = {}) =>
-    <PostRow key={key} post={post} actionable={actionable} {...extra} />;
-  const focused = focus >= 0 ? posts[focus]! : null;
-  const replies = focus >= 0 ? posts.slice(focus + 1) : [];
+  const { phase, data } = screen;
+  const busy = busyOf(screen, route);
+  const fadeIn = useSawLoading(phase === "loading");
+  // Only X's own page can act on a post: never the record it was opened from.
+  const fresh = phase === "fresh" && data?.read === true;
+  const actionable = route.signedIn === true && fresh;
+  const kept = keptAfterError(screen, route);
   // The post's own reply count, as X draws it: empty or "0" when it has none.
-  const count = focused?.post.replies.trim() ?? "";
+  const count = data?.focused.post.replies.trim() ?? "";
   const counted = count !== "" && count !== "0";
-  // X can show the post before its replies, so "No replies yet" waits until the list has stayed
-  // empty, and never shows for a post X counts replies for: those load more below (X-4).
-  const noReplies = useSettled(focus >= 0 && !counted && delivered(thread) && replies.length === 0 && !page.stale ? page.url ?? "" : null);
+  // Replies X counts load below (X-4); a post X counts none for says so once its thread is read.
+  const noReplies = fresh && data !== undefined && !counted && data.replies.length === 0;
+  const row = ({ key, post }: Entry, extra: { focus?: boolean; threaded?: boolean } = {}) =>
+    <PostRow key={key} post={post} actionable={actionable} {...extra} />;
 
   return <>
     <TopBar title="Post" back actions={<RefreshButton busy={busy} />} />
-    {view === "error" && !partial ? <LoadError error={page.error} site="X" />
-      : view === "loading" ? <PostSkeleton />
+    {phase === "error" && !data ? <LoadError error={screen.error} site="X" />
+      : phase === "empty" ? <PageScroller busy={busy}>
+        <EmptyNotice title={empty.value ?? "This post isn't available"}><p>X has nothing to show for it.</p></EmptyNotice>
+      </PageScroller>
+      : !data ? <PostSkeleton />
       : <PageScroller busy={busy}>
-        {view === "error" && <InlineError>This post couldn't be read.</InlineError>}
-        {view === "empty" && <EmptyNotice title={empty.value ?? "This post isn't available"}><p>X has nothing to show for it.</p></EmptyNotice>}
-        {focus >= 0 && <div className={fadeIn ? "reveal" : undefined}>
-          {notRefreshed(page) && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
-          {partial && <InlineError>Some replies couldn't be read.</InlineError>}
+        <div className={fadeIn ? "reveal" : undefined}>
+          {kept && <InlineError>{route.status === "error" ? "Couldn't refresh. Showing the last copy." : "Some replies couldn't be read."}</InlineError>}
           <div className="feed thread">
-            {posts.slice(0, focus).map(entry => row(entry, { threaded: true }))}
-            {focused && <PostRow key={focused.key} post={focused.post} actionable={actionable} focus
-              below={<PrivateRow key={focused.post.postId} post={focused.post} actionable={actionable}
-                earlier={posts.slice(0, focus).map(entry => entry.post)} replies={replies.map(entry => entry.post)} />} />}
+            {data.earlier.map(entry => row(entry, { threaded: true }))}
+            <PostRow key={data.focused.key} post={data.focused.post} actionable={actionable} focus
+              below={<PrivateRow key={data.focused.post.postId} post={data.focused.post} actionable={actionable}
+                earlier={data.earlier.map(entry => entry.post)} replies={data.replies.map(entry => entry.post)} />} />
           </div>
-          {replies.length > 0 && <div className="feed replies">{replies.map(entry => row(entry))}</div>}
+          {data.replies.length > 0 && <div className="feed replies">{data.replies.map(entry => row(entry))}</div>}
           {noReplies && <p className="list-end">No replies yet.</p>}
-          {(counted || replies.length > 0) && <ShowMore stale={page.stale} busy={busy} rows={delivered(thread) ? replies.length : 0} />}
-        </div>}
+          {(counted || data.replies.length > 0) && <ShowMore stale={!fresh} busy={busy} rows={fresh ? data.replies.length : 0} />}
+        </div>
       </PageScroller>}
-    {focus >= 0 && actionable && <footer className="reply-bar">
-      <button type="button" className="reply-pill" onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${posts[focus]!.post.postId}`)}>
+    {data && actionable && <footer className="reply-bar">
+      <button type="button" className="reply-pill" onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${data.focused.post.postId}`)}>
         <Avatar src={lastOwnAvatar()} size={32} name="" />
         <span className="reply-pill-text">Post your reply</span> <WebsiteCue />
       </button>
