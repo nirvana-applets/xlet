@@ -53,11 +53,14 @@ function HeldList({ items, actionable, list, kind, persist = false, pill = false
   }, anchorKey()), [feed.order, rules, genesis, anchorKey]);
   // The rows X's page holds now: only their order, so a row's own change draws that row alone.
   const onPage = useMemo(() => new Set(items.order), [items.order]);
+  const own = useListFields(items);
   const renderItem = useCallback((key: string) => {
     // A row X's page no longer holds cannot be acted on there: its place on X's page is gone.
     const here = onPage.has(key);
-    return <FeedRow id={key} actionable={actionable && here} onPage={here} />;
-  }, [onPage, actionable]);
+    const fields = own.get(key);
+    return <FeedRow id={key} actionable={actionable && here} onPage={here}
+      context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null} />;
+  }, [onPage, own, actionable]);
   return <div ref={feed.host}>
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
@@ -67,14 +70,50 @@ function HeldList({ items, actionable, list, kind, persist = false, pill = false
   </div>;
 }
 
+/** The fields of a post that belong to the list that read it: its note and its place on that page. */
+interface ListFields { context: { text: string; url: string | null } | null; at: number | null }
+
+/** The list's own fields of a row's record, null for a notice or no record. */
+function listFields(item: FeedItem | null | undefined): ListFields | null {
+  return item?.kind === "post" ? { context: item.post.context, at: item.post.at } : null;
+}
+
 /**
- * One row of a list of posts and notifications, read from the record the applet keeps for it, so
- * a change to another row, or to the list around it, does not draw this one again.
+ * Each row's list fields as this list last read them, kept for rows X's page has since dropped.
+ * The entity store holds the newest record from any list, so a row takes these from its own list.
  */
-export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true }: { id: string; actionable: boolean; onPage?: boolean }) {
+function useListFields(items: WatchValue<unknown, FeedItem | null>): ReadonlyMap<string, ListFields> {
+  const kept = useRef(new Map<string, ListFields>());
+  return useMemo(() => {
+    const next = new Map(kept.current);
+    for (const key of items.order) {
+      const fields = listFields(items.records[key]);
+      if (fields) next.set(key, fields);
+    }
+    kept.current = next;
+    return next;
+  }, [items.order, items.records]);
+}
+
+interface FeedRowProps {
+  id: string; actionable: boolean; onPage?: boolean;
+  /** The list's own note ("Pinned", "Ana reposted") and place on its page, never another list's. */
+  context?: string | null; contextUrl?: string | null; at?: number | null;
+}
+
+/**
+ * One row of a list of posts and notifications. The shared fields (text, counts, author) come from
+ * the record the applet keeps for the post, so a change to another row, or to the list around it,
+ * does not draw this one again; the note and the place on X's page come from the row's own list.
+ */
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null }: FeedRowProps) {
   const item = useEntity<FeedItem>("item", id);
+  const shared = item?.kind === "post" ? steady(item.post) : null;
+  const post = useMemo(() => shared && {
+    ...shared, at, context: context === null ? null : { text: context, url: contextUrl },
+  }, [shared, at, context, contextUrl]);
   if (!item) return null;
-  return item.kind === "post" ? <PostRow post={steady(item.post)} actionable={actionable} onPage={onPage} /> : <NoticeRow notice={item.notice} />;
+  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
 });
 
 /** How far down, in screens, scrolling up shows the go-up button. */

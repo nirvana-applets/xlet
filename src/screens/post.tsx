@@ -65,7 +65,14 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   // The replies' keys, the same array while they stay the same, so the list is not measured again.
   const joined = data?.replies.map(entry => entry.key).join("\n") ?? "";
   const replyKeys = useMemo(() => joined ? joined.split("\n") : [], [joined]);
-  const reply = useCallback((key: string) => <FeedRow id={key} actionable={actionable} />, [actionable]);
+  // Each reply's note and place on X's page come from this thread's own read, not another list's.
+  const replies = data?.replies;
+  const own = useMemo(() => new Map(replies?.map(entry => [entry.key, entry.post])), [replies]);
+  const reply = useCallback((key: string) => {
+    const post = own.get(key);
+    return <FeedRow id={key} actionable={actionable}
+      context={post?.context?.text ?? null} contextUrl={post?.context?.url ?? null} at={post?.at ?? null} />;
+  }, [own, actionable]);
 
   return <>
     <TopBar title="Post" back actions={<RefreshButton busy={busy} />} />
