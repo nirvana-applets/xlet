@@ -32,10 +32,25 @@ function shows(doc: Document, content: string | ((main: Element) => boolean)): b
 /** Home, Notifications, Bookmarks and Likes. */
 export const timelineReady = (doc: Document) => shows(doc, ITEMS);
 
-/** A post, once the column shows the post the URL names. */
+/** The post id whose article the column has shown, until the URL names another post. */
+let seenPostId: string | null = null;
+
+/**
+ * A post, once the column shows the post the URL names. X drops the post from its virtual list
+ * when the replies scroll it out, so a post seen once stays ready while the column still shows
+ * posts.
+ */
 export function postReady(doc: Document) {
-  const postId = postUrl(doc.location.href)?.postId;
-  return shows(doc, main => [...main.querySelectorAll(POST)].some(article => postIdOf(article) === postId));
+  const postId = postUrl(doc.location.href)?.postId ?? null;
+  if (seenPostId !== postId) seenPostId = null;
+  return shows(doc, main => {
+    const posts = [...main.querySelectorAll(POST)];
+    if (postId !== null && posts.some(article => postIdOf(article) === postId)) {
+      seenPostId = postId;
+      return true;
+    }
+    return postId !== null && seenPostId === postId && posts.length > 0;
+  });
 }
 
 /** One-segment X paths that `/:handle` matches but that are not profiles, in any case. */
@@ -154,6 +169,27 @@ export function quote(doc: Document, args: PostArgs | undefined): CommandResult 
   };
 }
 
+/** X's quote box inside a post: a link-role block holding the quoted author's name. */
+const QUOTE_BOX = 'div[role="link"]:has([data-testid="User-Name"])';
+
+/**
+ * Opens the post a post quotes. X's quote box carries no link to the quoted post when it has no
+ * media, so the command clicks the box, as a person would, and X navigates in page. Done once the
+ * URL names another post.
+ */
+export function openQuote(doc: Document, args: PostArgs | undefined): CommandResult {
+  const { article, steps, wait } = reachPost(doc, args?.id, args?.at);
+  if (article && !article.querySelector(QUOTE_BOX)) throw new Error("X shows no quote here");
+  const id = args!.id as string;
+  return {
+    steps: [...steps, { op: "click", target: { css: `${postSelector(id)} ${QUOTE_BOX}` }, ...(wait ? { timeoutMs: wait } : {}) }],
+    until: now => {
+      const named = /\/status\/([0-9]+)/.exec(now.location.pathname)?.[1];
+      return named !== undefined && named !== id;
+    },
+  };
+}
+
 /** The key of the last item in the main column. */
 const lastKey = (doc: Document) => {
   const items = doc.querySelectorAll(`${MAIN} :is(${ITEMS})`);
@@ -163,11 +199,37 @@ const lastKey = (doc: Document) => {
   return tile ? tileKey(tile) : null;
 };
 
+/** X's spinner while it fetches more rows. */
+const PROGRESS = `${MAIN} [role="progressbar"]`;
+
+/** True when X's page is scrolled to its end, or fits on one screen. */
+const atEnd = (doc: Document) => {
+  const page = doc.scrollingElement ?? doc.documentElement;
+  return page.scrollTop + page.clientHeight >= page.scrollHeight - 2;
+};
+
+/** How long X's page stays at its end with no spinner before the scroll counts as X's end. */
+const SETTLED_MS = 1200;
+
 /**
  * Scrolls X's page to the end, which makes X load the next rows. A new last row is the evidence;
- * a page whose last row stays put has nothing more to load right now.
+ * a page that stays at its end with nothing loading for `SETTLED_MS` after the scroll has nothing
+ * more to load right now, and the call ends then instead of at the deadline. It answers
+ * `{ done: true }` at once, without scrolling, when there is no row to load after, or when X's page
+ * already shows its end with nothing loading, so the call after a settled scroll ends the list.
  */
 export function loadMore(doc: Document): CommandResult {
   const before = lastKey(doc);
-  return { steps: [{ op: "scroll", to: "end" }], until: now => lastKey(now) !== before, deadlineMs: 10_000 };
+  if (before === null || (atEnd(doc) && !doc.querySelector(PROGRESS))) return { done: true };
+  let settledSince: number | null = null;
+  const until = (now: Document) => {
+    if (lastKey(now) !== before) return true;
+    if (!atEnd(now) || now.querySelector(PROGRESS)) {
+      settledSince = null;
+      return false;
+    }
+    settledSince ??= Date.now();
+    return Date.now() - settledSince >= SETTLED_MS;
+  };
+  return { steps: [{ op: "scroll", to: "end" }], until, deadlineMs: 10_000 };
 }

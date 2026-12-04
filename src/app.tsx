@@ -85,7 +85,7 @@ export function App() {
 function Shell() {
   const { screen, active, state, select, navigate, reload, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
-  useAccountWatch();
+  const accountReader = useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   useSettings();
   useAppliedTheme();
@@ -110,7 +110,9 @@ function Shell() {
   if (match) index.current = Number(match[1]);
   const depth = state.overlay.filter(entry => !SHEETS.has(entry.id)).length;
 
-  const primary = primaryTab(state.contexts.primary?.url ?? null);
+  // The page the primary context shows, an open navigation's target included, so the tab bar and
+  // `choose` follow the screen on show rather than the last committed page.
+  const primary = primaryTab(status("primary").url || (state.contexts.primary?.url ?? null));
   const lastPrimary = useRef<PrimaryPage>("home");
   if (active === "primary" && depth === 0 && primary) lastPrimary.current = primary;
   if (base?.id === "library") lastPrimary.current = "saved";
@@ -160,6 +162,7 @@ function Shell() {
   const tabs = root && !sheet;
   const barsAway = useBarsAway(place.id) && tabs;
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
+    {accountReader}
     <main className="content">
       <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
         {Base && base && <Base key={base.key} screen={base} />}

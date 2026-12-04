@@ -13,6 +13,9 @@ referrer.name = "referrer";
 referrer.content = "no-referrer";
 document.head.prepend(referrer);
 
+// A page that is late or failed keeps its applet screen (the router's default), which draws its own
+// loading and error states. X is a single-page website, so a navigation moves inside the current
+// document unless its route says to load (a search, in `routes.ts`).
 void mount(<App />, {
-  router: { routes: ROUTES, screens: OVERLAY_SCREENS, account: { signedIn: { reader: "account" }, signInUrl } },
+  router: { routes: ROUTES, screens: OVERLAY_SCREENS, navigation: "inPage", account: { signedIn: { reader: "account" }, signInUrl } },
 });

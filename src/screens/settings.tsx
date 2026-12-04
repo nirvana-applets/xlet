@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ScrollMemory, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
+import { activeRules } from "../customize";
 import { ORIGIN } from "../model";
 import { maskedKey, useProviders } from "../ai/providers";
 import { useSettings, type Settings } from "../settings";
@@ -70,7 +71,7 @@ function SettingsHome({ settings }: { settings: Settings }) {
       <Row icon="play" label="Quiet" value={settings.autoplayGifs ? "GIFs play" : "Still"} chevron onClick={() => open("quiet")} />
       <Row icon="sparkle" tone="gradient" label="Appearance" value={theme} chevron onClick={() => open("theme")} />
       <Row icon="download" label="Downloads" value="Original" chevron onClick={() => open("downloads")} />
-      <Row icon="filter" label="Mute" value={settings.hideVideoOnly ? "1 rule" : "No rules"} chevron onClick={() => open("mute")} />
+      <Row icon="filter" label="Mute" value={activeRules(settings) === 0 ? "No rules" : activeRules(settings) === 1 ? "1 rule" : `${activeRules(settings)} rules`} chevron onClick={() => open("mute")} />
     </Group>
     <Group label="Your services">
       <Row icon="ask" label="AI providers" value={loading ? "" : defaultProvider?.label ?? "None yet"} chevron onClick={() => open("assistant")} />

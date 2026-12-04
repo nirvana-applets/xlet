@@ -36,7 +36,7 @@ export function RepostScreen({ screen }: { screen: CurrentScreen }) {
     back();
     const next = !post.reposted;
     const result = await setReposted({ id: post.postId, at: post.at, reposted: next });
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "repost" : "undo the repost"}. Try again.` });
+    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "repost" : "undo the repost"}. Try again.` });
     else if (result.outcome === "unknown") show({ text: "X didn't confirm the repost. It shows again once the post reloads." });
   };
   const openQuote = async () => {
