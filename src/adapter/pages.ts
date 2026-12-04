@@ -32,10 +32,25 @@ function shows(doc: Document, content: string | ((main: Element) => boolean)): b
 /** Home, Notifications, Bookmarks and Likes. */
 export const timelineReady = (doc: Document) => shows(doc, ITEMS);
 
-/** A post, once the column shows the post the URL names. */
+/** The post id whose article the column has shown, until the URL names another post. */
+let seenPostId: string | null = null;
+
+/**
+ * A post, once the column shows the post the URL names. X drops the post from its virtual list
+ * when the replies scroll it out, so a post seen once stays ready while the column still shows
+ * posts.
+ */
 export function postReady(doc: Document) {
-  const postId = postUrl(doc.location.href)?.postId;
-  return shows(doc, main => [...main.querySelectorAll(POST)].some(article => postIdOf(article) === postId));
+  const postId = postUrl(doc.location.href)?.postId ?? null;
+  if (seenPostId !== postId) seenPostId = null;
+  return shows(doc, main => {
+    const posts = [...main.querySelectorAll(POST)];
+    if (postId !== null && posts.some(article => postIdOf(article) === postId)) {
+      seenPostId = postId;
+      return true;
+    }
+    return postId !== null && seenPostId === postId && posts.length > 0;
+  });
 }
 
 /** One-segment X paths that `/:handle` matches but that are not profiles, in any case. */
