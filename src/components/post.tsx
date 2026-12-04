@@ -11,6 +11,7 @@ import { tap, useLongPress } from "../ui/press";
 import { usePendingCall } from "../pending";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
+import { shortTime } from "./bookmarks";
 import { RichText } from "./text";
 import { InlineVideo } from "./video";
 
@@ -196,7 +197,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           <span className="post-meta">
             <span className="post-handle">@{post.handle}</span>
             {!focus && post.time && <> · <a className="post-time" href={post.url} onClick={event => { event.preventDefault(); openPost(); }}>
-              <time dateTime={post.dateTime ?? undefined}>{post.time}</time>
+              {/* X's short time from the post's date: a record the detail page filed has its long time text. */}
+              <time dateTime={post.dateTime ?? undefined}>{(post.dateTime && shortTime(post.dateTime)) || post.time}</time>
             </a></>}
           </span>
         </header>
