@@ -74,9 +74,10 @@ export const keptAfterError = (data: ScreenData<unknown>, route: RouteStatus) =>
 const SIGNED_OUT_KEY = "x-bookmarks.signedOut";
 
 /**
- * Forgets the pages Genesis kept, in memory and on the phone, when X shows no account and the
- * applet last saw one (or never saw either), so a signed-out start never shows the last account's
- * timeline. Only the sign-in state is remembered here, never website data.
+ * Forgets the pages Genesis kept, in memory and on the phone, and every entity, when X shows no
+ * account and the applet last saw one (or never saw either), so a signed-out start never shows the
+ * last account's timeline, Home's saved first screen included. Only the sign-in state is
+ * remembered here, never website data.
  */
 export function useForgetOnSignOut(signedIn: boolean | undefined) {
   const genesis = useGenesis();
@@ -87,7 +88,10 @@ export function useForgetOnSignOut(signedIn: boolean | undefined) {
     try { last = localStorage.getItem(SIGNED_OUT_KEY); } catch { /* storage unavailable */ }
     if (last === now) return;
     try { localStorage.setItem(SIGNED_OUT_KEY, now); } catch { /* storage unavailable */ }
-    if (!signedIn) forgetHeldLists();
-    if (!signedIn) genesis.forgetCached().catch(error => console.error("Genesis could not forget kept pages", error));
+    if (signedIn) return;
+    forgetHeldLists();
+    // Each context forgets its watches' copies, the entities they filed, and Genesis's copies on
+    // the phone (`store.forget`), among them Home's persisted first screen.
+    for (const id of genesis.contextIds) genesis.context(id).forget({ current: true });
   }, [genesis, signedIn]);
 }
