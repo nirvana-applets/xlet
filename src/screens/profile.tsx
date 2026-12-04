@@ -80,7 +80,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
     : kept ? null : media ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />;
   else list = <>
     {tiles ? <TileGrid items={tiles} />
-      : media ? <MediaGrid items={posts!} /> : <FeedList items={posts!} actionable={actionable} list={path} />}
+      : media ? <MediaGrid items={posts!} /> : <FeedList items={posts!} actionable={actionable} list={path} kind="profile" />}
     <ShowMore busy={busy} after={lastKey(fresh, posts?.order, tiles?.order)} />
   </>;
 

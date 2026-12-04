@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { useEntity, useGenesis, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
-import { useSetting } from "../settings";
+import { applyRules, rulesFor, type ListKind } from "../customize";
+import { useSettings } from "../settings";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { PostRow } from "./post";
@@ -32,30 +33,23 @@ interface FeedListProps {
   pill?: boolean;
   /** Drops rows X's page no longer lists, as Saved needs when a post is unbookmarked or unliked. */
   exact?: boolean;
-  /** Keeps every post even with "Hide posts that are only a video" on: lists the person saved or liked. */
-  keepAll?: boolean;
+  /** Which display rules apply (see `src/customize.ts`): none to a list the person saved or liked. */
+  kind: ListKind;
 }
 
-/**
- * A post whose only content is a video: no photos, no quote, and no text. A GIF is not counted,
- * since "Autoplay GIFs" governs those, and neither is a post whose text could not be read.
- */
-export function videoOnly(post: PostView): boolean {
-  if (!(post.video ? !post.video.gif : post.videos > 0)) return false;
-  if (post.photos.length > 0 || post.quote || post.textState === "unavailable") return false;
-  return post.parts.every(part => part.text.trim() === "");
-}
-
-function HeldList({ items, actionable, list, persist = false, pill = false, exact = false, keepAll = false }: FeedListProps) {
+function HeldList({ items, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
   const id = "feed:" + list;
   const feed = useHeldFeed(id, items, persist, exact);
   const genesis = useGenesis();
-  const hide = useSetting("hideVideoOnly") && !keepAll;
-  // Filtered before the list, so a hidden post takes no room and no row is measured for it.
-  const keys = useMemo(() => !hide ? feed.order : feed.order.filter(key => {
+  const [settings] = useSettings();
+  const rules = useMemo(() => rulesFor(kind, settings), [kind, settings]);
+  // Filtered once per change of the list, before it, so a hidden post takes no room and no row is
+  // measured for it; the row being read stays.
+  const { anchorKey } = feed;
+  const keys = useMemo(() => applyRules(feed.order, rules, key => {
     const item = genesis.entities.get<FeedItem>("item", key);
-    return !(item?.kind === "post" && videoOnly(item.post));
-  }), [hide, feed.order, genesis]);
+    return item?.kind === "post" ? item.post : undefined;
+  }, anchorKey()), [feed.order, rules, genesis, anchorKey]);
   // The rows X's page holds now: only their order, so a row's own change draws that row alone.
   const onPage = useMemo(() => new Set(items.order), [items.order]);
   const renderItem = useCallback((key: string) => {

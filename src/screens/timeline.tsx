@@ -111,7 +111,7 @@ export function TimelineScreen({ screen: current }: { screen: CurrentScreen }) {
         {kind === "bookmarks" && fresh && items && <AddLoaded items={items} />}
         <div className={fadeIn ? "reveal" : undefined}>
           <FeedList items={items ?? NO_ROWS} actionable={fresh && route.signedIn === true} list={list}
-            persist={persist} pill={kind === "home" || kind === "notifications"} exact={kind !== "home" && kind !== "notifications"} keepAll={kind !== "home" && kind !== "notifications"} />
+            persist={persist} pill={kind === "home" || kind === "notifications"} exact={kind !== "home" && kind !== "notifications"} kind={kind === "home" || kind === "notifications" ? "timeline" : "saved"} />
           {fresh && <ShowMore busy={busy} after={lastKey(fresh, items?.order)} />}
         </div>
       </PageScroller>}

@@ -149,6 +149,8 @@ export interface HeldFeed {
   newer: number;
   /** Scrolls to the top, where the newer rows are. */
   toTop(): void;
+  /** The key of the row being read now, or null. */
+  anchorKey(): string | null;
 }
 
 /**
@@ -309,7 +311,9 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     scrollerOf(host.current)?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  return { host, order: held.order, newer: held.above.size, toTop };
+  const anchorKey = useCallback(() => state.current.anchor?.key ?? null, []);
+
+  return { host, order: held.order, newer: held.above.size, toTop, anchorKey };
 }
 
 /** `held` with the watch's order merged in, or `held` itself when nothing changed. */
