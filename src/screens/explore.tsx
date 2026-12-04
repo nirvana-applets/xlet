@@ -65,6 +65,11 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
   const kept = keptAfterError(screen, route);
   const actionable = route.signedIn === true && fresh;
   const result = useCallback((key: string) => <ResultRow id={key} actionable={actionable} />, [actionable]);
+  const peopleRecords = data?.people?.records;
+  const person = useCallback((key: string) => {
+    const found = peopleRecords?.[key];
+    return found ? <PersonRow person={found} /> : null;
+  }, [peopleRecords]);
 
   const search = (value: string) => {
     const text = value.trim();
@@ -101,7 +106,7 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
           </section>}
           {data.people && <section aria-label="People">
             {tab !== "user" && <h2 className="section-title">People</h2>}
-            {data.people.order.map(key => data.people!.records[key] && <PersonRow key={key} person={data.people!.records[key]!} />)}
+            <VirtualList id={`people:${route.url}`} keys={data.people.order} estimateHeight={88} renderItem={person} />
           </section>}
           {data.results && <VirtualList id={`results:${route.url}`} className="feed" keys={data.results.order} estimateHeight={240} renderItem={result} />}
           {data.tiles && <TileGrid items={data.tiles} />}

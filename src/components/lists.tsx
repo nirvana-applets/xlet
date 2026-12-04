@@ -213,7 +213,7 @@ export function NoticeRow({ notice }: { notice: NoticeView }) {
     : <div className="notification">{content}</div>;
 }
 
-export function PersonRow({ person }: { person: Person }) {
+export const PersonRow = memo(function PersonRow({ person }: { person: Person }) {
   const open = useOpenUrl();
   return <button type="button" className="person row-press" {...tap(() => open(profileUrl(person.handle)))}>
     <Avatar src={person.avatar} name={person.name} />
@@ -223,7 +223,7 @@ export function PersonRow({ person }: { person: Person }) {
       {person.description && <span className="person-bio" dir="auto">{person.description}</span>}
     </span>
   </button>;
-}
+});
 
 /** How far below the screen the end of a list starts the next page, as X's app does before the end shows. */
 const AHEAD_PX = 1600;
