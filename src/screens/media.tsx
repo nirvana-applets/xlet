@@ -6,7 +6,7 @@ import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
 import { PhotoSkeleton } from "../ui/skeletons";
 import { WebsiteCue } from "../ui/states";
-import { delivered, onScreen, useScreenWatch } from "../screen";
+import { delivered, notRefreshed, onScreen, usePage, useScreenWatch } from "../screen";
 
 const SWIPE = 60;
 
@@ -19,9 +19,9 @@ const SWIPE = 60;
  */
 export function MediaScreen(_: { screen: CurrentScreen }) {
   const genesis = useGenesis();
-  const { navigate, back, viewWebsite, active, status } = useRouter();
+  const { navigate, back, viewWebsite, active } = useRouter();
   const { show } = useToast();
-  const page = status();
+  const page = usePage();
   const photos = useScreenWatch<MediaData | null>("media", "photos");
   const photo = photos.value;
   const { handle = "", id = "", index } = page.params;
@@ -32,8 +32,8 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   const position = known ? Math.min(shown, known.length) : opened;
   const data = page.stale || !onScreen(page, "media") ? null : photo;
   const image = known ? known[position - 1] : data?.image;
-  // The viewer is ready but X shows no photo here: say so instead of loading forever.
-  const failed = page.status === "error" || (page.status === "ready" && !page.stale && onScreen(page, "media") && delivered(photos) && !photo);
+  // The viewer failed, is late, or is ready but X shows no photo here: say so instead of loading forever.
+  const failed = notRefreshed(page) || (page.status === "ready" && !page.stale && onScreen(page, "media") && delivered(photos) && !photo);
   const hasNext = known ? position < known.length : data?.hasNext === true;
   const download = image ? photoDownload(image, handle, id, position) : null;
   const userActions = genesis.limits.userActions === true;

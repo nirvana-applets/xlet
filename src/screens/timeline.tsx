@@ -13,7 +13,7 @@ import { Icon } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, NotificationsSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
-import { delivered, onScreen, refreshing, useScreenWatch, viewOf } from "../screen";
+import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, viewOf } from "../screen";
 
 type Kind = "home" | "notifications" | "bookmarks" | "likes" | "other-likes";
 
@@ -49,7 +49,7 @@ function kindOf(path: string, account: string | null): { kind: Kind; handle: str
 /** Home, Notifications, and X's own Bookmarks or Likes under the Bookmarks tab. */
 export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
   const router = useRouter();
-  const page = router.status();
+  const page = usePage();
   // Notifications opens from Home's bell; Back returns to Home even when nothing is behind it.
   const backHome = () => router.state.contexts.primary?.canGoBack ? router.back() : router.navigate({ url: `${ORIGIN}/home`, context: "primary" });
   // Home is the first screen: Genesis keeps it on the phone, so a start shows the last timeline at once.
@@ -81,7 +81,7 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
       : view === "error" && !partial ? <LoadError error={page.error} site="X" />
       : view === "loading" ? (kind === "notifications" ? <NotificationsSkeleton /> : <FeedSkeleton label={`Loading ${title}`} />)
       : <PageScroller busy={busy}>
-        {page.status === "error" && shown.length > 0 && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+        {notRefreshed(page) && (shown.length > 0 || held) && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
         {partial && <InlineError>Some posts couldn't be read.</InlineError>}
         {kind === "bookmarks" && here && shown.length > 0 && <AddLoaded items={timeline} />}
         {view === "empty" && <EmptyNotice title={empty.value ?? "Nothing here yet"}><p>{EMPTY[kind]}</p></EmptyNotice>}

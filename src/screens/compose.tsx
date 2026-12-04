@@ -10,7 +10,7 @@ import { Icon } from "../ui/icons";
 import { Confirm } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { useAccount } from "../store";
-import { onScreen, useScreenWatch } from "../screen";
+import { notRefreshed, onScreen, usePage, useScreenWatch } from "../screen";
 
 /** X's own limits: four photos per post, and 280 characters for most accounts. */
 const MAX_PHOTOS = 4;
@@ -32,9 +32,9 @@ const flat = (value: string) => value.replace(/\s+/g, " ").trim();
  */
 export function ComposeScreen(_: { screen: CurrentScreen }) {
   const genesis = useGenesis();
-  const { back, active, setLeaveGuard, onConfirmLeave, viewWebsite, status: routeStatus } = useRouter();
+  const { back, active, setLeaveGuard, onConfirmLeave, viewWebsite } = useRouter();
   const site = genesis.context(active);
-  const page = routeStatus();
+  const page = usePage();
   const me = useAccount().account;
   const { show } = useToast();
   const { files, pick, remove } = useFilePicker();
@@ -184,8 +184,8 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
             </button>
           </li>)}
         </ul>}
-        {!ready && !busy && page.status !== "error" && <p className="post-meta" role="status">Opening X's composer…</p>}
-        {page.status === "error" && <p className="inline-error" role="alert">X's composer didn't open. Go back and try again.</p>}
+        {!ready && !busy && !notRefreshed(page) && <p className="post-meta" role="status">Opening X's composer…</p>}
+        {notRefreshed(page) && <p className="inline-error" role="alert">X's composer didn't open. Go back and try again.</p>}
         {message && <p className={status === "idle" ? "post-meta" : "inline-error"} role="alert">{message}</p>}
       </div>
     </div>

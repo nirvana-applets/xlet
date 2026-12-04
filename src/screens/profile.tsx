@@ -9,14 +9,14 @@ import { Icon, Verified } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, onScreen, refreshing, useScreenWatch, useSettled, viewOf } from "../screen";
+import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, useSettled, viewOf } from "../screen";
 
 const SECTIONS = [{ id: "", label: "Posts" }, { id: "/with_replies", label: "Replies" }, { id: "/media", label: "Media" }];
 
 /** A profile: its header, then Posts, Replies or Media. Each section is X's own page for it. */
 export function ProfileScreen(_: { screen: CurrentScreen }) {
-  const { navigate, status, state } = useRouter();
-  const page = status();
+  const { navigate, state } = useRouter();
+  const page = usePage();
   const header = useScreenWatch<ProfileHeader | null>("profile", "header");
   const posts = useScreenWatch<unknown, FeedItem | null>("profile", "posts");
   const tiles = useScreenWatch<unknown, MediaTile | null>("profile", "tiles");
@@ -70,7 +70,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
       </EmptyNotice>
       : <PageScroller busy={busy} className="profile-screen">
         <div className={fadeIn ? "reveal" : undefined}>
-          {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+          {notRefreshed(page) && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
           {profile ? <Header profile={profile} /> : <h2 className="profile-fallback">@{handle}</h2>}
           <Segments label="Profile sections" active={section} options={SECTIONS.map(item => ({
             ...item, go: () => navigate({ url: `${profileUrl(handle)}${item.id}`, mode: "replace" }),

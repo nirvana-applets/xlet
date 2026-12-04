@@ -8,14 +8,14 @@ import { PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui
 import { Icon } from "../ui/icons";
 import { FeedSkeleton, GridSkeleton, PeopleSkeleton, TrendsSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
-import { delivered, onScreen, refreshing, useScreenWatch, viewOf } from "../screen";
+import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, viewOf } from "../screen";
 
 const SEARCH_TABS = [{ id: "", label: "Top" }, { id: "live", label: "Latest" }, { id: "user", label: "People" }, { id: "media", label: "Media" }];
 
 /** Explore's trends, and search and hashtag results, in the `explore` context. */
 export function ExploreScreen(_: { screen: CurrentScreen }) {
-  const { navigate, status } = useRouter();
-  const page = status();
+  const { navigate } = useRouter();
+  const page = usePage();
   const trends = useScreenWatch<unknown, Trend | null>("explore", "trends");
   const people = useScreenWatch<unknown, Person | null>("explore", "people");
   const results = useScreenWatch<unknown, PostView | null>("explore", "results");
@@ -64,7 +64,7 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
     {view === "error" && !partial ? <LoadError error={page.error} site="X" />
       : view === "loading" ? (!query ? <TrendsSkeleton /> : tab === "user" ? <PeopleSkeleton /> : tab === "media" ? <GridSkeleton /> : <FeedSkeleton label="Searching" />)
       : <PageScroller busy={busy}>
-        {page.status === "error" && has && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+        {notRefreshed(page) && has && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
         {partial && <InlineError>Some results couldn't be read.</InlineError>}
         {view === "empty" && <EmptyNotice title={empty.value ?? (query ? `No results for “${query}”` : "Nothing to explore")}>
           <p>{query ? "Try searching for something else." : "Trends show up here."}</p>

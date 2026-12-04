@@ -1,4 +1,4 @@
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import type { CurrentScreen } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
 import { ShowMore } from "../components/lists";
 import { PostRow } from "../components/post";
@@ -7,7 +7,7 @@ import { EmptyNotice, InlineError } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
 import { PostSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, onScreen, refreshing, useScreenWatch, useSettled, viewOf } from "../screen";
+import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, useSettled, viewOf } from "../screen";
 
 /**
  * A post in its conversation. X shows one column; the post the URL names splits it into the
@@ -15,7 +15,7 @@ import { delivered, onScreen, refreshing, useScreenWatch, useSettled, viewOf } f
  * pinned under the conversation opens X's reply composer for the post.
  */
 export function PostScreen(_: { screen: CurrentScreen }) {
-  const page = useRouter().status();
+  const page = usePage();
   const open = useOpenUrl();
   const thread = useScreenWatch<unknown, FeedItem | null>("post", "thread");
   const empty = useScreenWatch<string | null>("post", "empty");
@@ -49,7 +49,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
         {view === "error" && <InlineError>This post couldn't be read.</InlineError>}
         {view === "empty" && <EmptyNotice title={empty.value ?? "This post isn't available"}><p>X has nothing to show for it.</p></EmptyNotice>}
         {focus >= 0 && <div className={fadeIn ? "reveal" : undefined}>
-          {page.status === "error" && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+          {notRefreshed(page) && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
           {partial && <InlineError>Some replies couldn't be read.</InlineError>}
           <div className="feed thread">
             {posts.slice(0, focus).map(entry => row(entry, { threaded: true }))}
