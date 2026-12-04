@@ -87,6 +87,27 @@ let press: { pointer: number; x: number; y: number; at: number; mark: number; ta
 /** The element whose next click the tap already handled. */
 let handled: { target: Element; at: number } | null = null;
 
+let guarding = false;
+
+/**
+ * Swallows the click that follows a handled tap when it lands outside the tapped element: the tap
+ * may already have drawn the next screen, and that click would hit whatever now lies under the
+ * finger. One capture listener on the document, installed on the first tap. A click inside the
+ * element is left to the element's own `onClick`.
+ */
+function guardStrayClick() {
+  if (guarding) return;
+  guarding = true;
+  document.addEventListener("click", event => {
+    const done = handled;
+    if (!done || performance.now() - done.at >= CLICK_MS) return;
+    if (event.target instanceof Node && done.target.contains(event.target)) return;
+    handled = null;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
+}
+
 /** Whether the press started on a link or control inside `row` that handles its own click. */
 function onInner(event: PointerEvent<HTMLElement>): boolean {
   const inner = (event.target as Element).closest("a, button, input, textarea, select, [role=button]");
@@ -98,10 +119,10 @@ function onInner(event: PointerEvent<HTMLElement>): boolean {
  * `open` runs on `pointerup` when the finger moved at most 8 px, nothing scrolled the list
  * between down and up, and the press lasted under 500 ms. `prepare` runs on `pointerdown` and only
  * readies what the next screen draws first, such as the record it opens with; it never navigates.
- * The click that follows a press is swallowed, so nothing opens twice and a scroll or a hold opens
- * nothing; a click with no press before it, as from a keyboard, opens. A press that starts on a
- * link or control inside the element leaves it to that control's own click. Spread the handlers
- * on the element. Not a hook: every element shares one press, and one scroll listener.
+ * The click that follows a press is swallowed wherever it lands, so nothing opens twice, the click
+ * cannot hit the next screen, and a scroll or a hold opens nothing; a click with no press before
+ * it, as from a keyboard, opens. A press that starts on a link or control inside the element
+ * leaves it to that control's own click. Spread the handlers on the element. Not a hook: every element shares one press, and one scroll listener.
  */
 export function tap(open: () => void, prepare?: () => void) {
   return {
@@ -114,6 +135,7 @@ export function tap(open: () => void, prepare?: () => void) {
       const start = press;
       press = null;
       if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
+      guardStrayClick();
       handled = { target: event.currentTarget, at: performance.now() };
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
       if (still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS) open();

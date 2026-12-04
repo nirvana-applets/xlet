@@ -161,12 +161,15 @@ export function readPost(article: Element): PostView | null {
   if (quoteBox) {
     const name = lines(quoteBox.querySelector('[data-testid="User-Name"]'));
     const handle = name.find(line => line.startsWith("@"))?.slice(1) ?? null;
+    // X's quote box has no link to the quoted post itself; a status link of another author inside
+    // it is a post the quoted post quotes, so only the quote author's own link is taken.
+    const link = postUrl(quoteBox.querySelector('a[href*="/status/"]')?.getAttribute("href")?.replace(/\/(photo|video)\/[0-9]+$/, ""));
     quote = {
       name: name[0] ?? "",
       handle: validHandle(handle) ? handle : null,
       // The whole quoted text X shows; the saved snapshot cuts it once, with a mark (X-9).
       text: clean(quoteBox.querySelector('[data-testid="tweetText"]')?.textContent, 4000),
-      url: postUrl(quoteBox.querySelector('a[href*="/status/"]')?.getAttribute("href")?.replace(/\/(photo|video)\/[0-9]+$/, ""))?.url ?? null,
+      url: link && handle && link.handle.toLowerCase() === handle.toLowerCase() ? link.url : null,
     };
   }
 
