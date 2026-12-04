@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CurrentScreen, WatchValue } from "@nirvanacp/sdk/react";
-import { useRouter } from "@nirvanacp/sdk/react";
+import { useRouter, useScreenData, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { actions, libraryMessage, useAccount, useLibrary } from "../store";
 import { useToast } from "../ui/feedback";
 import { ORIGIN, rememberOwnAvatar, type FeedItem } from "../model";
@@ -13,7 +12,7 @@ import { Icon } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, NotificationsSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
-import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, viewOf } from "../screen";
+import { busyOf, keptAfterError, readFrom, screenWatch, useRoute, useScreenWatch } from "../screen";
 
 type Kind = "home" | "notifications" | "bookmarks" | "likes" | "other-likes";
 
@@ -46,52 +45,77 @@ function kindOf(path: string, account: string | null): { kind: Kind; handle: str
   return { kind: "bookmarks", handle: null };
 }
 
+const WATCHES = {
+  home: {
+    timeline: screenWatch("home", "timeline", { entity: { kind: "item" }, persist: true }),
+    empty: screenWatch("home", "empty", { required: false, persist: true }),
+  },
+  notifications: {
+    timeline: screenWatch("notifications", "timeline", { entity: { kind: "item" } }),
+    empty: screenWatch("notifications", "empty", { required: false }),
+  },
+  saved: {
+    timeline: screenWatch("saved", "timeline", { entity: { kind: "item" } }),
+    empty: screenWatch("saved", "empty", { required: false }),
+  },
+} as const;
+
 /** Home, Notifications, and X's own Bookmarks or Likes under the Bookmarks tab. */
-export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
+export function TimelineScreen({ screen: current }: { screen: CurrentScreen }) {
   const router = useRouter();
-  const page = usePage();
+  const route = useRoute();
   // Notifications opens from Home's bell; Back returns to Home even when nothing is behind it.
   const backHome = () => router.state.contexts.primary?.canGoBack ? router.back() : router.navigate({ url: `${ORIGIN}/home`, context: "primary" });
+  const screenId = current.id as keyof typeof WATCHES;
   // Home is the first screen: Genesis keeps it on the phone, so a start shows the last timeline at once.
-  const persist = screen.id === "home";
-  const timeline = useScreenWatch<unknown, FeedItem | null>(screen.id, "timeline", { persist });
-  const empty = useScreenWatch<string | null>(screen.id, "empty", { persist });
+  const persist = screenId === "home";
+  const empty = useScreenWatch<string | null>(screenId, "empty", { persist });
   const account = useAccount().account?.handle ?? null;
-  const path = page.url ? new URL(page.url).pathname : "/home";
+  const path = route.url ? new URL(route.url).pathname : "/home";
   const { kind, handle } = kindOf(path, account);
-  const here = onScreen(page, screen.id);
   // Home and Notifications share X's page, so each keeps its list by its tab while X loads the other.
   const list = kind === "home" ? "/home" : kind === "notifications" ? "/notifications" : path;
-  const shown = here ? timeline.order : [];
-  const held = heldRows("feed:" + list) > 0;
-  const busy = refreshing(page);
-  const partial = here && timeline.status === "error";
-  const view = viewOf(page, shown.length > 0 || held, here && delivered(timeline), partial);
-  const fadeIn = useSawLoading(view === "loading");
+  const screen = useScreenData({
+    watches: WATCHES[screenId] ?? WATCHES.home,
+    // This page's rows, kept or read now; a list the reader saw before draws its held rows meanwhile.
+    select: ({ timeline }) => {
+      const items = readFrom(timeline, route.url) && timeline.order.length > 0 ? timeline as WatchValue<unknown, FeedItem | null> : null;
+      return items || heldRows("feed:" + list) > 0 ? { items } : undefined;
+    },
+    // Nothing here only when X says so with its own empty state.
+    emptyWhen: ({ timeline, empty }) => timeline.order.length === 0 && empty.value != null,
+  });
+  const { phase, data } = screen;
+  const busy = busyOf(screen, route);
+  const fadeIn = useSawLoading(phase === "loading");
+  const fresh = phase === "fresh";
+  const kept = keptAfterError(screen, route);
+  const items = data?.items ?? null;
   const saved = kind === "bookmarks" || kind === "likes";
   const title = kind === "other-likes" && handle ? `@${handle}'s likes` : TITLES[kind];
 
   return <>
     {kind === "home"
-      ? <TopBar actions={<><NotificationsButton />{view !== "auth" && <RefreshButton busy={busy} />}</>}><HomeTitle /></TopBar>
+      ? <TopBar actions={<><NotificationsButton />{phase !== "auth" && <RefreshButton busy={busy} />}</>}><HomeTitle /></TopBar>
       : <TopBar title={title} large={saved} back={kind === "other-likes" || kind === "notifications"} onBack={kind === "notifications" ? backHome : undefined}
-        actions={view !== "auth" && <RefreshButton busy={busy} />} />}
+        actions={phase !== "auth" && <RefreshButton busy={busy} />} />}
     {saved && <BookmarkSegments active={kind === "likes" ? "likes" : "x"} />}
-    {view === "auth" ? <SignInNotice reason={SIGN_IN[kind]} />
-      : view === "error" && !partial ? <LoadError error={page.error} site="X" />
-      : view === "loading" ? (kind === "notifications" ? <NotificationsSkeleton /> : <FeedSkeleton label={`Loading ${title}`} />)
+    {phase === "auth" ? <SignInNotice reason={SIGN_IN[kind]} />
+      : phase === "error" && !data ? <LoadError error={screen.error} site="X" />
+      : phase === "empty" ? <PageScroller busy={busy}>
+        <EmptyNotice title={empty.value ?? "Nothing here yet"}><p>{EMPTY[kind]}</p></EmptyNotice>
+      </PageScroller>
+      : !data ? (kind === "notifications" ? <NotificationsSkeleton /> : <FeedSkeleton label={`Loading ${title}`} />)
       : <PageScroller busy={busy}>
-        {notRefreshed(page) && (shown.length > 0 || held) && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
-        {partial && <InlineError>Some posts couldn't be read.</InlineError>}
-        {kind === "bookmarks" && here && shown.length > 0 && <AddLoaded items={timeline} />}
-        {view === "empty" && <EmptyNotice title={empty.value ?? "Nothing here yet"}><p>{EMPTY[kind]}</p></EmptyNotice>}
-        {(shown.length > 0 || held) && <div className={fadeIn ? "reveal" : undefined}>
-          <FeedList items={here ? timeline : NO_ROWS} actionable={here && page.signedIn === true && !page.stale} list={list}
+        {kept && <InlineError>{route.status === "error" ? "Couldn't refresh. Showing the last copy." : "Some posts couldn't be read."}</InlineError>}
+        {kind === "bookmarks" && fresh && items && <AddLoaded items={items} />}
+        <div className={fadeIn ? "reveal" : undefined}>
+          <FeedList items={items ?? NO_ROWS} actionable={fresh && route.signedIn === true} list={list}
             persist={persist} pill={kind === "home" || kind === "notifications"} exact={kind !== "home" && kind !== "notifications"} keepAll={kind !== "home" && kind !== "notifications"} />
-          {here && <ShowMore stale={page.stale} busy={busy} rows={delivered(timeline) ? timeline.order.length : 0} />}
-        </div>}
+          {fresh && <ShowMore stale={!fresh} busy={busy} rows={items?.order.length ?? 0} />}
+        </div>
       </PageScroller>}
-    {kind === "home" && view !== "auth" && <ComposeButton />}
+    {kind === "home" && phase !== "auth" && <ComposeButton />}
   </>;
 }
 
