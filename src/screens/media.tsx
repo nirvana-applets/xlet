@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useGenesis, useRouter, useScreenData, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage, photoDownload } from "../actions";
 import { ORIGIN, photosOf, type MediaData } from "../model";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
 import { PhotoSkeleton } from "../ui/skeletons";
 import { WebsiteCue } from "../ui/states";
-import { delivered, notRefreshed, onScreen, usePage, useScreenWatch } from "../screen";
+import { readFrom, screenWatch, useRoute } from "../screen";
 
 const SWIPE = 60;
+
+const WATCHES = { photos: screenWatch("media", "photos") };
 
 /**
  * A full-screen photo on black, over the tab bar. Previous and Next (buttons or a sideways
@@ -21,19 +23,25 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   const genesis = useGenesis();
   const { navigate, back, viewWebsite, active } = useRouter();
   const { show } = useToast();
-  const page = usePage();
-  const photos = useScreenWatch<MediaData | null>("media", "photos");
-  const photo = photos.value;
-  const { handle = "", id = "", index } = page.params;
+  const route = useRoute();
+  const { handle = "", id = "", index } = route.params;
   const opened = Number(index) || 1;
+  // The photos the applet opened from a post: they page here, without X's viewer.
   const known = photosOf(id);
+  const screen = useScreenData({
+    watches: WATCHES,
+    // Only the photo X's viewer shows for this URL; another photo's read is not this one.
+    select: ({ photos }) => readFrom(photos, route.url) ? photos.value as MediaData | null ?? undefined : undefined,
+    // X's viewer is ready but shows no photo here.
+    emptyWhen: ({ photos }) => photos.value === null,
+  });
   const [shown, setShown] = useState(opened);
   useEffect(() => setShown(opened), [id, opened]);
   const position = known ? Math.min(shown, known.length) : opened;
-  const data = page.stale || !onScreen(page, "media") ? null : photo;
+  const data = screen.data;
   const image = known ? known[position - 1] : data?.image;
-  // The viewer failed, is late, or is ready but X shows no photo here: say so instead of loading forever.
-  const failed = notRefreshed(page) || (page.status === "ready" && !page.stale && onScreen(page, "media") && delivered(photos) && !photo);
+  // The viewer failed, is late, or shows no photo here: say so instead of loading forever.
+  const failed = screen.phase === "error" || screen.phase === "empty";
   const hasNext = known ? position < known.length : data?.hasNext === true;
   const download = image ? photoDownload(image, handle, id, position) : null;
   const userActions = genesis.limits.userActions === true;
