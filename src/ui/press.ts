@@ -84,23 +84,28 @@ const CLICK_MS = 700;
 
 /** The press under way: one finger at a time opens things. */
 let press: { pointer: number; x: number; y: number; at: number; mark: number; target: Element } | null = null;
-/** The element whose next click the tap already handled. */
-let handled: { target: Element; at: number } | null = null;
+/** The element whose next click the tap already handled, and whether that tap opened something. */
+let handled: { target: Element; at: number; opened: boolean } | null = null;
 
 let guarding = false;
 
 /**
- * Swallows the click that follows a handled tap when it lands outside the tapped element: the tap
- * may already have drawn the next screen, and that click would hit whatever now lies under the
- * finger. One capture listener on the document, installed on the first tap. A click inside the
- * element is left to the element's own `onClick`.
+ * Swallows the click that follows a tap that opened something when it lands outside the tapped
+ * element: the tap may already have drawn the next screen, and that click would hit whatever now
+ * lies under the finger. A tap that opened nothing, such as the lift that ends a scroll, leaves
+ * other elements' clicks alone, and a new press outside the element ends the guard, so a quick tap
+ * elsewhere always gets its click. Capture listeners on the document, installed on the first tap.
+ * A click inside the element is left to the element's own `onClick`.
  */
 function guardStrayClick() {
   if (guarding) return;
   guarding = true;
+  document.addEventListener("pointerdown", event => {
+    if (handled && !(event.target instanceof Node && handled.target.contains(event.target))) handled = null;
+  }, { capture: true });
   document.addEventListener("click", event => {
     const done = handled;
-    if (!done || performance.now() - done.at >= CLICK_MS) return;
+    if (!done || !done.opened || performance.now() - done.at >= CLICK_MS) return;
     if (event.target instanceof Node && done.target.contains(event.target)) return;
     handled = null;
     event.preventDefault();
@@ -119,9 +124,10 @@ function onInner(event: PointerEvent<HTMLElement>): boolean {
  * `open` runs on `pointerup` when the finger moved at most 8 px, nothing scrolled the list
  * between down and up, and the press lasted under 500 ms. `prepare` runs on `pointerdown` and only
  * readies what the next screen draws first, such as the record it opens with; it never navigates.
- * The click that follows a press is swallowed wherever it lands, so nothing opens twice, the click
- * cannot hit the next screen, and a scroll or a hold opens nothing; a click with no press before
- * it, as from a keyboard, opens. A press that starts on a link or control inside the element
+ * The element's own click that follows a press is swallowed, so nothing opens twice and a scroll
+ * or a hold opens nothing; after a press that opened, the click is swallowed wherever it lands
+ * until the next press, so it cannot hit the next screen. A click with no press before it, as
+ * from a keyboard, opens. A press that starts on a link or control inside the element
  * leaves it to that control's own click. Spread the handlers on the element. Not a hook: every element shares one press, and one scroll listener.
  */
 export function tap(open: () => void, prepare?: () => void) {
@@ -136,9 +142,10 @@ export function tap(open: () => void, prepare?: () => void) {
       press = null;
       if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
       guardStrayClick();
-      handled = { target: event.currentTarget, at: performance.now() };
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
-      if (still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS) open();
+      const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS;
+      handled = { target: event.currentTarget, at: performance.now(), opened };
+      if (opened) open();
     },
     onPointerCancel() { press = null; },
     onClick(event: MouseEvent<HTMLElement>) {
