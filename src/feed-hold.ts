@@ -171,6 +171,13 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     return first;
   });
   const restoring = useRef<{ anchor: Anchor; frames: number } | null>(held.anchor ? { anchor: held.anchor, frames: ANCHOR_FRAMES * 4 } : null);
+  // The order the list mounted with while its kept anchor waits for the first order X's page reads
+  // after the mount (Back, a tab switch, a restart): rows merged in then and records changed with
+  // them move the rows, so that order puts the kept anchor back again. Null once it came or the
+  // reader moved.
+  const mountOrder = useRef<readonly string[] | null>(held.anchor ? watch.order : null);
+  // The scroll position the list last put itself at, so its own moves are not taken for the reader's.
+  const placed = useRef(-1);
   const busyUntil = useRef(0);
   const touching = useRef(false);
   const latest = useRef(watch);
@@ -207,9 +214,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
         saveTimer = window.setTimeout(() => { saveTimer = 0; saveAnchor(id, state.current.anchor); }, 500);
       }
     };
-    // Rows above the anchor grow as their media loads, which the list does not make up for: the
-    // row being read goes back to its place while the reader is still.
-    let pinnedTo = -1;
+    // Rows above the anchor grow as their media loads or their records change, which the list does
+    // not make up for: the row being read goes back to its place while the reader is still.
     const pin = () => {
       const anchor = state.current.anchor;
       const box = host.current;
@@ -220,20 +226,20 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       const delta = row.getBoundingClientRect().top - originOf(scroller) - anchor.offset;
       if (Math.abs(delta) < 1) return;
       scroller.scrollTop += delta;
-      pinnedTo = scroller.scrollTop;
+      placed.current = scroller.scrollTop;
     };
     const sizes = new ResizeObserver(pin);
     if (host.current) sizes.observe(host.current);
     const onScroll = () => {
-      // The list's own pin is not the reader moving.
-      if (scroller.scrollTop !== pinnedTo) busyUntil.current = performance.now() + IDLE_MS;
-      pinnedTo = -1;
+      // The list's own pin or restore is not the reader moving.
+      if (scroller.scrollTop !== placed.current) busyUntil.current = performance.now() + IDLE_MS;
+      placed.current = -1;
       if (!frame) frame = requestAnimationFrame(note);
     };
-    const down = () => { touching.current = true; restoring.current = null; };
+    const down = () => { touching.current = true; restoring.current = null; mountOrder.current = null; };
     const up = () => { touching.current = false; busyUntil.current = performance.now() + IDLE_MS; };
-    const newest = () => { restoring.current = null; scroller.scrollTo({ top: 0, behavior: "smooth" }); };
-    const stop = () => { restoring.current = null; };
+    const newest = () => { restoring.current = null; mountOrder.current = null; scroller.scrollTo({ top: 0, behavior: "smooth" }); };
+    const stop = () => { restoring.current = null; mountOrder.current = null; };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("touchstart", down, { passive: true });
     scroller.addEventListener("touchend", up, { passive: true });
@@ -261,12 +267,17 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       const wait = touching.current ? IDLE_MS : busyUntil.current - performance.now();
       if (wait > 0) { timer = window.setTimeout(apply, wait); return; }
       const current = state.current;
+      const first = mountOrder.current !== null && latest.current.order !== mountOrder.current;
+      if (first) mountOrder.current = null;
       const next = merged(current, latest.current, exact);
       if (next === current) return;
       const scroller = scrollerOf(host.current);
       const atTop = !scroller || scroller.scrollTop <= TOP_PX;
-      const anchor = scroller && host.current && !atTop ? readAnchor(scroller, host.current) : null;
-      if (anchor) restoring.current = { anchor, frames: ANCHOR_FRAMES };
+      // The first order after a mount puts back the anchor kept for it, which the mount restore may
+      // not have reached yet; later orders keep the row on screen now.
+      const kept = first ? restoring.current?.anchor ?? current.anchor : null;
+      const anchor = kept ?? (scroller && host.current && !atTop ? readAnchor(scroller, host.current) : null);
+      if (anchor && !atTop) restoring.current = { anchor, frames: kept ? ANCHOR_FRAMES * 4 : ANCHOR_FRAMES };
       keep(atTop ? { ...next, above: new Set() } : next);
     };
     apply();
@@ -286,12 +297,13 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       const row = rowOf(box, goal.anchor.key);
       if (row) {
         const delta = row.getBoundingClientRect().top - originOf(scroller) - goal.anchor.offset;
-        if (Math.abs(delta) >= 1) scroller.scrollTop += delta;
+        if (Math.abs(delta) >= 1) { scroller.scrollTop += delta; placed.current = scroller.scrollTop; }
       } else if (state.current.order.includes(goal.anchor.key)) {
         const first = box.querySelector<HTMLElement>("[data-key]");
         const index = state.current.order.indexOf(goal.anchor.key);
         const shown = first ? state.current.order.indexOf(first.dataset.key!) : 0;
         scroller.scrollTop += (index - shown) * (first?.offsetHeight || 240);
+        placed.current = scroller.scrollTop;
       } else {
         // Before the first rows arrive, the anchor waits for them; a list without its row lets it go.
         if (state.current.order.length > 0) restoring.current = null;
@@ -308,6 +320,7 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
 
   const toTop = useCallback(() => {
     restoring.current = null;
+    mountOrder.current = null;
     scrollerOf(host.current)?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
