@@ -405,7 +405,8 @@ export function account(doc: Document): string | null | undefined {
   return currentAccount(doc)?.handle ?? undefined;
 }
 
-export type CommandResult = CommandSteps | { satisfied: true };
+/** Steps, the wanted state already held, or a load-more command's end of the list. */
+export type CommandResult = CommandSteps | { satisfied: true } | { done: true };
 
 /** X's controls for a toggle; `confirm` names the item of the menu the control opens, as Repost has. */
 export interface Toggle { on: string; off: string; confirm?: { on: string; off: string } }

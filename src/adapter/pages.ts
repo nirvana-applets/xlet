@@ -163,11 +163,23 @@ const lastKey = (doc: Document) => {
   return tile ? tileKey(tile) : null;
 };
 
+/** X's spinner while it fetches more rows. */
+const PROGRESS = `${MAIN} [role="progressbar"]`;
+
+/** True when X's page is scrolled to its end, or fits on one screen. */
+const atEnd = (doc: Document) => {
+  const page = doc.scrollingElement ?? doc.documentElement;
+  return page.scrollTop + page.clientHeight >= page.scrollHeight - 2;
+};
+
 /**
  * Scrolls X's page to the end, which makes X load the next rows. A new last row is the evidence;
- * a page whose last row stays put has nothing more to load right now.
+ * a page whose last row stays put has nothing more to load right now. It answers `{ done: true }`
+ * at once, without scrolling, when there is no row to load after, or when X's page already shows
+ * its end with nothing loading, so the end is known without waiting for the deadline.
  */
 export function loadMore(doc: Document): CommandResult {
   const before = lastKey(doc);
+  if (before === null || (atEnd(doc) && !doc.querySelector(PROGRESS))) return { done: true };
   return { steps: [{ op: "scroll", to: "end" }], until: now => lastKey(now) !== before, deadlineMs: 10_000 };
 }

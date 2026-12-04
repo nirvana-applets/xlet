@@ -82,7 +82,7 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
             {shown.results.map(key => results.records[key] && <PostRow key={key} post={results.records[key]!} actionable={actionable} />)}
           </div>}
           {shown.tiles.length > 0 && <TileGrid items={tiles} />}
-          {query && <ShowMore stale={page.stale} busy={busy} />}
+          {query && <ShowMore stale={page.stale} busy={busy} rows={[people, results, tiles].reduce((sum, list) => sum + (delivered(list) ? list.order.length : 0), 0)} />}
         </div>}
       </PageScroller>}
   </>;

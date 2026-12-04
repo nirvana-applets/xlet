@@ -187,11 +187,14 @@ const AHEAD_PX = 1600;
 /**
  * The end of a list. As in X's app, the next page loads by itself when the end comes within
  * `AHEAD_PX` of the screen: the page module scrolls X's page to its end, and a spinner shows while
- * it runs. It loads again while the end stays near, and stops at X's end. After a failure or a
- * rate limit it waits for Try again, so it never loops against X.
+ * it runs. It loads again while the end stays near, and stops at X's end, which the command reports
+ * at once (`{ done: true }`) when X's page already shows it. `rows` counts the rows the current page
+ * delivered: with none, nothing loads by itself, since there is no row to load after and the
+ * command could only wait for its deadline. After a failure or a rate limit it waits for Try
+ * again, so it never loops against X.
  */
-export function ShowMore({ stale, busy = false, contextId }: { stale: boolean; busy?: boolean; contextId?: string }) {
-  const loadMore = useCommand("loadMore", contextId);
+export function ShowMore({ stale, rows, busy = false, contextId }: { stale: boolean; rows: number; busy?: boolean; contextId?: string }) {
+  const loadMore = useCommand<undefined, { done?: boolean }>("loadMore", contextId);
   const running = usePending(undefined, contextId).some(input => input.op === "invoke" && input.args.command === "loadMore");
   const [held, setHeld] = useState(false);
   const [note, setNote] = useState<MoreNote>(null);
@@ -205,7 +208,7 @@ export function ShowMore({ stale, busy = false, contextId }: { stale: boolean; b
     setNote(null);
     void loadMore(undefined).then(result => {
       window.setTimeout(() => setHeld(false), Math.max(0, started + MIN_BUSY_MS - Date.now()));
-      setNote(result.outcome === "observed" || result.outcome === "cancelled" ? null
+      setNote(result.value?.done === true ? "end" : result.outcome === "observed" || result.outcome === "cancelled" ? null
         : result.exhausted || (result.outcome === "unknown" && result.code === "DEADLINE") ? "end"
           : result.code === "RATE_LIMITED" ? "limited" : "failed");
     });
@@ -226,8 +229,8 @@ export function ShowMore({ stale, busy = false, contextId }: { stale: boolean; b
   }, []);
 
   useEffect(() => {
-    if (near && !loading && !stale && !busy && note === null && document.visibilityState === "visible") next();
-  }, [near, loading, stale, busy, note, next]);
+    if (near && rows > 0 && !loading && !stale && !busy && note === null && document.visibilityState === "visible") next();
+  }, [near, rows, loading, stale, busy, note, next]);
 
   const stopped = note === "failed" || note === "limited";
   return <div className="more" ref={end}>

@@ -88,7 +88,7 @@ export function TimelineScreen({ screen }: { screen: CurrentScreen }) {
         {(shown.length > 0 || held) && <div className={fadeIn ? "reveal" : undefined}>
           <FeedList items={here ? timeline : NO_ROWS} actionable={here && page.signedIn === true && !page.stale} list={list}
             persist={persist} pill={kind === "home" || kind === "notifications"} exact={kind !== "home" && kind !== "notifications"} keepAll={kind !== "home" && kind !== "notifications"} />
-          {here && <ShowMore stale={page.stale} busy={busy} />}
+          {here && <ShowMore stale={page.stale} busy={busy} rows={delivered(timeline) ? timeline.order.length : 0} />}
         </div>}
       </PageScroller>}
     {kind === "home" && view !== "auth" && <ComposeButton />}

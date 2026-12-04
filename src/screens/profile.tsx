@@ -56,7 +56,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
     {partial && <InlineError>Some posts couldn't be read.</InlineError>}
     {posts.order.length === 0 ? <TileGrid items={tiles} />
       : section === "/media" ? <MediaGrid items={posts} /> : <FeedList items={posts} actionable={actionable} list={path} />}
-    <ShowMore stale={page.stale} busy={busy} />
+    <ShowMore stale={page.stale} busy={busy} rows={(delivered(posts) ? posts.order.length : 0) + (delivered(tiles) ? grid.length : 0)} />
   </>;
 
   return <>

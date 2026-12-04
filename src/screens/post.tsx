@@ -59,7 +59,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           </div>
           {replies.length > 0 && <div className="feed replies">{replies.map(entry => row(entry))}</div>}
           {noReplies && <p className="list-end">No replies yet.</p>}
-          {(counted || replies.length > 0) && <ShowMore stale={page.stale} busy={busy} />}
+          {(counted || replies.length > 0) && <ShowMore stale={page.stale} busy={busy} rows={delivered(thread) ? replies.length : 0} />}
         </div>}
       </PageScroller>}
     {focus >= 0 && actionable && <footer className="reply-bar">
