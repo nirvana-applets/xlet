@@ -93,8 +93,10 @@ export function PostScreen(_: { screen: CurrentScreen }) {
     select: ({ thread }, seed: PostView | undefined): Thread | undefined =>
       split(thread, id) ?? (seed ? { earlier: [], focused: { key: seed.postId, post: seed }, replies: [], read: false } : undefined),
     // X has nothing for the URL: its own empty state, or a ready page whose thread does not hold
-    // the post. Before the route is ready the column can still hold the previous thread.
-    emptyWhen: ({ thread, empty }) => !split(thread, id) && (empty.value !== null || (route.status === "ready" && thread.order.length > 0)),
+    // the post. Before the route is ready the column can still hold the previous thread. A post
+    // whose cell X has not filled yet reads as a null record under its key: that waits.
+    emptyWhen: ({ thread, empty }) => !split(thread, id)
+      && (empty.value !== null || (route.status === "ready" && thread.order.length > 0 && !thread.order.includes(id))),
     waitWhen: ({ thread }) => !spent && owesReplies(split(thread, id)),
     seed: () => known,
   });

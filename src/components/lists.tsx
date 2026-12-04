@@ -125,13 +125,12 @@ interface FeedRowProps {
  * row's own list, since the post's own page files its whole text under the same key.
  */
 export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
-  const item = useEntity<FeedItem>("item", id);
-  const shared = item?.kind === "post" ? steady(item.post) : null;
+  const item = useEntity<FeedItem | null>("item", id);
+  const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   const post = useMemo(() => shared && {
     ...shared, ...text, at, context: context === null ? null : { text: context, url: contextUrl },
   }, [shared, text, at, context, contextUrl]);
-  if (!item) return null;
-  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
+  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item?.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
 });
 
 /** How far down, in screens, scrolling up shows the go-up button. */
@@ -172,21 +171,25 @@ function GoUp({ host, onTop, hidden }: { host: React.RefObject<HTMLDivElement | 
   </button>;
 }
 
-type Media = Pick<PostView, "avatar" | "photos" | "videos" | "poster" | "video">;
-
-/** The richest avatar and media seen per post, at most `STEADY_POSTS` posts. */
-const seen = new Map<string, Media>();
+/** Each post as it was last shown, with the richest avatar, media and text seen, at most `STEADY_POSTS` posts. */
+const seen = new Map<string, PostView>();
 const STEADY_POSTS = 2000;
 
 /** Forgets the avatars and media seen per post when the account signs out. */
 export const forgetSeenMedia = () => { seen.clear(); steadied = new WeakMap(); };
 
 /**
- * The post with the avatar and media it had before. While X recycles the cells of posts far from
- * its own scroll position, as it does when the next page loads, a read can find a post without its
- * avatar or media, and a kept record holds that last read. A post never loses them on X, so an
- * empty read keeps what an earlier read found.
+ * The post a row draws: its record with the avatar, media and text it had before. While X recycles
+ * the cells of posts far from its own scroll position, as it does when the next page loads, a read
+ * can find a post without its avatar, text or media, and a kept record holds that last read. A post
+ * never loses them on X, so an empty read keeps what an earlier read found. A cell X has not filled
+ * reads as a null record (`readPost`); the row then draws the post as it was last shown, or nothing.
  */
+export function shownPost(post: PostView | null | undefined, id: string): PostView | null {
+  if (post) return steady(post);
+  return post === null ? seen.get(id) ?? null : null;
+}
+
 function steady(post: PostView): PostView {
   let shown = steadied.get(post);
   if (!shown) steadied.set(post, shown = merge(post));
@@ -199,15 +202,17 @@ let steadied = new WeakMap<PostView, PostView>();
 function merge(post: PostView): PostView {
   const known = seen.get(post.postId);
   const bare = post.photos.length === 0 && post.videos === 0 && !post.poster && !post.video;
-  const media: Media = {
-    avatar: post.avatar ?? known?.avatar ?? null,
-    ...(bare && known ? { photos: known.photos, videos: known.videos, poster: known.poster, video: known.video }
-      : { photos: post.photos, videos: post.videos, poster: post.poster ?? known?.poster ?? null, video: post.video ?? known?.video ?? null }),
+  const shown: PostView = !known ? post : {
+    ...post,
+    avatar: post.avatar ?? known.avatar,
+    ...(bare ? { photos: known.photos, videos: known.videos, poster: known.poster, video: known.video }
+      : { poster: post.poster ?? known.poster, video: post.video ?? known.video }),
+    ...(post.textState === "unavailable" && known.textState !== "unavailable" ? { parts: known.parts, textState: known.textState } : {}),
   };
   seen.delete(post.postId);
-  seen.set(post.postId, media);
+  seen.set(post.postId, shown);
   if (seen.size > STEADY_POSTS) seen.delete(seen.keys().next().value!);
-  return known ? { ...post, ...media } : post;
+  return shown;
 }
 
 /** A notification without a post body, such as "Ana and 3 others liked your post". */

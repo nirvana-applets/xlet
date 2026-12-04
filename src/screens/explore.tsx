@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useEntity, useRouter, useScreenData, VirtualList, type CurrentScreen, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
 import { searchUrl, type MediaTile, type Person, type PostView, type Trend } from "../model";
-import { lastKey, PersonRow, ShowMore, TileGrid } from "../components/lists";
+import { lastKey, PersonRow, ShowMore, shownPost, TileGrid } from "../components/lists";
 import { PostRow } from "../components/post";
 import { EmptyNotice, InlineError } from "../components/states";
 import { PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
@@ -118,7 +118,7 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
 
 /** A search result, read from the record the applet keeps for it, so another row's change does not draw it. */
 const ResultRow = memo(function ResultRow({ id, actionable }: { id: string; actionable: boolean }) {
-  const post = useEntity<PostView>("post", id);
+  const post = shownPost(useEntity<PostView | null>("post", id), id);
   return post ? <PostRow post={post} actionable={actionable} /> : null;
 });
 

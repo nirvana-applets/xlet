@@ -142,6 +142,12 @@ function count(element: Element | undefined): string {
 export function readPost(article: Element): PostView | null {
   const identity = identityOf(article);
   if (!identity) return null;
+  // Before X inserts the img, the photo is already the background of its wrapper. A post always has
+  // one, so a cell without it is one X has not filled, or recycled far from its scroll position:
+  // reading it would replace the post's text and media with nothing.
+  const avatar = imageUrl(owned(article, '[data-testid="Tweet-User-Avatar"] img')[0]?.getAttribute("src"))
+    ?? imageUrl(/url\("?([^")]+)"?\)/u.exec((owned(article, '[data-testid="Tweet-User-Avatar"] [style*="background-image"]')[0] as HTMLElement | undefined)?.style.backgroundImage ?? "")?.[1]);
+  if (!avatar) return null;
   const time = identity.link.querySelector("time");
   const textNode = owned(article, '[data-testid="tweetText"]')[0] ?? null;
   const parts = textNode ? textParts(textNode) : [];
@@ -178,9 +184,7 @@ export function readPost(article: Element): PostView | null {
     url: identity.url,
     handle: identity.handle,
     name: clean(nameLink?.textContent, 200) || identity.handle,
-    // Before X inserts the img, the photo is already the background of its wrapper.
-    avatar: imageUrl(owned(article, '[data-testid="Tweet-User-Avatar"] img')[0]?.getAttribute("src"))
-      ?? imageUrl(/url\("?([^")]+)"?\)/u.exec((owned(article, '[data-testid="Tweet-User-Avatar"] [style*="background-image"]')[0] as HTMLElement | undefined)?.style.backgroundImage ?? "")?.[1]),
+    avatar,
     verified: owned(article, '[data-testid="User-Name"] [data-testid="icon-verified"]').length > 0,
     // X marks an account whose posts are protected with a lock beside its name.
     protected: owned(article, '[data-testid="User-Name"] [data-testid="icon-lock"]').length > 0,
