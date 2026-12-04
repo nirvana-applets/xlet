@@ -169,6 +169,27 @@ export function quote(doc: Document, args: PostArgs | undefined): CommandResult 
   };
 }
 
+/** X's quote box inside a post: a link-role block holding the quoted author's name. */
+const QUOTE_BOX = 'div[role="link"]:has([data-testid="User-Name"])';
+
+/**
+ * Opens the post a post quotes. X's quote box carries no link to the quoted post when it has no
+ * media, so the command clicks the box, as a person would, and X navigates in page. Done once the
+ * URL names another post.
+ */
+export function openQuote(doc: Document, args: PostArgs | undefined): CommandResult {
+  const { article, steps, wait } = reachPost(doc, args?.id, args?.at);
+  if (article && !article.querySelector(QUOTE_BOX)) throw new Error("X shows no quote here");
+  const id = args!.id as string;
+  return {
+    steps: [...steps, { op: "click", target: { css: `${postSelector(id)} ${QUOTE_BOX}` }, ...(wait ? { timeoutMs: wait } : {}) }],
+    until: now => {
+      const named = /\/status\/([0-9]+)/.exec(now.location.pathname)?.[1];
+      return named !== undefined && named !== id;
+    },
+  };
+}
+
 /** The key of the last item in the main column. */
 const lastKey = (doc: Document) => {
   const items = doc.querySelectorAll(`${MAIN} :is(${ITEMS})`);

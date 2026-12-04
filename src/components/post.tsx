@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
-import { useCommand, useGenesis, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
+import { useCommand, useGenesis, useGrant, useRouter, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN, profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
@@ -217,10 +217,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           <span className="video-play"><Icon name="play" filled /></span>
           <span>{post.videos > 1 ? `Play the first of ${post.videos} videos` : "Play video"}</span>
         </button>}
-        {post.quote && <button type="button" className="quote" disabled={!post.quote.url} onClick={() => post.quote?.url && open(post.quote.url)}>
-          <span className="post-head"><strong>{post.quote.name}</strong>{post.quote.handle && <span className="post-meta">@{post.quote.handle}</span>}</span>
-          {post.quote.text && <span className="quote-text" dir="auto">{post.quote.text}</span>}
-        </button>}
+        {post.quote && <QuoteButton post={post} quote={post.quote} onPage={onPage} />}
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
           {post.time && <time dateTime={post.dateTime ?? undefined}>{post.time}</time>}
           {post.time && post.views && " · "}
@@ -233,6 +230,30 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
     </div>
   </article>;
 });
+
+/**
+ * A quoted post. With the quoted post's address it opens that; X's quote box without media has
+ * none, so on a row read from X's page `openQuote` clicks X's box and X opens the quoted post in
+ * page. A row not on X's page without the address, such as a saved post, stays disabled.
+ */
+function QuoteButton({ post, quote, onPage }: { post: PostView; quote: NonNullable<PostView["quote"]>; onPage: boolean }) {
+  const open = useOpenUrl();
+  const context = useScreen()?.context;
+  const { status } = useRouter();
+  const openQuote = useCommand<{ id: string; at: number | null }>("openQuote");
+  const { show } = useToast();
+  const url = quote.url;
+  const clickable = url !== null || (onPage && status(context).signedIn === true);
+  const press = async () => {
+    if (url) return open(url);
+    const result = await openQuote({ id: post.postId, at: post.at });
+    if (result.outcome !== "observed" && result.outcome !== "cancelled") show({ text: "Couldn't open the quoted post" });
+  };
+  return <button type="button" className="quote" disabled={!clickable} onClick={() => void press()}>
+    <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
+    {quote.text && <span className="quote-text" dir="auto">{quote.text}</span>}
+  </button>;
+}
 
 /**
  * Shares the post's address through Android's share sheet: `share` is the first await of the tap.
