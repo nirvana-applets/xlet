@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenData, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
 import { FeedRow, lastKey, ShowMore } from "../components/lists";
@@ -29,6 +29,49 @@ function split(thread: WatchValue, id: string): Thread | undefined {
   return focus < 0 ? undefined : { earlier: posts.slice(0, focus), focused: posts[focus]!, replies: posts.slice(focus + 1), read: true };
 }
 
+/** How long the page is held awake for the replies X counts, per post. */
+const REPLIES_WAIT_MS = 10_000;
+/** How long "no replies" must hold before the note shows: X fills the count and replies late. */
+const NO_REPLIES_MS = 1_500;
+
+/** Whether X counts replies for the post: its count is not empty or "0". */
+function counts(post: PostView): boolean {
+  const count = post.replies.trim();
+  return count !== "" && count !== "0";
+}
+
+/** Whether a read thread holds the post and X counts replies for it, but none are read yet. */
+function owesReplies(thread: Thread | undefined): boolean {
+  return thread !== undefined && thread.read && counts(thread.focused.post) && thread.replies.length === 0;
+}
+
+/**
+ * True once `ms` has passed since `on` first held for `key`. The clock starts the first time `on`
+ * holds for a key and is not restarted when `on` drops and returns; a new key starts again.
+ */
+function useLimit(on: boolean, key: string, ms: number): boolean {
+  const [over, setOver] = useState<string | null>(null);
+  const start = useRef<{ key: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!on || over === key) return;
+    if (start.current?.key !== key) start.current = { key, at: Date.now() };
+    const timer = setTimeout(() => setOver(key), Math.max(0, start.current.at + ms - Date.now()));
+    return () => clearTimeout(timer);
+  }, [on, key, ms, over]);
+  return over === key;
+}
+
+/** True once `on` has held, without a break and for the same `key`, for `ms`. */
+function useHeld(on: boolean, key: string, ms: number): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const timer = setTimeout(() => setHeld(true), ms);
+    return () => { clearTimeout(timer); setHeld(false); };
+  }, [on, key, ms]);
+  return on && held;
+}
+
 /**
  * A post in its conversation. X shows one column; the post the URL names splits it into the
  * posts above it (drawn joined by a thread line) and the replies below. As in X's app, a bar
@@ -41,6 +84,10 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   const id = route.params.id ?? "";
   const known = useKnownPost(id);
   const empty = useScreenWatch<string | null>("post", "empty");
+  // X counts replies for the read post but none are read: X draws them after the post, so the page
+  // is held awake for them (a resting page stops reading), at most 10 s per post.
+  const [owed, setOwed] = useState(false);
+  const spent = useLimit(owed, id, REPLIES_WAIT_MS);
   const screen = useScreenData({
     watches: WATCHES,
     select: ({ thread }, seed: PostView | undefined): Thread | undefined =>
@@ -48,9 +95,12 @@ export function PostScreen(_: { screen: CurrentScreen }) {
     // X has nothing for the URL: its own empty state, or a ready page whose thread does not hold
     // the post. Before the route is ready the column can still hold the previous thread.
     emptyWhen: ({ thread, empty }) => !split(thread, id) && (empty.value !== null || (route.status === "ready" && thread.order.length > 0)),
+    waitWhen: ({ thread }) => !spent && owesReplies(split(thread, id)),
     seed: () => known,
   });
   const { phase, data } = screen;
+  const owes = owesReplies(data);
+  if (owes !== owed) setOwed(owes);
   const busy = busyOf(screen, route);
   const fadeIn = useSawLoading(phase === "loading");
   // Only X's own page can act on a post: never the record it was opened from.
@@ -58,10 +108,12 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   const actionable = route.signedIn === true && fresh;
   const kept = keptAfterError(screen, route);
   // The post's own reply count, as X draws it: empty or "0" when it has none.
-  const count = data?.focused.post.replies.trim() ?? "";
-  const counted = count !== "" && count !== "0";
-  // Replies X counts load below (X-4); a post X counts none for says so once its thread is read.
-  const noReplies = fresh && data !== undefined && !counted && data.replies.length === 0;
+  const counted = data !== undefined && counts(data.focused.post);
+  // Replies X counts load below (X-4), with a spinner in their place while the page is held for them.
+  const loadingReplies = fresh && owes && !spent;
+  // A post X counts none for says so once its thread is read and that has held for a moment: X
+  // fills the count and the replies a little after the post.
+  const noReplies = useHeld(fresh && data !== undefined && !counted && data.replies.length === 0, id, NO_REPLIES_MS);
   // The replies' keys, the same array while they stay the same, so the list is not measured again.
   const joined = data?.replies.map(entry => entry.key).join("\n") ?? "";
   const replyKeys = useMemo(() => joined ? joined.split("\n") : [], [joined]);
@@ -92,6 +144,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           </div>
           {data.replies.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
             estimateHeight={200} renderItem={reply} />}
+          {loadingReplies && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
           {noReplies && <p className="list-end">No replies yet.</p>}
           {(counted || data.replies.length > 0) && <ShowMore busy={busy} after={lastKey(fresh, replyKeys)} />}
         </div>

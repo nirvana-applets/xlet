@@ -19,7 +19,8 @@ const EMPTY = screenWatch("profile", "empty", { required: false });
 /**
  * Posts and Replies are lists of posts the screen waits for, until X states the section is empty:
  * then an empty list is the answer and the page is not held awake for rows. Media is X's grid, of
- * posts or of tiles.
+ * posts or of tiles: neither list is required, since either can be the answer, so the screen's
+ * `waitWhen` holds the page awake until one has rows or X states the section is empty.
  */
 const LISTS = {
   posts: { posts: screenWatch("profile", "posts", { entity: { kind: "item" } }) },
@@ -67,6 +68,8 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
     },
     // A missing or suspended account: X's empty state and no header.
     emptyWhen: values => !values.header?.value && values.empty?.value != null,
+    // Media owes the screen tiles, posts or X's empty state; a page that rests stops reading.
+    waitWhen: values => media && !stated && !values.posts?.order.length && !values.tiles?.order.length,
     seed: () => known,
   });
   const { phase, data } = screen;
