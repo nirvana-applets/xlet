@@ -59,7 +59,8 @@ function HeldList({ items, actionable, list, kind, persist = false, pill = false
     const here = onPage.has(key);
     const fields = own.get(key);
     return <FeedRow id={key} actionable={actionable && here} onPage={here}
-      context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null} />;
+      context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null}
+      text={fields?.text ?? null} />;
   }, [onPage, own, actionable]);
   return <div ref={feed.host}>
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
@@ -70,12 +71,26 @@ function HeldList({ items, actionable, list, kind, persist = false, pill = false
   </div>;
 }
 
-/** The fields of a post that belong to the list that read it: its note and its place on that page. */
-interface ListFields { context: { text: string; url: string | null } | null; at: number | null }
+/**
+ * A post's text as one list read it: a list row shows X's excerpt and short time, while the post's
+ * own page reads the whole text and the long time into the same entity.
+ */
+export type ListText = Pick<PostView, "parts" | "textState" | "time">;
+
+/** The fields of a post that belong to the list that read it: its note, its place on that page and its text. */
+interface ListFields { context: { text: string; url: string | null } | null; at: number | null; text: ListText | null }
+
+/** A post's text as a list read it; null when X showed none, so an earlier read's text stays. */
+export const listText = (post: PostView): ListText | null =>
+  post.textState === "unavailable" ? null : { parts: post.parts, textState: post.textState, time: post.time };
 
 /** The list's own fields of a row's record, null for a notice or no record. */
-function listFields(item: FeedItem | null | undefined): ListFields | null {
-  return item?.kind === "post" ? { context: item.post.context, at: item.post.at } : null;
+function listFields(item: FeedItem | null | undefined, before: ListFields | undefined): ListFields | null {
+  if (item?.kind !== "post") return null;
+  const read = listText(item.post);
+  // The same text keeps its object, so the row's memo holds while other rows change.
+  const same = read && before?.text && read.parts === before.text.parts && read.textState === before.text.textState && read.time === before.text.time;
+  return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null };
 }
 
 /**
@@ -87,7 +102,7 @@ function useListFields(items: WatchValue<unknown, FeedItem | null>): ReadonlyMap
   return useMemo(() => {
     const next = new Map(kept.current);
     for (const key of items.order) {
-      const fields = listFields(items.records[key]);
+      const fields = listFields(items.records[key], next.get(key));
       if (fields) next.set(key, fields);
     }
     kept.current = next;
@@ -99,19 +114,22 @@ interface FeedRowProps {
   id: string; actionable: boolean; onPage?: boolean;
   /** The list's own note ("Pinned", "Ana reposted") and place on its page, never another list's. */
   context?: string | null; contextUrl?: string | null; at?: number | null;
+  /** The list's own read of the text, so the post's page never puts its whole text in the row. */
+  text?: ListText | null;
 }
 
 /**
- * One row of a list of posts and notifications. The shared fields (text, counts, author) come from
- * the record the applet keeps for the post, so a change to another row, or to the list around it,
- * does not draw this one again; the note and the place on X's page come from the row's own list.
+ * One row of a list of posts and notifications. The shared fields (counts, author, media) come
+ * from the record the applet keeps for the post, so a change to another row, or to the list around
+ * it, does not draw this one again; the note, the place on X's page and the text come from the
+ * row's own list, since the post's own page files its whole text under the same key.
  */
-export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null }: FeedRowProps) {
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
   const item = useEntity<FeedItem>("item", id);
   const shared = item?.kind === "post" ? steady(item.post) : null;
   const post = useMemo(() => shared && {
-    ...shared, at, context: context === null ? null : { text: context, url: contextUrl },
-  }, [shared, at, context, contextUrl]);
+    ...shared, ...text, at, context: context === null ? null : { text: context, url: contextUrl },
+  }, [shared, text, at, context, contextUrl]);
   if (!item) return null;
   return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
 });

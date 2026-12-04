@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenData, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
-import { FeedRow, lastKey, ShowMore } from "../components/lists";
+import { FeedRow, lastKey, listText, ShowMore } from "../components/lists";
 import { PostRow } from "../components/post";
 import { PrivateRow } from "../components/private-row";
 import { EmptyNotice, InlineError } from "../components/states";
@@ -117,13 +117,13 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   // The replies' keys, the same array while they stay the same, so the list is not measured again.
   const joined = data?.replies.map(entry => entry.key).join("\n") ?? "";
   const replyKeys = useMemo(() => joined ? joined.split("\n") : [], [joined]);
-  // Each reply's note and place on X's page come from this thread's own read, not another list's.
+  // Each reply's note, place on X's page and text come from this thread's own read, not another list's.
   const replies = data?.replies;
-  const own = useMemo(() => new Map(replies?.map(entry => [entry.key, entry.post])), [replies]);
+  const own = useMemo(() => new Map(replies?.map(entry => [entry.key, { post: entry.post, text: listText(entry.post) }])), [replies]);
   const reply = useCallback((key: string) => {
-    const post = own.get(key);
+    const { post, text } = own.get(key) ?? {};
     return <FeedRow id={key} actionable={actionable}
-      context={post?.context?.text ?? null} contextUrl={post?.context?.url ?? null} at={post?.at ?? null} />;
+      context={post?.context?.text ?? null} contextUrl={post?.context?.url ?? null} at={post?.at ?? null} text={text ?? null} />;
   }, [own, actionable]);
 
   return <>
