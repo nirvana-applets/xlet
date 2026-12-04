@@ -98,7 +98,9 @@ The router table and its order are in [src/routes.ts](../src/routes.ts). It list
 | account | `account`, then replaced by the profile | Profile skeleton; sign-in prompt; an error with Try again and View on X when the page shows no handle | Context start | implemented | static |
 | photo | `media` | Photo frame skeleton; a message with View on X when the page fails or shows no photo | Context history | implemented | static |
 | post | `post` | Post skeleton with a thread line; "No replies yet." once the replies stay empty for 5 s and X counts none; more replies load as the end comes near | Context history | implemented | static |
-| replies, profile-media, profile | `profile` | Banner and header skeleton, then a feed or grid skeleton; the header stays while a section loads; empty text only from X's empty state or after the section stays empty for 5 s; a missing or suspended account shows X's empty text with View on X; error | Context history | implemented | static |
+| replies, profile-media, profile | `profile` | Banner and header skeleton, then a feed or grid skeleton; the header stays while a section loads; empty text only from X's own empty state (decision-0049); a missing or suspended account shows X's empty text with View on X; error | Context history | implemented | static |
+
+Every route keeps its applet screen while its page is late or failed (`onError: "applet"`, decision-0049). A page still loading past its readiness deadline draws the screen's error view ("X did not answer in time.", Try again, View website) when there is nothing to show, and "Couldn't refresh. Showing the last copy." over kept content; the composer shows its error line and the photo viewer its message. Links open with `sameDocument: true`, which asks X to route inside the current page; a Genesis or a page that cannot loads the URL instead.
 
 ## Page module
 
@@ -108,7 +110,7 @@ The router table and its order are in [src/routes.ts](../src/routes.ts). It list
 - **Values:** `header`, `empty`, `photos`, `handle`, `account`, `composer`, `composer.text` and `composer.media`.
 - **Commands:**
   - `setLiked` and `setBookmarked` wait for the control's pressed state to change.
-  - `loadMore` waits for the last row to change.
+  - `loadMore` waits for the last row to change. It answers `{ done: true }` at once, without scrolling, when the list has no row or X's page already shows its end with nothing loading (decision-0049).
 
 Each screen opens its watches through `whenScreen(screen)`, so a watch reads only on its own screen's pages.
 
@@ -137,7 +139,7 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | Repost button | Open the `repost` sheet: Repost or Undo repost, and Quote, which opens the composer holding the post (decision-0025) | `setReposted`, `quote` | The row shows the requested state until X confirms; failure and unconfirmed toasts; "Couldn't open the quote" | implemented | device |
 | Reply bar | Pinned under a post's conversation when signed in: the account's picture and "Post your reply", which opens X's reply composer for the focus post, with the cue (decision-0027) | `navigate({ url })` | | implemented | device |
 | Like motion | A like made here pops the heart and opens a pink ring around it; the count takes the action's color (decision-0028) | `setLiked` | | implemented | device |
-| End of a list | X loads more rows, by itself when the end comes within 1600 px of the screen (decision-0022) | `loadMore` | Spinner; "You're all caught up for now."; rate-limit and failure notes with Try again, which stop autoloading | implemented | device |
+| End of a list | X loads more rows, by itself when the end comes within 1600 px of the screen and the current page has delivered rows (decisions 0022, 0049) | `loadMore` | Spinner; "You're all caught up for now." at once when X's page shows its end; rate-limit and failure notes with Try again, which stop autoloading | implemented | device (before decision-0049) |
 | Pull to refresh, Refresh button | Reload the page; Refresh goes to the top, where the newest arrive; the list merges, never drops rows (decision-0031) | `reload` | Pull indicator; progress bar | implemented | device |
 | Video in a row | Plays full screen with sound in X's player over the applet; Back pauses it and returns to the same place; a row X dropped opens its post (decision-0030) | `useGrant("fullscreen")`, `playVideo` | "Couldn't play the video." toast with Play on X | implemented | device |
 | New posts pill, go-up button | The pill shows newer rows waiting above on Home and Notifications; go-up shows on the reader's scroll up three screens down; both go to the top (decision-0032) | | | implemented | device |
@@ -200,6 +202,8 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 - [ ] Website cue on every control that shows the website: implemented, not checked.
 
 ## Current work and verification
+
+- Applet load performance, gate 1, 2026-12-04 (decision-0049): late and failed pages keep the applet screen, links ask X to route inside the page, every routed screen draws a late page's error view, `loadMore` reports X's end at once and nothing loads by itself after an empty list, and the profile's empty text comes only from X. `check` and `build` pass with no warnings. Not run on a device after the fixes. Kept for after the SDK work: the search query still loads as a full page (an in-page spike comes first), and screens move to the SDK's screen data and load-more hooks.
 
 - Redesign phase C, 2026-12-03 ([plan](plan-redesign.md), decision-0047): the Library folder grid, the folder screen, File it tiles, the saved-post screen, Library search chips, provider detail, the Key refused sheet, export format cards and likes and views on image cards. `tsc` and `build` pass with no warnings. Not run on a device.
 
