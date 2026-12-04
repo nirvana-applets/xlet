@@ -5,11 +5,15 @@ import { ProgressBar } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";
 import { Icon } from "./icons";
 
-/** Website links go through the route table, which picks a screen or shows X's own page. */
+/**
+ * Website links go through the route table, which picks a screen or shows X's own page. X is a
+ * single-page website, so the page is asked to route inside the current document; a Genesis that
+ * cannot, or a page that does not answer, loads the URL instead.
+ */
 export function useOpenUrl() {
   const { navigate } = useRouter();
   return useCallback((url: string) => {
-    try { navigate({ url }); } catch (error) { console.error("X could not open", url, error); }
+    try { navigate({ url, sameDocument: true }); } catch (error) { console.error("X could not open", url, error); }
   }, [navigate]);
 }
 
