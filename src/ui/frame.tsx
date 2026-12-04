@@ -1,19 +1,19 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollMemory, useRouter } from "@nirvanacp/sdk/react";
+import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
 import { showNewest } from "../feed-hold";
 import { ProgressBar } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";
 import { Icon } from "./icons";
 
 /**
- * Website links go through the route table, which picks a screen or shows X's own page. X is a
- * single-page website, so the page is asked to route inside the current document; a Genesis that
- * cannot, or a page that does not answer, loads the URL instead.
+ * Website links go through the route table, which picks a screen or shows X's own page. The
+ * router decides how the page gets there: X is a single-page website, so most routes move inside
+ * the current document, and a search loads its URL (`navigation` in `routes.ts` and `main.tsx`).
  */
 export function useOpenUrl() {
-  const { navigate } = useRouter();
+  const { navigate } = useRouterActions();
   return useCallback((url: string) => {
-    try { navigate({ url, sameDocument: true }); } catch (error) { console.error("X could not open", url, error); }
+    try { navigate({ url }); } catch (error) { console.error("X could not open", url, error); }
   }, [navigate]);
 }
 

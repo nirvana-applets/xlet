@@ -11,7 +11,7 @@ import { PostRow } from "./post";
 /** A list watch with no rows, for a held list whose page X is not showing. */
 export const NO_ROWS: WatchValue<unknown, FeedItem | null> = {
   status: "loading", idle: true, stale: false, value: null, order: [], records: {}, error: null,
-  truncated: false, complete: undefined, view: null, updatedAt: null,
+  truncated: false, complete: undefined, view: null, updatedAt: null, bound: false,
 };
 
 /**
