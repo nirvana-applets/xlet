@@ -18,19 +18,19 @@ const TEXT_KEY = /^[np]:/;
 /** The row being read: the first row at least half on screen, and its top below the scroller's top. */
 export interface Anchor { key: string; offset: number }
 
-interface Held<R> { order: string[]; records: Map<string, R>; anchor: Anchor | null; above: Set<string> }
+interface Held { order: string[]; anchor: Anchor | null; above: Set<string> }
 
-const lists = new Map<string, Held<unknown>>();
+const lists = new Map<string, Held>();
 
-function heldList<R>(id: string): Held<R> | undefined {
-  const held = lists.get(id) as Held<R> | undefined;
-  if (held) { lists.delete(id); lists.set(id, held as Held<unknown>); }
+function heldList(id: string): Held | undefined {
+  const held = lists.get(id);
+  if (held) { lists.delete(id); lists.set(id, held); }
   return held;
 }
 
-function keepList<R>(id: string, held: Held<R>) {
+function keepList(id: string, held: Held) {
   lists.delete(id);
-  lists.set(id, held as Held<unknown>);
+  lists.set(id, held);
   while (lists.size > MAX_LISTS) lists.delete(lists.keys().next().value!);
 }
 
@@ -141,11 +141,10 @@ function rowOf(host: HTMLElement, key: string): HTMLElement | null {
   return null;
 }
 
-export interface HeldFeed<R> {
+export interface HeldFeed {
   /** Ref for an element around the list's rows. */
   host: React.RefObject<HTMLDivElement | null>;
   order: readonly string[];
-  records: ReadonlyMap<string, R>;
   /** New rows waiting above the screen that the reader has not reached. */
   newer: number;
   /** Scrolls to the top, where the newer rows are. */
@@ -155,15 +154,16 @@ export interface HeldFeed<R> {
 /**
  * A list that holds the reader's place. X's page reloads, recycles and starts again, and each
  * change reaches the watch; the list instead merges every change with `holdOrder`, keeps the
- * records of rows X dropped, and keeps the row being read at the same height on screen. Changes
+ * keys of rows X dropped (their records stay entities, which the rows read), and keeps the row
+ * being read at the same height on screen. Changes
  * wait while a finger is down or the list moves. At the top, new rows show at once; below it, they
  * join above the screen and `newer` counts them. `persist` keeps the anchor on the phone.
  */
-export function useHeldFeed<R>(id: string | undefined, watch: WatchValue<unknown, R | null>, persist = false, exact = false): HeldFeed<R> {
+export function useHeldFeed(id: string | undefined, watch: WatchValue, persist = false, exact = false): HeldFeed {
   const host = useRef<HTMLDivElement>(null);
-  const [held, setHeld] = useState<Held<R>>(() => {
-    const kept = id ? heldList<R>(id) : undefined;
-    const fresh: Held<R> = kept ?? { order: [], records: new Map(), anchor: id && persist ? savedAnchor(id) : null, above: new Set() };
+  const [held, setHeld] = useState<Held>(() => {
+    const kept = id ? heldList(id) : undefined;
+    const fresh: Held = kept ?? { order: [], anchor: id && persist ? savedAnchor(id) : null, above: new Set() };
     const first = merged(fresh, watch, exact);
     if (id) keepList(id, first);
     return first;
@@ -176,7 +176,7 @@ export function useHeldFeed<R>(id: string | undefined, watch: WatchValue<unknown
   const state = useRef(held);
   state.current = held;
 
-  const keep = useCallback((next: Held<R>) => {
+  const keep = useCallback((next: Held) => {
     if (id) keepList(id, next);
     setHeld(next);
   }, [id]);
@@ -269,7 +269,7 @@ export function useHeldFeed<R>(id: string | undefined, watch: WatchValue<unknown
     };
     apply();
     return () => window.clearTimeout(timer);
-  }, [watch.order, watch.records, keep, exact]);
+  }, [watch.order, keep, exact]);
 
   // Puts the anchor back where it was: at once, then for a few frames while the rows above it are
   // measured. The first guess counts unmeasured rows above at the list's estimate.
@@ -309,29 +309,18 @@ export function useHeldFeed<R>(id: string | undefined, watch: WatchValue<unknown
     scrollerOf(host.current)?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  return { host, order: held.order, records: held.records, newer: held.above.size, toTop };
+  return { host, order: held.order, newer: held.above.size, toTop };
 }
 
-/** `held` with the watch's order and records merged in, or `held` itself when nothing changed. */
-function merged<R>(held: Held<R>, watch: WatchValue<unknown, R | null>, exact: boolean): Held<R> {
+/** `held` with the watch's order merged in, or `held` itself when nothing changed. */
+function merged(held: Held, watch: WatchValue, exact: boolean): Held {
   const { order, added } = holdOrder(held.order, watch.order, exact);
-  let records = held.records;
-  for (const key of watch.order) {
-    const record = watch.records[key];
-    if (record == null || records.get(key) === record) continue;
-    if (records === held.records) records = new Map(records);
-    records.set(key, record);
-  }
   const sameOrder = order.length === held.order.length && order.every((key, index) => key === held.order[index]);
-  if (sameOrder && records === held.records) return held;
-  if (records.size > MAX_ROWS * 1.5) {
-    const keep = new Set(order);
-    records = new Map([...records].filter(([key]) => keep.has(key)));
-  }
+  if (sameOrder) return held;
   const waiting = added.length > 0 && held.order.length > 0 ? [...held.above, ...added] : [...held.above];
   // Rows a merge dropped no longer wait above.
   const inOrder = new Set(order);
   const kept = waiting.filter(key => inOrder.has(key));
   const above = kept.length === held.above.size && added.length === 0 ? held.above : new Set(kept);
-  return { ...held, order: sameOrder ? held.order : order, records, above };
+  return { ...held, order, above };
 }

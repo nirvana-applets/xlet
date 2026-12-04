@@ -3,6 +3,24 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
 const HOLD_MS = 450;
 const SLOP_PX = 10;
 
+/** Scrolls seen anywhere in the document, counted by one listener that every press shares. */
+let scrolls = 0;
+let listening = false;
+
+/** The scroll count now, to compare with `scrolledSince` when the finger lifts. */
+export function scrollMark(): number {
+  if (!listening) {
+    listening = true;
+    document.addEventListener("scroll", () => { scrolls++; }, { capture: true, passive: true });
+  }
+  return scrolls;
+}
+
+/** Whether anything scrolled since `mark`. */
+export function scrolledSince(mark: number): boolean {
+  return scrolls !== mark;
+}
+
 /**
  * A long press on a control: `onLongPress` runs after 450 ms of a still finger. Moving 10 px, a
  * scroll, or lifting the finger first cancels it. It is handed the pressed element. The click that follows a long press is
@@ -19,12 +37,7 @@ export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled
     start.current = null;
   };
 
-  useEffect(() => {
-    // Any scroll while the finger is down means the person is moving the list, not holding.
-    const onScroll = () => cancel();
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => { document.removeEventListener("scroll", onScroll, { capture: true }); cancel(); };
-  }, []);
+  useEffect(() => cancel, []);
 
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -32,8 +45,11 @@ export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled
       cancel();
       fired.current = false;
       const target = event.currentTarget;
+      const mark = scrollMark();
       const timer = window.setTimeout(() => {
         start.current = null;
+        // Any scroll while the finger is down means the person is moving the list, not holding.
+        if (scrolledSince(mark)) return;
         fired.current = true;
         latest.current(target);
       }, HOLD_MS);

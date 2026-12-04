@@ -1,6 +1,7 @@
-import { useScreenData, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import { useCallback, useMemo } from "react";
+import { useScreenData, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
-import { ShowMore } from "../components/lists";
+import { FeedRow, lastKey, ShowMore } from "../components/lists";
 import { PostRow } from "../components/post";
 import { PrivateRow } from "../components/private-row";
 import { EmptyNotice, InlineError } from "../components/states";
@@ -60,8 +61,10 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   const counted = count !== "" && count !== "0";
   // Replies X counts load below (X-4); a post X counts none for says so once its thread is read.
   const noReplies = fresh && data !== undefined && !counted && data.replies.length === 0;
-  const row = ({ key, post }: Entry, extra: { focus?: boolean; threaded?: boolean } = {}) =>
-    <PostRow key={key} post={post} actionable={actionable} {...extra} />;
+  // The replies' keys, the same array while they stay the same, so the list is not measured again.
+  const joined = data?.replies.map(entry => entry.key).join("\n") ?? "";
+  const replyKeys = useMemo(() => joined ? joined.split("\n") : [], [joined]);
+  const reply = useCallback((key: string) => <FeedRow id={key} actionable={actionable} />, [actionable]);
 
   return <>
     <TopBar title="Post" back actions={<RefreshButton busy={busy} />} />
@@ -74,14 +77,15 @@ export function PostScreen(_: { screen: CurrentScreen }) {
         <div className={fadeIn ? "reveal" : undefined}>
           {kept && <InlineError>{route.status === "error" ? "Couldn't refresh. Showing the last copy." : "Some replies couldn't be read."}</InlineError>}
           <div className="feed thread">
-            {data.earlier.map(entry => row(entry, { threaded: true }))}
+            {data.earlier.map(({ key, post }) => <PostRow key={key} post={post} actionable={actionable} threaded />)}
             <PostRow key={data.focused.key} post={data.focused.post} actionable={actionable} focus
               below={<PrivateRow key={data.focused.post.postId} post={data.focused.post} actionable={actionable}
                 earlier={data.earlier.map(entry => entry.post)} replies={data.replies.map(entry => entry.post)} />} />
           </div>
-          {data.replies.length > 0 && <div className="feed replies">{data.replies.map(entry => row(entry))}</div>}
+          {data.replies.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
+            estimateHeight={200} renderItem={reply} />}
           {noReplies && <p className="list-end">No replies yet.</p>}
-          {(counted || data.replies.length > 0) && <ShowMore stale={!fresh} busy={busy} rows={fresh ? data.replies.length : 0} />}
+          {(counted || data.replies.length > 0) && <ShowMore busy={busy} after={lastKey(fresh, replyKeys)} />}
         </div>
       </PageScroller>}
     {data && actionable && <footer className="reply-bar">

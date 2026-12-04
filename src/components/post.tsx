@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
-import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
+import { useCommand, useGenesis, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN, profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
@@ -8,15 +8,11 @@ import { Icon, Verified } from "../ui/icons";
 import { currentSettings } from "../settings";
 import { actions, libraryMessage, useIsSaved } from "../store";
 import { useLongPress } from "../ui/press";
+import { usePendingCall } from "../pending";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { RichText } from "./text";
 import { InlineVideo } from "./video";
-
-/** The args of a pending `invoke` of `command`, or undefined. */
-export function invoked<A>(input: PendingInput, command: string): A | undefined {
-  return input.op === "invoke" && input.args.command === command ? input.args.args as A : undefined;
-}
 
 type ToggleArgs = { id: string } & Record<string, unknown>;
 
@@ -28,7 +24,7 @@ type ToggleArgs = { id: string } & Record<string, unknown>;
 function useToggle(post: PostView, value: boolean) {
   const name = "setLiked", field = "liked";
   const { shown, busy } = usePendingToggle(post, name, field, value);
-  const act = useCommand<ToggleArgs>(name, useRouter().active);
+  const act = useCommand<ToggleArgs>(name);
   const { show } = useToast();
   const [popped, setPopped] = useState(0);
 
@@ -43,14 +39,13 @@ function useToggle(post: PostView, value: boolean) {
 
 /** The state a toggle shows: the last pending `name` command's for this post, else X's. */
 function usePendingToggle(post: PostView, name: string, field: string, value: boolean) {
-  const pending = usePending(undefined, useRouter().active);
-  const call = [...pending].reverse().map(input => invoked<ToggleArgs>(input, name)).find(args => args?.id === post.postId);
+  const call = usePendingCall<ToggleArgs>(name, post.postId);
   return { shown: call ? call[field] === true : value, busy: call !== undefined };
 }
 
 /** Opens the repost sheet, which offers Repost or Undo repost, and Quote. */
 function useRepost(post: PostView) {
-  const { navigate } = useRouter();
+  const { navigate } = useRouterActions();
   const state = usePendingToggle(post, "setReposted", "reposted", post.reposted);
   const open = () => {
     rememberOpener();
@@ -69,9 +64,8 @@ let starting = false;
  * screen, which holds the player; without one, a toast offers the post on X instead.
  */
 function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void) {
-  const active = useRouter().active;
-  const grant = useGrant(active);
-  const play = useCommand<{ id: string; at: number | null; index: number }>("playVideo", active);
+  const grant = useGrant(useScreen()?.context);
+  const play = useCommand<{ id: string; at: number | null; index: number }>("playVideo");
   const { show } = useToast();
   return async (index = 0) => {
     // One video starts at a time: a second tap would take the first one's overlay away.
@@ -94,7 +88,7 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
 
 /** Opens the folder picker for one post, as a sheet over the current screen. */
 export function useOpenFolders() {
-  const { navigate } = useRouter();
+  const { navigate } = useRouterActions();
   return (postId: string) => {
     rememberOpener();
     navigate({ screen: "folders", params: { postId } });
@@ -114,7 +108,7 @@ const writing = new Set<string>();
 export function useBookmark(post: PostView, actionable: boolean) {
   const saved = useIsSaved(post.postId);
   const genesis = useGenesis();
-  const mirror = useCommand<ToggleArgs>("setBookmarked", useRouter().active);
+  const mirror = useCommand<ToggleArgs>("setBookmarked");
   const openFolders = useOpenFolders();
   const { show } = useToast();
   const [popped, setPopped] = useState(0);
@@ -172,7 +166,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
   post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
 }) {
   const open = useOpenUrl();
-  const { viewWebsite } = useRouter();
+  const { viewWebsite } = useRouterActions();
   const openPost = () => { if (!focus) open(post.url); };
   // Without files from X's player, the video plays on X's own post page, shown as the website until Done.
   const playOnX = () => { if (!focus) open(post.url); viewWebsite(); };
@@ -245,7 +239,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
  */
 function useShare(post: PostView, focus: boolean) {
   const genesis = useGenesis();
-  const { viewWebsite } = useRouter();
+  const { viewWebsite } = useRouterActions();
   const open = useOpenUrl();
   const { show } = useToast();
   return async () => {

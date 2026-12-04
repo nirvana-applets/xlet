@@ -284,9 +284,11 @@ a { color: var(--link); text-decoration: none; }
 .app.has-tabs .tabs { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; transition: transform var(--dur-medium) var(--ease-out); }
 .app.has-tabs .screen { padding-bottom: calc(77px + env(safe-area-inset-bottom)); }
 .app.has-tabs .fab { bottom: calc(69px + env(safe-area-inset-bottom)); transition: transform var(--dur-medium) var(--ease-out), opacity var(--dur-medium); }
-.stage > .top-bar { transition: margin-top var(--dur-medium) var(--ease-out); }
+/* The top bar leaves with the stage's transform, so no frame lays the list out again: the stage
+   grows by the bar's height once, below the screen, and slides up over it. */
+.app.has-tabs .stage { transition: transform var(--dur-medium) var(--ease-out); }
 .app.bars-away .tabs { transform: translateY(100%); }
-.app.bars-away .stage > .top-bar { margin-top: -54px; }
+.app.bars-away .stage { bottom: -54px; transform: translateY(-54px); }
 .app.bars-away .fab { opacity: .5; }
 
 /* Posts */
@@ -428,6 +430,8 @@ a { color: var(--link); text-decoration: none; }
 .profile-links .website-cue { width: 12px; height: 12px; }
 .profile-fallback { margin: 0; padding: 16px var(--edge); font-size: 20px; }
 .media-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.media-grid.virtual { display: block; }
+.media-grid.virtual .media-tile { display: block; width: 100%; }
 .media-tile { position: relative; aspect-ratio: 1; background: var(--skeleton); overflow: hidden; }
 .media-tile .fade-image { width: 100%; height: 100%; object-fit: cover; }
 .media-tile:active { filter: brightness(.85); }

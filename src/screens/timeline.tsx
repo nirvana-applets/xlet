@@ -3,7 +3,7 @@ import { useRouter, useScreenData, type CurrentScreen, type WatchValue } from "@
 import { actions, libraryMessage, useAccount, useLibrary } from "../store";
 import { useToast } from "../ui/feedback";
 import { ORIGIN, rememberOwnAvatar, type FeedItem } from "../model";
-import { FeedList, NO_ROWS, ShowMore } from "../components/lists";
+import { FeedList, lastKey, NO_ROWS, ShowMore } from "../components/lists";
 import { heldRows } from "../feed-hold";
 import { BookmarkSegments } from "../components/bookmarks";
 import { EmptyNotice, InlineError, SignInNotice } from "../components/states";
@@ -112,7 +112,7 @@ export function TimelineScreen({ screen: current }: { screen: CurrentScreen }) {
         <div className={fadeIn ? "reveal" : undefined}>
           <FeedList items={items ?? NO_ROWS} actionable={fresh && route.signedIn === true} list={list}
             persist={persist} pill={kind === "home" || kind === "notifications"} exact={kind !== "home" && kind !== "notifications"} keepAll={kind !== "home" && kind !== "notifications"} />
-          {fresh && <ShowMore stale={!fresh} busy={busy} rows={items?.order.length ?? 0} />}
+          {fresh && <ShowMore busy={busy} after={lastKey(fresh, items?.order)} />}
         </div>
       </PageScroller>}
     {kind === "home" && phase !== "auth" && <ComposeButton />}

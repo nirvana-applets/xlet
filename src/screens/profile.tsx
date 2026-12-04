@@ -1,6 +1,7 @@
+import { memo, useCallback, useMemo } from "react";
 import { useRouter, useScreenData, type CurrentScreen, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, rememberPhotos, type FeedItem, type MediaTile, type PostView, type ProfileHeader } from "../model";
-import { FeedList, ShowMore, TileGrid } from "../components/lists";
+import { FeedList, lastKey, MediaCells, ShowMore, TileGrid } from "../components/lists";
 import { EmptyNotice, InlineError } from "../components/states";
 import { RichText } from "../components/text";
 import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
@@ -68,7 +69,6 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   const profile = data?.profile ?? null;
   const posts = data?.posts?.order.length ? data.posts : null;
   const tiles = !posts && media && data?.tiles?.order.length ? data.tiles : null;
-  const rows = fresh ? (posts?.order.length ?? 0) + (tiles?.order.length ?? 0) : 0;
 
   // The header can show before X renders the section's list, so a section reads as empty only
   // when X shows its own empty state on this page; until then it loads.
@@ -81,7 +81,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   else list = <>
     {tiles ? <TileGrid items={tiles} />
       : media ? <MediaGrid items={posts!} /> : <FeedList items={posts!} actionable={actionable} list={path} />}
-    <ShowMore stale={!fresh} busy={busy} rows={rows} />
+    <ShowMore busy={busy} after={lastKey(fresh, posts?.order, tiles?.order)} />
   </>;
 
   return <>
@@ -109,7 +109,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
 function Header({ profile }: { profile: ProfileHeader }) {
   const open = useOpenUrl();
   return <header className="profile">
-    <div className="banner">{profile.banner && <FadeImage src={profile.banner} />}</div>
+    <div className="banner">{profile.banner && <FadeImage src={profile.banner} width={3} height={1} />}</div>
     <div className="profile-top">
       <Avatar src={profile.avatar} size={80} name={profile.name} />
       {profile.own && <button type="button" className="button secondary small" onClick={() => open(`${ORIGIN}/settings/profile`)}>
@@ -131,22 +131,29 @@ function Header({ profile }: { profile: ProfileHeader }) {
 
 /** The Media section as a grid of each post's first photo; a video-only post shows its preview with a play badge. */
 function MediaGrid({ items }: { items: WatchValue<unknown, FeedItem | null> }) {
-  const open = useOpenUrl();
-  const posts = items.order.flatMap(key => {
-    const item = items.records[key];
-    return item?.kind === "post" && (item.post.photos.length > 0 || item.post.videos > 0) ? [{ key, post: item.post }] : [];
-  });
-  const label = (post: PostView) => `${post.photos.length ? `Photo` : "Video"} by ${post.name}${post.photos.length > 1 ? `, 1 of ${post.photos.length}` : ""}`;
-  return <div className="media-grid">
-    {posts.map(({ key, post }) => <button type="button" key={key} className="media-tile" aria-label={label(post)}
-      onClick={() => {
-        if (post.photos.length) rememberPhotos(post.postId, post.photos);
-        open(post.photos.length ? `${post.url}/photo/1` : post.url);
-      }}>
-      {post.photos[0] ? <FadeImage src={post.photos[0]} />
-        : post.poster ? <><FadeImage src={post.poster} /><span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span></>
-        : <span className="media-tile-video"><Icon name="play" filled /></span>}
-      {post.photos.length > 1 && <span className="media-tile-count" aria-hidden="true">{post.photos.length}</span>}
-    </button>)}
-  </div>;
+  const { order, records } = items;
+  const keys = useMemo(() => order.filter(key => {
+    const item = records[key];
+    return item?.kind === "post" && (item.post.photos.length > 0 || item.post.videos > 0);
+  }), [order, records]);
+  const renderItem = useCallback((key: string) => {
+    const item = records[key];
+    return item?.kind === "post" ? <MediaPost post={item.post} /> : null;
+  }, [records]);
+  return <MediaCells id="profile-media" keys={keys} renderItem={renderItem} />;
 }
+
+const MediaPost = memo(function MediaPost({ post }: { post: PostView }) {
+  const open = useOpenUrl();
+  const label = `${post.photos.length ? `Photo` : "Video"} by ${post.name}${post.photos.length > 1 ? `, 1 of ${post.photos.length}` : ""}`;
+  return <button type="button" className="media-tile" aria-label={label}
+    onClick={() => {
+      if (post.photos.length) rememberPhotos(post.postId, post.photos);
+      open(post.photos.length ? `${post.url}/photo/1` : post.url);
+    }}>
+    {post.photos[0] ? <FadeImage src={post.photos[0]} width={1} height={1} />
+      : post.poster ? <><FadeImage src={post.poster} width={1} height={1} /><span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span></>
+      : <span className="media-tile-video"><Icon name="play" filled /></span>}
+    {post.photos.length > 1 && <span className="media-tile-count" aria-hidden="true">{post.photos.length}</span>}
+  </button>;
+});

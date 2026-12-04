@@ -105,12 +105,16 @@ function AvatarImage({ src, size = 40, name }: { src: string | null; size?: numb
 }
 
 /** An image in a box that already has its size: fades in on load, stays a neutral tile on failure. */
-export function FadeImage(props: { src: string; alt?: string }) {
+/**
+ * An image that fades in once loaded. `width` and `height` give its shape before it loads, such as
+ * 1 by 1 for a square tile, so the row around it keeps its height.
+ */
+export function FadeImage(props: { src: string; alt?: string; width?: number; height?: number }) {
   return <FadeImageOnce key={props.src} {...props} />; // a new src fades in again
 }
 
-function FadeImageOnce({ src, alt = "" }: { src: string; alt?: string }) {
+function FadeImageOnce({ src, alt = "", width, height }: { src: string; alt?: string; width?: number; height?: number }) {
   const [loaded, setLoaded] = useState(false);
-  return <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" className={loaded ? "fade-image loaded" : "fade-image"}
+  return <img src={src} alt={alt} width={width} height={height} loading="lazy" referrerPolicy="no-referrer" className={loaded ? "fade-image loaded" : "fade-image"}
     onLoad={() => setLoaded(true)} />;
 }

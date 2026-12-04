@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCommand, usePending, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEntity, useGenesis, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
 import { useSetting } from "../settings";
-import { MIN_BUSY_MS } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { PostRow } from "./post";
@@ -50,20 +49,20 @@ export function videoOnly(post: PostView): boolean {
 function HeldList({ items, actionable, list, persist = false, pill = false, exact = false, keepAll = false }: FeedListProps) {
   const id = "feed:" + list;
   const feed = useHeldFeed(id, items, persist, exact);
-  const { records } = feed;
+  const genesis = useGenesis();
   const hide = useSetting("hideVideoOnly") && !keepAll;
   // Filtered before the list, so a hidden post takes no room and no row is measured for it.
   const keys = useMemo(() => !hide ? feed.order : feed.order.filter(key => {
-    const item = records.get(key);
+    const item = genesis.entities.get<FeedItem>("item", key);
     return !(item?.kind === "post" && videoOnly(item.post));
-  }), [hide, feed.order, records]);
+  }), [hide, feed.order, genesis]);
+  // The rows X's page holds now: only their order, so a row's own change draws that row alone.
+  const onPage = useMemo(() => new Set(items.order), [items.order]);
   const renderItem = useCallback((key: string) => {
-    const item = records.get(key);
-    if (!item) return null;
     // A row X's page no longer holds cannot be acted on there: its place on X's page is gone.
-    const onPage = items.records[key] != null;
-    return item.kind === "post" ? <PostRow post={steady(item.post)} actionable={actionable && onPage} onPage={onPage} /> : <NoticeRow notice={item.notice} />;
-  }, [records, actionable, items.records]);
+    const here = onPage.has(key);
+    return <FeedRow id={key} actionable={actionable && here} onPage={here} />;
+  }, [onPage, actionable]);
   return <div ref={feed.host}>
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
@@ -72,6 +71,16 @@ function HeldList({ items, actionable, list, persist = false, pill = false, exac
     <GoUp host={feed.host} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
   </div>;
 }
+
+/**
+ * One row of a list of posts and notifications, read from the record the applet keeps for it, so
+ * a change to another row, or to the list around it, does not draw this one again.
+ */
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true }: { id: string; actionable: boolean; onPage?: boolean }) {
+  const item = useEntity<FeedItem>("item", id);
+  if (!item) return null;
+  return item.kind === "post" ? <PostRow post={steady(item.post)} actionable={actionable} onPage={onPage} /> : <NoticeRow notice={item.notice} />;
+});
 
 /** How far down, in screens, scrolling up shows the go-up button. */
 const GO_UP_SCREENS = 3;
@@ -179,45 +188,22 @@ export function PersonRow({ person }: { person: Person }) {
   </button>;
 }
 
-type MoreNote = "end" | "limited" | "failed" | null;
-
 /** How far below the screen the end of a list starts the next page, as X's app does before the end shows. */
 const AHEAD_PX = 1600;
 
 /**
  * The end of a list. As in X's app, the next page loads by itself when the end comes within
  * `AHEAD_PX` of the screen: the page module scrolls X's page to its end, and a spinner shows while
- * it runs. It loads again while the end stays near, and stops at X's end, which the command reports
- * at once (`{ done: true }`) when X's page already shows it. `rows` counts the rows the current page
- * delivered: with none, nothing loads by itself, since there is no row to load after and the
- * command could only wait for its deadline. After a failure or a rate limit it waits for Try
- * again, so it never loops against X.
+ * it runs. It loads again while the end stays near, and stops at X's end. `after` is the key of the
+ * last row read from this page, or null while the screen is not fresh or the list is empty: then
+ * nothing loads, since there is no row to load after. A call that ran out of time loads again only
+ * once the list ends somewhere else, and a failure waits for Try again, so it never loops against X.
  */
-export function ShowMore({ stale, rows, busy = false, contextId }: { stale: boolean; rows: number; busy?: boolean; contextId?: string }) {
-  const loadMore = useCommand<undefined, { done?: boolean }>("loadMore", contextId);
-  const running = usePending(undefined, contextId).some(input => input.op === "invoke" && input.args.command === "loadMore");
-  const [held, setHeld] = useState(false);
-  const [note, setNote] = useState<MoreNote>(null);
+export function ShowMore({ after, busy = false, context }: { after: string | null; busy?: boolean; context?: string }) {
+  const more = useLoadMore("loadMore", { after, context });
   const [near, setNear] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const loading = running || held;
-
-  const next = useCallback(() => {
-    const started = Date.now();
-    setHeld(true);
-    setNote(null);
-    void loadMore(undefined).then(result => {
-      window.setTimeout(() => setHeld(false), Math.max(0, started + MIN_BUSY_MS - Date.now()));
-      setNote(result.value?.done === true ? "end" : result.outcome === "observed" || result.outcome === "cancelled" ? null
-        : result.exhausted || (result.outcome === "unknown" && result.code === "DEADLINE") ? "end"
-          : result.code === "RATE_LIMITED" ? "limited" : "failed");
-    });
-  }, [loadMore]);
-
-  // X's end, or a load that ran out of time, holds only for the page it was found on: a reload
-  // starts X's page again, so loading more may find posts again (F-06). Nothing loads while the
-  // page reloads, which would fail against a page that is not there yet.
-  useEffect(() => { if (stale || busy) setNote(current => current === "end" ? null : current); }, [stale, busy]);
+  const { state, load } = more;
 
   useEffect(() => {
     const node = end.current;
@@ -228,36 +214,53 @@ export function ShowMore({ stale, rows, busy = false, contextId }: { stale: bool
     return () => seen.disconnect();
   }, []);
 
+  // Nothing loads while the page reloads, which would fail against a page that is not there yet.
   useEffect(() => {
-    if (near && rows > 0 && !loading && !stale && !busy && note === null && document.visibilityState === "visible") next();
-  }, [near, rows, loading, stale, busy, note, next]);
+    if (near && after !== null && state === "idle" && !busy && document.visibilityState === "visible") load();
+  }, [near, after, state, busy, load]);
 
-  const stopped = note === "failed" || note === "limited";
   return <div className="more" ref={end}>
-    {note === "end" && <p className="more-note" role="status">You're all caught up for now.</p>}
-    {note === "limited" && <p className="more-note" role="alert">X is limiting requests. Try again in a minute.</p>}
-    {note === "failed" && <p className="more-note" role="alert">Couldn't load more posts.</p>}
-    {loading && <span className="spinner more-spinner" role="status" aria-label="Loading more posts" />}
-    {stopped && !loading && <button type="button" className="button secondary" disabled={stale} onClick={next}>Try again</button>}
+    {state === "done" && <p className="more-note" role="status">You're all caught up for now.</p>}
+    {state === "failed" && <p className="more-note" role="alert">Couldn't load more posts.</p>}
+    {state === "loading" && <span className="spinner more-spinner" role="status" aria-label="Loading more posts" />}
+    {state === "failed" && <button type="button" className="button secondary" disabled={after === null} onClick={load}>Try again</button>}
   </div>;
 }
+
+/** The last key of a list read from this page, as `ShowMore` loads after it; null while not `fresh`. */
+export function lastKey(fresh: boolean, ...orders: (readonly string[] | undefined)[]): string | null {
+  if (!fresh) return null;
+  const order = orders.find(keys => keys && keys.length > 0);
+  return order ? order[order.length - 1]! : null;
+}
+
+/** Each cell of X's media grid, about a third of the screen's width. */
+const TILE_PX = 130;
 
 /**
  * X's media grid, as search Media and profile Media show it: a photo opens the photo viewer, a
- * video opens its post, where it plays on X.
+ * video opens its post, where it plays on X. Only the rows near the screen are drawn.
  */
 export function TileGrid({ items }: { items: WatchValue<unknown, MediaTile | null> }) {
-  const open = useOpenUrl();
-  return <div className="media-grid">
-    {items.order.map(key => {
-      const tile = items.records[key];
-      if (!tile) return null;
-      const post = `${ORIGIN}/${tile.handle}/status/${tile.postId}`;
-      return <button type="button" key={key} className="media-tile" aria-label={`${tile.kind === "photo" ? "Photo" : "Video"} by @${tile.handle}`}
-        onClick={() => open(tile.kind === "photo" ? `${post}/photo/${tile.index}` : post)}>
-        {tile.image ? <FadeImage src={tile.image} /> : <span className="media-tile-video"><Icon name="play" filled /></span>}
-        {tile.kind === "video" && tile.image && <span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span>}
-      </button>;
-    })}
-  </div>;
+  const { records } = items;
+  const renderItem = useCallback((key: string) => {
+    const tile = records[key];
+    return tile ? <Tile tile={tile} /> : null;
+  }, [records]);
+  return <MediaCells id="tiles" keys={items.order} renderItem={renderItem} />;
 }
+
+/** A virtual grid of three square cells per row. */
+export function MediaCells({ id, keys, renderItem }: { id: string; keys: readonly string[]; renderItem(key: string): ReactNode }) {
+  return <VirtualList id={id} className="media-grid virtual" keys={keys} columns={3} gap={2} estimateHeight={TILE_PX} renderItem={renderItem} />;
+}
+
+const Tile = memo(function Tile({ tile }: { tile: MediaTile }) {
+  const open = useOpenUrl();
+  const post = `${ORIGIN}/${tile.handle}/status/${tile.postId}`;
+  return <button type="button" className="media-tile" aria-label={`${tile.kind === "photo" ? "Photo" : "Video"} by @${tile.handle}`}
+    onClick={() => open(tile.kind === "photo" ? `${post}/photo/${tile.index}` : post)}>
+    {tile.image ? <FadeImage src={tile.image} width={1} height={1} /> : <span className="media-tile-video"><Icon name="play" filled /></span>}
+    {tile.kind === "video" && tile.image && <span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span>}
+  </button>;
+});

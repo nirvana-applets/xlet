@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useRouter, useScreenData, type CurrentScreen, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { useEntity, useRouter, useScreenData, VirtualList, type CurrentScreen, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
 import { searchUrl, type MediaTile, type Person, type PostView, type Trend } from "../model";
-import { PersonRow, ShowMore, TileGrid } from "../components/lists";
+import { lastKey, PersonRow, ShowMore, TileGrid } from "../components/lists";
 import { PostRow } from "../components/post";
 import { EmptyNotice, InlineError } from "../components/states";
 import { PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
@@ -63,7 +63,7 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
   const fresh = phase === "fresh";
   const kept = keptAfterError(screen, route);
   const actionable = route.signedIn === true && fresh;
-  const rows = fresh && data ? (data.people?.order.length ?? 0) + (data.results?.order.length ?? 0) + (data.tiles?.order.length ?? 0) : 0;
+  const result = useCallback((key: string) => <ResultRow id={key} actionable={actionable} />, [actionable]);
 
   const search = (value: string) => {
     const text = value.trim();
@@ -102,15 +102,19 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
             {tab !== "user" && <h2 className="section-title">People</h2>}
             {data.people.order.map(key => data.people!.records[key] && <PersonRow key={key} person={data.people!.records[key]!} />)}
           </section>}
-          {data.results && <div className="feed">
-            {data.results.order.map(key => data.results!.records[key] && <PostRow key={key} post={data.results!.records[key]!} actionable={actionable} />)}
-          </div>}
+          {data.results && <VirtualList id={`results:${route.url}`} className="feed" keys={data.results.order} estimateHeight={240} renderItem={result} />}
           {data.tiles && <TileGrid items={data.tiles} />}
-          {query && <ShowMore stale={!fresh} busy={busy} rows={rows} />}
+          {query && <ShowMore busy={busy} after={lastKey(fresh, data?.results?.order, data?.people?.order, data?.tiles?.order)} />}
         </div>
       </PageScroller>}
   </>;
 }
+
+/** A search result, read from the record the applet keeps for it, so another row's change does not draw it. */
+const ResultRow = memo(function ResultRow({ id, actionable }: { id: string; actionable: boolean }) {
+  const post = useEntity<PostView>("post", id);
+  return post ? <PostRow post={post} actionable={actionable} /> : null;
+});
 
 function TrendRow({ trend }: { trend: Trend }) {
   const open = useOpenUrl();
