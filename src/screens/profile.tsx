@@ -6,6 +6,7 @@ import { EmptyNotice, InlineError } from "../components/states";
 import { RichText } from "../components/text";
 import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
+import { tap } from "../ui/press";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
@@ -147,10 +148,7 @@ const MediaPost = memo(function MediaPost({ post }: { post: PostView }) {
   const open = useOpenUrl();
   const label = `${post.photos.length ? `Photo` : "Video"} by ${post.name}${post.photos.length > 1 ? `, 1 of ${post.photos.length}` : ""}`;
   return <button type="button" className="media-tile" aria-label={label}
-    onClick={() => {
-      if (post.photos.length) rememberPhotos(post.postId, post.photos);
-      open(post.photos.length ? `${post.url}/photo/1` : post.url);
-    }}>
+    {...tap(() => open(post.photos.length ? `${post.url}/photo/1` : post.url), () => { if (post.photos.length) rememberPhotos(post.postId, post.photos); })}>
     {post.photos[0] ? <FadeImage src={post.photos[0]} width={1} height={1} />
       : post.poster ? <><FadeImage src={post.poster} width={1} height={1} /><span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span></>
       : <span className="media-tile-video"><Icon name="play" filled /></span>}

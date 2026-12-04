@@ -6,6 +6,7 @@ import { PostRow } from "../components/post";
 import { EmptyNotice, InlineError } from "../components/states";
 import { PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
+import { tap } from "../ui/press";
 import { FeedSkeleton, GridSkeleton, PeopleSkeleton, TrendsSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
 import { busyOf, keptAfterError, readFrom, screenWatch, useRoute, useScreenWatch } from "../screen";
@@ -118,7 +119,7 @@ const ResultRow = memo(function ResultRow({ id, actionable }: { id: string; acti
 
 function TrendRow({ trend }: { trend: Trend }) {
   const open = useOpenUrl();
-  return <button type="button" className="trend row-press" onClick={() => open(searchUrl(trend.name))}>
+  return <button type="button" className="trend row-press" {...tap(() => open(searchUrl(trend.name)))}>
     {trend.context && <span className="post-meta">{trend.context}</span>}
     <strong dir="auto">{trend.name}</strong>
     {trend.meta && <span className="post-meta">{trend.meta}</span>}

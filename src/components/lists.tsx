@@ -6,6 +6,7 @@ import { applyRules, rulesFor, type ListKind } from "../customize";
 import { useSettings } from "../settings";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
+import { tap } from "../ui/press";
 import { PostRow } from "./post";
 
 /** A list watch with no rows, for a held list whose page X is not showing. */
@@ -166,13 +167,13 @@ export function NoticeRow({ notice }: { notice: NoticeView }) {
     </span>
   </>;
   return notice.url
-    ? <button type="button" className="notification row-press" onClick={() => open(notice.url!)}>{content}</button>
+    ? <button type="button" className="notification row-press" {...tap(() => open(notice.url!))}>{content}</button>
     : <div className="notification">{content}</div>;
 }
 
 export function PersonRow({ person }: { person: Person }) {
   const open = useOpenUrl();
-  return <button type="button" className="person row-press" onClick={() => open(profileUrl(person.handle))}>
+  return <button type="button" className="person row-press" {...tap(() => open(profileUrl(person.handle)))}>
     <Avatar src={person.avatar} name={person.name} />
     <span className="person-main">
       <span className="post-head"><strong>{person.name}</strong>{person.verified && <Verified />}</span>
@@ -253,7 +254,7 @@ const Tile = memo(function Tile({ tile }: { tile: MediaTile }) {
   const open = useOpenUrl();
   const post = `${ORIGIN}/${tile.handle}/status/${tile.postId}`;
   return <button type="button" className="media-tile" aria-label={`${tile.kind === "photo" ? "Photo" : "Video"} by @${tile.handle}`}
-    onClick={() => open(tile.kind === "photo" ? `${post}/photo/${tile.index}` : post)}>
+    {...tap(() => open(tile.kind === "photo" ? `${post}/photo/${tile.index}` : post))}>
     {tile.image ? <FadeImage src={tile.image} width={1} height={1} /> : <span className="media-tile-video"><Icon name="play" filled /></span>}
     {tile.kind === "video" && tile.image && <span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span>}
   </button>;

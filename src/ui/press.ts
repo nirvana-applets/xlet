@@ -74,3 +74,61 @@ export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled
     },
   };
 }
+
+/** A tap moves at most this far, in CSS pixels, between finger down and up. */
+const TAP_SLOP_PX = 8;
+/** A tap is shorter than this; a longer press is a hold, not an open. */
+const TAP_MS = 500;
+/** How long after a handled tap its click is still swallowed. */
+const CLICK_MS = 700;
+
+/** The press under way: one finger at a time opens things. */
+let press: { pointer: number; x: number; y: number; at: number; mark: number; target: Element } | null = null;
+/** The element whose next click the tap already handled. */
+let handled: { target: Element; at: number } | null = null;
+
+/** Whether the press started on a link or control inside `row` that handles its own click. */
+function onInner(event: PointerEvent<HTMLElement>): boolean {
+  const inner = (event.target as Element).closest("a, button, input, textarea, select, [role=button]");
+  return inner !== null && inner !== event.currentTarget && event.currentTarget.contains(inner);
+}
+
+/**
+ * Opens on the finger's lift rather than on the click, which Android's WebView sends later:
+ * `open` runs on `pointerup` when the finger moved at most 8 px, nothing scrolled the list
+ * between down and up, and the press lasted under 500 ms. `prepare` runs on `pointerdown` and only
+ * readies what the next screen draws first, such as the record it opens with; it never navigates.
+ * The click that follows a press is swallowed, so nothing opens twice and a scroll or a hold opens
+ * nothing; a click with no press before it, as from a keyboard, opens. A press that starts on a
+ * link or control inside the element leaves it to that control's own click. Spread the handlers
+ * on the element. Not a hook: every element shares one press, and one scroll listener.
+ */
+export function tap(open: () => void, prepare?: () => void) {
+  return {
+    onPointerDown(event: PointerEvent<HTMLElement>) {
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || onInner(event)) { press = null; return; }
+      press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), mark: scrollMark(), target: event.currentTarget };
+      prepare?.();
+    },
+    onPointerUp(event: PointerEvent<HTMLElement>) {
+      const start = press;
+      press = null;
+      if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
+      handled = { target: event.currentTarget, at: performance.now() };
+      const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
+      if (still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS) open();
+    },
+    onPointerCancel() { press = null; },
+    onClick(event: MouseEvent<HTMLElement>) {
+      const done = handled;
+      if (done && done.target === event.currentTarget && performance.now() - done.at < CLICK_MS) {
+        handled = null;
+        event.preventDefault();
+        return;
+      }
+      // A link opens here, not as the WebView's own navigation.
+      if (event.currentTarget instanceof HTMLAnchorElement) event.preventDefault();
+      open();
+    },
+  };
+}

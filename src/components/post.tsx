@@ -7,7 +7,7 @@ import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { currentSettings } from "../settings";
 import { actions, libraryMessage, useIsSaved } from "../store";
-import { useLongPress } from "../ui/press";
+import { tap, useLongPress } from "../ui/press";
 import { usePendingCall } from "../pending";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
@@ -173,7 +173,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
   const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
   const playVideo = onPage ? play : async () => openPost();
   const profile = profileUrl(post.handle);
-  const openProfile = () => { rememberAuthor(post); open(profile); };
+  // The profile draws its header at once from this post's author.
+  const toProfile = tap(() => open(profile), () => rememberAuthor(post));
   return <article className={`post${focus ? " focus" : ""}${threaded ? " threaded" : ""}`} aria-label={`Post by ${post.name}`}>
     {post.context && <p className="post-context">
       <Icon name={/pinned/i.test(post.context.text) ? "pin" : "repost"} />
@@ -182,12 +183,12 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         : <span>{post.context.text}</span>}
     </p>}
     <div className="post-grid">
-      <button type="button" className="avatar-button" aria-label={`${post.name}'s profile`} onClick={openProfile}>
+      <button type="button" className="avatar-button" aria-label={`${post.name}'s profile`} {...toProfile}>
         <Avatar src={post.avatar} size={focus ? 48 : 40} name={post.name} />
       </button>
       <div className="post-main">
         <header className="post-head">
-          <a className="post-name" href={profile} onClick={event => { event.preventDefault(); openProfile(); }}>
+          <a className="post-name" href={profile} {...toProfile}>
             <strong>{post.name}</strong>{post.verified && <Verified />}
           </a>
           <span className="post-meta">
@@ -198,7 +199,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           </span>
         </header>
         {/* The text opens the post; it is not a button, so links inside stay links. */}
-        <div className={focus ? "post-content" : "post-content tappable"} onClick={openPost}>
+        <div className={focus ? "post-content" : "post-content tappable"} {...tap(openPost)}>
           {post.parts.length > 0 && <RichText parts={post.parts} className={focus ? "post-text large" : "post-text"} />}
           {post.textState === "excerpt" && !focus && <button type="button" className="show-more" onClick={event => { event.stopPropagation(); openPost(); }}>Show more</button>}
           {post.textState === "unavailable" && post.photos.length === 0 && post.videos === 0 && !post.quote
@@ -206,7 +207,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         </div>
         {post.photos.length > 0 && <div className={`photos n${post.photos.length}`}>
           {post.photos.map((src, index) => <button type="button" key={src} className="photo" aria-label={`Photo ${index + 1} of ${post.photos.length}`}
-            onClick={() => { rememberPhotos(post.postId, post.photos); open(`${post.url}/photo/${index + 1}`); }}>
+            {...tap(() => open(`${post.url}/photo/${index + 1}`), () => rememberPhotos(post.postId, post.photos))}>
             <FadeImage src={src} />
           </button>)}
         </div>}
