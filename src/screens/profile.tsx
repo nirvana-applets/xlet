@@ -9,7 +9,7 @@ import { Icon, Verified } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, useSettled, viewOf } from "../screen";
+import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, viewOf } from "../screen";
 
 const SECTIONS = [{ id: "", label: "Posts" }, { id: "/with_replies", label: "Replies" }, { id: "/media", label: "Media" }];
 
@@ -43,13 +43,12 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   const actionable = page.signedIn === true && !page.stale;
 
   // The page is ready once the header shows, which can be before X renders the section's list.
-  // So a section reads as empty only when X says so, or after it has stayed empty for a while.
+  // So a section reads as empty only when X shows its own empty state; until then it loads.
   const listed = delivered(posts) && (section !== "/media" || delivered(tiles));
-  const settled = useSettled(here && listed && shown.length === 0 && !page.stale ? page.url ?? "" : null);
   let list;
   if (shown.length === 0) list = partial ? <InlineError>Some posts couldn't be read.</InlineError>
-    : !listed || (!empty.value && !settled) ? (section === "/media" ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />)
-    : <EmptyNotice title={empty.value ?? (section === "/media" ? "No photos or videos yet" : "No posts yet")}>
+    : !listed || !empty.value ? (section === "/media" ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />)
+    : <EmptyNotice title={empty.value}>
       <p>{section === "/with_replies" ? "Replies show up here." : section === "/media" ? "Photos and videos show up here." : "Posts show up here."}</p>
     </EmptyNotice>;
   else list = <>
