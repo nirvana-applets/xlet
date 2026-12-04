@@ -172,14 +172,28 @@ const atEnd = (doc: Document) => {
   return page.scrollTop + page.clientHeight >= page.scrollHeight - 2;
 };
 
+/** How long X's page stays at its end with no spinner before the scroll counts as X's end. */
+const SETTLED_MS = 1200;
+
 /**
  * Scrolls X's page to the end, which makes X load the next rows. A new last row is the evidence;
- * a page whose last row stays put has nothing more to load right now. It answers `{ done: true }`
- * at once, without scrolling, when there is no row to load after, or when X's page already shows
- * its end with nothing loading, so the end is known without waiting for the deadline.
+ * a page that stays at its end with nothing loading for `SETTLED_MS` after the scroll has nothing
+ * more to load right now, and the call ends then instead of at the deadline. It answers
+ * `{ done: true }` at once, without scrolling, when there is no row to load after, or when X's page
+ * already shows its end with nothing loading, so the call after a settled scroll ends the list.
  */
 export function loadMore(doc: Document): CommandResult {
   const before = lastKey(doc);
   if (before === null || (atEnd(doc) && !doc.querySelector(PROGRESS))) return { done: true };
-  return { steps: [{ op: "scroll", to: "end" }], until: now => lastKey(now) !== before, deadlineMs: 10_000 };
+  let settledSince: number | null = null;
+  const until = (now: Document) => {
+    if (lastKey(now) !== before) return true;
+    if (!atEnd(now) || now.querySelector(PROGRESS)) {
+      settledSince = null;
+      return false;
+    }
+    settledSince ??= Date.now();
+    return Date.now() - settledSince >= SETTLED_MS;
+  };
+  return { steps: [{ op: "scroll", to: "end" }], until, deadlineMs: 10_000 };
 }
