@@ -85,7 +85,7 @@ export function App() {
 function Shell() {
   const { screen, active, state, select, navigate, reload, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
-  useAccountWatch();
+  const accountReader = useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   useSettings();
   useAppliedTheme();
@@ -160,6 +160,7 @@ function Shell() {
   const tabs = root && !sheet;
   const barsAway = useBarsAway(place.id) && tabs;
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
+    {accountReader}
     <main className="content">
       <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
         {Base && base && <Base key={base.key} screen={base} />}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useScreenData, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
-import { actions, libraryMessage, useAccount, useLibrary } from "../store";
+import { actions, libraryMessage, markHomeFresh, useAccount, useLibrary } from "../store";
 import { useToast } from "../ui/feedback";
 import { ORIGIN, rememberOwnAvatar, type FeedItem } from "../model";
 import { FeedList, lastKey, NO_ROWS, ShowMore } from "../components/lists";
@@ -89,6 +89,9 @@ export function TimelineScreen({ screen: current }: { screen: CurrentScreen }) {
   const busy = busyOf(screen, route);
   const fadeIn = useSawLoading(phase === "loading");
   const fresh = phase === "fresh";
+  // The account page waits for this on a start with a stored handle (see `useAccountWatch`).
+  const read = fresh || phase === "empty";
+  useEffect(() => { if (read && kind === "home") markHomeFresh(); }, [read, kind]);
   const kept = keptAfterError(screen, route);
   const items = data?.items ?? null;
   const saved = kind === "bookmarks" || kind === "likes";

@@ -5,7 +5,7 @@
  * every row in the same frame. Lists of saved posts are read page by page from the servelet,
  * which also searches them.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { createElement, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
 import { useAppResume, useGenesis, useHold, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
 import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
@@ -303,22 +303,66 @@ const subscribeAccount = (listener: () => void) => {
   return () => { account.listeners.delete(listener); };
 };
 
+/** Home has shown rows read from X's page in this run. */
+let homeFresh = false;
+const homeListeners = new Set<() => void>();
+
+/** Called by the Home screen when its rows are read from X's page, not kept from the last run. */
+export function markHomeFresh() {
+  if (homeFresh) return;
+  homeFresh = true;
+  for (const listener of [...homeListeners]) listener();
+}
+
+/** How long a start with a stored handle waits for Home before it reads the account anyway. */
+const ACCOUNT_LATE_MS = 12_000;
+
 /**
- * Reads the signed-in account for the whole applet. Mount once, in the shell: it holds the one
- * account watch and gives the library its session.
+ * Whether the account page may load. With a handle stored from the last run, the applet neither
+ * watches nor holds the `account` context until Home is fresh or `ACCOUNT_LATE_MS` have passed,
+ * so X's account page does not load beside Home on a cold start. Without one it loads at once.
  */
-export function useAccountWatch() {
+function useAccountDue(): boolean {
+  const [due, setDue] = useState(() => lastNamespace === null || homeFresh);
+  useEffect(() => {
+    if (due) return;
+    const start = () => setDue(true);
+    homeListeners.add(start);
+    if (homeFresh) start();
+    const timer = setTimeout(start, ACCOUNT_LATE_MS);
+    return () => {
+      homeListeners.delete(start);
+      clearTimeout(timer);
+    };
+  }, [due]);
+  return due;
+}
+
+type Seen = string | false | null;
+
+/** The one `account` watch: what the page module's `account` reader sees on the Profile tab's current page. */
+function AccountReader({ onSeen }: { onSeen(seen: Seen): void }) {
+  const watch = useWatch<Seen>("library:account", { reader: "account" }, { context: "account" });
+  const fresh = watch.status === "ready" && !watch.stale && !watch.idle;
+  const seen = fresh && watch.value !== null ? watch.value : null;
+  useEffect(() => onSeen(seen), [onSeen, seen]);
+  return null;
+}
+
+/**
+ * Reads the signed-in account for the whole applet. Call once, in the shell, and render what it
+ * returns: it holds the one account watch and gives the library its session.
+ */
+export function useAccountWatch(): ReactNode {
   session = useGenesis();
   const router = useRouter();
   const status = router.status("account");
   // The shown context's page also says when X has no account, as on a sign-in page reached from
   // any tab: the last account's library is forgotten then, not shown to the next one (X-16).
   const shown = router.status(router.active).signedIn;
-  // The handle the page module's `account` reader sees on the Profile tab's current page.
-  const watch = useWatch<string | false | null>("library:account", { reader: "account" }, { context: "account" });
-  const fresh = watch.status === "ready" && !watch.stale && !watch.idle;
+  const due = useAccountDue();
+  const [seen, setSeen] = useState<Seen>(null);
   const signedOut = status.status === "auth" || shown === false;
-  const seen = fresh && watch.value !== null ? watch.value : null;
   useEffect(() => {
     if (signedOut || seen === false) setAccount(null, true);
     else if (typeof seen === "string" && validHandle(seen)) setAccount(seen, false);
@@ -329,7 +373,8 @@ export function useAccountWatch() {
   // A covered page rests a few seconds after loading and its watch goes idle, so X may draw the
   // account screen after the last read. Keep the page awake until the handle is known.
   const unknown = useSyncExternalStore(subscribeAccount, () => account.handle === null && !account.signedOut);
-  useHold(unknown, { context: "account", level: "awake" });
+  useHold(due && unknown, { context: "account", level: "awake" });
+  return due ? createElement(AccountReader, { onSeen: setSeen }) : null;
 }
 
 /** The signed-in X account as the pages last showed it; X shows the same account in every context. */
