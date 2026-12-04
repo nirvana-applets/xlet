@@ -50,9 +50,13 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
     // Only the section on screen is read: the tile grid only on Media.
     watches: { header: HEADER, empty: EMPTY, ...(media ? LISTS.media : LISTS.posts) } as Record<string, ScreenWatch>,
     select: (values, seed: ProfileHeader | undefined): Profile | undefined => {
-      const profile = same(values.header?.value as ProfileHeader | null) ?? seed ?? null;
-      const posts = values.posts && readFrom(values.posts, route.url) ? values.posts as WatchValue<unknown, FeedItem | null> : null;
-      const tiles = values.tiles && readFrom(values.tiles, route.url) ? values.tiles as WatchValue<unknown, MediaTile | null> : null;
+      const header = same(values.header?.value as ProfileHeader | null);
+      const profile = header ?? seed ?? null;
+      // Right after an in-page navigation X's column can still hold the previous page: take the
+      // section's rows only once the page shows this profile's header or the route is ready.
+      const mine = header !== null || route.status === "ready";
+      const posts = mine && values.posts && readFrom(values.posts, route.url) ? values.posts as WatchValue<unknown, FeedItem | null> : null;
+      const tiles = mine && values.tiles && readFrom(values.tiles, route.url) ? values.tiles as WatchValue<unknown, MediaTile | null> : null;
       return profile || posts?.order.length || tiles?.order.length ? { profile, posts, tiles } : undefined;
     },
     // A missing or suspended account: X's empty state and no header.

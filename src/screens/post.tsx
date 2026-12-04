@@ -45,8 +45,9 @@ export function PostScreen(_: { screen: CurrentScreen }) {
     watches: WATCHES,
     select: ({ thread }, seed: PostView | undefined): Thread | undefined =>
       split(thread, id) ?? (seed ? { earlier: [], focused: { key: seed.postId, post: seed }, replies: [], read: false } : undefined),
-    // X has nothing for the URL: its own empty state, or a thread that does not hold the post.
-    emptyWhen: ({ thread, empty }) => !split(thread, id) && (empty.value !== null || thread.order.length > 0),
+    // X has nothing for the URL: its own empty state, or a ready page whose thread does not hold
+    // the post. Before the route is ready the column can still hold the previous thread.
+    emptyWhen: ({ thread, empty }) => !split(thread, id) && (empty.value !== null || (route.status === "ready" && thread.order.length > 0)),
     seed: () => known,
   });
   const { phase, data } = screen;
