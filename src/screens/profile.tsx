@@ -1,5 +1,4 @@
-import { useRef } from "react";
-import { useRouter, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import { useRouter, useScreenData, type CurrentScreen, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, rememberPhotos, type FeedItem, type MediaTile, type PostView, type ProfileHeader } from "../model";
 import { FeedList, ShowMore, TileGrid } from "../components/lists";
 import { EmptyNotice, InlineError } from "../components/states";
@@ -9,67 +8,94 @@ import { Icon, Verified } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { delivered, notRefreshed, onScreen, refreshing, usePage, useScreenWatch, viewOf } from "../screen";
+import { busyOf, keptAfterError, readFrom, screenWatch, useKnownAuthor, useRoute, useScreenWatch } from "../screen";
 
 const SECTIONS = [{ id: "", label: "Posts" }, { id: "/with_replies", label: "Replies" }, { id: "/media", label: "Media" }];
 
-/** A profile: its header, then Posts, Replies or Media. Each section is X's own page for it. */
+const HEADER = screenWatch("profile", "header", { entity: { kind: "profile", key: "handle" } });
+const EMPTY = screenWatch("profile", "empty", { required: false });
+/** Posts and Replies are lists of posts the screen waits for; Media is X's grid, of posts or of tiles. */
+const LISTS = {
+  posts: { posts: screenWatch("profile", "posts", { entity: { kind: "item" } }) },
+  media: {
+    posts: screenWatch("profile", "posts", { entity: { kind: "item" }, required: false }),
+    tiles: screenWatch("profile", "tiles", { required: false }),
+  },
+};
+
+/** What the profile draws: the header, and the section's rows read from this page. */
+interface Profile {
+  profile: ProfileHeader | null;
+  posts: WatchValue<unknown, FeedItem | null> | null;
+  tiles: WatchValue<unknown, MediaTile | null> | null;
+}
+
+/**
+ * A profile: its header, then Posts, Replies or Media. Each section is X's own page for it. The
+ * header draws at once from the profile or from a post by the account the applet already read.
+ */
 export function ProfileScreen(_: { screen: CurrentScreen }) {
   const { navigate, state } = useRouter();
-  const page = usePage();
-  const header = useScreenWatch<ProfileHeader | null>("profile", "header");
-  const posts = useScreenWatch<unknown, FeedItem | null>("profile", "posts");
-  const tiles = useScreenWatch<unknown, MediaTile | null>("profile", "tiles");
-  const empty = useScreenWatch<string | null>("profile", "empty");
-  const handle = page.params.handle ?? "";
-  const path = page.url ? new URL(page.url).pathname : "";
+  const route = useRoute();
+  const handle = route.params.handle ?? "";
+  const path = route.url ? new URL(route.url).pathname : "";
   const section = SECTIONS.find(item => item.id && path.endsWith(item.id))?.id ?? "";
-  const here = onScreen(page, "profile");
-  // Switching sections loads X's page for it; keep this profile's header meanwhile so only the list waits.
-  const kept = useRef<ProfileHeader | null>(null);
-  if (here && header.value) kept.current = header.value;
-  const last = kept.current?.handle.toLowerCase() === handle.toLowerCase() ? kept.current : null;
-  const profile = here ? header.value ?? last : null;
-  const grid = here && section === "/media" ? tiles.order : [];
-  const shown = here ? (posts.order.length ? posts.order : grid) : [];
-  const partial = here && posts.status === "error";
-  // A missing or suspended account: the page is ready with X's empty state and no header.
-  const missing = here && delivered(header) && !header.value && !!empty.value;
-  const view = viewOf(page, !!profile || shown.length > 0, missing, partial);
-  const busy = refreshing(page);
-  const fadeIn = useSawLoading(view === "loading");
+  const media = section === "/media";
+  const known = useKnownAuthor(handle);
+  const empty = useScreenWatch<string | null>("profile", "empty");
+  const same = (header: ProfileHeader | null | undefined) => header?.handle.toLowerCase() === handle.toLowerCase() ? header : null;
+  const screen = useScreenData({
+    // Only the section on screen is read: the tile grid only on Media.
+    watches: { header: HEADER, empty: EMPTY, ...(media ? LISTS.media : LISTS.posts) } as Record<string, ScreenWatch>,
+    select: (values, seed: ProfileHeader | undefined): Profile | undefined => {
+      const profile = same(values.header?.value as ProfileHeader | null) ?? seed ?? null;
+      const posts = values.posts && readFrom(values.posts, route.url) ? values.posts as WatchValue<unknown, FeedItem | null> : null;
+      const tiles = values.tiles && readFrom(values.tiles, route.url) ? values.tiles as WatchValue<unknown, MediaTile | null> : null;
+      return profile || posts?.order.length || tiles?.order.length ? { profile, posts, tiles } : undefined;
+    },
+    // A missing or suspended account: X's empty state and no header.
+    emptyWhen: values => !values.header?.value && values.empty?.value != null,
+    seed: () => known,
+  });
+  const { phase, data } = screen;
+  const busy = busyOf(screen, route);
+  const fadeIn = useSawLoading(phase === "loading");
+  const fresh = phase === "fresh";
+  const kept = keptAfterError(screen, route);
   // The Profile tab's own profile is its root: no Back there.
   const root = state.active === "account" && (state.contexts.account?.index ?? 0) === 0;
-  const actionable = page.signedIn === true && !page.stale;
+  const actionable = route.signedIn === true && fresh;
+  const profile = data?.profile ?? null;
+  const posts = data?.posts?.order.length ? data.posts : null;
+  const tiles = !posts && media && data?.tiles?.order.length ? data.tiles : null;
+  const rows = fresh ? (posts?.order.length ?? 0) + (tiles?.order.length ?? 0) : 0;
 
-  // The page is ready once the header shows, which can be before X renders the section's list.
-  // So a section reads as empty only when X shows its own empty state; until then it loads.
-  const listed = delivered(posts) && (section !== "/media" || delivered(tiles));
+  // The header can show before X renders the section's list, so a section reads as empty only
+  // when X shows its own empty state on this page; until then it loads.
   let list;
-  if (shown.length === 0) list = partial ? <InlineError>Some posts couldn't be read.</InlineError>
-    : !listed || !empty.value ? (section === "/media" ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />)
-    : <EmptyNotice title={empty.value}>
-      <p>{section === "/with_replies" ? "Replies show up here." : section === "/media" ? "Photos and videos show up here." : "Posts show up here."}</p>
-    </EmptyNotice>;
+  if (!posts && !tiles) list = fresh && empty.value && empty.bound
+    ? <EmptyNotice title={empty.value}>
+      <p>{section === "/with_replies" ? "Replies show up here." : media ? "Photos and videos show up here." : "Posts show up here."}</p>
+    </EmptyNotice>
+    : kept ? null : media ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />;
   else list = <>
-    {partial && <InlineError>Some posts couldn't be read.</InlineError>}
-    {posts.order.length === 0 ? <TileGrid items={tiles} />
-      : section === "/media" ? <MediaGrid items={posts} /> : <FeedList items={posts} actionable={actionable} list={path} />}
-    <ShowMore stale={page.stale} busy={busy} rows={(delivered(posts) ? posts.order.length : 0) + (delivered(tiles) ? grid.length : 0)} />
+    {tiles ? <TileGrid items={tiles} />
+      : media ? <MediaGrid items={posts!} /> : <FeedList items={posts!} actionable={actionable} list={path} />}
+    <ShowMore stale={!fresh} busy={busy} rows={rows} />
   </>;
 
   return <>
     <TopBar title={profile?.name ?? `@${handle}`} sub={profile ? `@${profile.handle}` : undefined} back={!root}
       actions={<>{root && <button type="button" className="icon-button" aria-label="Settings"
         onClick={() => { rememberOpener(); navigate({ screen: "settings" }); }}><Icon name="settings" /></button>}<RefreshButton busy={busy} /></>} />
-    {view === "error" && !partial ? <LoadError error={page.error} site="X" />
-      : view === "loading" ? <ProfileSkeleton />
-      : view === "empty" ? <EmptyNotice title={empty.value ?? "This account doesn't exist"} website>
+    {phase === "error" && !data ? <LoadError error={screen.error} site="X" />
+      : phase === "empty" ? <EmptyNotice title={empty.value ?? "This account doesn't exist"} website>
         <p>X has nothing to show for @{handle}.</p>
       </EmptyNotice>
+      : !data ? <ProfileSkeleton />
       : <PageScroller busy={busy} className="profile-screen">
         <div className={fadeIn ? "reveal" : undefined}>
-          {notRefreshed(page) && <InlineError>Couldn't refresh. Showing the last copy.</InlineError>}
+          {kept && <InlineError>{route.status === "error" ? "Couldn't refresh. Showing the last copy." : "Some posts couldn't be read."}</InlineError>}
           {profile ? <Header profile={profile} /> : <h2 className="profile-fallback">@{handle}</h2>}
           <Segments label="Profile sections" active={section} options={SECTIONS.map(item => ({
             ...item, go: () => navigate({ url: `${profileUrl(handle)}${item.id}`, mode: "replace" }),

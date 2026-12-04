@@ -1,7 +1,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { useCommand, useGenesis, useGrant, usePending, useRouter, type PendingInput } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
-import { ORIGIN, profileUrl, rememberPhotos, type PostView } from "../model";
+import { ORIGIN, profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
@@ -179,6 +179,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
   const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
   const playVideo = onPage ? play : async () => openPost();
   const profile = profileUrl(post.handle);
+  const openProfile = () => { rememberAuthor(post); open(profile); };
   return <article className={`post${focus ? " focus" : ""}${threaded ? " threaded" : ""}`} aria-label={`Post by ${post.name}`}>
     {post.context && <p className="post-context">
       <Icon name={/pinned/i.test(post.context.text) ? "pin" : "repost"} />
@@ -187,12 +188,12 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         : <span>{post.context.text}</span>}
     </p>}
     <div className="post-grid">
-      <button type="button" className="avatar-button" aria-label={`${post.name}'s profile`} onClick={() => open(profile)}>
+      <button type="button" className="avatar-button" aria-label={`${post.name}'s profile`} onClick={openProfile}>
         <Avatar src={post.avatar} size={focus ? 48 : 40} name={post.name} />
       </button>
       <div className="post-main">
         <header className="post-head">
-          <a className="post-name" href={profile} onClick={event => { event.preventDefault(); open(profile); }}>
+          <a className="post-name" href={profile} onClick={event => { event.preventDefault(); openProfile(); }}>
             <strong>{post.name}</strong>{post.verified && <Verified />}
           </a>
           <span className="post-meta">

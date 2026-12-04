@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { ErrorBody } from "@nirvanacp/sdk";
 import { useEntity, useGenesis, useRouter, useWatch, watchStatus, type RouteStatus, type ScreenData, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
-import type { FeedItem, PostView } from "./model";
+import { authorPostOf, type FeedItem, type PostView, type ProfileHeader } from "./model";
 import { ROUTES, whenScreen } from "./routes";
 
 const SCREEN_OF = new Map(ROUTES.map(route => [route.id, route.screen ?? route.id]));
@@ -55,6 +55,18 @@ export function useKnownPost(id: string): PostView | undefined {
   const item = useEntity<FeedItem | null>("item", id || undefined);
   const post = useEntity<PostView | null>("post", id || undefined);
   return (item?.kind === "post" ? item.post : null) ?? post ?? undefined;
+}
+
+/**
+ * What the applet already read of an account: its profile header, else the name and picture of a
+ * post of theirs a row opened the profile from. Entities go with the account, so this does too.
+ */
+export function useKnownAuthor(handle: string): ProfileHeader | undefined {
+  const header = useEntity<ProfileHeader | null>("profile", handle || undefined);
+  const post = useKnownPost(authorPostOf(handle) ?? "");
+  if (header) return header;
+  if (!post || post.handle.toLowerCase() !== handle.toLowerCase()) return undefined;
+  return { handle: post.handle, name: post.name, verified: post.verified, avatar: post.avatar, banner: null, description: "", details: "", links: [], own: false };
 }
 
 /** The route status of the active page, without a late flag: the router fails a page past its budget. */

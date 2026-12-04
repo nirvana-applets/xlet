@@ -198,6 +198,20 @@ export function rememberPhotos(postId: string, photos: string[]) {
 /** The photos remembered for a post, or null when it was opened another way, such as a link. */
 export const photosOf = (postId: string) => openedPhotos.get(postId) ?? null;
 
+/** The post a row opened its author's profile from, by lowercase handle; only ids, so the records stay the entities'. */
+const authors = new Map<string, string>();
+
+/** Remembers the post whose author is opened, so the profile can draw its name and picture at once. */
+export function rememberAuthor(post: PostView) {
+  const handle = post.handle.toLowerCase();
+  authors.delete(handle);
+  authors.set(handle, post.postId);
+  if (authors.size > 50) authors.delete(authors.keys().next().value!);
+}
+
+/** The id of the post a row last opened `handle`'s profile from, or undefined. */
+export const authorPostOf = (handle: string) => authors.get(handle.toLowerCase());
+
 /** The account's picture as Home last showed it, for the reply bar on pages where X's header has none. */
 let ownAvatar: string | null = null;
 export const rememberOwnAvatar = (src: string | null) => { if (src) ownAvatar = src; };
