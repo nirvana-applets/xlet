@@ -53,7 +53,7 @@ function HeldList({ items, actionable, list, kind, persist = false, pill = false
   }, anchorKey()), [feed.order, rules, genesis, anchorKey]);
   // The rows X's page holds now: only their order, so a row's own change draws that row alone.
   const onPage = useMemo(() => new Set(items.order), [items.order]);
-  const own = useListFields(items);
+  const own = useListFields(id, items);
   const renderItem = useCallback((key: string) => {
     // A row X's page no longer holds cannot be acted on there: its place on X's page is gone.
     const here = onPage.has(key);
@@ -80,9 +80,33 @@ export type ListText = Pick<PostView, "parts" | "textState" | "time">;
 /** The fields of a post that belong to the list that read it: its note, its place on that page and its text. */
 interface ListFields { context: { text: string; url: string | null } | null; at: number | null; text: ListText | null }
 
-/** A post's text as a list read it; null when X showed none, so an earlier read's text stays. */
-export const listText = (post: PostView): ListText | null =>
-  post.textState === "unavailable" ? null : { parts: post.parts, textState: post.textState, time: post.time };
+/**
+ * Each post's text as any list last read it, by post id, at most `STEADY_POSTS` posts. A row whose
+ * own list has no text for it, such as a row its list holds after X's page dropped it, draws this.
+ */
+const listTexts = new Map<string, ListText>();
+
+/** The post records a post's own page read: their whole text and long time never reach a list row. */
+const detailReads = new WeakSet<PostView>();
+
+/** Marks the record of the post a post page shows, so no list row draws its text. */
+export const markDetailRead = (post: PostView) => { detailReads.add(post); };
+
+/** Shown when no list read a post's text and only its own page did. */
+const NO_LIST_TEXT: ListText = { parts: [], textState: "unavailable", time: "" };
+
+/**
+ * A post's text as a list read it, also kept for any list's later rows; null when X showed none,
+ * so an earlier read's text stays.
+ */
+export function listText(post: PostView): ListText | null {
+  if (post.textState === "unavailable") return null;
+  const text = { parts: post.parts, textState: post.textState, time: post.time };
+  listTexts.delete(post.postId);
+  listTexts.set(post.postId, text);
+  if (listTexts.size > STEADY_POSTS) listTexts.delete(listTexts.keys().next().value!);
+  return text;
+}
 
 /** The list's own fields of a row's record, null for a notice or no record. */
 function listFields(item: FeedItem | null | undefined, before: ListFields | undefined): ListFields | null {
@@ -93,21 +117,28 @@ function listFields(item: FeedItem | null | undefined, before: ListFields | unde
   return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null };
 }
 
+/** Each held list's fields by row, as long as the list's rows are held (`MAX_LISTS` in feed-hold). */
+const keptFields = new Map<string, ReadonlyMap<string, ListFields>>();
+const KEPT_LISTS = 16;
+
 /**
- * Each row's list fields as this list last read them, kept for rows X's page has since dropped.
- * The entity store holds the newest record from any list, so a row takes these from its own list.
+ * Each row's list fields as this list last read them, kept for rows X's page has since dropped,
+ * and across a remount: Back and a tab switch draw the held rows again while X's page holds only
+ * its first screen. The entity store holds the newest record from any list, so a row takes these
+ * from its own list.
  */
-function useListFields(items: WatchValue<unknown, FeedItem | null>): ReadonlyMap<string, ListFields> {
-  const kept = useRef(new Map<string, ListFields>());
+function useListFields(list: string, items: WatchValue<unknown, FeedItem | null>): ReadonlyMap<string, ListFields> {
   return useMemo(() => {
-    const next = new Map(kept.current);
+    const next = new Map(keptFields.get(list));
     for (const key of items.order) {
       const fields = listFields(items.records[key], next.get(key));
       if (fields) next.set(key, fields);
     }
-    kept.current = next;
+    keptFields.delete(list);
+    keptFields.set(list, next);
+    if (keptFields.size > KEPT_LISTS) keptFields.delete(keptFields.keys().next().value!);
     return next;
-  }, [items.order, items.records]);
+  }, [list, items.order, items.records]);
 }
 
 interface FeedRowProps {
@@ -127,9 +158,14 @@ interface FeedRowProps {
 export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
   const item = useEntity<FeedItem | null>("item", id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
+  // Text only from a list read: this list's, else any list's, else the record itself when a list
+  // filed it with text (its own, which `steady` keeps). A record the post's own page filed, or a
+  // kept cell whose text could come from one, never gives its text to a row.
+  const own = text ?? listTexts.get(id)
+    ?? (item?.kind === "post" && !detailReads.has(item.post) && item.post.textState !== "unavailable" ? null : NO_LIST_TEXT);
   const post = useMemo(() => shared && {
-    ...shared, ...text, at, context: context === null ? null : { text: context, url: contextUrl },
-  }, [shared, text, at, context, contextUrl]);
+    ...shared, ...own, at, context: context === null ? null : { text: context, url: contextUrl },
+  }, [shared, own, at, context, contextUrl]);
   return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item?.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
 });
 
@@ -176,7 +212,7 @@ const seen = new Map<string, PostView>();
 const STEADY_POSTS = 2000;
 
 /** Forgets the avatars and media seen per post when the account signs out. */
-export const forgetSeenMedia = () => { seen.clear(); steadied = new WeakMap(); };
+export const forgetSeenMedia = () => { seen.clear(); steadied = new WeakMap(); listTexts.clear(); keptFields.clear(); };
 
 /**
  * The post a row draws: its record with the avatar, media and text it had before. While X recycles

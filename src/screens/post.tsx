@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScreenData, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
-import { FeedRow, lastKey, listText, ShowMore } from "../components/lists";
+import { FeedRow, lastKey, listText, markDetailRead, ShowMore } from "../components/lists";
 import { PostRow } from "../components/post";
 import { PrivateRow } from "../components/private-row";
 import { EmptyNotice, InlineError } from "../components/states";
@@ -26,6 +26,7 @@ function split(thread: WatchValue, id: string): Thread | undefined {
     return item?.kind === "post" ? [{ key, post: item.post }] : [];
   });
   const focus = posts.findIndex(({ post }) => post.postId === id);
+  if (focus >= 0) markDetailRead(posts[focus]!.post);
   return focus < 0 ? undefined : { earlier: posts.slice(0, focus), focused: posts[focus]!, replies: posts.slice(focus + 1), read: true };
 }
 
