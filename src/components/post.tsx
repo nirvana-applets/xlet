@@ -160,14 +160,16 @@ export function useBookmark(post: PostView, actionable: boolean) {
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
  * post's own screen, since X's page no longer has a player for it. A saved post in the library
  * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
- * goes above the action bar: the focused post's private row, as the redesign puts it.
+ * goes above the action bar: the focused post's private row, as the redesign puts it. `onOpen`
+ * replaces opening the post's URL where the row opens something else, such as a saved post's keep.
  */
-export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below }: {
+export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below, onOpen }: {
   post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
+  onOpen?: () => void;
 }) {
   const open = useOpenUrl();
   const { viewWebsite } = useRouterActions();
-  const openPost = () => { if (!focus) open(post.url); };
+  const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url); };
   // Without files from X's player, the video plays on X's own post page, shown as the website until Done.
   const playOnX = () => { if (!focus) open(post.url); viewWebsite(); };
   const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
