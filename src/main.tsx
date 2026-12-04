@@ -13,6 +13,7 @@ referrer.name = "referrer";
 referrer.content = "no-referrer";
 document.head.prepend(referrer);
 
+// A page that is late or failed keeps its applet screen, which draws its own loading and error states.
 void mount(<App />, {
-  router: { routes: ROUTES, screens: OVERLAY_SCREENS, account: { signedIn: { reader: "account" }, signInUrl } },
+  router: { routes: ROUTES, screens: OVERLAY_SCREENS, onError: "applet", account: { signedIn: { reader: "account" }, signInUrl } },
 });
