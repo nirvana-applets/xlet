@@ -31,7 +31,7 @@ function useToggle(post: PostView, value: boolean) {
   const send = async (next: boolean) => {
     if (next) setPopped(count => count + 1);
     const result = await act({ id: post.postId, at: post.at, [field]: next });
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "X is limiting requests. Try again in a minute." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
+    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
     else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
   };
   return { shown, busy, popped, toggle: () => void send(!shown) };
