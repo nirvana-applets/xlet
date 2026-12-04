@@ -252,7 +252,9 @@ a { color: var(--link); text-decoration: none; }
 .segment:active { background: var(--press); }
 .segment span { padding: 0 2px; }
 .segment[aria-current="page"] { color: var(--text); font-weight: 700; }
-.segment-thumb { position: absolute; left: 0; bottom: -1px; height: 3px; border-radius: 2px; background: var(--accent); transition: transform var(--dur-medium) var(--ease-out), width var(--dur-medium) var(--ease-out); }
+/* The thumb spans the chosen segment's slot; the bar inside it is centered under the label. */
+.segment-thumb { position: absolute; left: 0; bottom: -1px; height: 3px; display: flex; justify-content: center; pointer-events: none; transition: transform var(--dur-medium) var(--ease-out); }
+.segment-thumb::after { content: ""; width: min(56px, calc(100% - 16px)); border-radius: 2px; background: var(--accent); }
 
 /* Tabs: icons only, as in X; the chosen icon fills and its pill grows behind it. */
 .tab { position: relative; min-height: 56px; color: var(--text-2); }

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
 import { showNewest } from "../feed-hold";
 import { ProgressBar } from "./feedback";
@@ -76,16 +76,12 @@ export function PageScroller({ busy, contextId, pull = true, className, children
 export function Segments({ label, options, active }: {
   label: string; options: { id: string; label: string; go(): void }[]; active: string;
 }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const node = host.current?.querySelector<HTMLElement>('[aria-current="page"] span');
-    setThumb(node ? { left: node.offsetLeft, width: node.offsetWidth } : null);
-  }, [active, options.length]);
-  return <nav className="segments" aria-label={label} ref={host}>
+  // Placed by index in CSS, not measured: a measurement taken while the screen was hidden would stay.
+  const index = options.findIndex(option => option.id === active);
+  return <nav className="segments" aria-label={label}>
     {options.map(option => <button type="button" key={option.id} className="segment" aria-current={option.id === active ? "page" : undefined}
       onClick={() => option.id !== active && option.go()}><span>{option.label}</span></button>)}
-    {thumb && <i className="segment-thumb" style={{ transform: `translateX(${thumb.left}px)`, width: thumb.width }} aria-hidden="true" />}
+    {index >= 0 && <i className="segment-thumb" style={{ width: `${100 / options.length}%`, transform: `translateX(${index * 100}%)` }} aria-hidden="true" />}
   </nav>;
 }
 
