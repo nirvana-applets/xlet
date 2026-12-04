@@ -212,6 +212,9 @@ export function rememberAuthor(post: PostView) {
 /** The id of the post a row last opened `handle`'s profile from, or undefined. */
 export const authorPostOf = (handle: string) => authors.get(handle.toLowerCase());
 
+/** Forgets the remembered authors when the account signs out, so no other account's visit uses them. */
+export const forgetAuthors = () => { authors.clear(); };
+
 /** The account's picture as Home last showed it, for the reply bar on pages where X's header has none. */
 let ownAvatar: string | null = null;
 export const rememberOwnAvatar = (src: string | null) => { if (src) ownAvatar = src; };

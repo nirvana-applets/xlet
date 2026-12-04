@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useEntity, useGenesis, useRouter, useWatch, type RouteStatus, type ScreenData, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
-import { authorPostOf, type FeedItem, type PostView, type ProfileHeader } from "./model";
+import { forgetSeenMedia } from "./components/lists";
+import { authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
 import { whenScreen } from "./routes";
 
 /**
@@ -90,6 +91,9 @@ export function useForgetOnSignOut(signedIn: boolean | undefined) {
     try { localStorage.setItem(SIGNED_OUT_KEY, now); } catch { /* storage unavailable */ }
     if (signedIn) return;
     forgetHeldLists();
+    // The applet's own in-memory copies: avatars and media per post, and the authors rows opened.
+    forgetSeenMedia();
+    forgetAuthors();
     // Each context forgets its watches' copies, the entities they filed, and Genesis's copies on
     // the phone (`store.forget`), among them Home's persisted first screen.
     for (const id of genesis.contextIds) genesis.context(id).forget({ current: true });

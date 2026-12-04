@@ -160,6 +160,9 @@ type Media = Pick<PostView, "avatar" | "photos" | "videos" | "poster" | "video">
 const seen = new Map<string, Media>();
 const STEADY_POSTS = 2000;
 
+/** Forgets the avatars and media seen per post when the account signs out. */
+export const forgetSeenMedia = () => { seen.clear(); steadied = new WeakMap(); };
+
 /**
  * The post with the avatar and media it had before. While X recycles the cells of posts far from
  * its own scroll position, as it does when the next page loads, a read can find a post without its
@@ -173,7 +176,7 @@ function steady(post: PostView): PostView {
 }
 
 /** The post each read was shown as, so an unchanged read keeps its row's memo. */
-const steadied = new WeakMap<PostView, PostView>();
+let steadied = new WeakMap<PostView, PostView>();
 
 function merge(post: PostView): PostView {
   const known = seen.get(post.postId);
