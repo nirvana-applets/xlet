@@ -221,7 +221,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           <span className="video-play"><Icon name="play" filled /></span>
           <span>{post.videos > 1 ? `Play the first of ${post.videos} videos` : "Play video"}</span>
         </button>}
-        {post.quote && <QuoteButton post={post} quote={post.quote} onPage={onPage} />}
+        {post.quote && <QuoteButton post={post} quote={post.quote} onPage={onPage} focus={focus} />}
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
           {post.time && <time dateTime={post.dateTime ?? undefined}>{post.time}</time>}
           {post.time && post.views && " · "}
@@ -238,9 +238,10 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
 /**
  * A quoted post. With the quoted post's address it opens that; X's quote box without media has
  * none, so on a row read from X's page `openQuote` clicks X's box and X opens the quoted post in
- * page. A row not on X's page without the address, such as a saved post, stays disabled.
+ * page. When X's page no longer holds the row's cell, the row opens its own post instead, where
+ * the quote box opens. A row not on X's page without the address, such as a saved post, stays disabled.
  */
-function QuoteButton({ post, quote, onPage }: { post: PostView; quote: NonNullable<PostView["quote"]>; onPage: boolean }) {
+function QuoteButton({ post, quote, onPage, focus }: { post: PostView; quote: NonNullable<PostView["quote"]>; onPage: boolean; focus: boolean }) {
   const open = useOpenUrl();
   const context = useScreen()?.context;
   const { status } = useRouter();
@@ -251,7 +252,9 @@ function QuoteButton({ post, quote, onPage }: { post: PostView; quote: NonNullab
   const press = async () => {
     if (url) return open(url);
     const result = await openQuote({ id: post.postId, at: post.at });
-    if (result.outcome !== "observed" && result.outcome !== "cancelled") show({ text: "Couldn't open the quoted post" });
+    if (result.outcome === "observed" || result.outcome === "cancelled") return;
+    if (focus) show({ text: "Couldn't open the quoted post" });
+    else open(post.url);
   };
   return <button type="button" className="quote" disabled={!clickable} onClick={() => void press()}>
     <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
