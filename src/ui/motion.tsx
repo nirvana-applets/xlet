@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { scrolling } from "./scroll-idle";
 
 export type Motion = "push" | "pop" | "fade" | "drawer-in" | "drawer-out" | "sheet-close" | "sheet-close-left" | "sheet-swap" | "none";
 
@@ -10,33 +11,35 @@ export function reducedMotion(): boolean {
 const EASE_OUT = "cubic-bezier(.2, 0, 0, 1)";
 const EASE_IN = "cubic-bezier(.3, 0, .8, .15)";
 const SHIFT = "32px";
+/** A screen change takes no longer than this, and animates only `transform` and `opacity`. */
+const SCREEN_MS = 200;
 type Play = { frames: Keyframe[]; ms: number; easing: string; target?: string };
 
 const ENTER: Partial<Record<Motion, Play>> = {
-  push: { frames: [{ opacity: 0, transform: `translateX(${SHIFT})` }, { opacity: 1, transform: "none" }], ms: 300, easing: EASE_OUT },
-  pop: { frames: [{ opacity: 0, transform: `translateX(-${SHIFT})` }, { opacity: 1, transform: "none" }], ms: 300, easing: EASE_OUT },
-  fade: { frames: [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], ms: 220, easing: EASE_OUT },
-  "drawer-in": { frames: [{ transform: "translateX(-100%)" }, { transform: "none" }], ms: 280, easing: EASE_OUT },
+  push: { frames: [{ opacity: 0, transform: `translateX(${SHIFT})` }, { opacity: 1, transform: "none" }], ms: SCREEN_MS, easing: EASE_OUT },
+  pop: { frames: [{ opacity: 0, transform: `translateX(-${SHIFT})` }, { opacity: 1, transform: "none" }], ms: SCREEN_MS, easing: EASE_OUT },
+  fade: { frames: [{ opacity: 0, transform: "scale(.98)" }, { opacity: 1, transform: "none" }], ms: SCREEN_MS, easing: EASE_OUT },
+  "drawer-in": { frames: [{ transform: "translateX(-100%)" }, { transform: "none" }], ms: SCREEN_MS, easing: EASE_OUT },
 };
 
 /** The outgoing copy's exit, and whether the copy plays above the live screen. */
 const EXIT: Partial<Record<Motion, Play[] & { above?: boolean }>> = {
-  push: [{ frames: [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(-${SHIFT})` }], ms: 200, easing: EASE_IN }],
-  pop: Object.assign([{ frames: [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${SHIFT})` }], ms: 200, easing: EASE_IN }], { above: true }),
+  push: [{ frames: [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(-${SHIFT})` }], ms: SCREEN_MS, easing: EASE_IN }],
+  pop: Object.assign([{ frames: [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${SHIFT})` }], ms: SCREEN_MS, easing: EASE_IN }], { above: true }),
   fade: [{ frames: [{ opacity: 1 }, { opacity: 0 }], ms: 120, easing: EASE_IN }],
-  "drawer-in": [{ frames: [{ opacity: 1 }, { opacity: .6 }], ms: 280, easing: EASE_OUT }],
-  "drawer-out": Object.assign([{ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], ms: 240, easing: EASE_IN }], { above: true }),
+  "drawer-in": [{ frames: [{ opacity: 1 }, { opacity: .6 }], ms: SCREEN_MS, easing: EASE_OUT }],
+  "drawer-out": Object.assign([{ frames: [{ transform: "none" }, { transform: "translateX(-100%)" }], ms: SCREEN_MS, easing: EASE_IN }], { above: true }),
   "sheet-close": Object.assign([
-    { frames: [{ transform: "translateY(100%)" }], ms: 220, easing: EASE_IN, target: ".sheet" },
-    { frames: [{ opacity: 1 }, { opacity: 0 }], ms: 220, easing: "linear", target: ".sheet-backdrop" },
+    { frames: [{ transform: "translateY(100%)" }], ms: SCREEN_MS, easing: EASE_IN, target: ".sheet" },
+    { frames: [{ opacity: 1 }, { opacity: 0 }], ms: SCREEN_MS, easing: "linear", target: ".sheet-backdrop" },
   ], { above: true }),
   "sheet-close-left": Object.assign([
-    { frames: [{ transform: "translateX(-100%)" }], ms: 250, easing: EASE_IN, target: ".sheet" },
-    { frames: [{ opacity: 1 }, { opacity: 0 }], ms: 250, easing: "linear", target: ".sheet-backdrop" },
+    { frames: [{ transform: "translateX(-100%)" }], ms: SCREEN_MS, easing: EASE_IN, target: ".sheet" },
+    { frames: [{ opacity: 1 }, { opacity: 0 }], ms: SCREEN_MS, easing: "linear", target: ".sheet-backdrop" },
   ], { above: true }),
   "sheet-swap": [
     { frames: [{ opacity: 1 }, { opacity: 0, transform: "translateY(24px)" }], ms: 160, easing: EASE_IN, target: ".sheet" },
-    { frames: [{ opacity: 1 }, { opacity: 1 }], ms: 260, easing: "linear", target: ".sheet-backdrop" },
+    { frames: [{ opacity: 1 }, { opacity: 1 }], ms: SCREEN_MS, easing: "linear", target: ".sheet-backdrop" },
   ],
 };
 
@@ -99,7 +102,8 @@ export function Stage({ id, motion, layer, zIndex, inert, children }: {
   if (shown.current.id !== id) {
     const now = performance.now();
     const settling = now - shown.current.at < SETTLE_MS;
-    const still = reducedMotion() || motion === "none" || settling;
+    // A screen that changes while a list still flings shows at once: no copy, no animation over the fling.
+    const still = reducedMotion() || motion === "none" || settling || scrolling();
     change.current = still ? null : { copy: host.current ? copyOf(host.current) : null, motion };
     shown.current = { id, at: settling ? shown.current.at : now };
   }

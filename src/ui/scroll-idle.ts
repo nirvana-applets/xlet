@@ -7,6 +7,8 @@ export const IDLE_MS = 220;
 let touching = false;
 /** When anything last scrolled, or a finger last lifted: a fling scrolls on after the lift. */
 let movedAt = -Infinity;
+/** When anything last scrolled; a lift alone does not count. */
+let scrolledAt = -Infinity;
 let timer = 0;
 const waiting = new Set<() => void>();
 
@@ -30,6 +32,11 @@ function flush() {
   for (const run of due) run();
 }
 
+/** True while something is still scrolling, as a fling does: a scroll came within the last `ms`. */
+export function scrolling(ms = 100): boolean {
+  return performance.now() - scrolledAt < ms;
+}
+
 /** Runs `run` once nothing scrolls and no finger is down, at once when that is now. Returns a cancel. */
 export function whenIdle(run: () => void): () => void {
   waiting.add(run);
@@ -51,7 +58,7 @@ if (typeof document !== "undefined") {
   document.addEventListener("touchend", lift, options);
   document.addEventListener("touchcancel", lift, options);
   document.addEventListener("scroll", () => {
-    movedAt = performance.now();
+    movedAt = scrolledAt = performance.now();
     if (waiting.size > 0 && !touching && !timer) schedule();
   }, options);
 }
