@@ -7,6 +7,7 @@ import { RichText } from "../components/text";
 import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
+import { useSettled } from "../ui/scroll-idle";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
@@ -93,7 +94,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
     </EmptyNotice>
     : kept ? null : media ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />;
   else list = <>
-    {tiles ? <TileGrid items={tiles} />
+    {tiles ? <SettledTiles items={tiles} />
       : media ? <MediaGrid items={posts!} /> : <FeedList items={posts!} actionable={actionable} list={path} kind="profile" />}
     <ShowMore busy={busy} after={lastKey(fresh, posts?.order, tiles?.order)} />
   </>;
@@ -144,8 +145,13 @@ function Header({ profile }: { profile: ProfileHeader }) {
 }
 
 /** The Media section as a grid of each post's first photo; a video-only post shows its preview with a play badge. */
-function MediaGrid({ items }: { items: WatchValue<unknown, FeedItem | null> }) {
-  const { order, records } = items;
+/** Media tiles change only while the grid is still, as list rows do. */
+function SettledTiles({ items }: { items: WatchValue<unknown, MediaTile | null> }) {
+  return <TileGrid items={useSettled(items)} />;
+}
+
+function MediaGrid({ items: latest }: { items: WatchValue<unknown, FeedItem | null> }) {
+  const { order, records } = useSettled(latest);
   const keys = useMemo(() => order.filter(key => {
     const item = records[key];
     return item?.kind === "post" && (item.post.photos.length > 0 || item.post.videos > 0);

@@ -7,6 +7,7 @@ import { useSettings } from "../settings";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
+import { useSettled } from "../ui/scroll-idle";
 import { PostRow } from "./post";
 
 /** A list watch with no rows, for a held list whose page X is not showing. */
@@ -38,8 +39,10 @@ interface FeedListProps {
   kind: ListKind;
 }
 
-function HeldList({ items, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
+function HeldList({ items: latest, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
   const id = "feed:" + list;
+  // X's changes reach the rows once the list is still: none while a finger is down or a fling runs.
+  const items = useSettled(latest, list);
   const feed = useHeldFeed(id, items, persist, exact);
   const genesis = useGenesis();
   const [settings] = useSettings();
@@ -156,7 +159,7 @@ interface FeedRowProps {
  * row's own list, since the post's own page files its whole text under the same key.
  */
 export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
-  const item = useEntity<FeedItem | null>("item", id);
+  const item = useSettled(useEntity<FeedItem | null>("item", id), id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   // Text only from a list read: this list's, else any list's, else the record itself when a list
   // filed it with text (its own, which `steady` keeps). A record the post's own page filed, or a
