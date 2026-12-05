@@ -163,7 +163,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
 
   const toggle = () => void (saved ? remove() : save(false));
   const file = () => { if (saved) openFolders(post.postId); else void save(true); };
-  const hold = useLongPress(file);
+  const hold = useLongPress(file, true, post.postId);
   return { saved, popped, toggle, hold, file };
 }
 

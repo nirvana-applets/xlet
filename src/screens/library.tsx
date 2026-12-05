@@ -408,7 +408,7 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
 }) {
   const post = useMemo(() => postOf(bookmark), [bookmark]);
   const id = bookmark.itemId;
-  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
+  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id), true, id);
   const capture = (event: MouseEvent<HTMLElement>) => {
     hold.onClickCapture(event);
     if (event.isPropagationStopped()) return;
@@ -461,7 +461,7 @@ const SearchRow = memo(function SearchRow({ bookmark, folders, words, selected, 
 }) {
   const id = bookmark.itemId;
   const snap = bookmark.post;
-  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
+  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id), true, id);
   const filed = bookmark.folderIds.map(folderId => folders.get(folderId)).filter((folder): folder is Folder => !!folder);
   const name = snap?.name || snap?.handle || "Saved post";
   const time = snap?.dateTime ? shortTime(snap.dateTime) : "";

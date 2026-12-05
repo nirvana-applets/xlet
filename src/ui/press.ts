@@ -26,8 +26,10 @@ export function scrolledSince(mark: number): boolean {
  * A long press on a control: `onLongPress` runs after 450 ms of a still finger. Moving 10 px, a
  * scroll, or lifting the finger first cancels it. It is handed the pressed element. The click that follows a long press is
  * swallowed, so the control's tap action does not run as well. Spread the handlers on the element.
+ * A row of a list that recycles passes its key as `of`: when the row's component goes to another
+ * key, a press under way and a swallowed click are dropped rather than acting on the new key.
  */
-export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled = true) {
+export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled = true, of?: unknown) {
   const start = useRef<{ x: number; y: number; timer: number } | null>(null);
   const fired = useRef(false);
   const latest = useRef(onLongPress);
@@ -38,7 +40,7 @@ export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled
     start.current = null;
   };
 
-  useEffect(() => cancel, []);
+  useEffect(() => () => { cancel(); fired.current = false; }, [of]);
 
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
