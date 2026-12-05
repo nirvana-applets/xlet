@@ -1,42 +1,49 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
-import { FirstRun } from "./components/intro";
 import { scrollToTop, stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
-import { useAppliedTheme, useSettings } from "./settings";
+import { useAppliedTheme, useSettings, useSettingsLoaded } from "./settings";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { usePressWake } from "./ui/wake";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
+import { lazyScreen, prefetchScreens } from "./ui/lazy";
 import { AccountScreen } from "./screens/account";
-import { BookmarkScreen } from "./screens/bookmark";
-import { AskScreen } from "./screens/ask";
-import { ChatMenuScreen, ChatScreen } from "./screens/chat";
-import { AnswerScreen, ConversationScreen } from "./screens/conversation";
-import { ComposeScreen } from "./screens/compose";
-import { DownloadScreen } from "./screens/download";
-import { ExportScreen } from "./screens/export";
 import { ExploreScreen } from "./screens/explore";
-import { FolderScreen } from "./screens/folder";
-import { FoldersScreen } from "./screens/folders";
-import { KeepScreen } from "./screens/keep";
-import { KeyRefusedScreen } from "./screens/keyrefused";
 import { LibraryScreen, LibrarySearchScreen, ShelfScreen } from "./screens/library";
-import { MediaScreen } from "./screens/media";
 import { MenuScreen } from "./screens/menu";
 import { PostScreen } from "./screens/post";
-import { ProviderScreen } from "./screens/provider";
 import { ProfileScreen } from "./screens/profile";
-import { RepostScreen } from "./screens/repost";
-import { SettingsScreen } from "./screens/settings";
 import { TimelineScreen } from "./screens/timeline";
 
 type ScreenProps = { screen: CurrentScreen };
+
+// The first screen's code is Home, the tabs and their rows. Every other screen is a chunk of its own,
+// fetched on first use and in the background once Home shows (see `ui/lazy.tsx`).
+const ComposeScreen = lazyScreen(() => import("./screens/compose"), m => m.ComposeScreen);
+const MediaScreen = lazyScreen(() => import("./screens/media"), m => m.MediaScreen);
+const SettingsScreen = lazyScreen(() => import("./screens/settings"), m => m.SettingsScreen);
+const ChatScreen = lazyScreen(() => import("./screens/chat"), m => m.ChatScreen);
+const ChatMenuScreen = lazyScreen(() => import("./screens/chat"), m => m.ChatMenuScreen);
+const ConversationScreen = lazyScreen(() => import("./screens/conversation"), m => m.ConversationScreen);
+const AnswerScreen = lazyScreen(() => import("./screens/conversation"), m => m.AnswerScreen);
+const AskScreen = lazyScreen(() => import("./screens/ask"), m => m.AskScreen);
+const ProviderScreen = lazyScreen(() => import("./screens/provider"), m => m.ProviderScreen);
+const KeyRefusedScreen = lazyScreen(() => import("./screens/keyrefused"), m => m.KeyRefusedScreen);
+const ExportScreen = lazyScreen(() => import("./screens/export"), m => m.ExportScreen);
+const DownloadScreen = lazyScreen(() => import("./screens/download"), m => m.DownloadScreen);
+const FoldersScreen = lazyScreen(() => import("./screens/folders"), m => m.FoldersScreen);
+const FolderScreen = lazyScreen(() => import("./screens/folder"), m => m.FolderScreen);
+const BookmarkScreen = lazyScreen(() => import("./screens/bookmark"), m => m.BookmarkScreen);
+const KeepScreen = lazyScreen(() => import("./screens/keep"), m => m.KeepScreen);
+const RepostScreen = lazyScreen(() => import("./screens/repost"), m => m.RepostScreen);
+// The first run's screens load only on a first run; they are not prefetched.
+const FirstRun = lazyScreen(() => import("./components/intro"), m => m.FirstRun, { prefetch: false });
 
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
@@ -88,7 +95,8 @@ function Shell() {
   useForgetOnSignOut(status(active).signedIn);
   useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
-  useSettings();
+  const [settings] = useSettings();
+  const firstRun = useSettingsLoaded() && !settings.introDone;
   useAppliedTheme();
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
   // again, once, for an answer that going to the background cut off.
@@ -161,6 +169,10 @@ function Shell() {
     navigate({ url: `${ORIGIN}${PATHS[tab]}`, context: "primary" });
   };
 
+  // Once the first screen shows, the other screens' chunks load in the background.
+  const shown = !!base;
+  useEffect(() => { if (shown) prefetchScreens(); }, [shown]);
+
   const Base = base ? SCREENS[base.id] : undefined;
   const Sheet = sheet ? SHEET_SCREENS[sheet.id] : undefined;
   // The tab bar is hidden while a sheet is open, so nothing behind the sheet takes taps.
@@ -169,7 +181,7 @@ function Shell() {
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
     <main className="content">
       <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
-        {Base && base && <Base key={base.key} screen={base} />}
+        <Suspense fallback={null}>{Base && base && <Base key={base.key} screen={base} />}</Suspense>
       </Stage>
       <GhostLayer layer={baseLayer} />
     </main>
@@ -183,13 +195,13 @@ function Shell() {
     </nav>}
     <div className="sheet-host">
       <Stage id={sheet?.key ?? null} motion={sheetMotion} layer={sheetLayer} zIndex={30}>
-        {Sheet && sheet && <Sheet key={sheet.key} screen={sheet} />}
+        <Suspense fallback={null}>{Sheet && sheet && <Sheet key={sheet.key} screen={sheet} />}</Suspense>
       </Stage>
       <GhostLayer layer={sheetLayer} />
     </div>
     <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
-    <FirstRun />
+    {firstRun && <Suspense fallback={null}><FirstRun /></Suspense>}
   </div>;
 }
 

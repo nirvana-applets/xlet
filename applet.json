@@ -39,7 +39,8 @@
   },
   "build": {
     "foreground": {
-      "entry": "src/main.tsx"
+      "entry": "src/main.tsx",
+      "split": true
     },
     "page": "src/page.ts"
   }
