@@ -423,3 +423,10 @@
 - Choice and rationale: a held list pinned the row being read with a `ResizeObserver` on the whole list that measured the row and wrote `scrollTop` after every height change above it. The virtual list draws its rows in normal flow between spacers, which the browser's scroll anchoring (`overflow-anchor: auto`, the default) already keeps in place during layout, with no script and no extra scroll write. Where `CSS.supports("overflow-anchor", "auto")` holds, the pin and its observer are off; elsewhere they run as before. Restores after a merge, a mount and Back still run in script.
 - Limits: the browser picks its own anchor node, which can differ from the row the list reads. Needs a check on both engines the runtime ships. Kept only if it lowers frames over 33 ms by 10 % or more and Back still puts the row back within one row height; otherwise reverted. Not run on a device.
 - Evidence and supersession: [feed-hold](../src/feed-hold.ts) `NATIVE_ANCHOR`, `pin`.
+
+## decision-0060: A held list's restore stops once the row is in place and the list's height holds
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (R3), lead's decision; measured on its own at gate 2. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: putting the row being read back ran a fixed number of frames (12 after a merge, 48 after a mount), each measuring the row and the stage. It now also stops as soon as the row is within a pixel of its place and the list's height has not changed for two frames in a row: the rows above are measured and nothing will move it. The frame counts stay as the cap.
+- Limits: a row above that grows after the restore stopped is left to scroll anchoring (decision-0059) or the pin. Kept only if Back still puts the row back within one row height, 10 of 10. Not run on a device.
+- Evidence and supersession: [feed-hold](../src/feed-hold.ts) the restore `useLayoutEffect`.

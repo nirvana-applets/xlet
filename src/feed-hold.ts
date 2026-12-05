@@ -321,11 +321,14 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
   }, [watch.order, keep, exact]);
 
   // Puts the anchor back where it was: at once, then for a few frames while the rows above it are
-  // measured. The first guess counts unmeasured rows above at the list's estimate.
+  // measured, and no longer once the row is in place and the list's height has held for two frames.
+  // The first guess counts unmeasured rows above at the list's estimate.
   useLayoutEffect(() => {
     const scroller = scrollerOf(host.current);
     if (!scroller || !restoring.current) return;
     let frame = 0;
+    let height = -1;
+    let still = 0;
     const settle = () => {
       const goal = restoring.current;
       const box = host.current;
@@ -334,6 +337,10 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       if (row) {
         const delta = row.getBoundingClientRect().top - originOf(scroller) - goal.anchor.offset;
         if (Math.abs(delta) >= 1) { scroller.scrollTop += delta; placed.current = scroller.scrollTop; }
+        const now = box.offsetHeight;
+        still = Math.abs(delta) < 1 && now === height ? still + 1 : 0;
+        height = now;
+        if (still >= 2) { restoring.current = null; return; }
       } else if (state.current.order.includes(goal.anchor.key)) {
         const first = box.querySelector<HTMLElement>("[data-key]");
         const index = state.current.order.indexOf(goal.anchor.key);
