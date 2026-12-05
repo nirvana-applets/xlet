@@ -437,3 +437,10 @@
 - Choice and rationale: pull to refresh set React state on every touch move, so the page scroller and everything under it rendered again per move. The pull distance is now a ref, and each move writes the indicator's transform, opacity, rotation and `armed` class straight to its element. The indicator stays mounted, hidden at rest. Only the start and end of a refresh (`active`) are state, drawn before paint.
 - Limits: the indicator's look and thresholds are unchanged. Kept only if it lowers frames over 33 ms during a pull by 10 % or more; otherwise reverted. Not run on a device.
 - Evidence and supersession: [pull](../src/ui/pull.tsx).
+
+## decision-0062: The go-up button follows the scroll only far down a list
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (R3), lead's decision; measured on its own at gate 2. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: the go-up button ran a scroll handler on every frame of every held list, reading `scrollTop` and `clientHeight` to learn whether the list was three screens down. A zero-height mark now sits at the list's top, and an `IntersectionObserver` rooted at the scroller, its reach extended three screens up (`rootMargin` 300 % at the top), says when the mark leaves that reach. Only then is the scroll handler attached, to follow the scroll's direction as before; back within reach it comes off and the button hides.
+- Limits: "three screens" now counts from the list's top rather than the scroller's, a header's height apart. Kept only if it lowers frames over 33 ms by 10 % or more; otherwise reverted. Not run on a device.
+- Evidence and supersession: [lists](../src/components/lists.tsx) `GoUp`, `HeldList`.

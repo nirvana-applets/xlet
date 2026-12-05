@@ -58,12 +58,14 @@ function HeldList({ items: latest, actionable, list, kind, persist = false, pill
   // a change draws only the rows it changed, not every row the list has drawn.
   const rows = useListRows(id, items, actionable);
   const renderItem = useCallback((key: string) => <ListRow rows={rows} rowKey={key} />, [rows]);
+  const top = useRef<HTMLDivElement>(null);
   return <div ref={feed.host}>
+    <div ref={top} aria-hidden="true" />
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
     </button>}
     <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} />
-    <GoUp host={feed.host} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
+    <GoUp top={top} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
   </div>;
 }
 
@@ -248,33 +250,55 @@ const GO_UP_SCREENS = 3;
 /** How long after the reader's last touch a scroll still counts as theirs, while a fling runs. */
 const FLING_MS = 1500;
 
-/** X's round go-up button: far down a list, scrolling up shows it above the compose button. */
-function GoUp({ host, onTop, hidden }: { host: React.RefObject<HTMLDivElement | null>; onTop(): void; hidden: boolean }) {
+/**
+ * X's round go-up button: far down a list, scrolling up shows it above the compose button. `top`
+ * marks the list's top: an observer tells when it is more than `GO_UP_SCREENS` screens above the
+ * screen, and only then does the button follow the scroll's direction, so the first screens of a
+ * list run no scroll handler for it.
+ */
+function GoUp({ top, onTop, hidden }: { top: React.RefObject<HTMLDivElement | null>; onTop(): void; hidden: boolean }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    const scroller = host.current?.closest<HTMLElement>(".screen");
-    if (!scroller) return;
+    const mark = top.current;
+    const scroller = mark?.closest<HTMLElement>(".screen");
+    if (!mark || !scroller) return;
     let last = scroller.scrollTop;
     // Only the reader's own scrolls count: a held list putting its row back also scrolls.
     let touchedAt = -Infinity;
     const touched = () => { touchedAt = performance.now(); };
     const onScroll = () => {
-      const top = scroller.scrollTop;
-      const far = top > scroller.clientHeight * GO_UP_SCREENS;
+      const now = scroller.scrollTop;
       const own = performance.now() - touchedAt < FLING_MS;
-      if (!far) setShown(false);
-      else if (own && top < last - 4) setShown(true);
-      else if (own && top > last + 4) setShown(false);
-      last = top;
+      if (own && now < last - 4) setShown(true);
+      else if (own && now > last + 4) setShown(false);
+      last = now;
     };
     const touchEvents = ["touchstart", "touchmove", "touchend"] as const;
-    scroller.addEventListener("scroll", onScroll, { passive: true });
     for (const name of touchEvents) scroller.addEventListener(name, touched, { passive: true });
+    let following = false;
+    const follow = (far: boolean) => {
+      if (far === following) return;
+      following = far;
+      if (far) {
+        last = scroller.scrollTop;
+        scroller.addEventListener("scroll", onScroll, { passive: true });
+      } else {
+        setShown(false);
+        scroller.removeEventListener("scroll", onScroll);
+      }
+    };
+    // The screen reaches `GO_UP_SCREENS` screens up: the top mark out of that reach is far down.
+    const reach = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      if (entry) follow(!entry.isIntersecting);
+    }, { root: scroller, rootMargin: `${GO_UP_SCREENS * 100}% 0px 0px 0px` });
+    reach.observe(mark);
     return () => {
+      reach.disconnect();
       scroller.removeEventListener("scroll", onScroll);
       for (const name of touchEvents) scroller.removeEventListener(name, touched);
     };
-  }, [host]);
+  }, [top]);
   if (!shown || hidden) return null;
   return <button type="button" className="go-up" aria-label="Go to top" onClick={() => { setShown(false); onTop(); }}>
     <Icon name="up" />
