@@ -20,11 +20,12 @@ export function clean(value: string | null | undefined, limit = 300): string {
 }
 
 /**
- * An element's text split into its lines. Read without layout by default (`textOf`): X's views
- * are `div`s, each a line of its own as a flex item is in `innerText`, and its inline text is
- * `span`s, so names, handles, counts and headings come out in the same lines without making a
- * watch lay the page out. `{ rendered: true }` reads `innerText`, for text where X's stylesheet
- * hides part of a link or a post's own line breaks matter; each caller says why.
+ * An element's text split into its lines, as `textOf` reads it: rendered (`innerText`) by
+ * default, or without layout with `{ rendered: false }`. X's views are `div`s, each a line of its
+ * own as a flex item is in `innerText`, and its inline text is `span`s, so names, handles, counts
+ * and headings come out in the same lines layout-free, without making a watch lay the page out.
+ * Text where X's stylesheet hides part of a link or a post's own line breaks matter stays
+ * rendered. Each caller says which and why.
  */
 export function lines(element: Element | null, options: { rendered?: boolean } = {}): string[] {
   const text = element ? textOf(element, options) : "";
@@ -171,7 +172,8 @@ export function readPost(article: Element): PostView | null {
     .find(box => box.closest(POST) === article && box.querySelector('[data-testid="User-Name"]'));
   let quote: PostView["quote"] = null;
   if (quoteBox) {
-    const name = lines(quoteBox.querySelector('[data-testid="User-Name"]'));
+    // Layout-free: a name and a handle, each its own view.
+    const name = lines(quoteBox.querySelector('[data-testid="User-Name"]'), { rendered: false });
     const handle = name.find(line => line.startsWith("@"))?.slice(1) ?? null;
     // X's quote box has no link to the quoted post itself; a status link of another author inside
     // it is a post the quoted post quotes, so only the quote author's own link is taken.
@@ -241,7 +243,7 @@ function readNotice(element: Element): NoticeView | null {
   // Rendered: the body is the post's text, whose line breaks are X's `pre-wrap` newlines and whose
   // links X shortens by hiding their ends with its stylesheet; a layout-free read would join the
   // lines and show the hidden ends.
-  const shown = lines(element, { rendered: true }).slice(0, 40).map(line => line.replace(/\s*·$/, "")).filter(line => line && line !== "·");
+  const shown = lines(element).slice(0, 40).map(line => line.replace(/\s*·$/, "")).filter(line => line && line !== "·");
   const at = shown.findIndex(isTime);
   const head = at > 0 ? shown.slice(0, at) : shown.slice(0, 1);
   const title = head[0] ?? text;
@@ -285,7 +287,7 @@ export function readPerson(cell: Element): Person | null {
   const handle = handleOf(cell);
   if (!handle) return null;
   // Rendered: the bio's links are shortened by X's stylesheet, which a layout-free read cannot see.
-  const text = lines(cell, { rendered: true });
+  const text = lines(cell);
   const at = text.findIndex(line => line.toLowerCase() === `@${handle.toLowerCase()}`);
   return {
     handle,
@@ -307,7 +309,8 @@ const isContext = (line: string) => line.length <= 80 && /trending|^[^·]{1,40} 
  * not their position: the category is the line that reads like one, the name is the first other line.
  */
 export function readTrend(element: Element): Trend | null {
-  const text = lines(element).filter(line => line !== "·");
+  // Layout-free: a category, a topic and a count, each its own view.
+  const text = lines(element, { rendered: false }).filter(line => line !== "·");
   const context = text.find(isContext) ?? "";
   const rest = text.filter(line => line !== context);
   const name = clean(rest.find(line => !isMeta(line)) ?? "", 200);
@@ -319,7 +322,8 @@ export function readTrend(element: Element): Trend | null {
 export function readProfileHeader(root: Element): ProfileHeader | null {
   const handle = root.ownerDocument.location.pathname.split("/")[1] ?? "";
   const nameBox = root.querySelector('[data-testid="UserName"]');
-  const nameLines = lines(nameBox);
+  // Layout-free: the name and the handle, each its own view.
+  const nameLines = lines(nameBox, { rendered: false });
   if (!nameBox || !nameLines.some(line => line.toLowerCase() === `@${handle.toLowerCase()}`)) return null;
   const linked = (path: string) => imageUrl(root.querySelector(`a[href="/${handle}/${path}" i] img`)?.getAttribute("src"));
   return {

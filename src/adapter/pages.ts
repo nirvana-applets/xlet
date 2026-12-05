@@ -101,12 +101,13 @@ export const posts = timeline();
 export const thread = timeline(POST);
 
 /**
- * X's empty-state heading, when it shows one: its header element, else the first rendered line.
- * Not the whole text, which runs the heading into the explanation under it.
+ * X's empty-state heading, when it shows one: its header element, else the first line, read
+ * without layout (the heading and the explanation are views of their own). Not the whole text,
+ * which runs the heading into the explanation under it.
  */
 export const empty = one({
   root: EMPTY,
-  read: root => clean(root.querySelector('[data-testid="empty_state_header_text"]')?.textContent, 200) || lines(root)[0] || null,
+  read: root => clean(root.querySelector('[data-testid="empty_state_header_text"]')?.textContent, 200) || lines(root, { rendered: false })[0] || null,
 });
 
 export const header = one({ root: MAIN, read: readProfileHeader });
