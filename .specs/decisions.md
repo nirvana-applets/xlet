@@ -479,3 +479,10 @@
 - Choice and rationale: the delayed progress bar was a lone 3 px accent segment with rounded ends under the header, the same shape and color as a section tab's underline, so on Search it read as a stray tab underline. It now runs on a full-width track of the accent at 22 % and its moving segment has square ends, so the bar spans the screen and visibly moves, as progress does. The animation is unchanged: `transform` only, after 250 ms.
 - Limits: finding F's other part, the section underline drawn under two tabs for a moment after Back, is a separate fault and not changed here. Not run on a device.
 - Evidence and supersession: [theme](../src/theme.css) `.progress-bar`.
+
+## decision-0068: A search match is highlighted without side padding
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (UI items), lead's decision; fixes bug 11. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: Library search wraps each match in `mark`, which had 3 px of padding on each side, so a match inside a word pushed its letters apart and left a visible gap in the word. The mark now has no padding and a 3 px radius: the tint covers exactly the matched letters and the word keeps its spacing.
+- Limits: the tint no longer extends past a match's first and last letter. Not run on a device.
+- Evidence and supersession: [theme](../src/theme.css) `.search-row mark`.

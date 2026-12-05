@@ -1036,7 +1036,8 @@ button.ask-post:active { transform: scale(.98); }
 .library-row.selecting .search-row { padding-left: calc(var(--edge) + 32px); }
 .search-row-main { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .search-row-text { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
-.search-row mark { padding: 0 3px; border-radius: 6px; background: var(--tint); color: var(--accent); }
+/* No side padding: a match inside a word keeps its letters together. */
+.search-row mark { padding: 0; border-radius: 3px; background: var(--tint); color: var(--accent); }
 .search-row-folders { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-2); font-size: 13px; }
 .search-row-folders > span { display: inline-flex; align-items: center; gap: 6px; }
 
