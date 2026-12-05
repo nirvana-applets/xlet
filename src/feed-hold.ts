@@ -125,15 +125,24 @@ function originOf(scroller: HTMLElement): number {
   return (scroller.closest<HTMLElement>(".stage") ?? scroller).getBoundingClientRect().top;
 }
 
-function readAnchor(scroller: HTMLElement, host: HTMLElement): Anchor | null {
+/**
+ * The row being read. `seen`, the rows an observer saw on screen, are measured first, top down, so
+ * a scroll measures a few rows rather than every drawn row; a row it has not reported yet, as after
+ * a jump, falls back to measuring every row.
+ */
+function readAnchor(scroller: HTMLElement, host: HTMLElement, seen?: ReadonlySet<HTMLElement>): Anchor | null {
   const top = scroller.getBoundingClientRect().top;
   const origin = originOf(scroller);
-  for (const row of host.querySelectorAll<HTMLElement>("[data-key]")) {
-    const box = row.getBoundingClientRect();
-    if (box.height === 0 || box.bottom - top < box.height / 2) continue;
-    return { key: row.dataset.key!, offset: box.top - origin };
-  }
-  return null;
+  const pick = (rows: Iterable<HTMLElement>, sorted: boolean): Anchor | null => {
+    const boxes = [...rows].filter(row => row.isConnected).map(row => ({ row, box: row.getBoundingClientRect() }));
+    if (!sorted) boxes.sort((a, b) => a.box.top - b.box.top);
+    for (const { row, box } of boxes) {
+      if (box.height === 0 || box.bottom - top < box.height / 2) continue;
+      return { key: row.dataset.key!, offset: box.top - origin };
+    }
+    return null;
+  };
+  return (seen && seen.size > 0 ? pick(seen, false) : null) ?? pick(host.querySelectorAll<HTMLElement>("[data-key]"), true);
 }
 
 function rowOf(host: HTMLElement, key: string): HTMLElement | null {
@@ -196,11 +205,31 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     if (!scroller) return;
     let frame = 0;
     let saveTimer = 0;
+    // The rows on screen, as an observer reports them, so finding the row being read measures only those.
+    const seen = new Set<HTMLElement>();
+    const sight = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const row = entry.target as HTMLElement;
+        if (entry.isIntersecting) seen.add(row); else seen.delete(row);
+      }
+    }, { root: scroller });
+    const rowsIn = (node: Node): HTMLElement[] => !(node instanceof HTMLElement) ? []
+      : [...(node.matches("[data-key]") ? [node] : []), ...node.querySelectorAll<HTMLElement>("[data-key]")];
+    const drawn = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) for (const row of rowsIn(node)) sight.observe(row);
+        for (const node of record.removedNodes) for (const row of rowsIn(node)) { sight.unobserve(row); seen.delete(row); }
+      }
+    });
+    if (host.current) {
+      for (const row of rowsIn(host.current)) sight.observe(row);
+      drawn.observe(host.current, { childList: true, subtree: true });
+    }
     const note = () => {
       frame = 0;
       const box = host.current;
       if (!box || restoring.current) return;
-      const anchor = readAnchor(scroller, box);
+      const anchor = readAnchor(scroller, box, seen);
       const current = state.current;
       current.anchor = anchor;
       if (current.above.size > 0) {
@@ -249,6 +278,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     return () => {
       cancelAnimationFrame(frame);
       sizes.disconnect();
+      sight.disconnect();
+      drawn.disconnect();
       // The last place is saved now, so leaving Home within the save delay keeps it.
       if (saveTimer) { window.clearTimeout(saveTimer); if (id && persist) saveAnchor(id, state.current.anchor); }
       scroller.removeEventListener("scroll", onScroll);
