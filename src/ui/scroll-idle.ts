@@ -3,8 +3,19 @@ import { useEffect, useReducer, useRef } from "react";
 /** A list waits this long after the last scroll or touch before it changes under the reader. */
 export const IDLE_MS = 220;
 
-/** A finger is on the screen. */
+/**
+ * A finger is on the screen. A touch that sends no event for `TOUCH_LOST_MS` counts as ended: its
+ * end may never come, as when the touched row is recycled or removed and the end goes to a node
+ * outside the document.
+ */
 let touching = false;
+/** How long a touch may send no event before it counts as ended. */
+const TOUCH_LOST_MS = 3000;
+let touchTimer = 0;
+/** When the touches under way last sent an event. */
+let touchedAt = -Infinity;
+/** The elements the touches under way started on, which still get their end events once detached. */
+const touchTargets = new Set<EventTarget>();
 /** When anything last scrolled, or a finger last lifted: a fling scrolls on after the lift. */
 let movedAt = -Infinity;
 /** When anything last scrolled; a lift alone does not count. */
@@ -48,13 +59,51 @@ export function whenIdle(run: () => void): () => void {
 // not pointer events: the browser cancels the pointer when a pan starts, while the finger stays down.
 if (typeof document !== "undefined") {
   const options = { capture: true, passive: true } as const;
-  document.addEventListener("touchstart", () => { touching = true; window.clearTimeout(timer); timer = 0; }, options);
-  const lift = (event: TouchEvent) => {
-    if (event.touches.length > 0) return;
+  const atTarget = { passive: true } as const;
+  const endTouch = () => {
+    window.clearTimeout(touchTimer);
+    touchTimer = 0;
+    for (const target of touchTargets) {
+      target.removeEventListener("touchmove", alive);
+      target.removeEventListener("touchend", lift);
+      target.removeEventListener("touchcancel", lift);
+    }
+    touchTargets.clear();
+    if (!touching) return;
     touching = false;
     movedAt = performance.now();
     schedule();
   };
+  // A touch is still on while its events come; one silent for `TOUCH_LOST_MS` is over. A move only
+  // notes the time: the one timer checks it when it fires.
+  const check = () => {
+    const quiet = performance.now() - touchedAt;
+    if (quiet >= TOUCH_LOST_MS) endTouch();
+    else touchTimer = window.setTimeout(check, TOUCH_LOST_MS - quiet);
+  };
+  function alive() {
+    touchedAt = performance.now();
+    if (!touchTimer) touchTimer = window.setTimeout(check, TOUCH_LOST_MS);
+  }
+  function lift(event: Event) {
+    if ((event as TouchEvent).touches.length > 0) return;
+    endTouch();
+  }
+  document.addEventListener("touchstart", event => {
+    touching = true;
+    window.clearTimeout(timer);
+    timer = 0;
+    alive();
+    // The end also goes to the touched element itself, which hears it even once it left the document.
+    const target = event.target;
+    if (target && !touchTargets.has(target)) {
+      touchTargets.add(target);
+      target.addEventListener("touchmove", alive, atTarget);
+      target.addEventListener("touchend", lift, atTarget);
+      target.addEventListener("touchcancel", lift, atTarget);
+    }
+  }, options);
+  document.addEventListener("touchmove", alive, options);
   document.addEventListener("touchend", lift, options);
   document.addEventListener("touchcancel", lift, options);
   document.addEventListener("scroll", () => {
