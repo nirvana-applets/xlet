@@ -71,7 +71,7 @@ export function InlineVideo({ video, poster, label, onOpen }: { video: VideoView
   // Tall videos stop at a 4:5 frame, as X's feed crops them.
   const shape = Math.max(video.aspect, .8);
   return <div className="inline-video" style={{ aspectRatio: String(shape) }}>
-    {poster && !playing && <FadeImage src={poster} />}
+    {poster && !playing && <FadeImage src={poster} width={Math.round(shape * 100)} height={100} />}
     {video.file && <video ref={element} src={video.file} muted playsInline loop preload="metadata" disableRemotePlayback
       aria-hidden="true" onPlaying={() => setPlaying(true)} />}
     {still

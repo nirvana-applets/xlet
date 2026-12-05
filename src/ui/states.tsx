@@ -30,7 +30,7 @@ export function WebsiteCue() {
 }
 
 /** A failed load with nothing to show: the reason, Retry, and the website. */
-export function LoadError({ error, site }: { error: ErrorBody | null | undefined; site: string }) {
+export function LoadError({ error, site }: { error: Pick<ErrorBody, "message"> & { code: string } | null | undefined; site: string }) {
   const { reload, viewWebsite } = useRouter();
   const message = error?.code === "NOT_READY" || error?.code === "DEADLINE" ? `${site} did not answer in time.`
     : error?.message || "This page could not be read.";
