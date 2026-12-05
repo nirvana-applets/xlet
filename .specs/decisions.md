@@ -402,3 +402,10 @@
 - Choice and rationale: the "new posts" pill and the go-up button float over the list with `box-shadow: var(--shadow)`. [scrolling](../src/ui/scrolling.ts) marks a scroller with `scrolling` from its first scroll until `IDLE_MS` after its last, and the theme drops both shadows under that class, so the blurred shadow is not painted again as the list moves under them. The class sits on the scroller, not the document, so only that list's styles are recomputed when it flips.
 - Limits: the pills lose their shadow while the list moves and regain it when it stops. Kept only if it lowers frames over 33 ms by 10 % or more; otherwise reverted. Not run on a device.
 - Evidence and supersession: [scrolling](../src/ui/scrolling.ts); [theme](../src/theme.css) `.scrolling .newer-pill, .scrolling .go-up`.
+
+## decision-0057: A held list's rows read their own fields; its row renderer stays the same
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (R3), lead's decision; measured on its own at gate 2. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: `HeldList` built a new `renderItem` on every page change, and `useListFields` copied the list's whole fields map per change, so every drawn row rendered again for any change to the list. A held list now keeps a `ListRows` store per list: it reads each page into the rows in place, notes which rows' fields, place on X's page or actionability changed, and after the render tells only those rows. `renderItem` depends on the store alone and returns a `ListRow`, which subscribes to its own key with `useSyncExternalStore`. The store is kept per list across a remount, as the fields map was, at most 16 lists.
+- Limits: the virtual list's `recycle` stays off. Kept only if it lowers frames over 33 ms by 10 % or more on the 60-fling scroll while X patches the list; otherwise reverted. Not run on a device.
+- Evidence and supersession: [lists](../src/components/lists.tsx) `ListRows`, `useListRows`, `ListRow`, `HeldList`. Replaces `useListFields` and its `keptFields` map.
