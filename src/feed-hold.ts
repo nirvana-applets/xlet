@@ -145,6 +145,9 @@ function readAnchor(scroller: HTMLElement, host: HTMLElement, seen?: ReadonlySet
   return (seen && seen.size > 0 ? pick(seen, false) : null) ?? pick(host.querySelectorAll<HTMLElement>("[data-key]"), true);
 }
 
+/** The browser keeps the row being read in place itself when rows above it change height. */
+const NATIVE_ANCHOR = typeof CSS !== "undefined" && CSS.supports("overflow-anchor", "auto");
+
 function rowOf(host: HTMLElement, key: string): HTMLElement | null {
   for (const row of host.querySelectorAll<HTMLElement>("[data-key]")) if (row.dataset.key === key) return row;
   return null;
@@ -243,9 +246,11 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
         saveTimer = window.setTimeout(() => { saveTimer = 0; saveAnchor(id, state.current.anchor); }, 500);
       }
     };
-    // Rows above the anchor grow as their media loads or their records change, which the list does
-    // not make up for: the row being read goes back to its place while the reader is still.
+    // Rows above the anchor grow as their media loads or their records change: the browser's scroll
+    // anchoring keeps the row being read in place, and where it has none, the row goes back to its
+    // place here while the reader is still.
     const pin = () => {
+      if (NATIVE_ANCHOR) return;
       const anchor = state.current.anchor;
       const box = host.current;
       if (!anchor || !box || touching.current || restoring.current || performance.now() < busyUntil.current) return;
@@ -257,8 +262,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       scroller.scrollTop += delta;
       placed.current = scroller.scrollTop;
     };
-    const sizes = new ResizeObserver(pin);
-    if (host.current) sizes.observe(host.current);
+    const sizes = NATIVE_ANCHOR ? null : new ResizeObserver(pin);
+    if (host.current) sizes?.observe(host.current);
     const onScroll = () => {
       // The list's own pin or restore is not the reader moving.
       if (scroller.scrollTop !== placed.current) busyUntil.current = performance.now() + IDLE_MS;
@@ -277,7 +282,7 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     window.addEventListener(STOP_HOLDING, stop);
     return () => {
       cancelAnimationFrame(frame);
-      sizes.disconnect();
+      sizes?.disconnect();
       sight.disconnect();
       drawn.disconnect();
       // The last place is saved now, so leaving Home within the save delay keeps it.
