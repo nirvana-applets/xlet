@@ -143,6 +143,11 @@ export function scrollToTop(scroller: HTMLElement, behavior: ScrollBehavior = "s
   scroller.scrollTo({ top: 0, behavior });
 }
 
+/** True when `element` is on show: drawn, and in no covered, hidden or inert screen. */
+function shownList(element: HTMLElement | null): boolean {
+  return !!element && element.isConnected && element.getClientRects().length > 0 && !element.closest("[data-covered], [hidden], [inert]");
+}
+
 function scrollerOf(element: HTMLElement | null): HTMLElement | null {
   return element?.closest<HTMLElement>(".screen") ?? null;
 }
@@ -158,15 +163,18 @@ function originOf(scroller: HTMLElement): number {
 /**
  * The row being read. `seen`, the rows an observer saw on screen, are measured first, top down, so
  * a scroll measures a few rows rather than every drawn row; a row it has not reported yet, as after
- * a jump, falls back to measuring every row.
+ * a jump, falls back to measuring every row. Only a row on screen now counts: after a jump the
+ * observer may not have reported yet, and `seen` still names rows of the old position.
  */
 function readAnchor(scroller: HTMLElement, host: HTMLElement, seen?: ReadonlySet<HTMLElement>): Anchor | null {
-  const top = scroller.getBoundingClientRect().top;
+  const { top, bottom } = scroller.getBoundingClientRect();
   const origin = originOf(scroller);
   const pick = (rows: Iterable<HTMLElement>, sorted: boolean): Anchor | null => {
     const boxes = [...rows].filter(row => row.isConnected).map(row => ({ row, box: row.getBoundingClientRect() }));
     if (!sorted) boxes.sort((a, b) => a.box.top - b.box.top);
     for (const { row, box } of boxes) {
+      // Top down: a row that starts below the screen ends the search.
+      if (box.top >= bottom) break;
       if (box.height === 0 || box.bottom - top < box.height / 2) continue;
       return { key: row.dataset.key!, offset: box.top - origin };
     }
@@ -303,8 +311,14 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     const down = () => { touching.current = true; restoring.current = null; mountOrder.current = null; };
     const up = () => { touching.current = false; busyUntil.current = performance.now() + IDLE_MS; };
     const newest = () => { restoring.current = null; mountOrder.current = null; scrollToTop(scroller); };
-    // A tab reselect: the router scrolls the list to the top; it must get there.
-    const stop = () => { restoring.current = null; mountOrder.current = null; settleAtTop(scroller); };
+    // A tab reselect: the router scrolls the shown list to the top; it must get there. A list that
+    // is not shown keeps its place.
+    const stop = () => {
+      if (!shownList(host.current)) return;
+      restoring.current = null;
+      mountOrder.current = null;
+      settleAtTop(scroller);
+    };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("touchstart", down, { passive: true });
     scroller.addEventListener("touchend", up, { passive: true });
