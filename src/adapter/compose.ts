@@ -1,3 +1,4 @@
+import { textOf } from "@nirvanacp/sdk/page";
 import { imageUrl } from "../model.ts";
 import { clean } from "./read.ts";
 
@@ -46,12 +47,14 @@ export function quotedPost(doc: Document): QuotedPost | null {
   const card = quoteCard(doc.querySelector(ATTACHMENTS));
   const author = card?.querySelector(QUOTE_AUTHOR);
   if (!card || !(author instanceof HTMLElement)) return null;
-  const parts = author.innerText.split("\n").map(part => part.trim()).filter(Boolean);
+  // The name and handle are separate views, so a layout-free read gives them as separate lines.
+  const parts = textOf(author).split("\n").map(part => part.trim()).filter(Boolean);
   const text = card.querySelector('[data-testid="tweetText"]');
   return {
     name: clean(parts[0], 100),
     handle: parts.find(part => /^@[A-Za-z0-9_]{1,15}$/.test(part))?.slice(1) ?? null,
-    text: text instanceof HTMLElement ? clean(text.innerText, 400) : "",
+    // Rendered: X's stylesheet hides the ends of the post's shortened links.
+    text: text ? clean(textOf(text, { rendered: true }), 400) : "",
     avatar: imageUrl(card.querySelector('[data-testid="Tweet-User-Avatar"] img')?.getAttribute("src")),
   };
 }
@@ -75,7 +78,9 @@ export function holdsMedia(doc: Document, args?: unknown): boolean {
 export function editorText(doc: Document): string {
   const found = editor(doc);
   if (found instanceof HTMLTextAreaElement) return flat(found.value);
-  return found instanceof HTMLElement ? flat(found.innerText) : "";
+  // Rendered: compared exactly with the text typed, which needs the editor's text as the person
+  // sees it, its placeholder and any part the stylesheet hides left out. Read once per check, not per batch.
+  return found instanceof HTMLElement ? flat(textOf(found, { rendered: true })) : "";
 }
 
 /**
