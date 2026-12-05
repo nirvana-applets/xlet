@@ -279,6 +279,8 @@ a { color: var(--link); text-decoration: none; }
 .go-up .icon { width: 20px; height: 20px; }
 .go-up:active { transform: scale(.92); }
 .app.has-tabs .go-up { bottom: calc(141px + env(safe-area-inset-bottom)); }
+/* While their list scrolls, the floating pills draw no shadow: nothing repaints it per frame. */
+.scrolling .newer-pill, .scrolling .go-up { box-shadow: none; }
 @keyframes pill-in { from { opacity: 0; transform: translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .newer-pill, .go-up { animation: none; } }
 
