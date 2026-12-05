@@ -444,3 +444,10 @@
 - Choice and rationale: the go-up button ran a scroll handler on every frame of every held list, reading `scrollTop` and `clientHeight` to learn whether the list was three screens down. A zero-height mark now sits at the list's top, and an `IntersectionObserver` rooted at the scroller, its reach extended three screens up (`rootMargin` 300 % at the top), says when the mark leaves that reach. Only then is the scroll handler attached, to follow the scroll's direction as before; back within reach it comes off and the button hides.
 - Limits: "three screens" now counts from the list's top rather than the scroller's, a header's height apart. Kept only if it lowers frames over 33 ms by 10 % or more; otherwise reverted. Not run on a device.
 - Evidence and supersession: [lists](../src/components/lists.tsx) `GoUp`, `HeldList`.
+
+## decision-0063: The People skeleton has no follow button
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (UI items), lead's decision; fixes bug 21. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: Search's People skeleton drew a follow pill on each row, but a person row has none, so the skeleton jumped into a different shape when the people arrived. The pill and its `.sk-pill` style are gone, and a skeleton person row takes the row's 12 px gap and no rule between rows. The media skeleton already matches the tiles: square cells, three to a row, 2 px apart; repeated tiles in the results come from X's page.
+- Limits: not run on a device.
+- Evidence and supersession: [skeletons](../src/ui/skeletons.tsx) `PeopleSkeleton`; [theme](../src/theme.css) `.sk-person`.

@@ -588,6 +588,8 @@ a { color: var(--link); text-decoration: none; }
 
 /* Destination-shaped skeletons. Shapes set size only; .sk paints. */
 .sk-post, .sk-notice, .sk-person { display: flex; gap: 10px; padding: 12px var(--edge); border-bottom: 1px solid var(--border); }
+/* A person row has a wider gap and no rule between rows. */
+.sk-person { gap: 12px; border-bottom: 0; }
 .sk-post-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
 .sk-actions { display: flex; justify-content: space-between; max-width: 300px; padding-top: 4px; }
 .sk-actions.wide { max-width: none; padding: 12px 0; border-top: 1px solid var(--border); }
@@ -608,7 +610,6 @@ a { color: var(--link); text-decoration: none; }
 .sk-tile { aspect-ratio: 1; border-radius: 0; }
 .sk-section { width: 46%; height: 22px; margin: 14px var(--edge); }
 .sk-trend { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--edge); }
-.sk-pill { flex: none; align-self: center; width: 78px; height: 32px; border-radius: 999px; }
 .sk-chips { display: flex; gap: 8px; padding: 12px var(--edge) 8px; }
 .sk-chip { height: 32px; border-radius: 999px; }
 .sk-saved { display: flex; flex-direction: column; gap: 8px; padding: 14px var(--edge); border-bottom: 1px solid var(--border); }
