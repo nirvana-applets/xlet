@@ -169,10 +169,12 @@ img { display: block; max-width: 100%; }
 .skeleton-row > div { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .reveal { animation: fade .24s var(--ease-out); }                 /* content replacing a skeleton */
 
-/* A thin bar under the header for work on content already shown; appears only after 250 ms. */
-.progress-bar { position: relative; flex: none; height: 3px; margin-bottom: -3px; z-index: 2; overflow: hidden; opacity: 0; transition: opacity .2s; pointer-events: none; }
+/* A thin bar under the header for work on content already shown; appears only after 250 ms. It
+   spans the width on a faint track, with a moving segment, so it reads as progress and not as a
+   tab's underline (which is a short, still accent bar). */
+.progress-bar { position: relative; flex: none; height: 3px; margin-bottom: -3px; z-index: 2; overflow: hidden; opacity: 0; transition: opacity .2s; pointer-events: none; background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .progress-bar.active { opacity: 1; transition-delay: .25s; }
-.progress-bar.active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 2px; background: var(--accent); animation: progress 1.2s var(--ease-out) infinite; }
+.progress-bar.active::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--accent); animation: progress 1.2s var(--ease-out) infinite; }
 
 /* Toasts slide up above the tab bar and slide away. */
 .toast-region { position: absolute; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; display: flex; justify-content: center; pointer-events: none; }

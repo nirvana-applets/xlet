@@ -472,3 +472,10 @@
 - Choice and rationale: rows opened by `tap` showed their pressed look through `:active`, which the WebView sets only once it has ruled out a scroll, and `.row-press` then faded the look in over 150 ms. `tap` now puts a `pressed` class on the element at `pointerdown` and takes it off when the finger lifts, the press is cancelled (a pan starting cancels it) or another press begins. The theme draws `.pressed` like `:active` on trend, person and notification rows, media tiles, photos and the avatar button, with no fade in; the release still fades out. `TAP_SLOP_PX` stays 8.
 - Limits: a post's text area, which opens the post, still has no pressed look, as before; giving it one is a design choice left to the developer. A row pressed at the start of a scroll shows pressed until the pan cancels it. Not run on a device.
 - Evidence and supersession: [press](../src/ui/press.ts) `showPressed`, `tap`; [theme](../src/theme.css) `.pressed`.
+
+## decision-0067: The progress bar runs on a full-width track
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (UI items), lead's decision; answers finding F's stray bar under the Search header. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: the delayed progress bar was a lone 3 px accent segment with rounded ends under the header, the same shape and color as a section tab's underline, so on Search it read as a stray tab underline. It now runs on a full-width track of the accent at 22 % and its moving segment has square ends, so the bar spans the screen and visibly moves, as progress does. The animation is unchanged: `transform` only, after 250 ms.
+- Limits: finding F's other part, the section underline drawn under two tabs for a moment after Back, is a separate fault and not changed here. Not run on a device.
+- Evidence and supersession: [theme](../src/theme.css) `.progress-bar`.
