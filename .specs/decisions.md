@@ -430,3 +430,10 @@
 - Choice and rationale: putting the row being read back ran a fixed number of frames (12 after a merge, 48 after a mount), each measuring the row and the stage. It now also stops as soon as the row is within a pixel of its place and the list's height has not changed for two frames in a row: the rows above are measured and nothing will move it. The frame counts stay as the cap.
 - Limits: a row above that grows after the restore stopped is left to scroll anchoring (decision-0059) or the pin. Kept only if Back still puts the row back within one row height, 10 of 10. Not run on a device.
 - Evidence and supersession: [feed-hold](../src/feed-hold.ts) the restore `useLayoutEffect`.
+
+## decision-0061: A pull moves its indicator without a render
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (R3), lead's decision; measured on its own at gate 2. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: pull to refresh set React state on every touch move, so the page scroller and everything under it rendered again per move. The pull distance is now a ref, and each move writes the indicator's transform, opacity, rotation and `armed` class straight to its element. The indicator stays mounted, hidden at rest. Only the start and end of a refresh (`active`) are state, drawn before paint.
+- Limits: the indicator's look and thresholds are unchanged. Kept only if it lowers frames over 33 ms during a pull by 10 % or more; otherwise reverted. Not run on a device.
+- Evidence and supersession: [pull](../src/ui/pull.tsx).
