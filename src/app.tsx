@@ -11,6 +11,7 @@ import { useAppliedTheme, useSettings } from "./settings";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
+import { usePressWake } from "./ui/wake";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
 import { BookmarkScreen } from "./screens/bookmark";
@@ -91,7 +92,10 @@ function Shell() {
   useAppliedTheme();
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
   // again, once, for an answer that going to the background cut off.
-  attachAsks(useGenesis());
+  const genesis = useGenesis();
+  attachAsks(genesis);
+  // A press wakes the page of the context an open from the shown screen navigates.
+  usePressWake(genesis, active);
   useAppResume(() => { void resumeCutOff().catch(() => undefined); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);

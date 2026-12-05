@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
+import { endWake, wakeOnPress } from "./wake";
 
 const HOLD_MS = 450;
 const SLOP_PX = 10;
@@ -142,7 +143,9 @@ function onInner(event: PointerEvent<HTMLElement>): boolean {
  * or a hold opens nothing; after a press that opened, the click is swallowed wherever it lands
  * until the next press, so it cannot hit the next screen. A click with no press before it, as
  * from a keyboard, opens. A press that starts on a link or control inside the element
- * leaves it to that control's own click. Spread the handlers on the element. Not a hook: every element shares one press, and one scroll listener.
+ * leaves it to that control's own click. The press also wakes X's page at `pointerdown`
+ * (`wakeOnPress`), so the page is at full speed when the lift opens; moving past 8 px, a cancelled
+ * press or the open ends that hold. Spread the handlers on the element. Not a hook: every element shares one press, and one scroll listener.
  */
 export function tap(open: () => void, prepare?: () => void) {
   return {
@@ -150,7 +153,13 @@ export function tap(open: () => void, prepare?: () => void) {
       if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || onInner(event)) { press = null; showPressed(null); return; }
       showPressed(event.currentTarget);
       press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), mark: scrollMark(), target: event.currentTarget };
+      wakeOnPress();
       prepare?.();
+    },
+    onPointerMove(event: PointerEvent<HTMLElement>) {
+      // A finger that moves past the slop is scrolling, not opening: the page need not wake.
+      const start = press;
+      if (start && start.pointer === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP_PX) endWake();
     },
     onPointerUp(event: PointerEvent<HTMLElement>) {
       const start = press;
@@ -161,9 +170,13 @@ export function tap(open: () => void, prepare?: () => void) {
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
       const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS;
       handled = { target: event.currentTarget, at: performance.now(), opened };
-      if (opened) open();
+      // The open starts the route, which holds the page itself while it loads; a still press that
+      // opened nothing keeps its hold until `WAKE_MS`.
+      if (opened) { open(); endWake(); }
+      else if (!still) endWake();
     },
-    onPointerCancel() { press = null; showPressed(null); },
+    // The browser cancels the press when a pan starts.
+    onPointerCancel() { press = null; showPressed(null); endWake(); },
     onClick(event: MouseEvent<HTMLElement>) {
       const done = handled;
       if (done && done.target === event.currentTarget && performance.now() - done.at < CLICK_MS) {
