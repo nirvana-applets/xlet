@@ -10,6 +10,7 @@ import { tap } from "../ui/press";
 import { FeedSkeleton, GridSkeleton, PeopleSkeleton, TrendsSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading } from "../ui/states";
 import { busyOf, keptAfterError, readFrom, screenWatch, useRoute, useScreenWatch } from "../screen";
+import { useSettled } from "../ui/scroll-idle";
 
 const SEARCH_TABS = [{ id: "", label: "Top" }, { id: "live", label: "Latest" }, { id: "user", label: "People" }, { id: "media", label: "Media" }];
 
@@ -58,7 +59,9 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
     // Nothing found only when X says so with its own empty state.
     emptyWhen: values => Object.entries(values).every(([name, value]) => name === "empty" || value.order.length === 0) && values.empty?.value != null,
   });
-  const { phase, data } = screen;
+  const { phase } = screen;
+  // Rows change or reorder only while the list is still, so a tap opens the row it pressed (bug 17).
+  const data = useSettled(screen.data, route.url);
   const busy = busyOf(screen, route);
   const fadeIn = useSawLoading(phase === "loading");
   const fresh = phase === "fresh";
@@ -106,9 +109,9 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
           </section>}
           {data.people && <section aria-label="People">
             {tab !== "user" && <h2 className="section-title">People</h2>}
-            <VirtualList id={`people:${route.url}`} keys={data.people.order} estimateHeight={88} renderItem={person} />
+            <VirtualList id={`people:${route.url}`} keys={data.people.order} estimateHeight={88} renderItem={person} recycle />
           </section>}
-          {data.results && <VirtualList id={`results:${route.url}`} className="feed" keys={data.results.order} estimateHeight={240} renderItem={result} />}
+          {data.results && <VirtualList id={`results:${route.url}`} className="feed" keys={data.results.order} estimateHeight={240} renderItem={result} recycle />}
           {data.tiles && <TileGrid items={data.tiles} />}
           {query && <ShowMore busy={busy} after={lastKey(fresh, data?.results?.order, data?.people?.order, data?.tiles?.order)} />}
         </div>
@@ -118,7 +121,7 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
 
 /** A search result, read from the record the applet keeps for it, so another row's change does not draw it. */
 const ResultRow = memo(function ResultRow({ id, actionable }: { id: string; actionable: boolean }) {
-  const post = shownPost(useEntity<PostView | null>("post", id), id);
+  const post = shownPost(useSettled(useEntity<PostView | null>("post", id), id), id);
   return post ? <PostRow post={post} actionable={actionable} /> : null;
 });
 

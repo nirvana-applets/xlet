@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WatchValue } from "@nirvanacp/sdk/react";
+import { scrollBusy, whenIdle } from "./ui/scroll-idle";
 
 /** The most rows a held list keeps; the oldest rows at its end go first. */
 const MAX_ROWS = 800;
@@ -113,6 +114,40 @@ export function stopHolding() {
   window.dispatchEvent(new Event(STOP_HOLDING));
 }
 
+/**
+ * Keeps a scroll to the top going all the way (bug 12). While a smooth scroll runs, rows above the
+ * screen are drawn and measured, often taller than the list's estimate; the browser's scroll
+ * anchoring then moves the scroll's end down by as much, so it stopped short of the top. Anchoring
+ * is off until the scroll settles, and a scroll that still ended short without a touch goes the rest
+ * of the way.
+ */
+export function settleAtTop(scroller: HTMLElement) {
+  scroller.style.overflowAnchor = "none";
+  let touched = false;
+  const touch = () => { touched = true; };
+  scroller.addEventListener("touchstart", touch, { passive: true, once: true });
+  const started = performance.now();
+  const done = () => {
+    // A scroll asked for in this tap may not have started yet: give it a moment to.
+    if (performance.now() - started < 120 || scrollBusy()) { window.setTimeout(() => whenIdle(done), 120); return; }
+    if (!touched && scroller.scrollTop > 0) scroller.scrollTop = 0;
+    scroller.style.overflowAnchor = "";
+    scroller.removeEventListener("touchstart", touch);
+  };
+  whenIdle(done);
+}
+
+/** Scrolls `scroller` to its top, all the way (see `settleAtTop`). */
+export function scrollToTop(scroller: HTMLElement, behavior: ScrollBehavior = "smooth") {
+  settleAtTop(scroller);
+  scroller.scrollTo({ top: 0, behavior });
+}
+
+/** True when `element` is on show: drawn, and in no covered, hidden or inert screen. */
+function shownList(element: HTMLElement | null): boolean {
+  return !!element && element.isConnected && element.getClientRects().length > 0 && !element.closest("[data-covered], [hidden], [inert]");
+}
+
 function scrollerOf(element: HTMLElement | null): HTMLElement | null {
   return element?.closest<HTMLElement>(".screen") ?? null;
 }
@@ -125,16 +160,31 @@ function originOf(scroller: HTMLElement): number {
   return (scroller.closest<HTMLElement>(".stage") ?? scroller).getBoundingClientRect().top;
 }
 
-function readAnchor(scroller: HTMLElement, host: HTMLElement): Anchor | null {
-  const top = scroller.getBoundingClientRect().top;
+/**
+ * The row being read. `seen`, the rows an observer saw on screen, are measured first, top down, so
+ * a scroll measures a few rows rather than every drawn row; a row it has not reported yet, as after
+ * a jump, falls back to measuring every row. Only a row on screen now counts: after a jump the
+ * observer may not have reported yet, and `seen` still names rows of the old position.
+ */
+function readAnchor(scroller: HTMLElement, host: HTMLElement, seen?: ReadonlySet<HTMLElement>): Anchor | null {
+  const { top, bottom } = scroller.getBoundingClientRect();
   const origin = originOf(scroller);
-  for (const row of host.querySelectorAll<HTMLElement>("[data-key]")) {
-    const box = row.getBoundingClientRect();
-    if (box.height === 0 || box.bottom - top < box.height / 2) continue;
-    return { key: row.dataset.key!, offset: box.top - origin };
-  }
-  return null;
+  const pick = (rows: Iterable<HTMLElement>, sorted: boolean): Anchor | null => {
+    const boxes = [...rows].filter(row => row.isConnected).map(row => ({ row, box: row.getBoundingClientRect() }));
+    if (!sorted) boxes.sort((a, b) => a.box.top - b.box.top);
+    for (const { row, box } of boxes) {
+      // Top down: a row that starts below the screen ends the search.
+      if (box.top >= bottom) break;
+      if (box.height === 0 || box.bottom - top < box.height / 2) continue;
+      return { key: row.dataset.key!, offset: box.top - origin };
+    }
+    return null;
+  };
+  return (seen && seen.size > 0 ? pick(seen, false) : null) ?? pick(host.querySelectorAll<HTMLElement>("[data-key]"), true);
 }
+
+/** The browser keeps the row being read in place itself when rows above it change height. */
+const NATIVE_ANCHOR = typeof CSS !== "undefined" && CSS.supports("overflow-anchor", "auto");
 
 function rowOf(host: HTMLElement, key: string): HTMLElement | null {
   for (const row of host.querySelectorAll<HTMLElement>("[data-key]")) if (row.dataset.key === key) return row;
@@ -196,11 +246,31 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     if (!scroller) return;
     let frame = 0;
     let saveTimer = 0;
+    // The rows on screen, as an observer reports them, so finding the row being read measures only those.
+    const seen = new Set<HTMLElement>();
+    const sight = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const row = entry.target as HTMLElement;
+        if (entry.isIntersecting) seen.add(row); else seen.delete(row);
+      }
+    }, { root: scroller });
+    const rowsIn = (node: Node): HTMLElement[] => !(node instanceof HTMLElement) ? []
+      : [...(node.matches("[data-key]") ? [node] : []), ...node.querySelectorAll<HTMLElement>("[data-key]")];
+    const drawn = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) for (const row of rowsIn(node)) sight.observe(row);
+        for (const node of record.removedNodes) for (const row of rowsIn(node)) { sight.unobserve(row); seen.delete(row); }
+      }
+    });
+    if (host.current) {
+      for (const row of rowsIn(host.current)) sight.observe(row);
+      drawn.observe(host.current, { childList: true, subtree: true });
+    }
     const note = () => {
       frame = 0;
       const box = host.current;
       if (!box || restoring.current) return;
-      const anchor = readAnchor(scroller, box);
+      const anchor = readAnchor(scroller, box, seen);
       const current = state.current;
       current.anchor = anchor;
       if (current.above.size > 0) {
@@ -214,9 +284,11 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
         saveTimer = window.setTimeout(() => { saveTimer = 0; saveAnchor(id, state.current.anchor); }, 500);
       }
     };
-    // Rows above the anchor grow as their media loads or their records change, which the list does
-    // not make up for: the row being read goes back to its place while the reader is still.
+    // Rows above the anchor grow as their media loads or their records change: the browser's scroll
+    // anchoring keeps the row being read in place, and where it has none, the row goes back to its
+    // place here while the reader is still.
     const pin = () => {
+      if (NATIVE_ANCHOR) return;
       const anchor = state.current.anchor;
       const box = host.current;
       if (!anchor || !box || touching.current || restoring.current || performance.now() < busyUntil.current) return;
@@ -228,8 +300,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       scroller.scrollTop += delta;
       placed.current = scroller.scrollTop;
     };
-    const sizes = new ResizeObserver(pin);
-    if (host.current) sizes.observe(host.current);
+    const sizes = NATIVE_ANCHOR ? null : new ResizeObserver(pin);
+    if (host.current) sizes?.observe(host.current);
     const onScroll = () => {
       // The list's own pin or restore is not the reader moving.
       if (scroller.scrollTop !== placed.current) busyUntil.current = performance.now() + IDLE_MS;
@@ -238,8 +310,15 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     };
     const down = () => { touching.current = true; restoring.current = null; mountOrder.current = null; };
     const up = () => { touching.current = false; busyUntil.current = performance.now() + IDLE_MS; };
-    const newest = () => { restoring.current = null; mountOrder.current = null; scroller.scrollTo({ top: 0, behavior: "smooth" }); };
-    const stop = () => { restoring.current = null; mountOrder.current = null; };
+    const newest = () => { restoring.current = null; mountOrder.current = null; scrollToTop(scroller); };
+    // A tab reselect: the router scrolls the shown list to the top; it must get there. A list that
+    // is not shown keeps its place.
+    const stop = () => {
+      if (!shownList(host.current)) return;
+      restoring.current = null;
+      mountOrder.current = null;
+      settleAtTop(scroller);
+    };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("touchstart", down, { passive: true });
     scroller.addEventListener("touchend", up, { passive: true });
@@ -248,7 +327,9 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     window.addEventListener(STOP_HOLDING, stop);
     return () => {
       cancelAnimationFrame(frame);
-      sizes.disconnect();
+      sizes?.disconnect();
+      sight.disconnect();
+      drawn.disconnect();
       // The last place is saved now, so leaving Home within the save delay keeps it.
       if (saveTimer) { window.clearTimeout(saveTimer); if (id && persist) saveAnchor(id, state.current.anchor); }
       scroller.removeEventListener("scroll", onScroll);
@@ -285,11 +366,14 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
   }, [watch.order, keep, exact]);
 
   // Puts the anchor back where it was: at once, then for a few frames while the rows above it are
-  // measured. The first guess counts unmeasured rows above at the list's estimate.
+  // measured, and no longer once the row is in place and the list's height has held for two frames.
+  // The first guess counts unmeasured rows above at the list's estimate.
   useLayoutEffect(() => {
     const scroller = scrollerOf(host.current);
     if (!scroller || !restoring.current) return;
     let frame = 0;
+    let height = -1;
+    let still = 0;
     const settle = () => {
       const goal = restoring.current;
       const box = host.current;
@@ -298,6 +382,10 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       if (row) {
         const delta = row.getBoundingClientRect().top - originOf(scroller) - goal.anchor.offset;
         if (Math.abs(delta) >= 1) { scroller.scrollTop += delta; placed.current = scroller.scrollTop; }
+        const now = box.offsetHeight;
+        still = Math.abs(delta) < 1 && now === height ? still + 1 : 0;
+        height = now;
+        if (still >= 2) { restoring.current = null; return; }
       } else if (state.current.order.includes(goal.anchor.key)) {
         const first = box.querySelector<HTMLElement>("[data-key]");
         const index = state.current.order.indexOf(goal.anchor.key);
@@ -321,7 +409,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
   const toTop = useCallback(() => {
     restoring.current = null;
     mountOrder.current = null;
-    scrollerOf(host.current)?.scrollTo({ top: 0, behavior: "smooth" });
+    const scroller = scrollerOf(host.current);
+    if (scroller) scrollToTop(scroller);
   }, []);
 
   const anchorKey = useCallback(() => state.current.anchor?.key ?? null, []);

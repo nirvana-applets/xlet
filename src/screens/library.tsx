@@ -44,7 +44,7 @@ export function LibraryScreen() {
   const open = (folder: string) => navigate({ screen: "shelf", params: { folder } });
   const all = counts?.all ?? 0;
   return <>
-    <TopBar title="Library" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
+    <TopBar title="Bookmarks" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
       onClick={() => { rememberOpener(); navigate({ screen: "folder" }); }}><Icon name="plus" /></button>} />
     <BookmarkSegments active="library" />
     <ScrollMemory className="screen">
@@ -361,7 +361,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
         {!rows.shown && rows.list.length === 0 ? (rows.error ? null : <FeedSkeleton label="Loading bookmarks" rows={4} />)
           : none ? <Notice title={empty.title}><p>{empty.text}</p></Notice>
           : <div className={rows.loading && !rows.shown ? "dimmed" : undefined}>
-            <VirtualList id={listId} className="feed virtual" keys={list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} />
+            <VirtualList id={listId} className="feed virtual" keys={list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} recycle />
           </div>}
         {rows.error != null && <div className="more" role="alert">
           <p className="more-note">{libraryMessage(rows.error)}</p>
@@ -408,7 +408,7 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
 }) {
   const post = useMemo(() => postOf(bookmark), [bookmark]);
   const id = bookmark.itemId;
-  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
+  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id), true, id);
   const capture = (event: MouseEvent<HTMLElement>) => {
     hold.onClickCapture(event);
     if (event.isPropagationStopped()) return;
@@ -461,7 +461,7 @@ const SearchRow = memo(function SearchRow({ bookmark, folders, words, selected, 
 }) {
   const id = bookmark.itemId;
   const snap = bookmark.post;
-  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
+  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id), true, id);
   const filed = bookmark.folderIds.map(folderId => folders.get(folderId)).filter((folder): folder is Folder => !!folder);
   const name = snap?.name || snap?.handle || "Saved post";
   const time = snap?.dateTime ? shortTime(snap.dateTime) : "";

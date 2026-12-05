@@ -69,7 +69,7 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
           </div>
           {shown.length === 0 ? <p className="list-end">No chats match.</p>
             : shown.length > VIRTUAL_FROM
-              ? <VirtualList id={`chats:${filter}:${search}`} className="chat-list virtual" keys={shown.map(chat => chat.id)} estimateHeight={86} renderItem={renderItem} />
+              ? <VirtualList id={`chats:${filter}:${search}`} className="chat-list virtual" keys={shown.map(chat => chat.id)} estimateHeight={86} renderItem={renderItem} recycle />
               : <div className="chat-list">{shown.map(chat => <ChatRow key={chat.id} chat={chat} onOpen={open} onHold={hold} />)}</div>}
         </>}
     </ScrollMemory>
@@ -79,7 +79,7 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
 const ChatRow = memo(function ChatRow({ chat, onOpen, onHold }: { chat: StoredChat; onOpen(id: string): void; onHold(id: string, row: HTMLElement): void }) {
   // Each chat with an answer under way says so, however many run at once.
   const thinking = useLiveAnswer(chat.id) !== null;
-  const hold = useLongPress(target => onHold(chat.id, target));
+  const hold = useLongPress(target => onHold(chat.id, target), true, chat.id);
   const sub = thinking ? "Thinking…" : chat.lastAnswer || (chat.post ? `@${chat.post.handle}: ${chat.post.text}` : "");
   return <button type="button" className="chat-row" aria-description="Hold for chat options" onClick={() => onOpen(chat.id)} {...hold}>
     <span className="chat-row-icon" aria-hidden="true"><Icon name={chat.post ? "sparkle" : "reply"} /></span>

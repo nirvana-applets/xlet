@@ -9,6 +9,7 @@ import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/f
 import { PostSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
 import { busyOf, keptAfterError, screenWatch, useKnownPost, useRoute, useScreenWatch } from "../screen";
+import { useSettled } from "../ui/scroll-idle";
 
 type Entry = { key: string; post: PostView };
 /** The conversation as drawn: the posts above the focused one, the post, and its replies. */
@@ -118,10 +119,12 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   // fills the count and the replies a little after the post.
   const noReplies = useHeld(fresh && data !== undefined && !counted && data.replies.length === 0, id, NO_REPLIES_MS);
   // The replies' keys, the same array while they stay the same, so the list is not measured again.
-  const joined = data?.replies.map(entry => entry.key).join("\n") ?? "";
+  // Replies change only while the page is still, so a tap opens the reply it pressed.
+  const shownReplies = useSettled(data?.replies, id);
+  const joined = shownReplies?.map(entry => entry.key).join("\n") ?? "";
   const replyKeys = useMemo(() => joined ? joined.split("\n") : [], [joined]);
   // Each reply's note, place on X's page and text come from this thread's own read, not another list's.
-  const replies = data?.replies;
+  const replies = shownReplies;
   const own = useMemo(() => new Map(replies?.map(entry => [entry.key, { post: entry.post, text: listText(entry.post) }])), [replies]);
   const reply = useCallback((key: string) => {
     const { post, text } = own.get(key) ?? {};
@@ -146,7 +149,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
                 earlier={data.earlier.map(entry => entry.post)} replies={data.replies.map(entry => entry.post)} />} />
           </div>
           {data.replies.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
-            estimateHeight={200} renderItem={reply} />}
+            estimateHeight={200} renderItem={reply} recycle />}
           {loadingReplies && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
           {noReplies && <p className="list-end">No replies yet.</p>}
           {(counted || data.replies.length > 0) && <ShowMore busy={busy} after={lastKey(fresh, replyKeys)} />}

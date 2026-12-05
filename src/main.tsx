@@ -3,6 +3,7 @@ import { App } from "./app";
 import { OVERLAY_SCREENS, ROUTES, signInUrl } from "./routes";
 import "./theme.css";
 import { applyStoredTheme } from "./ui/themes";
+import "./ui/scrolling";
 
 // The last theme, before anything paints; the stored settings confirm it once they load.
 applyStoredTheme();

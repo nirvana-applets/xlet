@@ -1,4 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
+import type { LinkHint } from "@nirvanacp/sdk";
 import { useCommand, useGenesis, useGrant, useRouter, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN, profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
@@ -27,15 +28,26 @@ function useToggle(post: PostView, value: boolean) {
   const { shown, busy } = usePendingToggle(post, name, field, value);
   const act = useCommand<ToggleArgs>(name);
   const { show } = useToast();
-  const [popped, setPopped] = useState(0);
+  const [popped, pop] = usePops(post.postId);
 
   const send = async (next: boolean) => {
-    if (next) setPopped(count => count + 1);
+    if (next) pop();
     const result = await act({ id: post.postId, at: post.at, [field]: next });
     if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
     else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
   };
   return { shown, busy, popped, toggle: () => void send(!shown) };
+}
+
+/**
+ * How many times the person turned a control on for post `id` here, so its icon pops and a like
+ * bursts only after their own tap. Kept per post: a list that recycles rows hands this row's
+ * component to another post, which starts again at 0.
+ */
+function usePops(id: string): [number, () => void] {
+  const [pops, setPops] = useState({ id, count: 0 });
+  const count = pops.id === id ? pops.count : 0;
+  return [count, () => setPops(last => ({ id, count: (last.id === id ? last.count : 0) + 1 }))];
 }
 
 /** The state a toggle shows: the last pending `name` command's for this post, else X's. */
@@ -112,7 +124,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
   const mirror = useCommand<ToggleArgs>("setBookmarked");
   const openFolders = useOpenFolders();
   const { show } = useToast();
-  const [popped, setPopped] = useState(0);
+  const [popped, pop] = usePops(post.postId);
 
   /** X's own bookmark, when the setting is on and X shows the control in the other state; true when sent. */
   const mirrorToX = (next: boolean): boolean => {
@@ -130,7 +142,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
   };
 
   const save = (thenOpen: boolean) => run(async () => {
-    setPopped(count => count + 1);
+    pop();
     // The icon fills at once; X and the folder sheet follow only a save that landed.
     await actions.save(post);
     mirrorToX(true);
@@ -151,7 +163,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
 
   const toggle = () => void (saved ? remove() : save(false));
   const file = () => { if (saved) openFolders(post.postId); else void save(true); };
-  const hold = useLongPress(file);
+  const hold = useLongPress(file, true, post.postId);
   return { saved, popped, toggle, hold, file };
 }
 
@@ -159,20 +171,25 @@ export function useBookmark(post: PostView, actionable: boolean) {
  * A post in a list, or the focused post of a conversation. `actionable` is false when the page
  * cannot act on it (signed out, or a kept copy while it refreshes); opening things stays enabled.
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
- * post's own screen, since X's page no longer has a player for it. A saved post in the library
+ * post's own screen, since X's page no longer has a player for it. Given by a list that knows, it
+ * also tells Genesis whether X's page holds the post's link when the row opens the post; omitted,
+ * the row counts as on the page and the open gives no hint. A saved post in the library
  * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
  * goes above the action bar: the focused post's private row, as the redesign puts it. `onOpen`
  * replaces opening the post's URL where the row opens something else, such as a saved post's keep.
  */
-export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below, onOpen }: {
+export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage: listed, bar = true, footer, below, onOpen }: {
   post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
   onOpen?: () => void;
 }) {
   const open = useOpenUrl();
   const { viewWebsite } = useRouterActions();
-  const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url); };
+  const onPage = listed ?? true;
+  // A row on X's page holds the post's time link there; a row X's page dropped does not.
+  const linkHint: LinkHint | undefined = listed === undefined ? undefined : listed ? "present" : "absent";
+  const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url, linkHint); };
   // Without files from X's player, the video plays on X's own post page, shown as the website until Done.
-  const playOnX = () => { if (!focus) open(post.url); viewWebsite(); };
+  const playOnX = () => { if (!focus) open(post.url, linkHint); viewWebsite(); };
   const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
   const playVideo = onPage ? play : async () => openPost();
   const profile = profileUrl(post.handle);
@@ -215,7 +232,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
             <FadeImage src={src} />
           </button>)}
         </div>}
-        {post.video ? <InlineVideo video={post.video} poster={post.poster} label={`video from ${post.name}`}
+        {/* Keyed by post: a recycled row must not carry one post's player state to the next. */}
+        {post.video ? <InlineVideo key={post.postId} video={post.video} poster={post.poster} label={`video from ${post.name}`}
           onOpen={post.video.gif ? openPost : () => void playVideo()} />
           : post.videos > 0 && <button type="button" className="video-tile" onClick={() => void playVideo()}>
           <span className="video-play"><Icon name="play" filled /></span>

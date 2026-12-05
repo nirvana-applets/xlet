@@ -376,19 +376,33 @@ export function readTile(element: Element): MediaTile | null {
 
 const STATE = "window.__INITIAL_STATE__=";
 
+type Bootstrap = { length: number; account: { handle: string; name: string } | null };
+
+/**
+ * The last parse of each bootstrap script, by its text length. The `account` reader runs on Home
+ * after every change of the page, and X's bootstrap state is large; it is parsed again only when
+ * its text has grown, as a streamed script does.
+ */
+const parsed = new WeakMap<HTMLScriptElement, Bootstrap>();
+
 /** The signed-in account from X's bootstrap state; never the author of a post on the page. */
 function bootstrapAccount(doc: Document): { handle: string; name: string } | null {
   const script = [...doc.scripts].find(element => element.textContent?.startsWith(STATE));
   if (!script) return null;
+  const text = script.textContent ?? "";
+  const last = parsed.get(script);
+  if (last && last.length === text.length) return last.account;
+  let found: { handle: string; name: string } | null = null;
   try {
-    const text = script.textContent ?? "";
     const end = text.indexOf(";window.");
     const initial = JSON.parse(text.slice(STATE.length, end < 0 ? undefined : end));
     const user = initial.entities?.users?.entities?.[initial.session?.user_id];
-    return validHandle(user?.screen_name) && typeof user.name === "string" ? { handle: user.screen_name.toLowerCase(), name: user.name } : null;
+    found = validHandle(user?.screen_name) && typeof user.name === "string" ? { handle: user.screen_name.toLowerCase(), name: user.name } : null;
   } catch {
-    return null; // A streamed script may be incomplete; the next mutation reads it again.
+    // A streamed script may be incomplete; the next mutation reads it again once it grows.
   }
+  parsed.set(script, { length: text.length, account: found });
+  return found;
 }
 
 /**

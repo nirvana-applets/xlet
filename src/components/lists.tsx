@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useEntity, useGenesis, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
@@ -7,6 +7,7 @@ import { useSettings } from "../settings";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
+import { useSettled } from "../ui/scroll-idle";
 import { PostRow } from "./post";
 
 /** A list watch with no rows, for a held list whose page X is not showing. */
@@ -38,8 +39,10 @@ interface FeedListProps {
   kind: ListKind;
 }
 
-function HeldList({ items, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
+function HeldList({ items: latest, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
   const id = "feed:" + list;
+  // X's changes reach the rows once the list is still: none while a finger is down or a fling runs.
+  const items = useSettled(latest, list);
   const feed = useHeldFeed(id, items, persist, exact);
   const genesis = useGenesis();
   const [settings] = useSettings();
@@ -51,23 +54,18 @@ function HeldList({ items, actionable, list, kind, persist = false, pill = false
     const item = genesis.entities.get<FeedItem>("item", key);
     return item?.kind === "post" ? item.post : undefined;
   }, anchorKey()), [feed.order, rules, genesis, anchorKey]);
-  // The rows X's page holds now: only their order, so a row's own change draws that row alone.
-  const onPage = useMemo(() => new Set(items.order), [items.order]);
-  const own = useListFields(id, items);
-  const renderItem = useCallback((key: string) => {
-    // A row X's page no longer holds cannot be acted on there: its place on X's page is gone.
-    const here = onPage.has(key);
-    const fields = own.get(key);
-    return <FeedRow id={key} actionable={actionable && here} onPage={here}
-      context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null}
-      text={fields?.text ?? null} />;
-  }, [onPage, own, actionable]);
+  // Each row reads its own fields from the list's rows, so `renderItem` stays the same function and
+  // a change draws only the rows it changed, not every row the list has drawn.
+  const rows = useListRows(id, items, actionable);
+  const renderItem = useCallback((key: string) => <ListRow rows={rows} rowKey={key} />, [rows]);
+  const top = useRef<HTMLDivElement>(null);
   return <div ref={feed.host}>
+    <div ref={top} aria-hidden="true" />
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
     </button>}
-    <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} />
-    <GoUp host={feed.host} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
+    <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} recycle />
+    <GoUp top={top} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
   </div>;
 }
 
@@ -117,32 +115,112 @@ function listFields(item: FeedItem | null | undefined, before: ListFields | unde
   return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null };
 }
 
-/** Each held list's fields by row, as long as the list's rows are held (`MAX_LISTS` in feed-hold). */
-const keptFields = new Map<string, ReadonlyMap<string, ListFields>>();
-const KEPT_LISTS = 16;
+/** A row as its list draws it: its own fields, and whether X's page holds it and it can be acted on. */
+interface RowView { fields: ListFields | null; here: boolean; actionable: boolean }
 
 /**
- * Each row's list fields as this list last read them, kept for rows X's page has since dropped,
- * and across a remount: Back and a tab switch draw the held rows again while X's page holds only
- * its first screen. The entity store holds the newest record from any list, so a row takes these
- * from its own list.
+ * A held list's rows: each row's list fields as this list last read them, kept for rows X's page
+ * has since dropped and across a remount (Back and a tab switch draw the held rows again while X's
+ * page holds only its first screen). The entity store holds the newest record from any list, so a
+ * row takes these from its own list. Each row subscribes to its own key and is told only when its
+ * own view changes; nothing copies the whole list per change.
  */
-function useListFields(list: string, items: WatchValue<unknown, FeedItem | null>): ReadonlyMap<string, ListFields> {
-  return useMemo(() => {
-    const next = new Map(keptFields.get(list));
+class ListRows {
+  private readonly fields = new Map<string, ListFields>();
+  private onPage = new Set<string>();
+  private actionable = false;
+  private readonly views = new Map<string, RowView>();
+  private readonly listeners = new Map<string, Set<() => void>>();
+  /** Rows whose view changed since the list last told its rows: all of them after `actionable` flips. */
+  private changed = new Set<string>();
+  private all = false;
+  private readOrder: readonly string[] | null = null;
+  private readRecords: unknown = null;
+
+  /** Reads the list's newest page into the rows; the rows hear of it at `notify`. */
+  read(items: WatchValue<unknown, FeedItem | null>, actionable: boolean): void {
+    if (actionable !== this.actionable) { this.actionable = actionable; this.all = true; }
+    if (items.order === this.readOrder && items.records === this.readRecords) return;
+    this.readOrder = items.order;
+    this.readRecords = items.records;
+    const onPage = new Set(items.order);
+    // A row X's page no longer holds cannot be acted on there: its place on X's page is gone.
+    for (const key of this.onPage) if (!onPage.has(key)) this.changed.add(key);
     for (const key of items.order) {
-      const fields = listFields(items.records[key], next.get(key));
-      if (fields) next.set(key, fields);
+      const before = this.fields.get(key);
+      const fields = listFields(items.records[key], before);
+      if (fields && !sameFields(fields, before)) { this.fields.set(key, fields); this.changed.add(key); }
+      if (!this.onPage.has(key)) this.changed.add(key);
     }
-    keptFields.delete(list);
-    keptFields.set(list, next);
-    if (keptFields.size > KEPT_LISTS) keptFields.delete(keptFields.keys().next().value!);
-    return next;
-  }, [list, items.order, items.records]);
+    this.onPage = onPage;
+  }
+
+  /** Tells each row whose view changed since the last call. */
+  notify(): void {
+    const keys = this.all ? [...this.listeners.keys()] : [...this.changed];
+    if (this.all) this.views.clear();
+    else for (const key of keys) this.views.delete(key);
+    this.all = false;
+    this.changed = new Set();
+    for (const key of keys) this.listeners.get(key)?.forEach(listener => listener());
+  }
+
+  view(key: string): RowView {
+    let view = this.views.get(key);
+    if (!view) {
+      const here = this.onPage.has(key);
+      view = { fields: this.fields.get(key) ?? null, here, actionable: this.actionable && here };
+      this.views.set(key, view);
+    }
+    return view;
+  }
+
+  subscribe(key: string, listener: () => void): () => void {
+    let set = this.listeners.get(key);
+    if (!set) this.listeners.set(key, set = new Set());
+    set.add(listener);
+    return () => {
+      set!.delete(listener);
+      if (set!.size === 0) { this.listeners.delete(key); this.views.delete(key); }
+    };
+  }
 }
 
+const sameFields = (a: ListFields, b: ListFields | undefined) => b !== undefined && a.text === b.text && a.at === b.at
+  && a.context?.text === b.context?.text && a.context?.url === b.context?.url;
+
+/** Each held list's rows, as long as the list's rows are held (`MAX_LISTS` in feed-hold). */
+const keptRows = new Map<string, ListRows>();
+const KEPT_LISTS = 16;
+
+function useListRows(list: string, items: WatchValue<unknown, FeedItem | null>, actionable: boolean): ListRows {
+  const rows = useMemo(() => {
+    const kept = keptRows.get(list) ?? new ListRows();
+    keptRows.delete(list);
+    keptRows.set(list, kept);
+    if (keptRows.size > KEPT_LISTS) keptRows.delete(keptRows.keys().next().value!);
+    return kept;
+  }, [list]);
+  // Read during the render, so rows drawn in it see the page; told after it, so rows it skipped redraw.
+  rows.read(items, actionable);
+  useLayoutEffect(() => { rows.notify(); });
+  return rows;
+}
+
+/** One row of a held list: draws again only when its own record or its own list fields change. */
+const ListRow = memo(function ListRow({ rows, rowKey }: { rows: ListRows; rowKey: string }) {
+  const subscribe = useCallback((listener: () => void) => rows.subscribe(rowKey, listener), [rows, rowKey]);
+  const view = useSyncExternalStore(subscribe, () => rows.view(rowKey));
+  const { fields, here, actionable } = view;
+  return <FeedRow id={rowKey} actionable={actionable} onPage={here}
+    context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null}
+    text={fields?.text ?? null} />;
+});
+
 interface FeedRowProps {
-  id: string; actionable: boolean; onPage?: boolean;
+  id: string; actionable: boolean;
+  /** Whether X's page holds the row, when its list knows; omitted, the row counts as on the page (see `PostRow`). */
+  onPage?: boolean;
   /** The list's own note ("Pinned", "Ana reposted") and place on its page, never another list's. */
   context?: string | null; contextUrl?: string | null; at?: number | null;
   /** The list's own read of the text, so the post's page never puts its whole text in the row. */
@@ -155,8 +233,8 @@ interface FeedRowProps {
  * it, does not draw this one again; the note, the place on X's page and the text come from the
  * row's own list, since the post's own page files its whole text under the same key.
  */
-export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
-  const item = useEntity<FeedItem | null>("item", id);
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
+  const item = useSettled(useEntity<FeedItem | null>("item", id), id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   // Text only from a list read: this list's, else any list's, else the record itself when a list
   // filed it with text (its own, which `steady` keeps). A record the post's own page filed, or a
@@ -174,33 +252,56 @@ const GO_UP_SCREENS = 3;
 /** How long after the reader's last touch a scroll still counts as theirs, while a fling runs. */
 const FLING_MS = 1500;
 
-/** X's round go-up button: far down a list, scrolling up shows it above the compose button. */
-function GoUp({ host, onTop, hidden }: { host: React.RefObject<HTMLDivElement | null>; onTop(): void; hidden: boolean }) {
+/**
+ * X's round go-up button: far down a list, scrolling up shows it above the compose button. `top`
+ * marks the list's top: an observer tells when it is more than `GO_UP_SCREENS` screens above the
+ * screen, and only then does the button follow the scroll's direction, so the first screens of a
+ * list run no scroll handler for it.
+ */
+function GoUp({ top, onTop, hidden }: { top: React.RefObject<HTMLDivElement | null>; onTop(): void; hidden: boolean }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    const scroller = host.current?.closest<HTMLElement>(".screen");
-    if (!scroller) return;
+    const mark = top.current;
+    const scroller = mark?.closest<HTMLElement>(".screen");
+    if (!mark || !scroller) return;
     let last = scroller.scrollTop;
     // Only the reader's own scrolls count: a held list putting its row back also scrolls.
     let touchedAt = -Infinity;
     const touched = () => { touchedAt = performance.now(); };
     const onScroll = () => {
-      const top = scroller.scrollTop;
-      const far = top > scroller.clientHeight * GO_UP_SCREENS;
+      const now = scroller.scrollTop;
       const own = performance.now() - touchedAt < FLING_MS;
-      if (!far) setShown(false);
-      else if (own && top < last - 4) setShown(true);
-      else if (own && top > last + 4) setShown(false);
-      last = top;
+      if (own && now < last - 4) setShown(true);
+      else if (own && now > last + 4) setShown(false);
+      last = now;
     };
     const touchEvents = ["touchstart", "touchmove", "touchend"] as const;
-    scroller.addEventListener("scroll", onScroll, { passive: true });
     for (const name of touchEvents) scroller.addEventListener(name, touched, { passive: true });
+    let following = false;
+    const follow = (far: boolean) => {
+      if (far === following) return;
+      following = far;
+      if (far) {
+        last = scroller.scrollTop;
+        scroller.addEventListener("scroll", onScroll, { passive: true });
+      } else {
+        setShown(false);
+        scroller.removeEventListener("scroll", onScroll);
+      }
+    };
+    // The screen reaches `GO_UP_SCREENS` screens up: the top mark above that reach is far down. A
+    // mark below the screen, as under a header taller than the screen, is near the top.
+    const reach = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
+      if (entry) follow(!entry.isIntersecting && !!entry.rootBounds && entry.boundingClientRect.top < entry.rootBounds.top);
+    }, { root: scroller, rootMargin: `${GO_UP_SCREENS * 100}% 0px 0px 0px` });
+    reach.observe(mark);
     return () => {
+      reach.disconnect();
       scroller.removeEventListener("scroll", onScroll);
       for (const name of touchEvents) scroller.removeEventListener(name, touched);
     };
-  }, [host]);
+  }, [top]);
   if (!shown || hidden) return null;
   return <button type="button" className="go-up" aria-label="Go to top" onClick={() => { setShown(false); onTop(); }}>
     <Icon name="up" />
@@ -212,7 +313,7 @@ const seen = new Map<string, PostView>();
 const STEADY_POSTS = 2000;
 
 /** Forgets the avatars and media seen per post when the account signs out. */
-export const forgetSeenMedia = () => { seen.clear(); steadied = new WeakMap(); listTexts.clear(); keptFields.clear(); };
+export const forgetSeenMedia = () => { seen.clear(); steadied = new WeakMap(); listTexts.clear(); keptRows.clear(); };
 
 /**
  * The post a row draws: its record with the avatar, media and text it had before. While X recycles
@@ -348,7 +449,7 @@ export function TileGrid({ items }: { items: WatchValue<unknown, MediaTile | nul
 
 /** A virtual grid of three square cells per row. */
 export function MediaCells({ id, keys, renderItem }: { id: string; keys: readonly string[]; renderItem(key: string): ReactNode }) {
-  return <VirtualList id={id} className="media-grid virtual" keys={keys} columns={3} gap={2} estimateHeight={TILE_PX} renderItem={renderItem} />;
+  return <VirtualList id={id} className="media-grid virtual" keys={keys} columns={3} gap={2} estimateHeight={TILE_PX} renderItem={renderItem} recycle />;
 }
 
 const Tile = memo(function Tile({ tile }: { tile: MediaTile }) {
