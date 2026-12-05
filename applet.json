@@ -20,7 +20,8 @@
     },
     {
       "id": "account",
-      "startUrl": "https://x.com/settings/account"
+      "startUrl": "https://x.com/settings/account",
+      "start": "lazy"
     }
   ],
   "capabilities": {
