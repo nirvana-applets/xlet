@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WatchValue } from "@nirvanacp/sdk/react";
+import { scrollBusy, whenIdle } from "./ui/scroll-idle";
 
 /** The most rows a held list keeps; the oldest rows at its end go first. */
 const MAX_ROWS = 800;
@@ -111,6 +112,35 @@ const STOP_HOLDING = "x-bookmarks:stop-holding";
 /** The reader asked for the top, as a tab reselect does: a list putting its row back lets it go. */
 export function stopHolding() {
   window.dispatchEvent(new Event(STOP_HOLDING));
+}
+
+/**
+ * Keeps a scroll to the top going all the way (bug 12). While a smooth scroll runs, rows above the
+ * screen are drawn and measured, often taller than the list's estimate; the browser's scroll
+ * anchoring then moves the scroll's end down by as much, so it stopped short of the top. Anchoring
+ * is off until the scroll settles, and a scroll that still ended short without a touch goes the rest
+ * of the way.
+ */
+export function settleAtTop(scroller: HTMLElement) {
+  scroller.style.overflowAnchor = "none";
+  let touched = false;
+  const touch = () => { touched = true; };
+  scroller.addEventListener("touchstart", touch, { passive: true, once: true });
+  const started = performance.now();
+  const done = () => {
+    // A scroll asked for in this tap may not have started yet: give it a moment to.
+    if (performance.now() - started < 120 || scrollBusy()) { window.setTimeout(() => whenIdle(done), 120); return; }
+    if (!touched && scroller.scrollTop > 0) scroller.scrollTop = 0;
+    scroller.style.overflowAnchor = "";
+    scroller.removeEventListener("touchstart", touch);
+  };
+  whenIdle(done);
+}
+
+/** Scrolls `scroller` to its top, all the way (see `settleAtTop`). */
+export function scrollToTop(scroller: HTMLElement, behavior: ScrollBehavior = "smooth") {
+  settleAtTop(scroller);
+  scroller.scrollTo({ top: 0, behavior });
 }
 
 function scrollerOf(element: HTMLElement | null): HTMLElement | null {
@@ -272,8 +302,9 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     };
     const down = () => { touching.current = true; restoring.current = null; mountOrder.current = null; };
     const up = () => { touching.current = false; busyUntil.current = performance.now() + IDLE_MS; };
-    const newest = () => { restoring.current = null; mountOrder.current = null; scroller.scrollTo({ top: 0, behavior: "smooth" }); };
-    const stop = () => { restoring.current = null; mountOrder.current = null; };
+    const newest = () => { restoring.current = null; mountOrder.current = null; scrollToTop(scroller); };
+    // A tab reselect: the router scrolls the list to the top; it must get there.
+    const stop = () => { restoring.current = null; mountOrder.current = null; settleAtTop(scroller); };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("touchstart", down, { passive: true });
     scroller.addEventListener("touchend", up, { passive: true });
@@ -364,7 +395,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
   const toTop = useCallback(() => {
     restoring.current = null;
     mountOrder.current = null;
-    scrollerOf(host.current)?.scrollTo({ top: 0, behavior: "smooth" });
+    const scroller = scrollerOf(host.current);
+    if (scroller) scrollToTop(scroller);
   }, []);
 
   const anchorKey = useCallback(() => state.current.anchor?.key ?? null, []);

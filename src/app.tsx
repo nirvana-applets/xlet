@@ -3,7 +3,7 @@ import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvan
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { FirstRun } from "./components/intro";
-import { stopHolding } from "./feed-hold";
+import { scrollToTop, stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
@@ -129,7 +129,10 @@ function Shell() {
     : active === "explore" ? "search" : active === "account" ? "profile" : page === "notifications" ? "home" : page;
   const answerReady = usePill()?.state === "ready";
 
-  const toTop = () => document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  const toTop = () => {
+    const scroller = document.querySelector<HTMLElement>(".stage .screen");
+    if (scroller) scrollToTop(scroller, reducedMotion() ? "auto" : "smooth");
+  };
   const choose = (tab: TabId) => {
     const here = tab === current;
     if (tab === "search") return select("explore");
