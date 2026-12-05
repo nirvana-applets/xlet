@@ -289,10 +289,11 @@ function GoUp({ top, onTop, hidden }: { top: React.RefObject<HTMLDivElement | nu
         scroller.removeEventListener("scroll", onScroll);
       }
     };
-    // The screen reaches `GO_UP_SCREENS` screens up: the top mark out of that reach is far down.
+    // The screen reaches `GO_UP_SCREENS` screens up: the top mark above that reach is far down. A
+    // mark below the screen, as under a header taller than the screen, is near the top.
     const reach = new IntersectionObserver(entries => {
       const entry = entries[entries.length - 1];
-      if (entry) follow(!entry.isIntersecting);
+      if (entry) follow(!entry.isIntersecting && !!entry.rootBounds && entry.boundingClientRect.top < entry.rootBounds.top);
     }, { root: scroller, rootMargin: `${GO_UP_SCREENS * 100}% 0px 0px 0px` });
     reach.observe(mark);
     return () => {
