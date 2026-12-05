@@ -1,4 +1,4 @@
-import { textOf, type CommandSteps, type Step } from "@nirvanacp/sdk/page";
+import type { CommandSteps, Step } from "@nirvanacp/sdk/page";
 import {
   imageUrl, postUrl, safeLink, validHandle, validId, videoUrl,
   type AccountData, type FeedItem, type MediaData, type MediaTile, type NoticeView, type Person, type PostView, type ProfileHeader, type TextPart, type Trend,
@@ -19,15 +19,9 @@ export function clean(value: string | null | undefined, limit = 300): string {
   return [...(value ?? "").replace(/\s+/g, " ").trim()].slice(0, limit).join("");
 }
 
-/**
- * An element's text split into its lines. Read without layout by default (`textOf`): X's views
- * are `div`s, each a line of its own as a flex item is in `innerText`, and its inline text is
- * `span`s, so names, handles, counts and headings come out in the same lines without making a
- * watch lay the page out. `{ rendered: true }` reads `innerText`, for text where X's stylesheet
- * hides part of a link or a post's own line breaks matter; each caller says why.
- */
-export function lines(element: Element | null, options: { rendered?: boolean } = {}): string[] {
-  const text = element ? textOf(element, options) : "";
+/** Rendered text split into its visual lines. */
+export function lines(element: Element | null): string[] {
+  const text = element instanceof HTMLElement ? element.innerText : element?.textContent ?? "";
   return text.split("\n").map(line => clean(line, 300)).filter(Boolean);
 }
 
@@ -238,10 +232,7 @@ function readNotice(element: Element): NoticeView | null {
   const text = clean(element.textContent, 600);
   if (!text) return null;
   const link = [...element.querySelectorAll("a[href]")].map(a => postUrl(a.getAttribute("href"))).find(Boolean);
-  // Rendered: the body is the post's text, whose line breaks are X's `pre-wrap` newlines and whose
-  // links X shortens by hiding their ends with its stylesheet; a layout-free read would join the
-  // lines and show the hidden ends.
-  const shown = lines(element, { rendered: true }).slice(0, 40).map(line => line.replace(/\s*·$/, "")).filter(line => line && line !== "·");
+  const shown = lines(element).slice(0, 40).map(line => line.replace(/\s*·$/, "")).filter(line => line && line !== "·");
   const at = shown.findIndex(isTime);
   const head = at > 0 ? shown.slice(0, at) : shown.slice(0, 1);
   const title = head[0] ?? text;
@@ -284,8 +275,7 @@ function handleOf(cell: Element): string | null {
 export function readPerson(cell: Element): Person | null {
   const handle = handleOf(cell);
   if (!handle) return null;
-  // Rendered: the bio's links are shortened by X's stylesheet, which a layout-free read cannot see.
-  const text = lines(cell, { rendered: true });
+  const text = lines(cell);
   const at = text.findIndex(line => line.toLowerCase() === `@${handle.toLowerCase()}`);
   return {
     handle,
