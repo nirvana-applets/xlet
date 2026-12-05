@@ -307,9 +307,10 @@ type Seen = string | false | null;
 
 /**
  * Reads the signed-in account for the whole applet. Call once, in the shell: it holds the one
- * account watch and gives the library its session.
+ * account watch and gives the library its session. Returns true when the primary page has sent a
+ * live value for it: a read of the loaded page, not a kept copy.
  */
-export function useAccountWatch(): void {
+export function useAccountWatch(): boolean {
   session = useGenesis();
   const router = useRouter();
   const status = router.status("primary");
@@ -335,6 +336,7 @@ export function useAccountWatch(): void {
     // Signed in again: the account is unknown, with no last library, until its page shows the handle.
     else if (account.signedOut && shown === true) setAccount(null, false);
   }, [signedOut, seen, shown, resumed]);
+  return fresh && watch.value !== null;
 }
 
 /** The signed-in X account as the pages last showed it; X shows the same account in every context. */

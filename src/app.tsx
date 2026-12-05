@@ -93,7 +93,8 @@ export function App() {
 function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
-  useAccountWatch();
+  // The account watch sits on the primary page: its first live value is that page's.
+  const primaryLive = useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   const [settings] = useSettings();
   const firstRun = useSettingsLoaded() && !settings.introDone;
@@ -102,8 +103,9 @@ function Shell() {
   // again, once, for an answer that going to the background cut off.
   const genesis = useGenesis();
   attachAsks(genesis);
-  // A press wakes the page of the context an open from the shown screen navigates.
-  usePressWake(genesis, active);
+  // A press wakes the page of the context an open from the shown screen navigates, once the
+  // primary page is live: before that, Genesis would take the hold's end for the first screen done.
+  usePressWake(genesis, active, primaryLive);
   useAppResume(() => { void resumeCutOff().catch(() => undefined); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
