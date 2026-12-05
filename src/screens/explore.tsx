@@ -109,9 +109,9 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
           </section>}
           {data.people && <section aria-label="People">
             {tab !== "user" && <h2 className="section-title">People</h2>}
-            <VirtualList id={`people:${route.url}`} keys={data.people.order} estimateHeight={88} renderItem={person} />
+            <VirtualList id={`people:${route.url}`} keys={data.people.order} estimateHeight={88} renderItem={person} recycle />
           </section>}
-          {data.results && <VirtualList id={`results:${route.url}`} className="feed" keys={data.results.order} estimateHeight={240} renderItem={result} />}
+          {data.results && <VirtualList id={`results:${route.url}`} className="feed" keys={data.results.order} estimateHeight={240} renderItem={result} recycle />}
           {data.tiles && <TileGrid items={data.tiles} />}
           {query && <ShowMore busy={busy} after={lastKey(fresh, data?.results?.order, data?.people?.order, data?.tiles?.order)} />}
         </div>

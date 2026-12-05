@@ -149,7 +149,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
                 earlier={data.earlier.map(entry => entry.post)} replies={data.replies.map(entry => entry.post)} />} />
           </div>
           {data.replies.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
-            estimateHeight={200} renderItem={reply} />}
+            estimateHeight={200} renderItem={reply} recycle />}
           {loadingReplies && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
           {noReplies && <p className="list-end">No replies yet.</p>}
           {(counted || data.replies.length > 0) && <ShowMore busy={busy} after={lastKey(fresh, replyKeys)} />}

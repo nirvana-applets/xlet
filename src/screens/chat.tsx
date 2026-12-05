@@ -69,7 +69,7 @@ export function ChatScreen(_: { screen: CurrentScreen }) {
           </div>
           {shown.length === 0 ? <p className="list-end">No chats match.</p>
             : shown.length > VIRTUAL_FROM
-              ? <VirtualList id={`chats:${filter}:${search}`} className="chat-list virtual" keys={shown.map(chat => chat.id)} estimateHeight={86} renderItem={renderItem} />
+              ? <VirtualList id={`chats:${filter}:${search}`} className="chat-list virtual" keys={shown.map(chat => chat.id)} estimateHeight={86} renderItem={renderItem} recycle />
               : <div className="chat-list">{shown.map(chat => <ChatRow key={chat.id} chat={chat} onOpen={open} onHold={hold} />)}</div>}
         </>}
     </ScrollMemory>

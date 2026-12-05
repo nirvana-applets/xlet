@@ -27,15 +27,26 @@ function useToggle(post: PostView, value: boolean) {
   const { shown, busy } = usePendingToggle(post, name, field, value);
   const act = useCommand<ToggleArgs>(name);
   const { show } = useToast();
-  const [popped, setPopped] = useState(0);
+  const [popped, pop] = usePops(post.postId);
 
   const send = async (next: boolean) => {
-    if (next) setPopped(count => count + 1);
+    if (next) pop();
     const result = await act({ id: post.postId, at: post.at, [field]: next });
     if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
     else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
   };
   return { shown, busy, popped, toggle: () => void send(!shown) };
+}
+
+/**
+ * How many times the person turned a control on for post `id` here, so its icon pops and a like
+ * bursts only after their own tap. Kept per post: a list that recycles rows hands this row's
+ * component to another post, which starts again at 0.
+ */
+function usePops(id: string): [number, () => void] {
+  const [pops, setPops] = useState({ id, count: 0 });
+  const count = pops.id === id ? pops.count : 0;
+  return [count, () => setPops(last => ({ id, count: (last.id === id ? last.count : 0) + 1 }))];
 }
 
 /** The state a toggle shows: the last pending `name` command's for this post, else X's. */
@@ -112,7 +123,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
   const mirror = useCommand<ToggleArgs>("setBookmarked");
   const openFolders = useOpenFolders();
   const { show } = useToast();
-  const [popped, setPopped] = useState(0);
+  const [popped, pop] = usePops(post.postId);
 
   /** X's own bookmark, when the setting is on and X shows the control in the other state; true when sent. */
   const mirrorToX = (next: boolean): boolean => {
@@ -130,7 +141,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
   };
 
   const save = (thenOpen: boolean) => run(async () => {
-    setPopped(count => count + 1);
+    pop();
     // The icon fills at once; X and the folder sheet follow only a save that landed.
     await actions.save(post);
     mirrorToX(true);
@@ -215,7 +226,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
             <FadeImage src={src} />
           </button>)}
         </div>}
-        {post.video ? <InlineVideo video={post.video} poster={post.poster} label={`video from ${post.name}`}
+        {/* Keyed by post: a recycled row must not carry one post's player state to the next. */}
+        {post.video ? <InlineVideo key={post.postId} video={post.video} poster={post.poster} label={`video from ${post.name}`}
           onOpen={post.video.gif ? openPost : () => void playVideo()} />
           : post.videos > 0 && <button type="button" className="video-tile" onClick={() => void playVideo()}>
           <span className="video-play"><Icon name="play" filled /></span>

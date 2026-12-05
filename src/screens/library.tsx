@@ -361,7 +361,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
         {!rows.shown && rows.list.length === 0 ? (rows.error ? null : <FeedSkeleton label="Loading bookmarks" rows={4} />)
           : none ? <Notice title={empty.title}><p>{empty.text}</p></Notice>
           : <div className={rows.loading && !rows.shown ? "dimmed" : undefined}>
-            <VirtualList id={listId} className="feed virtual" keys={list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} />
+            <VirtualList id={listId} className="feed virtual" keys={list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} recycle />
           </div>}
         {rows.error != null && <div className="more" role="alert">
           <p className="more-note">{libraryMessage(rows.error)}</p>

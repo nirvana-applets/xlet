@@ -64,7 +64,7 @@ function HeldList({ items: latest, actionable, list, kind, persist = false, pill
     {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
     </button>}
-    <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} />
+    <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} recycle />
     <GoUp top={top} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
   </div>;
 }
@@ -446,7 +446,7 @@ export function TileGrid({ items }: { items: WatchValue<unknown, MediaTile | nul
 
 /** A virtual grid of three square cells per row. */
 export function MediaCells({ id, keys, renderItem }: { id: string; keys: readonly string[]; renderItem(key: string): ReactNode }) {
-  return <VirtualList id={id} className="media-grid virtual" keys={keys} columns={3} gap={2} estimateHeight={TILE_PX} renderItem={renderItem} />;
+  return <VirtualList id={id} className="media-grid virtual" keys={keys} columns={3} gap={2} estimateHeight={TILE_PX} renderItem={renderItem} recycle />;
 }
 
 const Tile = memo(function Tile({ tile }: { tile: MediaTile }) {
