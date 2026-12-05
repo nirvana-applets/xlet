@@ -218,7 +218,9 @@ const ListRow = memo(function ListRow({ rows, rowKey }: { rows: ListRows; rowKey
 });
 
 interface FeedRowProps {
-  id: string; actionable: boolean; onPage?: boolean;
+  id: string; actionable: boolean;
+  /** Whether X's page holds the row, when its list knows; omitted, the row counts as on the page (see `PostRow`). */
+  onPage?: boolean;
   /** The list's own note ("Pinned", "Ana reposted") and place on its page, never another list's. */
   context?: string | null; contextUrl?: string | null; at?: number | null;
   /** The list's own read of the text, so the post's page never puts its whole text in the row. */
@@ -231,7 +233,7 @@ interface FeedRowProps {
  * it, does not draw this one again; the note, the place on X's page and the text come from the
  * row's own list, since the post's own page files its whole text under the same key.
  */
-export const FeedRow = memo(function FeedRow({ id, actionable, onPage = true, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
   const item = useSettled(useEntity<FeedItem | null>("item", id), id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   // Text only from a list read: this list's, else any list's, else the record itself when a list

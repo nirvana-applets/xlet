@@ -1,4 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
+import type { LinkHint } from "@nirvanacp/sdk";
 import { useCommand, useGenesis, useGrant, useRouter, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { ORIGIN, profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
@@ -170,20 +171,25 @@ export function useBookmark(post: PostView, actionable: boolean) {
  * A post in a list, or the focused post of a conversation. `actionable` is false when the page
  * cannot act on it (signed out, or a kept copy while it refreshes); opening things stays enabled.
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
- * post's own screen, since X's page no longer has a player for it. A saved post in the library
+ * post's own screen, since X's page no longer has a player for it. Given by a list that knows, it
+ * also tells Genesis whether X's page holds the post's link when the row opens the post; omitted,
+ * the row counts as on the page and the open gives no hint. A saved post in the library
  * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
  * goes above the action bar: the focused post's private row, as the redesign puts it. `onOpen`
  * replaces opening the post's URL where the row opens something else, such as a saved post's keep.
  */
-export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage = true, bar = true, footer, below, onOpen }: {
+export const PostRow = memo(function PostRow({ post, actionable, focus = false, threaded = false, onPage: listed, bar = true, footer, below, onOpen }: {
   post: PostView; actionable: boolean; focus?: boolean; threaded?: boolean; onPage?: boolean; bar?: boolean; footer?: ReactNode; below?: ReactNode;
   onOpen?: () => void;
 }) {
   const open = useOpenUrl();
   const { viewWebsite } = useRouterActions();
-  const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url); };
+  const onPage = listed ?? true;
+  // A row on X's page holds the post's time link there; a row X's page dropped does not.
+  const linkHint: LinkHint | undefined = listed === undefined ? undefined : listed ? "present" : "absent";
+  const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url, linkHint); };
   // Without files from X's player, the video plays on X's own post page, shown as the website until Done.
-  const playOnX = () => { if (!focus) open(post.url); viewWebsite(); };
+  const playOnX = () => { if (!focus) open(post.url, linkHint); viewWebsite(); };
   const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
   const playVideo = onPage ? play : async () => openPost();
   const profile = profileUrl(post.handle);

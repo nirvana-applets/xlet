@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
+import type { LinkHint } from "@nirvanacp/sdk";
 import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
 import { showNewest } from "../feed-hold";
 import { ProgressBar } from "./feedback";
@@ -9,11 +10,13 @@ import { Icon } from "./icons";
  * Website links go through the route table, which picks a screen or shows X's own page. The
  * router decides how the page gets there: X is a single-page website, so most routes move inside
  * the current document, and a search loads its URL (`navigation` in `routes.ts` and `main.tsx`).
+ * `linkHint` says whether X's page shows a link to `url`, when the caller knows: Genesis then skips
+ * looking for it (`"absent"`) or knows to follow it (`"present"`). Omitted when unknown.
  */
 export function useOpenUrl() {
   const { navigate } = useRouterActions();
-  return useCallback((url: string) => {
-    try { navigate({ url }); } catch (error) { console.error("X could not open", url, error); }
+  return useCallback((url: string, linkHint?: LinkHint) => {
+    try { navigate(linkHint ? { url, linkHint } : { url }); } catch (error) { console.error("X could not open", url, error); }
   }, [navigate]);
 }
 
