@@ -381,3 +381,10 @@
 - Choice and rationale: `.tabs` drops `backdrop-filter: blur(18px) saturate(1.3)`. The bar floats over the scrolling list, so the blur re-sampled and blurred the rows under it on every scroll frame. It is now the theme's `--glass` laid over `--ground`: the same tint as before over a plain ground, opaque, so nothing under it shows through.
 - Limits: rows no longer show faintly through the bar. Kept only if it lowers frames over 33 ms by 10 % or more on the 60-fling Home scroll; otherwise reverted. Not run on a device.
 - Evidence and supersession: [theme](../src/theme.css) `.tabs`. Changes the glass bar of decision-0045.
+
+## decision-0054: Skeletons breathe in opacity instead of shimmering
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (R3), lead's decision; measured on its own at gate 2. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: each `.sk` shape ran an infinite `background-position` animation, which repaints every shape on every frame while a skeleton shows. The shapes are now flat `--skeleton` fills, and the `.skeleton` frame around them runs one opacity animation (1 to .55, 1.4 s, alternating) after its fade in. Opacity runs on the compositor with no paint. The animation lives on the skeleton element, so it stops when the rows arrive and the screen replaces the skeleton; no skeleton stays mounted under rows. The `--shimmer` token is gone. Reduced motion stops it, as before.
+- Limits: the light sweep across each shape is gone. Kept only if it lowers frames over 33 ms by 10 % or more; otherwise reverted. Not run on a device.
+- Evidence and supersession: [theme](../src/theme.css) `.skeleton`, `.sk`, `breathe-sk`; [skeletons](../src/ui/skeletons.tsx). Replaces the skeletons' shimmer.

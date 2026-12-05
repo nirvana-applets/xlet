@@ -81,7 +81,6 @@
   --press: color-mix(in srgb, var(--text) 9%, transparent);     /* the pressed state layer */
   --tint: color-mix(in srgb, var(--accent) 16%, transparent);   /* chips, badges and chosen rows */
   --skeleton: var(--surface);                                   /* placeholder shapes: never the accent */
-  --shimmer: color-mix(in srgb, var(--text) 7%, var(--surface));
   --toast: var(--raised); --on-toast: var(--text);
   --like: #f9518f; --repost: #3ccf91; --danger: #ff6b70; --on-danger: #1d0a0b; --success: #3ccf91;
   /* A glyph or label on the theme's gradient sits on a veil, so it reads at any point of the gradient:
@@ -157,10 +156,11 @@ img { display: block; max-width: 100%; }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; font-size: 12px; color: var(--text-2); }
 .tab[aria-current="page"] { color: var(--text); font-weight: 600; }
 
-/* Skeletons fade in after a moment, so fast loads never flash, then shimmer.
-   Only .sk paints and animates; shape classes set size only, so no selector can outrank the shimmer. */
-.skeleton { animation: fade .2s .12s both; }
-.sk { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--skeleton) 0 40%, var(--shimmer) 50%, var(--skeleton) 60% 100%) var(--skeleton); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; }
+/* Skeletons fade in after a moment, so fast loads never flash, then breathe: one opacity animation
+   on the whole skeleton, which the compositor runs without painting, and which ends with the
+   skeleton when the rows replace it. Only .sk paints; shape classes set size only. */
+.skeleton { animation: fade .2s .12s both, breathe-sk 1.4s .32s ease-in-out infinite alternate; }
+.sk { display: block; border-radius: 6px; background: var(--skeleton); }
 .sk-line { height: 12px; }
 .sk-title { height: 20px; border-radius: 8px; }
 .sk-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; }
@@ -454,7 +454,7 @@ a { color: var(--link); text-decoration: none; }
 .media-message .button.secondary { color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); }
 .media-nav { display: flex; justify-content: space-between; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
 .sk-photo { width: 100%; height: 100%; display: grid; place-items: center; }
-.sk-photo-frame { width: 100%; aspect-ratio: 4 / 3; border-radius: 0; --skeleton: #16181c; --shimmer: rgba(255, 255, 255, .06); }
+.sk-photo-frame { width: 100%; aspect-ratio: 4 / 3; border-radius: 0; --skeleton: #16181c; }
 
 /* Composer: a full screen over the tab bar, with X's black Post button. */
 .compose-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--ground); }
@@ -620,7 +620,7 @@ a { color: var(--link); text-decoration: none; }
 
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(100%); } }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes breathe-sk { to { opacity: .55; } }
 @keyframes progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
