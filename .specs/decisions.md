@@ -374,3 +374,10 @@
 - Choice and rationale: with the account read from `primary` (decision-0051), the `account` context is needed only when the side menu opens Profile before the handle is known. `"start": "lazy"` in `applet.json` keeps its page from loading on every cold start; it starts on its first navigation, reveal or reload.
 - Limits: the first such Profile open pays a page start. Kept only if the cold-start median improves by a further 1 s or PSS drops by 100 MB, and the first Profile open stays under 6 s. Not run on a device.
 - Evidence and supersession: [applet.json](../applet.json). Supersedes the eager start of `account`.
+
+## decision-0053: The tab bar is a solid surface, without a backdrop blur
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (R3, the scroll path), lead's decision; measured on its own at the plan's gate 2. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: `.tabs` drops `backdrop-filter: blur(18px) saturate(1.3)`. The bar floats over the scrolling list, so the blur re-sampled and blurred the rows under it on every scroll frame. It is now the theme's `--glass` laid over `--ground`: the same tint as before over a plain ground, opaque, so nothing under it shows through.
+- Limits: rows no longer show faintly through the bar. Kept only if it lowers frames over 33 ms by 10 % or more on the 60-fling Home scroll; otherwise reverted. Not run on a device.
+- Evidence and supersession: [theme](../src/theme.css) `.tabs`. Changes the glass bar of decision-0045.
