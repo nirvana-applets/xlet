@@ -83,18 +83,16 @@ export function App() {
 }
 
 function Shell() {
-  const { screen, active, state, select, navigate, reload, status } = useRouter();
+  const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
-  const accountReader = useAccountWatch();
+  useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   useSettings();
   useAppliedTheme();
-  // The website or time away may have changed the signed-in account. Until the account page
-  // loads again, the library shows the last account and writes wait.
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
   // again, once, for an answer that going to the background cut off.
   attachAsks(useGenesis());
-  useAppResume(() => { reload("account"); void resumeCutOff().catch(() => undefined); });
+  useAppResume(() => { void resumeCutOff().catch(() => undefined); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
 
@@ -162,7 +160,6 @@ function Shell() {
   const tabs = root && !sheet;
   const barsAway = useBarsAway(place.id) && tabs;
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
-    {accountReader}
     <main className="content">
       <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
         {Base && base && <Base key={base.key} screen={base} />}
