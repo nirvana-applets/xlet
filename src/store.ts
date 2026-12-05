@@ -323,7 +323,9 @@ export function useAccountWatch(): boolean {
   const fresh = watch.status === "ready" && !watch.stale && !watch.idle;
   const seen = fresh && watch.value !== null ? watch.value : null;
   // Time away may have changed the account: it is unknown again, with writes waiting, until the
-  // primary page's next read, which may be the one it already holds.
+  // primary page's next read. Genesis reads the open watches again on resume, but from the page
+  // X already holds, so a session that ended while away shows only once the page loads again or
+  // X sends it to sign-in (decision-0075).
   const [resumed, setResumed] = useState(0);
   useAppResume(() => {
     setAccount(null, false);
