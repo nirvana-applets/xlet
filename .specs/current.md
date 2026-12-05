@@ -10,7 +10,7 @@ Spirit animal: 🦉 Owl
 - Contexts, each with its own website history:
   - `primary` (`/home`): Home, Notifications, On X and Likes (screen `saved`), profiles opened from the side menu, and the composer.
   - `explore` (`/explore`).
-  - `account` (`/settings/account`): finds the signed-in account's profile when the side menu opens Profile before the account is known. It is no longer a tab (decision-0041). The signed-in account itself is read from `primary` (decision-0051). It starts lazily, the first time the applet uses it (decision-0052).
+  - `account` (`/settings/account`): finds the signed-in account's profile when the side menu opens Profile before the account is known. It is no longer a tab (decision-0041). The signed-in account itself is read from `primary` (decision-0051).
 - Tabs: Home, Search, Chat, Bookmarks and Profile, as the redesign draws them (decision-0045). Notifications opens from a bell in Home's header.
 - Route screens: `home`, `notifications`, `saved`, `explore`, `post`, `profile`, `media`, `compose` and `account`.
 - Overlay screens: `library` (the Bookmarks tab's root), `chat`, `conversation` and `settings`.

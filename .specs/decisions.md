@@ -370,10 +370,7 @@
 
 ## decision-0052: The account context starts lazily
 
-- Date and origin: 2026-12-05; stage 1 of the developer's UI performance plan, variant B, measured at the plan's gate 1 and reverted alone if it misses its bar. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
-- Choice and rationale: with the account read from `primary` (decision-0051), the `account` context is needed only when the side menu opens Profile before the handle is known. `"start": "lazy"` in `applet.json` keeps its page from loading on every cold start; it starts on its first navigation, reveal or reload.
-- Limits: the first such Profile open pays a page start. Kept only if the cold-start median improves by a further 1 s or PSS drops by 100 MB, and the first Profile open stays under 6 s. Not run on a device.
-- Evidence and supersession: [applet.json](../applet.json). Supersedes the eager start of `account`.
+- Withdrawn 2026-12-06 by the lead's final review of the UI performance branches: the first Profile open took 4 s to 9 s against the rule's under 6 s, so `"start": "lazy"` on `account` was reverted and the context starts eagerly again. Its text was removed with the revert; see the 2026-12-05 change record of the lazy start and the 2026-12-06 record of its revert.
 
 ## decision-0053: The tab bar is a solid surface, without a backdrop blur
 
