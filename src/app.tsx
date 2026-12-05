@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
@@ -12,7 +12,7 @@ import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
 import { usePressWake } from "./ui/wake";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
-import { lazyScreen, prefetchScreens, ScreenBoundary } from "./ui/lazy";
+import { lazyScreen, prefetchScreens } from "./ui/lazy";
 import { AccountScreen } from "./screens/account";
 import { ExploreScreen } from "./screens/explore";
 import { LibraryScreen, LibrarySearchScreen, ShelfScreen } from "./screens/library";
@@ -183,7 +183,7 @@ function Shell() {
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
     <main className="content">
       <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
-        <ScreenBoundary at={base?.key}>{Base && base && <Base key={base.key} screen={base} />}</ScreenBoundary>
+        <Suspense fallback={null}>{Base && base && <Base key={base.key} screen={base} />}</Suspense>
       </Stage>
       <GhostLayer layer={baseLayer} />
     </main>
@@ -197,13 +197,13 @@ function Shell() {
     </nav>}
     <div className="sheet-host">
       <Stage id={sheet?.key ?? null} motion={sheetMotion} layer={sheetLayer} zIndex={30}>
-        <ScreenBoundary at={sheet?.key}>{Sheet && sheet && <Sheet key={sheet.key} screen={sheet} />}</ScreenBoundary>
+        <Suspense fallback={null}>{Sheet && sheet && <Sheet key={sheet.key} screen={sheet} />}</Suspense>
       </Stage>
       <GhostLayer layer={sheetLayer} />
     </div>
     <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
-    {firstRun && <ScreenBoundary quiet><FirstRun /></ScreenBoundary>}
+    {firstRun && <Suspense fallback={null}><FirstRun /></Suspense>}
   </div>;
 }
 
