@@ -486,3 +486,10 @@
 - Choice and rationale: Library search wraps each match in `mark`, which had 3 px of padding on each side, so a match inside a word pushed its letters apart and left a visible gap in the word. The mark now has no padding and a 3 px radius: the tint covers exactly the matched letters and the word keeps its spacing.
 - Limits: the tint no longer extends past a match's first and last letter. Not run on a device.
 - Evidence and supersession: [theme](../src/theme.css) `.search-row mark`.
+
+## decision-0069: The Bookmarks tab's header says "Bookmarks" on every segment
+
+- Date and origin: 2026-12-06; stage 2 of the developer's UI performance plan (UI items), lead's decision; fixes bug 15. Problem ID: `applet-load-performance` · Problem: Applets open, navigate and return too slowly, and scrolling stutters.
+- Choice and rationale: the Bookmarks tab has three segments, Library, On X and Likes. On X and Likes titled their header "Bookmarks" and the Library segment titled it "Library", so the title changed as the reader moved between segments. The tab is named "Bookmarks" and the segment control already names which part shows, so the Library segment's header is now "Bookmarks" too.
+- Limits: not run on a device.
+- Evidence and supersession: [library](../src/screens/library.tsx) the Library screen's `TopBar`; [timeline](../src/screens/timeline.tsx) `TITLES`.

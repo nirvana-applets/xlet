@@ -44,7 +44,7 @@ export function LibraryScreen() {
   const open = (folder: string) => navigate({ screen: "shelf", params: { folder } });
   const all = counts?.all ?? 0;
   return <>
-    <TopBar title="Library" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
+    <TopBar title="Bookmarks" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
       onClick={() => { rememberOpener(); navigate({ screen: "folder" }); }}><Icon name="plus" /></button>} />
     <BookmarkSegments active="library" />
     <ScrollMemory className="screen">
