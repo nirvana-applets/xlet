@@ -90,6 +90,20 @@ let handled: { target: Element; at: number; opened: boolean } | null = null;
 let guarding = false;
 
 /**
+ * The element drawn pressed. The class goes on at `pointerdown`, so the pressed look shows in the
+ * next frame; `:active` waits for the browser to rule out a scroll first, and the look's own
+ * transition faded it in. It comes off when the finger lifts, the press is cancelled (as when a pan
+ * starts) or another press begins.
+ */
+let shownPressed: Element | null = null;
+function showPressed(target: Element | null) {
+  if (shownPressed === target) return;
+  shownPressed?.classList.remove("pressed");
+  shownPressed = target;
+  target?.classList.add("pressed");
+}
+
+/**
  * Swallows the click that follows a tap that opened something when it lands outside the tapped
  * element: the tap may already have drawn the next screen, and that click would hit whatever now
  * lies under the finger. A tap that opened nothing, such as the lift that ends a scroll, leaves
@@ -133,13 +147,15 @@ function onInner(event: PointerEvent<HTMLElement>): boolean {
 export function tap(open: () => void, prepare?: () => void) {
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || onInner(event)) { press = null; return; }
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || onInner(event)) { press = null; showPressed(null); return; }
+      showPressed(event.currentTarget);
       press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), mark: scrollMark(), target: event.currentTarget };
       prepare?.();
     },
     onPointerUp(event: PointerEvent<HTMLElement>) {
       const start = press;
       press = null;
+      showPressed(null);
       if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
       guardStrayClick();
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
@@ -147,7 +163,7 @@ export function tap(open: () => void, prepare?: () => void) {
       handled = { target: event.currentTarget, at: performance.now(), opened };
       if (opened) open();
     },
-    onPointerCancel() { press = null; },
+    onPointerCancel() { press = null; showPressed(null); },
     onClick(event: MouseEvent<HTMLElement>) {
       const done = handled;
       if (done && done.target === event.currentTarget && performance.now() - done.at < CLICK_MS) {

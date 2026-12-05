@@ -217,6 +217,11 @@ a { color: var(--link); text-decoration: none; }
 .danger-text { color: var(--danger); }
 .row-press { transition: background-color var(--dur-short); }
 .row-press:active { background: var(--press); }
+/* A tap's pressed look (`tap` in src/ui/press.ts) shows the frame after the finger lands, with no fade in. */
+.row-press.pressed { background: var(--press); transition: none; }
+.media-tile.pressed { filter: brightness(.85); }
+.photo.pressed { filter: brightness(.9); }
+.avatar-button.pressed .avatar { filter: brightness(.9); }
 .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
 .spinning { animation: spin .8s linear infinite; }
 .input, .search-field input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); outline: none; transition: border-color var(--dur-short); }
