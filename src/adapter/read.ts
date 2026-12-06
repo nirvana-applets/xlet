@@ -142,6 +142,12 @@ function count(element: Element | undefined): string {
 export function readPost(article: Element): PostView | null {
   const identity = identityOf(article);
   if (!identity) return null;
+  // Before X inserts the img, the photo is already the background of its wrapper. A post always has
+  // one, so a cell without it is one X has not filled, or recycled far from its scroll position:
+  // reading it would replace the post's text and media with nothing.
+  const avatar = imageUrl(owned(article, '[data-testid="Tweet-User-Avatar"] img')[0]?.getAttribute("src"))
+    ?? imageUrl(/url\("?([^")]+)"?\)/u.exec((owned(article, '[data-testid="Tweet-User-Avatar"] [style*="background-image"]')[0] as HTMLElement | undefined)?.style.backgroundImage ?? "")?.[1]);
+  if (!avatar) return null;
   const time = identity.link.querySelector("time");
   const textNode = owned(article, '[data-testid="tweetText"]')[0] ?? null;
   const parts = textNode ? textParts(textNode) : [];
@@ -161,12 +167,15 @@ export function readPost(article: Element): PostView | null {
   if (quoteBox) {
     const name = lines(quoteBox.querySelector('[data-testid="User-Name"]'));
     const handle = name.find(line => line.startsWith("@"))?.slice(1) ?? null;
+    // X's quote box has no link to the quoted post itself; a status link of another author inside
+    // it is a post the quoted post quotes, so only the quote author's own link is taken.
+    const link = postUrl(quoteBox.querySelector('a[href*="/status/"]')?.getAttribute("href")?.replace(/\/(photo|video)\/[0-9]+$/, ""));
     quote = {
       name: name[0] ?? "",
       handle: validHandle(handle) ? handle : null,
       // The whole quoted text X shows; the saved snapshot cuts it once, with a mark (X-9).
       text: clean(quoteBox.querySelector('[data-testid="tweetText"]')?.textContent, 4000),
-      url: postUrl(quoteBox.querySelector('a[href*="/status/"]')?.getAttribute("href")?.replace(/\/(photo|video)\/[0-9]+$/, ""))?.url ?? null,
+      url: link && handle && link.handle.toLowerCase() === handle.toLowerCase() ? link.url : null,
     };
   }
 
@@ -175,9 +184,7 @@ export function readPost(article: Element): PostView | null {
     url: identity.url,
     handle: identity.handle,
     name: clean(nameLink?.textContent, 200) || identity.handle,
-    // Before X inserts the img, the photo is already the background of its wrapper.
-    avatar: imageUrl(owned(article, '[data-testid="Tweet-User-Avatar"] img')[0]?.getAttribute("src"))
-      ?? imageUrl(/url\("?([^")]+)"?\)/u.exec((owned(article, '[data-testid="Tweet-User-Avatar"] [style*="background-image"]')[0] as HTMLElement | undefined)?.style.backgroundImage ?? "")?.[1]),
+    avatar,
     verified: owned(article, '[data-testid="User-Name"] [data-testid="icon-verified"]').length > 0,
     // X marks an account whose posts are protected with a lock beside its name.
     protected: owned(article, '[data-testid="User-Name"] [data-testid="icon-lock"]').length > 0,
@@ -369,19 +376,33 @@ export function readTile(element: Element): MediaTile | null {
 
 const STATE = "window.__INITIAL_STATE__=";
 
+type Bootstrap = { length: number; account: { handle: string; name: string } | null };
+
+/**
+ * The last parse of each bootstrap script, by its text length. The `account` reader runs on Home
+ * after every change of the page, and X's bootstrap state is large; it is parsed again only when
+ * its text has grown, as a streamed script does.
+ */
+const parsed = new WeakMap<HTMLScriptElement, Bootstrap>();
+
 /** The signed-in account from X's bootstrap state; never the author of a post on the page. */
 function bootstrapAccount(doc: Document): { handle: string; name: string } | null {
   const script = [...doc.scripts].find(element => element.textContent?.startsWith(STATE));
   if (!script) return null;
+  const text = script.textContent ?? "";
+  const last = parsed.get(script);
+  if (last && last.length === text.length) return last.account;
+  let found: { handle: string; name: string } | null = null;
   try {
-    const text = script.textContent ?? "";
     const end = text.indexOf(";window.");
     const initial = JSON.parse(text.slice(STATE.length, end < 0 ? undefined : end));
     const user = initial.entities?.users?.entities?.[initial.session?.user_id];
-    return validHandle(user?.screen_name) && typeof user.name === "string" ? { handle: user.screen_name.toLowerCase(), name: user.name } : null;
+    found = validHandle(user?.screen_name) && typeof user.name === "string" ? { handle: user.screen_name.toLowerCase(), name: user.name } : null;
   } catch {
-    return null; // A streamed script may be incomplete; the next mutation reads it again.
+    // A streamed script may be incomplete; the next mutation reads it again once it grows.
   }
+  parsed.set(script, { length: text.length, account: found });
+  return found;
 }
 
 /**
@@ -405,7 +426,8 @@ export function account(doc: Document): string | null | undefined {
   return currentAccount(doc)?.handle ?? undefined;
 }
 
-export type CommandResult = CommandSteps | { satisfied: true };
+/** Steps, the wanted state already held, or a load-more command's end of the list. */
+export type CommandResult = CommandSteps | { satisfied: true } | { done: true };
 
 /** X's controls for a toggle; `confirm` names the item of the menu the control opens, as Repost has. */
 export interface Toggle { on: string; off: string; confirm?: { on: string; off: string } }

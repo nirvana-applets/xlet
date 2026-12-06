@@ -1,6 +1,6 @@
 /**
  * One skeleton per destination, each shaped like the content it stands for and built from the
- * kit's `.sk` classes, so all of them fade in late and shimmer the same way.
+ * kit's `.sk` classes, so all of them fade in late and breathe the same way.
  */
 import type { ReactNode } from "react";
 
@@ -86,12 +86,11 @@ export function TrendsSkeleton() {
   </Frame>;
 }
 
-/** Search's People tab: avatar, name, handle and a bio line. */
+/** Search's People tab: avatar, name, handle and a bio line, with no follow button, as the rows have none. */
 export function PeopleSkeleton() {
   return <Frame label="Loading people">{Array.from({ length: 7 }, (_, index) => <div key={index} className="sk-person" aria-hidden="true">
     <span className="sk sk-avatar" />
     <div className="sk-post-body">{line("40%")}{line("28%")}{line(index % 2 ? "80%" : "64%")}</div>
-    <span className="sk sk-pill" />
   </div>)}</Frame>;
 }
 

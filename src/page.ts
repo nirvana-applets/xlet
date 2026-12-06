@@ -1,7 +1,7 @@
 import { definePageModule, value } from "@nirvanacp/sdk/page";
 import {
   accountEvidence, accountReady, empty, selfAvatar, exploreReady, handle, header, loadMore, mediaReady, people, photos, postReady,
-  posts, profileReady, quote, results, setBookmarked, setLiked, setReposted, thread, tiles, timelineReady, trends,
+  openQuote, posts, profileReady, quote, results, setBookmarked, setLiked, setReposted, thread, tiles, timelineReady, trends,
 } from "./adapter/pages.ts";
 import { playVideo } from "./adapter/video.ts";
 import { composerReady, composerState, discardComposer, holdsMedia, holdsText } from "./adapter/compose.ts";
@@ -41,6 +41,7 @@ export default definePageModule({
     setBookmarked: ({ document }, args) => setBookmarked(document, args),
     setReposted: ({ document }, args) => setReposted(document, args),
     quote: ({ document }, args) => quote(document, args),
+    openQuote: ({ document }, args) => openQuote(document, args),
     discardComposer: ({ document }) => discardComposer(document),
     loadMore: ({ document }) => loadMore(document),
     playVideo: ({ document }, args) => playVideo(document, args),

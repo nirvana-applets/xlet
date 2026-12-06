@@ -3,7 +3,7 @@ import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvan
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { FirstRun } from "./components/intro";
-import { stopHolding } from "./feed-hold";
+import { scrollToTop, stopHolding } from "./feed-hold";
 import { ORIGIN } from "./model";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
@@ -11,6 +11,7 @@ import { useAppliedTheme, useSettings } from "./settings";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { Icon, type IconName } from "./ui/icons";
+import { usePressWake } from "./ui/wake";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
 import { BookmarkScreen } from "./screens/bookmark";
@@ -83,18 +84,21 @@ export function App() {
 }
 
 function Shell() {
-  const { screen, active, state, select, navigate, reload, status } = useRouter();
+  const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
-  useAccountWatch();
+  // The account watch sits on the primary page: its first live value is that page's.
+  const primaryLive = useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   useSettings();
   useAppliedTheme();
-  // The website or time away may have changed the signed-in account. Until the account page
-  // loads again, the library shows the last account and writes wait.
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
   // again, once, for an answer that going to the background cut off.
-  attachAsks(useGenesis());
-  useAppResume(() => { reload("account"); void resumeCutOff().catch(() => undefined); });
+  const genesis = useGenesis();
+  attachAsks(genesis);
+  // A press wakes the page of the context an open from the shown screen navigates, once the
+  // primary page is live: before that, Genesis would take the hold's end for the first screen done.
+  usePressWake(genesis, active, primaryLive);
+  useAppResume(() => { void resumeCutOff().catch(() => undefined); });
   const baseLayer = useRef<HTMLDivElement>(null);
   const sheetLayer = useRef<HTMLDivElement>(null);
 
@@ -110,7 +114,9 @@ function Shell() {
   if (match) index.current = Number(match[1]);
   const depth = state.overlay.filter(entry => !SHEETS.has(entry.id)).length;
 
-  const primary = primaryTab(state.contexts.primary?.url ?? null);
+  // The page the primary context shows, an open navigation's target included, so the tab bar and
+  // `choose` follow the screen on show rather than the last committed page.
+  const primary = primaryTab(status("primary").url || (state.contexts.primary?.url ?? null));
   const lastPrimary = useRef<PrimaryPage>("home");
   if (active === "primary" && depth === 0 && primary) lastPrimary.current = primary;
   if (base?.id === "library") lastPrimary.current = "saved";
@@ -129,7 +135,10 @@ function Shell() {
     : active === "explore" ? "search" : active === "account" ? "profile" : page === "notifications" ? "home" : page;
   const answerReady = usePill()?.state === "ready";
 
-  const toTop = () => document.querySelector(".stage .screen")?.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  const toTop = () => {
+    const scroller = document.querySelector<HTMLElement>(".stage .screen");
+    if (scroller) scrollToTop(scroller, reducedMotion() ? "auto" : "smooth");
+  };
   const choose = (tab: TabId) => {
     const here = tab === current;
     if (tab === "search") return select("explore");

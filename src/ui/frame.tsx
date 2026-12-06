@@ -1,15 +1,22 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollMemory, useRouter } from "@nirvanacp/sdk/react";
+import { useCallback, useState, type ReactNode } from "react";
+import type { LinkHint } from "@nirvanacp/sdk";
+import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
 import { showNewest } from "../feed-hold";
 import { ProgressBar } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";
 import { Icon } from "./icons";
 
-/** Website links go through the route table, which picks a screen or shows X's own page. */
+/**
+ * Website links go through the route table, which picks a screen or shows X's own page. The
+ * router decides how the page gets there: X is a single-page website, so most routes move inside
+ * the current document, and a search loads its URL (`navigation` in `routes.ts` and `main.tsx`).
+ * `linkHint` says whether X's page shows a link to `url`, when the caller knows: Genesis then skips
+ * looking for it (`"absent"`) or knows to follow it (`"present"`). Omitted when unknown.
+ */
 export function useOpenUrl() {
-  const { navigate } = useRouter();
-  return useCallback((url: string) => {
-    try { navigate({ url }); } catch (error) { console.error("X could not open", url, error); }
+  const { navigate } = useRouterActions();
+  return useCallback((url: string, linkHint?: LinkHint) => {
+    try { navigate(linkHint ? { url, linkHint } : { url }); } catch (error) { console.error("X could not open", url, error); }
   }, [navigate]);
 }
 
@@ -72,16 +79,12 @@ export function PageScroller({ busy, contextId, pull = true, className, children
 export function Segments({ label, options, active }: {
   label: string; options: { id: string; label: string; go(): void }[]; active: string;
 }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const node = host.current?.querySelector<HTMLElement>('[aria-current="page"] span');
-    setThumb(node ? { left: node.offsetLeft, width: node.offsetWidth } : null);
-  }, [active, options.length]);
-  return <nav className="segments" aria-label={label} ref={host}>
+  // Placed by index in CSS, not measured: a measurement taken while the screen was hidden would stay.
+  const index = options.findIndex(option => option.id === active);
+  return <nav className="segments" aria-label={label}>
     {options.map(option => <button type="button" key={option.id} className="segment" aria-current={option.id === active ? "page" : undefined}
       onClick={() => option.id !== active && option.go()}><span>{option.label}</span></button>)}
-    {thumb && <i className="segment-thumb" style={{ transform: `translateX(${thumb.left}px)`, width: thumb.width }} aria-hidden="true" />}
+    {index >= 0 && <i className="segment-thumb" style={{ width: `${100 / options.length}%`, transform: `translateX(${index * 100}%)` }} aria-hidden="true" />}
   </nav>;
 }
 
@@ -101,12 +104,16 @@ function AvatarImage({ src, size = 40, name }: { src: string | null; size?: numb
 }
 
 /** An image in a box that already has its size: fades in on load, stays a neutral tile on failure. */
-export function FadeImage(props: { src: string; alt?: string }) {
+/**
+ * An image that fades in once loaded. `width` and `height` give its shape before it loads, such as
+ * 1 by 1 for a square tile, so the row around it keeps its height.
+ */
+export function FadeImage(props: { src: string; alt?: string; width?: number; height?: number }) {
   return <FadeImageOnce key={props.src} {...props} />; // a new src fades in again
 }
 
-function FadeImageOnce({ src, alt = "" }: { src: string; alt?: string }) {
+function FadeImageOnce({ src, alt = "", width, height }: { src: string; alt?: string; width?: number; height?: number }) {
   const [loaded, setLoaded] = useState(false);
-  return <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" className={loaded ? "fade-image loaded" : "fade-image"}
+  return <img src={src} alt={alt} width={width} height={height} loading="lazy" referrerPolicy="no-referrer" className={loaded ? "fade-image loaded" : "fade-image"}
     onLoad={() => setLoaded(true)} />;
 }

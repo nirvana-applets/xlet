@@ -5,9 +5,9 @@
  * every row in the same frame. Lists of saved posts are read page by page from the servelet,
  * which also searches them.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
-import { useAppResume, useGenesis, useHold, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
+import { useAppResume, useGenesis, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
 import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
 
 // ---- Records --------------------------------------------------------------------------------
@@ -303,33 +303,42 @@ const subscribeAccount = (listener: () => void) => {
   return () => { account.listeners.delete(listener); };
 };
 
+type Seen = string | false | null;
+
 /**
- * Reads the signed-in account for the whole applet. Mount once, in the shell: it holds the one
- * account watch and gives the library its session.
+ * Reads the signed-in account for the whole applet. Call once, in the shell: it holds the one
+ * account watch and gives the library its session. Returns true when the primary page has sent a
+ * live value for it: a read of the loaded page, not a kept copy.
  */
-export function useAccountWatch() {
+export function useAccountWatch(): boolean {
   session = useGenesis();
   const router = useRouter();
-  const status = router.status("account");
+  const status = router.status("primary");
   // The shown context's page also says when X has no account, as on a sign-in page reached from
   // any tab: the last account's library is forgotten then, not shown to the next one (X-16).
   const shown = router.status(router.active).signedIn;
-  // The handle the page module's `account` reader sees on the Profile tab's current page.
-  const watch = useWatch<string | false | null>("library:account", { reader: "account" }, { context: "account" });
+  // The handle is read from the primary page, which a cold start loads anyway: X's Home carries it
+  // in its header and bootstrap state, so no other page loads for it.
+  const watch = useWatch<Seen>("library:account", { reader: "account" }, { context: "primary" });
   const fresh = watch.status === "ready" && !watch.stale && !watch.idle;
-  const signedOut = status.status === "auth" || shown === false;
   const seen = fresh && watch.value !== null ? watch.value : null;
+  // Time away may have changed the account: it is unknown again, with writes waiting, until the
+  // primary page's next read. Genesis reads the open watches again on resume, but from the page
+  // X already holds, so a session that ended while away shows only once the page loads again or
+  // X sends it to sign-in (decision-0075).
+  const [resumed, setResumed] = useState(0);
+  useAppResume(() => {
+    setAccount(null, false);
+    setResumed(count => count + 1);
+  });
+  const signedOut = status.status === "auth" || shown === false;
   useEffect(() => {
     if (signedOut || seen === false) setAccount(null, true);
     else if (typeof seen === "string" && validHandle(seen)) setAccount(seen, false);
     // Signed in again: the account is unknown, with no last library, until its page shows the handle.
     else if (account.signedOut && shown === true) setAccount(null, false);
-  }, [signedOut, seen, shown]);
-  useAppResume(() => setAccount(null, false));
-  // A covered page rests a few seconds after loading and its watch goes idle, so X may draw the
-  // account screen after the last read. Keep the page awake until the handle is known.
-  const unknown = useSyncExternalStore(subscribeAccount, () => account.handle === null && !account.signedOut);
-  useHold(unknown, { context: "account", level: "awake" });
+  }, [signedOut, seen, shown, resumed]);
+  return fresh && watch.value !== null;
 }
 
 /** The signed-in X account as the pages last showed it; X shows the same account in every context. */

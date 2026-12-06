@@ -44,7 +44,7 @@ export function LibraryScreen() {
   const open = (folder: string) => navigate({ screen: "shelf", params: { folder } });
   const all = counts?.all ?? 0;
   return <>
-    <TopBar title="Library" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
+    <TopBar title="Bookmarks" large actions={<button type="button" className="round-button" aria-label="New folder" disabled={!library.library}
       onClick={() => { rememberOpener(); navigate({ screen: "folder" }); }}><Icon name="plus" /></button>} />
     <BookmarkSegments active="library" />
     <ScrollMemory className="screen">
@@ -126,6 +126,12 @@ export function ShelfScreen({ screen: here }: { screen: CurrentScreen }) {
 type Narrow = "media" | "year";
 
 /**
+ * Each Library search's words and chips, by its screen's key: the screen mounts again when the
+ * saved post opened over it closes, and must show the same search. Cancel forgets it.
+ */
+const searches = new Map<string, { draft: string; folder: FolderFilter; narrow: Narrow[] }>();
+
+/**
  * Search your library (design 32): the words go to the bookmark store, which matches them in text,
  * authors, notes and folder names. Chips narrow to a folder, here and in the store, or to posts with
  * media or saved this year, on the rows the store returned. Results show the words marked. The store
@@ -135,10 +141,11 @@ export function LibrarySearchScreen({ screen: here }: { screen: CurrentScreen })
   const { back } = useRouter();
   const library = useLibrary();
   const folders = library.library?.folders ?? [];
-  const [draft, setDraft] = useState("");
-  const [q, setQ] = useState("");
-  const [folder, setFolder] = useState<FolderFilter>("all");
-  const [narrow, setNarrow] = useState<ReadonlySet<Narrow>>(new Set());
+  const [draft, setDraft] = useState(() => searches.get(here.key)?.draft ?? "");
+  const [q, setQ] = useState(() => searches.get(here.key)?.draft.trim() ?? "");
+  const [folder, setFolder] = useState<FolderFilter>(() => searches.get(here.key)?.folder ?? "all");
+  const [narrow, setNarrow] = useState<ReadonlySet<Narrow>>(() => new Set(searches.get(here.key)?.narrow));
+  useEffect(() => { searches.set(here.key, { draft, folder, narrow: [...narrow] }); }, [here.key, draft, folder, narrow]);
   useEffect(() => {
     const timer = window.setTimeout(() => setQ(draft.trim()), SEARCH_WAIT_MS);
     return () => window.clearTimeout(timer);
@@ -152,7 +159,7 @@ export function LibrarySearchScreen({ screen: here }: { screen: CurrentScreen })
     && (!narrow.has("year") || new Date(bookmark.savedAtMs).getFullYear() === year) : undefined, [narrow, year]);
   const flip = (id: Narrow) => setNarrow(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
-  const top = <TopBar actions={<button type="button" className="text-button" onClick={() => back()}>Cancel</button>}>
+  const top = <TopBar actions={<button type="button" className="text-button" onClick={() => { searches.delete(here.key); back(); }}>Cancel</button>}>
     <form className="search-form" role="search" onSubmit={event => { event.preventDefault(); setQ(draft.trim()); }}>
       <label className="search-field"><Icon name="search" /><span className="visually-hidden">Search your library</span>
         <input type="search" placeholder="Search your library" value={draft} enterKeyHint="search" autoFocus
@@ -354,7 +361,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
         {!rows.shown && rows.list.length === 0 ? (rows.error ? null : <FeedSkeleton label="Loading bookmarks" rows={4} />)
           : none ? <Notice title={empty.title}><p>{empty.text}</p></Notice>
           : <div className={rows.loading && !rows.shown ? "dimmed" : undefined}>
-            <VirtualList id={listId} className="feed virtual" keys={list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} />
+            <VirtualList id={listId} className="feed virtual" keys={list.map(entry => entry.itemId)} estimateHeight={200} renderItem={renderItem} recycle />
           </div>}
         {rows.error != null && <div className="more" role="alert">
           <p className="more-note">{libraryMessage(rows.error)}</p>
@@ -401,13 +408,14 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
 }) {
   const post = useMemo(() => postOf(bookmark), [bookmark]);
   const id = bookmark.itemId;
-  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
+  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id), true, id);
   const capture = (event: MouseEvent<HTMLElement>) => {
     hold.onClickCapture(event);
     if (event.isPropagationStopped()) return;
     if (!selecting) {
-      const target = event.target as HTMLElement;
-      if (!target.closest(".post-time") && !(target.closest(".post-content, .saved-extra") && !target.closest(".post-content a"))) return;
+      // The text and the time open through `PostRow`'s own tap, on the finger's lift; the note and
+      // folders under it open here.
+      if (!(event.target as HTMLElement).closest(".saved-extra")) return;
       event.preventDefault();
       event.stopPropagation();
       onOpen(id);
@@ -417,6 +425,7 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
     event.stopPropagation();
     onToggle(id);
   };
+  const open = useCallback(() => { if (!selecting) onOpen(id); }, [selecting, onOpen, id]);
   const filed = bookmark.folderIds.map(folderId => folders.get(folderId)).filter((folder): folder is Folder => !!folder);
   const footer = bookmark.note || filed.length ? <div className="saved-extra">
     {bookmark.note && <p className="saved-note" dir="auto">{bookmark.note}</p>}
@@ -425,7 +434,7 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
   return <div className={`library-row${selecting ? " selecting" : ""}${selected ? " selected" : ""}`} {...hold} onClickCapture={capture}
     aria-selected={selecting ? selected : undefined}>
     {selecting && <span className={`select-mark${selected ? " on" : ""}`} aria-hidden="true"><Icon name="check" /></span>}
-    <PostRow post={post} actionable={false} onPage={false} bar={false} footer={footer} />
+    <PostRow post={post} actionable={false} onPage={false} bar={false} footer={footer} onOpen={open} />
   </div>;
 });
 
@@ -452,7 +461,7 @@ const SearchRow = memo(function SearchRow({ bookmark, folders, words, selected, 
 }) {
   const id = bookmark.itemId;
   const snap = bookmark.post;
-  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id));
+  const hold = useLongPress(() => selecting ? onToggle(id) : onHold(id), true, id);
   const filed = bookmark.folderIds.map(folderId => folders.get(folderId)).filter((folder): folder is Folder => !!folder);
   const name = snap?.name || snap?.handle || "Saved post";
   const time = snap?.dateTime ? shortTime(snap.dateTime) : "";
