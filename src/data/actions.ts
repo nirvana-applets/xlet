@@ -1,11 +1,286 @@
 /**
- * Stub, filled by X5: writes through the `act` command, one at a time, with the post table's overlay and the `mutations` log. `index.ts` already
- * wires it in.
+ * Writes: like, repost and bookmark one post, and open X's quote composer for one, through the
+ * page's `act` command (`src/page/act.ts`), which clicks X's own control and waits for X's tapped
+ * response. Never a request of the applet's own.
+ *
+ * One write runs at a time, in tap order. A write shows at once through the post table's overlay
+ * and settles when no other write for that post is queued: a failed one rolls its flag back, an
+ * unconfirmed one keeps it. A second tap on a write that has not started yet replaces it.
+ *
+ * Where it runs: in `primary` when its page shows the post (proven by id), otherwise in the lazy
+ * context `act`, navigated to the post's page in the same document. Quote always runs in
+ * `primary`, which goes to the post first when it does not show it.
  */
+import type { ContextHandle } from "@nirvanacp/sdk";
+import { FEEDS } from "../shared/feeds.ts";
+import { postUrlOf } from "../shared/links.ts";
+import type { Mutation } from "../shared/types.ts";
+import type { ActReport } from "../page/act.ts";
+import type { Flag, Outcome, Overlay } from "./posts.ts";
 import type { Deps } from "./types.ts";
 
-export function createActions(_deps: Deps) {
-  return {};
+export type WriteAction = "like" | "repost" | "bookmark";
+/** The post a write is for: its id and, when known, its author's handle (for its page's address). */
+export interface Target { id: string; handle: string | null }
+
+/** What a dry run found, per context tried. Ids, selectors, counts and states only. */
+export interface DryRunResult {
+  action: WriteAction | "quote";
+  on: boolean;
+  /** The context whose report is final: `primary` when it shows the post, else `act`. */
+  context: "primary" | "act";
+  /** The `act` context was sent to the post's page. */
+  navigated: boolean;
+  primary: ActReport | null;
+  act: ActReport | null;
+  /** An invoke that failed or was cancelled, as `outcome:code`. */
+  error: string | null;
+}
+
+const FLAG: Record<WriteAction, Flag> = { like: "liked", repost: "reposted", bookmark: "bookmarked" };
+/** One `act` invoke: the click, the menu and X's response (8 s), with room for the bridge. */
+const ACT_DEADLINE_MS = 11_000;
+/** How long a context sent to the post may take to show it. */
+const REACH_MS = 10_000;
+const POLL_MS = 500;
+const QUOTE_DEADLINE_MS = 8000;
+/** Statuses where this page cannot prove the post, so another page may. */
+const ELSEWHERE = new Set(["not-found", "ambiguous", "unproven", "no-control"]);
+
+interface Job {
+  target: Target;
+  action: WriteAction;
+  on: boolean;
+  started: boolean;
+  done: (outcome: Outcome) => void;
+}
+
+type Attempt = { kind: "done"; outcome: Outcome; report?: ActReport } | { kind: "elsewhere"; report: ActReport | null; error?: string };
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+const isReport = (value: unknown): value is ActReport =>
+  value !== null && typeof value === "object" && typeof (value as ActReport).status === "string";
+const codeOf = (error: unknown) => (error as { code?: string } | null)?.code ?? "UNKNOWN";
+const shows = (url: string, id: string) => {
+  try { return new URL(url).pathname.endsWith(`/status/${id}`); } catch { return false; }
+};
+
+export function createActions(deps: Deps) {
+  const { genesis, context: primary, posts, scheduler } = deps;
+  const queue: Job[] = [];
+  let running = false;
+  /** Per post: writes queued or running, and the flags whose last write did not fail. */
+  const open = new Map<string, { jobs: number; kept: Overlay; failed: boolean }>();
+  let actContext: ContextHandle | null = null;
+  const actOf = () => (actContext ??= genesis.context("act"));
+
+  /** The response that answered the write just started in `ctx`; `otherwise` when none came. */
+  async function confirmed(ctx: ContextHandle, otherwise: Outcome): Promise<Outcome> {
+    try {
+      const result = await ctx.invoke<{ mutation: Mutation | null }>("actResult", {}, { deadlineMs: 3000 });
+      const mutation = result.value?.mutation;
+      if (mutation) return mutation.ok ? "ok" : "failed";
+    } catch { /* below */ }
+    return otherwise;
+  }
+
+  /** Runs `act` once in `ctx`. */
+  async function attempt(ctx: ContextHandle, args: Record<string, unknown>): Promise<Attempt> {
+    let result;
+    try {
+      result = await ctx.invoke<ActReport>("act", args, { deadlineMs: ACT_DEADLINE_MS });
+    } catch (error) {
+      return { kind: "elsewhere", report: null, error: `throw:${codeOf(error)}` };
+    }
+    const value = result.value;
+    if (result.outcome === "observed") {
+      if (isReport(value)) {
+        if (value.status === "satisfied" || value.status === "would-click") return { kind: "done", outcome: "satisfied", report: value };
+        if (ELSEWHERE.has(value.status)) return { kind: "elsewhere", report: value };
+        return { kind: "done", outcome: "failed", report: value };
+      }
+      // The clicks ran and X answered.
+      return { kind: "done", outcome: await confirmed(ctx, "failed") };
+    }
+    // Nothing reached the page: a navigation or a page not ready cancelled it.
+    if (result.outcome === "cancelled") return { kind: "elsewhere", report: null, error: `cancelled:${result.code ?? ""}` };
+    // Refused before any click (such as a control that is no longer unique).
+    if (result.outcome === "failed") return { kind: "done", outcome: "failed" };
+    // Clicked, then X's response did not come in time, or the menu did not open.
+    return { kind: "done", outcome: await confirmed(ctx, "unknown") };
+  }
+
+  /** Sends `ctx` to the post's page unless it shows it; true when it navigated. */
+  async function reach(ctx: ContextHandle, target: Target): Promise<boolean> {
+    if (shows(ctx.state.url, target.id)) return false;
+    const url = postUrlOf(target.id, target.handle);
+    try {
+      await ctx.navigate(url, { sameDocument: true });
+    } catch {
+      await ctx.navigate(url);
+    }
+    return true;
+  }
+
+  /** Runs `act` in `ctx` until its page shows the post, within `REACH_MS`. */
+  async function poll(ctx: ContextHandle, args: Record<string, unknown>): Promise<Attempt> {
+    const until = Date.now() + REACH_MS;
+    for (;;) {
+      const next = await attempt(ctx, args);
+      if (next.kind === "done" || Date.now() > until) return next;
+      await sleep(POLL_MS);
+    }
+  }
+
+  async function write(job: Job): Promise<Outcome> {
+    const args = { postId: job.target.id, handle: job.target.handle, action: job.action, on: job.on };
+    const here = await attempt(primary, args);
+    if (here.kind === "done") return here.outcome;
+    const ctx = actOf();
+    try {
+      await reach(ctx, job.target);
+    } catch (error) {
+      genesis.debug("act.reach", { code: codeOf(error) });
+      return "failed";
+    }
+    const there = await poll(ctx, args);
+    if (there.kind === "done") return there.outcome;
+    genesis.debug("act.notFound", { action: job.action, status: there.report?.status ?? null, error: there.error ?? null });
+    return "failed";
+  }
+
+  /** The post's writes ended: keep the flags whose last write did not fail, roll back the others. */
+  function settle(id: string, last: Outcome) {
+    const state = open.get(id);
+    if (!state) return;
+    open.delete(id);
+    if (!state.failed) {
+      // `satisfied` too: X already showed it and the stored copy may be older, so the overlay stays until a fresh copy.
+      posts.settle(id, last === "unknown" ? "unknown" : "ok");
+      return;
+    }
+    posts.settle(id, "failed");
+    if (Object.keys(state.kept).length) {
+      posts.overlay(id, state.kept);
+      posts.settle(id, "ok");
+    }
+  }
+
+  async function drain() {
+    if (running) return;
+    running = true;
+    try {
+      while (queue.length) {
+        const job = queue[0];
+        job.started = true;
+        let outcome: Outcome;
+        try { outcome = await write(job); } catch { outcome = "failed"; }
+        queue.shift();
+        const state = open.get(job.target.id);
+        if (state) {
+          state.jobs -= 1;
+          const flag = FLAG[job.action];
+          if (outcome === "failed") {
+            state.failed = true;
+            delete state.kept[flag];
+          } else {
+            state.kept[flag] = job.on;
+          }
+          if (state.jobs <= 0) settle(job.target.id, outcome);
+        }
+        if (outcome === "failed" || outcome === "unknown") genesis.debug("act.write", { action: job.action, on: job.on, outcome });
+        job.done(outcome);
+        scheduler.schedule();
+      }
+    } finally {
+      running = false;
+    }
+  }
+
+  /** Every write X answered in `primary`, as the page logged them (newest last). */
+  const mutations = deps.feed<Mutation>(FEEDS.mutations);
+
+  return {
+    mutations,
+    /**
+     * Turns `action` on or off for the post, showing it at once. Resolves with how it ended:
+     * `ok` (X confirmed), `satisfied` (X already showed it, or a later tap replaced this one),
+     * `failed` (rolled back) or `unknown` (no answer in time; the overlay stays until the post reloads).
+     */
+    set(target: Target, action: WriteAction, on: boolean): Promise<Outcome> {
+      posts.overlay(target.id, { [FLAG[action]]: on });
+      const waiting = queue.find(job => !job.started && job.target.id === target.id && job.action === action);
+      if (waiting) {
+        // A tap that has not reached X yet: the new one replaces it, so only the last state is written.
+        const previous = waiting.done;
+        return new Promise(resolve => {
+          waiting.on = on;
+          waiting.done = outcome => { previous("satisfied"); resolve(outcome); };
+        });
+      }
+      const state = open.get(target.id) ?? { jobs: 0, kept: {}, failed: false };
+      state.jobs += 1;
+      open.set(target.id, state);
+      return new Promise(resolve => {
+        queue.push({ target, action, on, started: false, done: resolve });
+        void drain();
+      });
+    },
+    /** Opens X's quote composer for the post in `primary`; true when the composer opened. */
+    async quote(target: Target): Promise<boolean> {
+      const args = { postId: target.id, handle: target.handle, action: "quote", on: true };
+      /** true opened, false failed, null this page does not show the post. */
+      const run = async (): Promise<boolean | null> => {
+        const result = await primary.invoke<ActReport>("act", args, { deadlineMs: QUOTE_DEADLINE_MS });
+        if (result.outcome === "observed") return isReport(result.value) ? (ELSEWHERE.has(result.value.status) ? null : false) : true;
+        return result.outcome === "cancelled" ? null : false;
+      };
+      try {
+        const first = await run();
+        if (first !== null) return first;
+        await reach(primary, target);
+        const until = Date.now() + REACH_MS;
+        for (;;) {
+          const next = await run();
+          if (next !== null) return next;
+          if (Date.now() > until) return false;
+          await sleep(POLL_MS);
+        }
+      } catch (error) {
+        genesis.debug("act.quote", { code: codeOf(error) });
+        return false;
+      }
+    },
+    /**
+     * Locates the control a write would click, in `primary` and else in the `act` context (which
+     * it may send to the post's page), and clicks nothing: the way writes are checked on a real
+     * account. Never navigates `primary`.
+     */
+    async dryRun(target: Target, action: WriteAction | "quote", on = true): Promise<DryRunResult> {
+      const args = { postId: target.id, handle: target.handle, action, on, dryRun: true };
+      const out: DryRunResult = { action, on, context: "primary", navigated: false, primary: null, act: null, error: null };
+      const here = await attempt(primary, args);
+      out.primary = here.report ?? null;
+      if (here.kind === "done" && here.report) return out;
+      if (here.kind === "elsewhere" && here.error) out.error = here.error;
+      if (action === "quote") return out;
+      out.context = "act";
+      try {
+        const ctx = actOf();
+        out.navigated = await reach(ctx, target);
+        const there = await poll(ctx, args);
+        out.act = there.report ?? null;
+        if (there.kind === "elsewhere" && there.error) out.error = there.error;
+      } catch (error) {
+        out.error = `throw:${codeOf(error)}`;
+      }
+      return out;
+    },
+    /** The overlay shown for the post, kept while its writes run and after they succeed. */
+    overlayOf: (id: string) => posts.overlayOf(id),
+    /** Calls `listener` after each flush, which follows every overlay change. */
+    subscribe: (listener: () => void) => scheduler.listen(listener),
+  };
 }
 
 export type Actions = ReturnType<typeof createActions>;

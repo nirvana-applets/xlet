@@ -1,10 +1,15 @@
 /**
  * A post's action bar and the hooks behind it: reply, repost, like, bookmark (the library, with
- * X's own bookmark mirrored when set) and share.
+ * X's own bookmark mirrored when set) and share. Like, repost and the bookmark mirror are writes
+ * of the data layer (`src/data/actions.ts`): the post shows the new state at once from the post
+ * table's overlay, a failed write rolls it back with a toast, and an unconfirmed one says so.
  */
-import { useState } from "react";
-import { useCommand, useGenesis, useRouterActions } from "@nirvanacp/sdk/react";
+import { useState, useSyncExternalStore } from "react";
+import { useGenesis, useRouterActions } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
+import type { Flag } from "../data/posts.ts";
+import type { DryRunResult } from "../data/actions.ts";
+import { countLabel, countOf } from "../legacy";
 import { ORIGIN, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
 import { useOpenUrl } from "../ui/frame";
@@ -12,31 +17,72 @@ import { Icon } from "../ui/icons";
 import { currentSettings } from "../settings";
 import { actions, libraryMessage, useIsSaved } from "../store";
 import { useLongPress } from "../ui/press";
-import { usePendingCall } from "../pending";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
+import { useAppData } from "../view/renderer.ts";
 
-type ToggleArgs = { id: string } & Record<string, unknown>;
+/** The state the post shows: the overlay of the person's writes when there is one, else X's. */
+function useShown(post: PostView, flag: Flag, value: boolean): boolean {
+  const data = useAppData();
+  const overlay = useSyncExternalStore(data.actions.subscribe, () => data.actions.overlayOf(post.postId));
+  return overlay?.[flag] ?? value;
+}
+
+/** A count label moved by one when the shown state differs from X's, never below 0. */
+const shownCount = (label: string, value: boolean, shown: boolean) =>
+  shown === value ? label : countLabel(Math.max(0, countOf(label) + (shown ? 1 : -1)));
+
+/** The toast for a write that did not land. */
+function writeMessage(outcome: string, what: string, on: boolean, undo: string): string | null {
+  if (outcome === "failed") return `Couldn't ${on ? what : undo}. Try again.`;
+  if (outcome === "unknown") return `X didn't confirm the ${what.replace(/^add the /, "")}. Check X once the post reloads.`;
+  return null;
+}
 
 /**
- * A like: the requested state shows at once from the pending input, then X's. The command clicks
- * X's own control in the context whose page shows the post. Every outcome other than observed says
- * so in a toast. Bookmarks go to the shared library instead (see `src/store.ts`).
+ * A like: the new state shows at once, then X's. The write clicks X's own control in the page
+ * that shows the post. In the debug log, a long press runs the dry run instead (see `useDryRun`).
  */
-function useToggle(post: PostView, value: boolean) {
-  const name = "setLiked", field = "liked";
-  const { shown, busy } = usePendingToggle(post, name, field, value);
-  const act = useCommand<ToggleArgs>(name);
+function useLike(post: PostView) {
+  const data = useAppData();
+  const shown = useShown(post, "liked", post.liked);
   const { show } = useToast();
   const [popped, pop] = usePops(post.postId);
 
   const send = async (next: boolean) => {
     if (next) pop();
-    const result = await act({ id: post.postId, at: post.at, [field]: next });
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
-    else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
+    const outcome = await data.actions.set({ id: post.postId, handle: post.handle }, "like", next);
+    const text = writeMessage(outcome, "add the like", next, "remove the like");
+    if (text) show({ text });
   };
-  return { shown, busy, popped, toggle: () => void send(!shown) };
+  return { shown, popped, toggle: () => void send(!shown) };
+}
+
+/**
+ * The debug log's check of writes on a real account: locates X's like, repost and bookmark
+ * controls for the post and logs what a write would click, clicking nothing. Only ids, selectors,
+ * counts and states are logged.
+ */
+function useDryRun(post: PostView, liked: boolean, reposted: boolean) {
+  const genesis = useGenesis();
+  const data = useAppData();
+  const { show } = useToast();
+  const enabled = genesis.limits.debugLog === true;
+  const run = async () => {
+    const target = { id: post.postId, handle: post.handle };
+    const results: DryRunResult[] = [];
+    results.push(await data.actions.dryRun(target, "like", !liked));
+    results.push(await data.actions.dryRun(target, "repost", !reposted));
+    results.push(await data.actions.dryRun(target, "bookmark", !post.bookmarked));
+    // The reports' document path names a handle: left out of the log.
+    const logged = (report: DryRunResult["primary"]) => (report ? { ...report, path: undefined } : null);
+    for (const result of results) genesis.debug("act.dryRun", { postId: post.postId, ...result, primary: logged(result.primary), act: logged(result.act) });
+    const final = (result: DryRunResult) => (result.context === "act" ? result.act : result.primary);
+    show({
+      text: `Dry run: ${results.map(result => `${result.action} ${final(result)?.status ?? "none"}/${final(result)?.state ?? "?"} in ${result.context}`).join(", ")}`,
+    });
+  };
+  return useLongPress(() => void run(), enabled, post.postId);
 }
 
 /**
@@ -50,21 +96,15 @@ function usePops(id: string): [number, () => void] {
   return [count, () => setPops(last => ({ id, count: (last.id === id ? last.count : 0) + 1 }))];
 }
 
-/** The state a toggle shows: the last pending `name` command's for this post, else X's. */
-function usePendingToggle(post: PostView, name: string, field: string, value: boolean) {
-  const call = usePendingCall<ToggleArgs>(name, post.postId);
-  return { shown: call ? call[field] === true : value, busy: call !== undefined };
-}
-
 /** Opens the repost sheet, which offers Repost or Undo repost, and Quote. */
 function useRepost(post: PostView) {
   const { navigate } = useRouterActions();
-  const state = usePendingToggle(post, "setReposted", "reposted", post.reposted);
+  const shown = useShown(post, "reposted", post.reposted);
   const open = () => {
     rememberOpener();
-    navigate({ screen: "repost", params: { post: JSON.stringify({ postId: post.postId, at: post.at, reposted: state.shown }) } });
+    navigate({ screen: "repost", params: { post: JSON.stringify({ postId: post.postId, handle: post.handle, at: post.at, reposted: shown }) } });
   };
-  return { ...state, open };
+  return { shown, open };
 }
 
 /** Opens the folder picker for one post, as a sheet over the current screen. */
@@ -81,25 +121,26 @@ const writing = new Set<string>();
 
 /**
  * The bookmark control. The library decides whether it is filled, and a tap changes it in the
- * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control once
- * the library's change has succeeded, best effort: its failure never undoes the library's change,
+ * same frame. With "Also bookmark on X" on, the same tap also writes X's own bookmark once the
+ * library's change has succeeded, best effort: its failure never undoes the library's change,
  * and a failed library change leaves X alone. A long press, and the private row's File (`file`),
  * save when needed, then open the folder picker. Undo of a removal restores the library only.
  */
 export function useBookmark(post: PostView, actionable: boolean) {
   const saved = useIsSaved(post.postId);
   const genesis = useGenesis();
-  const mirror = useCommand<ToggleArgs>("setBookmarked");
+  const data = useAppData();
+  const onX = useShown(post, "bookmarked", post.bookmarked);
   const openFolders = useOpenFolders();
   const { show } = useToast();
   const [popped, pop] = usePops(post.postId);
 
-  /** X's own bookmark, when the setting is on and X shows the control in the other state; true when sent. */
+  /** X's own bookmark, when the setting is on and X shows the other state; true when sent. */
   const mirrorToX = (next: boolean): boolean => {
-    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || post.bookmarked === next) return false;
-    mirror({ id: post.postId, at: post.at, bookmarked: next }).then(result => {
-      if (result.outcome !== "observed") genesis.debug("bookmark.mirror", { outcome: result.outcome, code: result.code ?? null });
-    }, (error: unknown) => genesis.debug("bookmark.mirror", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" }));
+    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || onX === next) return false;
+    data.actions.set({ id: post.postId, handle: post.handle }, "bookmark", next).then(outcome => {
+      if (outcome !== "ok" && outcome !== "satisfied") genesis.debug("bookmark.mirror", { outcome });
+    }, () => genesis.debug("bookmark.mirror", { outcome: "failed" }));
     return true;
   };
 
@@ -120,12 +161,12 @@ export function useBookmark(post: PostView, actionable: boolean) {
 
   const remove = () => run(async () => {
     const removed = await actions.remove(post.postId);
-    const onX = mirrorToX(false);
+    const mirrored = mirrorToX(false);
     if (!removed) return;
     // Undo puts the post back in the library only; X changes only on a tap of its own.
     show({
-      text: onX ? "Removed from Bookmarks and X" : "Removed from Bookmarks",
-      action: { label: onX ? "Undo here" : "Undo", run: async () => { await actions.restore(removed); } },
+      text: mirrored ? "Removed from Bookmarks and X" : "Removed from Bookmarks",
+      action: { label: mirrored ? "Undo here" : "Undo", run: async () => { await actions.restore(removed); } },
     });
   });
 
@@ -168,8 +209,11 @@ export function ActionBar({ post, actionable, focus }: { post: PostView; actiona
   const genesis = useGenesis();
   const share = useShare(post, focus);
   const repost = useRepost(post);
-  const like = useToggle(post, post.liked);
+  const like = useLike(post);
   const bookmark = useBookmark(post, actionable);
+  const dryRun = useDryRun(post, like.shown, repost.shown);
+  const reposts = shownCount(post.reposts, post.reposted, repost.shown);
+  const likes = shownCount(post.likes, post.liked, like.shown);
   return <div className={focus ? "action-bar focus" : "action-bar"}>
     {/* Replies use X's own composer, which shows the post being answered: the website, so it has the cue. */}
     <button type="button" className="action reply" aria-label={`Reply on X${post.replies ? `, ${post.replies} replies` : ""}, opens website`}
@@ -177,15 +221,15 @@ export function ActionBar({ post, actionable, focus }: { post: PostView; actiona
       <Icon name="reply" /><Count value={post.replies} /><WebsiteCue />
     </button>
     <button type="button" className={repost.shown ? "action repost on" : "action repost"} aria-pressed={repost.shown}
-      disabled={!actionable || !post.canRepost || repost.busy} aria-label={`Repost${post.reposts ? `, ${post.reposts} reposts` : ""}`} onClick={repost.open}>
-      <Icon name="repost" /><Count value={post.reposts} />
+      disabled={!actionable || !post.canRepost} aria-label={`Repost${reposts ? `, ${reposts} reposts` : ""}`} onClick={repost.open}>
+      <Icon name="repost" /><Count value={reposts} />
     </button>
     <button type="button" className={like.shown ? "action like on" : "action like"} aria-pressed={like.shown}
-      disabled={!actionable || !post.canLike || like.busy} aria-label={`Like${post.likes ? `, ${post.likes} likes` : ""}`} onClick={like.toggle}>
+      disabled={!actionable || !post.canLike} aria-label={`Like${likes ? `, ${likes} likes` : ""}`} onClick={like.toggle} {...dryRun}>
       <Icon name="heart" filled={like.shown} key={like.shown ? `on${like.popped}` : "off"} className={like.shown ? "pop" : undefined} />
       {/* X's burst: a pink ring that opens around the heart, only when the person likes it here. */}
       {like.shown && like.popped > 0 && <span key={`burst${like.popped}`} className="burst" aria-hidden="true" />}
-      <Count value={post.likes} />
+      <Count value={likes} />
     </button>
     <button type="button" className={bookmark.saved ? "action mark on" : "action mark"} aria-pressed={bookmark.saved}
       aria-label={bookmark.saved ? "Remove bookmark" : "Bookmark"} aria-description="Hold to add to a folder" onClick={bookmark.toggle} {...bookmark.hold}>
