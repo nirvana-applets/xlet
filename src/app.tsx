@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { useAppResume, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useAppResume, useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { FirstRun } from "./components/intro";
 import { scrollToTop, stopHolding } from "./feed-hold";
-import { ORIGIN } from "./model";
+import { ORIGIN, profileUrl } from "./model";
+import { appDataOf } from "./view/renderer.ts";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
 import { useAppliedTheme, useSettings } from "./settings";
@@ -96,6 +97,7 @@ function Shell() {
   // again, once, for an answer that going to the background cut off.
   const genesis = useGenesis();
   attachAsks(genesis);
+  const viewer = useStore(appDataOf(genesis).session.state).viewer;
   // A press wakes the page of the context an open from the shown screen navigates, once the
   // primary page is live: before that, Genesis would take the hold's end for the first screen done.
   usePressWake(genesis, active, primaryLive);
@@ -153,7 +155,8 @@ function Shell() {
     if (tab === "profile") {
       if (here && root) return toTop();
       profileKey.current = "account";
-      return navigate({ url: `${ORIGIN}/settings/account`, context: "primary" });
+      // The session's handle opens the profile itself; without it, the account settings page reads it.
+      return navigate({ url: viewer ? profileUrl(viewer.handle) : `${ORIGIN}/settings/account`, context: "primary" });
     }
     if (tab === "chat") {
       if (here) return toTop();
