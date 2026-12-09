@@ -5,8 +5,9 @@
  * lazy context `act` navigated to the post; quote always runs in `primary`.
  *
  * It fails closed. The control is clicked only when exactly one article proves, by its own
- * permalinks, that it is `postId`, when the selector the click uses resolves to that article alone,
- * and when exactly one control of that article matches. A write then waits for X's tapped response
+ * links, that it is `postId`, when a selector built from the id resolves to that article alone,
+ * and when exactly one control of that article matches; the click then selects that control by a
+ * mark set on it alone. A write then waits for X's tapped response
  * (`mutations.ts`); `actResult` hands that record to the caller.
  *
  * A menu X left open (a repost menu that opened late) would take the next click: `act` then
@@ -56,7 +57,7 @@ export interface ActReport {
   candidates: number;
   /** The article selector the clicks are scoped to. */
   selector: string | null;
-  /** The control's test id and how many of the article's own controls match it. */
+  /** How the control was told apart (`like:label`, `like:place`, `like:testid:like`) and how many matched. */
   control: string | null;
   controls: number;
   /** What the post shows now. */
@@ -69,64 +70,145 @@ export interface ActReport {
   reason?: string;
 }
 
-const POST = 'article[data-testid="tweet"]';
 /** How long the repost menu may take to open. */
 const MENU_MS = 3000;
 /** How long a write waits for X's response; past it the outcome is unknown. */
 export const WRITE_MS = 8000;
 const QUOTE_MS = 6000;
 const COMPOSE = "/compose/post";
+/** Set on the one control a write clicks, so the click reaches the element that was proven. */
+const MARK = "data-genesis-act";
 
-interface Controls { on: string; off: string; confirm?: { on: string; off: string } }
-
-/** X's test ids: `on` is the control that turns the state on, `off` the one shown while it is on. */
-const CONTROLS: Record<Exclude<ActAction, "quote">, Controls> = {
-  like: { on: "like", off: "unlike" },
-  repost: { on: "retweet", off: "unretweet", confirm: { on: "retweetConfirm", off: "unretweetConfirm" } },
-  bookmark: { on: "bookmark", off: "removeBookmark" },
+/**
+ * How a control is told apart, in X's newer web app and its earlier one. The newer app has no
+ * test ids: each control is a button whose label ends with the action ("12 Likes. Like",
+ * "Liked", "Remove bookmark") and whose `aria-pressed` holds the state. The earlier app's test
+ * ids (`like` shown while off, `unlike` while on) are still read. `index` is the control's place
+ * among the article's pressable buttons (Repost, Like, Bookmark), the fallback in another language.
+ */
+interface Control { index: number; label: RegExp; on: string; off: string }
+const CONTROLS: Record<Exclude<ActAction, "quote">, Control> = {
+  repost: { index: 0, label: /^(repost|reposted|undo repost|retweet|retweeted|undo retweet)$/, on: "retweet", off: "unretweet" },
+  like: { index: 1, label: /^(like|liked|unlike)$/, on: "like", off: "unlike" },
+  bookmark: { index: 2, label: /^(bookmark|bookmarked|remove bookmark|remove from bookmarks)$/, on: "bookmark", off: "removeBookmark" },
 };
-const QUOTE_ITEM = '[role="menu"] a[role="menuitem"][href="/compose/post"]';
+const PRESSABLE = 3;
+/** The repost menu's items: the newer app's by their text, the earlier one's test ids hold the same text. */
+const MENU_ITEM = '[role="menu"] [role="menuitem"]';
+const CONFIRM = { on: "Repost", off: "Undo repost" };
+const QUOTE_TEXT = "Quote";
 const MENU = '[role="menu"]';
 /** How long Escape may take to close an open menu. */
 const DISMISS_MS = 1500;
 
-/** An element belongs to the article itself, not to a post it quotes. */
-const own = (element: Element, article: Element) =>
-  element.closest(POST) === article && !element.parentElement?.closest('div[role="link"]');
+/**
+ * An element belongs to the article itself: no other article (a quoted post) and no link box
+ * (the earlier app's quote box) lies between them. The newer app wraps each timeline post in a
+ * link box outside its article, which does not count.
+ */
+function own(element: Element, article: Element): boolean {
+  for (let node = element.parentElement; node && node !== article; node = node.parentElement) {
+    if (node.tagName === "ARTICLE" || node.getAttribute("role") === "link") return false;
+  }
+  return element.closest("article") === article;
+}
 const owned = (article: Element, selector: string) => [...article.querySelectorAll(selector)].filter(element => own(element, article));
 
-/** The post id of a permalink `/<handle>/status/<id>`, or null. */
+/** The post id of a link `/<handle>/status/<id>`, or of its analytics, quotes or media page; else null. */
 function permalinkId(href: string | null): string | null {
   if (!href) return null;
   try {
-    const match = /^\/[A-Za-z0-9_]{1,15}\/status\/([0-9]{1,25})$/.exec(new URL(href, "https://x.com").pathname);
+    const match = /^\/[A-Za-z0-9_]{1,15}\/status\/([0-9]{1,25})(?:\/(?:analytics|quotes|photo\/\d|video\/\d))?$/.exec(new URL(href, "https://x.com").pathname);
     return match ? match[1] : null;
   } catch {
     return null;
   }
 }
 
-/** The id an article proves it shows: its own permalinks around a time, which must all agree. */
+/** The link box the newer app wraps a timeline post in, outside its article and any other. */
+const wrapperOf = (article: Element) => {
+  const box = article.parentElement?.closest('[role="link"][data-href]') ?? null;
+  return box && !box.closest("article") ? box : null;
+};
+
+/**
+ * The id an article proves it shows: its link box's address, and its own links to the post's
+ * page, its analytics or its media (the earlier app: its permalinks around a time). Every one
+ * must name the same post; with none, it proves nothing.
+ */
 function identityOf(article: Element): string | null {
-  const ids = owned(article, "a[href]").filter(link => link.querySelector("time")).map(link => permalinkId(link.getAttribute("href")));
+  const wrapper = wrapperOf(article);
+  const ids = [
+    ...(wrapper ? [permalinkId(wrapper.getAttribute("data-href"))] : []),
+    ...owned(article, 'a[href*="/status/"]').map(link => permalinkId(link.getAttribute("href"))),
+  ];
   const first = ids[0];
   return first && ids.every(id => id === first) ? first : null;
 }
 
-/** The article that links the post `id` around its time and does not only quote it. */
+/** The one article in `doc` that proves it shows post `id`, or null when none or several do. */
+export function articleOf(doc: Document, id: string): Element | null {
+  const proven = [...doc.querySelectorAll("article")].filter(article => identityOf(article) === id);
+  return proven.length === 1 ? proven[0] : null;
+}
+
+/** The elements inside `article` that belong to it, not to a post it quotes. */
+export const ownOf = owned;
+
+/**
+ * A selector that reaches the article of post `id` and not one quoting it: the newer app's
+ * timeline post by its link box, or a post outside any link box (a post's own page) by its own
+ * permalink. Checked against the proven article before anything is clicked.
+ */
 export function postSelector(id: string): string {
-  const permalink = `a[href$="/status/${id}"] time`;
-  return `${POST}:has(${permalink}):not(:has(div[role="link"] ${permalink}))`;
+  const link = `:is(a[href$="/status/${id}"], a[href$="/status/${id}/analytics"])`;
+  const box = `[role="link"]:is([data-href$="/status/${id}"], [data-href*="/status/${id}?"]):not(article *)`;
+  return `${box} article:not(article article), article:not([role="link"] article):has(${link}:not([role="link"] a))`;
+}
+
+/** The last sentence of a control's label, in lower case: "12 Likes. Like" gives "like". */
+const actionOf = (element: Element) => (element.getAttribute("aria-label") ?? "").split(".").map(part => part.trim()).filter(Boolean).pop()?.toLowerCase() ?? "";
+
+interface Found { element: Element | null; state: ActState; how: string; count: number }
+
+/** The article's own control for `action`, and the state it shows. */
+function controlOf(article: Element, action: Exclude<ActAction, "quote">): Found {
+  const spec = CONTROLS[action];
+  // The earlier app: a test id per state.
+  const shownOff = owned(article, `[data-testid="${spec.on}"]`);
+  const shownOn = owned(article, `[data-testid="${spec.off}"]`);
+  if (shownOff.length + shownOn.length > 0) {
+    const all = [...shownOff, ...shownOn];
+    const state: ActState = shownOn.length && !shownOff.length ? "on" : shownOff.length && !shownOn.length ? "off" : "unknown";
+    return { element: all.length === 1 ? all[0] : null, state, how: `testid:${state === "on" ? spec.off : spec.on}`, count: all.length };
+  }
+  // The newer app: a pressable button, by its label, at its place among the pressable buttons.
+  const pressable = owned(article, "button[aria-pressed], [role=\"button\"][aria-pressed]");
+  const labelled = pressable.filter(element => spec.label.test(actionOf(element)));
+  const placed = pressable.length === PRESSABLE ? pressable[spec.index] : null;
+  let element: Element | null = null;
+  let how = "label";
+  if (labelled.length === 1) {
+    // A label and a place that disagree prove nothing.
+    element = placed === null || placed === labelled[0] ? labelled[0] : null;
+  } else if (labelled.length === 0 && placed) {
+    element = placed;
+    how = "place";
+  }
+  const pressed = element?.getAttribute("aria-pressed");
+  const state: ActState = pressed === "true" ? "on" : pressed === "false" ? "off" : "unknown";
+  return { element, state, how, count: labelled.length || (placed ? 1 : 0) };
 }
 
 interface Located {
   report: ActReport;
   article: Element | null;
+  control: Element | null;
 }
 
 /** Finds the post and proves it, without changing anything. */
 function locate(doc: Document, postId: string, action: ActAction, on: boolean, dryRun: boolean): Located {
-  const articles = [...doc.querySelectorAll(POST)];
+  const articles = [...doc.querySelectorAll("article")];
   const proven = articles.filter(article => identityOf(article) === postId);
   const selector = postSelector(postId);
   let candidates: Element[] = [];
@@ -136,36 +218,30 @@ function locate(doc: Document, postId: string, action: ActAction, on: boolean, d
     found: proven.length > 0, matched: false, articles: articles.length, proven: proven.length, candidates: candidates.length,
     selector, control: null, controls: 0, state: "unknown", actionable: false, wouldClick: [],
   };
-  if (!proven.length) return { report: { ...report, reason: "no article here proves it is this post" }, article: null };
-  if (proven.length > 1) return { report: { ...report, status: "ambiguous", reason: "several articles prove they are this post" }, article: null };
+  const none = { article: null, control: null };
+  if (!proven.length) return { report: { ...report, reason: "no article here proves it is this post" }, ...none };
+  if (proven.length > 1) return { report: { ...report, status: "ambiguous", reason: "several articles prove they are this post" }, ...none };
   const article = proven[0];
   if (candidates.length !== 1 || candidates[0] !== article) {
     const status: ActStatus = candidates.length > 1 ? "ambiguous" : "unproven";
-    return { report: { ...report, status, reason: "the click selector does not resolve to the proven article alone" }, article: null };
+    return { report: { ...report, status, reason: "the click selector does not resolve to the proven article alone" }, ...none };
   }
   report.matched = true;
-  const controls = CONTROLS[action === "quote" ? "repost" : action];
-  const showsOn = owned(article, `[data-testid="${controls.off}"]`).length;
-  const showsOff = owned(article, `[data-testid="${controls.on}"]`).length;
-  report.state = showsOn && !showsOff ? "on" : showsOff && !showsOn ? "off" : "unknown";
-  const testId = action === "quote" ? (report.state === "on" ? controls.off : controls.on) : on ? controls.on : controls.off;
-  if (action !== "quote" && report.state === (on ? "on" : "off")) {
-    return { report: { ...report, status: "satisfied", control: on ? controls.off : controls.on, controls: on ? showsOn : showsOff }, article };
+  const found = controlOf(article, action === "quote" ? "repost" : action);
+  report.state = found.state;
+  report.control = `${action === "quote" ? "repost" : action}:${found.how}`;
+  report.controls = found.count;
+  if (action !== "quote" && found.element && report.state === (on ? "on" : "off")) {
+    return { report: { ...report, status: "satisfied" }, article, control: null };
   }
-  const mine = owned(article, `[data-testid="${testId}"]`);
-  const clickCss = `${selector} [data-testid="${testId}"]`;
-  let reach: Element[] = [];
-  try { reach = [...doc.querySelectorAll(clickCss)]; } catch { /* as above */ }
-  report.control = testId;
-  report.controls = mine.length;
-  if (mine.length !== 1 || reach.length !== 1 || reach[0] !== mine[0]) {
-    return { report: { ...report, status: "no-control", reason: mine.length ? "the control is not unique to this post" : "the post shows no control for this here" }, article: null };
+  if (!found.element || found.state === "unknown") {
+    return { report: { ...report, status: "no-control", reason: found.count > 1 ? "the control is not unique to this post" : "the post shows no control for this here" }, ...none };
   }
-  const confirm = controls.confirm && action !== "quote" ? (on ? controls.confirm.on : controls.confirm.off) : null;
-  report.wouldClick = [clickCss, ...(action === "quote" ? [QUOTE_ITEM] : confirm ? [`[role="menu"] [data-testid="${confirm}"]`] : [])];
+  const menu = action === "quote" ? QUOTE_TEXT : action === "repost" ? (on ? CONFIRM.on : CONFIRM.off) : null;
+  report.wouldClick = [`[${MARK}]`, ...(menu ? [`${MENU_ITEM} "${menu}"`] : [])];
   report.actionable = true;
   report.status = "would-click";
-  return { report, article };
+  return { report, article, control: found.element };
 }
 
 let tokens = 0;
@@ -206,14 +282,19 @@ export const act = defineSurface({
           reason: "a menu is open",
         } satisfies ActReport;
       }
-      const { report } = locate(doc, postId, action, on, dryRun);
-      if (dryRun || report.status !== "would-click") return report;
-      const [first, second] = report.wouldClick;
+      const { report, control } = locate(doc, postId, action, on, dryRun);
+      if (dryRun || report.status !== "would-click" || !control) return report;
+      // The one proven control, and nothing else, carries the mark the click selects.
+      for (const marked of doc.querySelectorAll(`[${MARK}]`)) marked.removeAttribute(MARK);
+      const mark = `act.${tokens + 1}`;
+      control.setAttribute(MARK, mark);
+      const first = { css: `[${MARK}="${mark}"]`, strict: true };
+      const menuItem = (text: string) => ({ css: MENU_ITEM, text, exact: true, strict: true });
       if (action === "quote") {
         return {
           steps: [
-            { op: "click", target: { css: first, strict: true } },
-            { op: "click", target: { css: second, strict: true }, timeoutMs: MENU_MS },
+            { op: "click", target: first },
+            { op: "click", target: menuItem(QUOTE_TEXT), timeoutMs: MENU_MS },
           ],
           until: (now: Document) => now.location?.pathname === COMPOSE,
           deadlineMs: QUOTE_MS,
@@ -223,12 +304,30 @@ export const act = defineSurface({
       expect({ token, postId, action: action as MutationAction, on });
       return {
         steps: [
-          { op: "click", target: { css: first, strict: true } },
-          ...(second ? [{ op: "click" as const, target: { css: second, strict: true }, timeoutMs: MENU_MS }] : []),
+          { op: "click", target: first },
+          ...(action === "repost" ? [{ op: "click" as const, target: menuItem(on ? CONFIRM.on : CONFIRM.off), timeoutMs: MENU_MS }] : []),
         ],
         until: () => resultOf(token) !== null,
         deadlineMs: WRITE_MS,
       } satisfies CommandSteps;
+    },
+    /**
+     * Dry-runs every action on the first `limit` posts this document shows (not the posts they
+     * quote), or on the post `id` alone, and clicks nothing:
+     * how Self-test checks that writes would find their controls. Returns statuses, never text.
+     */
+    locateFirst(context, args: { limit?: number; id?: string }) {
+      const doc = context.document;
+      const limit = Math.min(Math.max(Number(args?.limit) || 5, 1), 20);
+      const ids = validId(args?.id) ? [args.id] : [...new Set([...doc.querySelectorAll("article")].filter(article => !article.parentElement?.closest("article")).map(identityOf).filter((id): id is string => id !== null))].slice(0, limit);
+      return {
+        path: doc.location?.pathname ?? "",
+        ids,
+        posts: ids.map(postId => Object.fromEntries(ACTIONS.map(action => {
+          const { report } = locate(doc, postId, action, true, true);
+          return [action, { status: report.status, state: report.state, control: report.control, proven: report.proven, candidates: report.candidates }];
+        }))),
+      };
     },
     /** Closes a menu left open with Escape; satisfied when none is open. */
     dismissMenu(context) {

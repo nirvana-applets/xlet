@@ -3,6 +3,7 @@ import { useCommand, useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/re
 import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
 import { validChat, type StoredChat } from "../ai/asks";
 import { ORIGIN } from "../model";
+import { postUrlOf } from "../shared/links";
 import type { Settings } from "../settings";
 import { libraryMessage, useAccount, useLibrary } from "../store";
 import { Group, Row, SwitchRow } from "../ui/list";
@@ -169,6 +170,7 @@ export function SelfTestPage({ defaultId }: { defaultId: string }) {
       <CheckRow check={{ label: "File saves", state: genesis.limits.userActions === true ? "ok" : "bad",
         text: genesis.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
       <CheckRow check={{ label: "Writing check", state: "off", text: DETECTION_BLOCKED }} />
+      <LocateCheck />
       {ran ? <RanChecks providerId={defaultProvider?.id ?? ""} />
         : <CheckRow check={{ label: "Library and AI", state: "off", text: loading ? "…" : "Tap Run self-test to check them" }} />}
     </Group>
@@ -176,6 +178,51 @@ export function SelfTestPage({ defaultId }: { defaultId: string }) {
       <button type="button" className="button primary" onClick={() => setRan(true)} disabled={ran}>{ran ? "Checked" : "Run self-test"}</button>
     </div>
   </>;
+}
+
+type Report = { status: string; state: string; control: string | null; proven: number; candidates: number };
+type Located = { path: string; ids: string[]; posts: Record<string, Report>[] };
+
+const located = (report: Report) => report.status === "would-click" || report.status === "satisfied";
+const summary = (posts: Located["posts"]) => posts.map(post => Object.fromEntries(Object.entries(post).map(([action, report]) =>
+  [action, `${report.status}:${report.state}:${report.control}:${report.proven}/${report.candidates}`])));
+
+/**
+ * Finds, on the first five posts of Home and on the first one's own page (opened in the `act`
+ * page, as a write would), the controls Like, Repost, Bookmark and Quote would click, and clicks
+ * none of them: the check that the app still reads X's page right.
+ */
+function LocateCheck() {
+  const genesis = useGenesis();
+  const [check, setCheck] = useState<Check>({ label: "Locate actions on the first 5 Home posts", state: "off", text: "Tap to check" });
+  const run = async () => {
+    setCheck(check => ({ ...check, state: "off", text: "Checking…" }));
+    try {
+      const home = (await genesis.context("primary").invoke("locateFirst", { limit: 5 }, { deadlineMs: 5000 })).value as Located | undefined;
+      const posts = home?.posts ?? [];
+      genesis.debug("act.locate", { path: home?.path ?? "", posts: summary(posts) });
+      let page: Located | undefined;
+      const first = home?.ids[0];
+      if (first) {
+        const ctx = genesis.context("act");
+        await ctx.navigate(postUrlOf(first, null)).catch(() => undefined);
+        // The post's page draws the post a moment after it loads.
+        for (let tries = 0; tries < 10; tries++) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          page = (await ctx.invoke("locateFirst", { id: first }, { deadlineMs: 5000 }).catch(() => undefined))?.value as Located | undefined;
+          if (page?.posts[0] && page.posts[0].like.status !== "not-found") break;
+        }
+        genesis.debug("act.locate", { path: page?.path.replace(/^\/[^/]+\//, "/H/").replace(/\d+/g, "N") ?? "", posts: summary(page?.posts ?? []) });
+      }
+      const all = [...posts, ...page?.posts ?? []].flatMap(post => Object.values(post));
+      const found = all.filter(located).length;
+      setCheck(check => ({ ...check, state: posts.length && found === all.length ? "ok" : "bad",
+        text: posts.length ? `${found} of ${all.length} controls found` : "No posts on Home yet" }));
+    } catch {
+      setCheck(check => ({ ...check, state: "bad", text: REACH_FAILED }));
+    }
+  };
+  return <Row icon="search" label={check.label} sub={check.text} value={check.state === "ok" ? "Passed" : check.state === "bad" ? "Failed" : "Run"} onClick={() => void run()} />;
 }
 
 /** The checks that reach a service: the bookmark store, and the default provider with its own key. */

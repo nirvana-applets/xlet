@@ -21,12 +21,12 @@ interface Rule { pattern: RegExp; action: MutationAction; on: boolean }
 /** Which write each operation is, matched by name. */
 export const RULES: readonly Rule[] = [
   { pattern: /^FavoriteTweet$/, action: "like", on: true },
-  { pattern: /^UnfavoriteTweet$/, action: "like", on: false },
+  { pattern: /^(UnfavoriteTweet|likeButtonControlUnfavoriteMutation)$/, action: "like", on: false },
   { pattern: /^CreateRetweet$/, action: "repost", on: true },
-  { pattern: /^DeleteRetweet$/, action: "repost", on: false },
-  { pattern: /^CreateBookmark$/, action: "bookmark", on: true },
-  { pattern: /^DeleteBookmark$/, action: "bookmark", on: false },
-  { pattern: /^Create(Note)?Tweet$/, action: "post", on: true },
+  { pattern: /^(DeleteRetweet|retweetButtonUnretweetMutation)$/, action: "repost", on: false },
+  { pattern: /^(CreateBookmark|BookmarkAdd)$/, action: "bookmark", on: true },
+  { pattern: /^(DeleteBookmark|BookmarkDelete)$/, action: "bookmark", on: false },
+  { pattern: /^(Create(Note)?Tweet|createTweetNoteTweetMutation)$/, action: "post", on: true },
   { pattern: /^DeleteTweet$/, action: "delete", on: true },
 ];
 
@@ -94,7 +94,13 @@ export const mutations = defineSurface({
   feeds: [
     { name: FEEDS.mutations, max: MUTATIONS_MAX },
   ],
-  operations: ["FavoriteTweet", "UnfavoriteTweet", "CreateRetweet", "DeleteRetweet", "CreateBookmark", "DeleteBookmark", "CreateTweet", "CreateNoteTweet", "DeleteTweet"],
+  // X's newer web app names some of them after the control that sends them.
+  operations: [
+    "FavoriteTweet", "UnfavoriteTweet", "likeButtonControlUnfavoriteMutation",
+    "CreateRetweet", "DeleteRetweet", "retweetButtonUnretweetMutation",
+    "CreateBookmark", "DeleteBookmark", "BookmarkAdd", "BookmarkDelete",
+    "CreateTweet", "CreateNoteTweet", "createTweetNoteTweetMutation", "DeleteTweet",
+  ],
   receive(op, response, json, ctx) {
     const rule = RULES.find(candidate => candidate.pattern.test(op));
     if (!rule) return;
