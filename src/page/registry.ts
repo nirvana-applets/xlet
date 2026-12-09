@@ -1,0 +1,63 @@
+/**
+ * The page module's registry. Each surface (home, thread, profile, search, …) declares the feeds
+ * it publishes, the GraphQL operations it receives and any commands or value readers of its own,
+ * in its own file under `src/page/`. `src/page/surfaces.ts` lists them and `src/page.ts` builds
+ * the module from the list: the feeds, one tap, the commands and the readers. A surface edits
+ * only its own file.
+ */
+import type { Command, CommandContext, FeedHandle, NetResponse, PageRuntime, ValueReader } from "@nirvanacp/sdk/page";
+import type { Lists } from "./lists.ts";
+
+/** A feed a surface publishes, as `feed()` declares it. */
+export interface FeedDeclaration {
+  name: string;
+  shape?: "list" | "value";
+  keyed?: boolean;
+  persist?: boolean;
+  max?: number;
+}
+
+/** What a surface's `receive` and `onDocument` are given. */
+export interface SurfaceContext {
+  /** The handle of a declared feed; a keyed feed needs its key. */
+  feed(name: string, key?: string): FeedHandle;
+  /** The shared list engine: merging pages by cursor, trimming and publishing (`lists.ts`). */
+  lists: Lists;
+  location: Location;
+  document: Document;
+  /** How far X's page is scrolled, in px. */
+  scrolled(): number;
+  /** Counts a debug event, such as a dropped response; `tapCounts` returns the counts. */
+  count(name: string, by?: number): void;
+}
+
+export interface Surface {
+  /** A short name, for debugging. */
+  name: string;
+  feeds: FeedDeclaration[];
+  /** GraphQL operation names this surface receives. One operation may reach several surfaces. */
+  operations: string[];
+  /** Extra tap URL patterns (plain substrings) besides `/i/api/graphql/`. */
+  patterns?: string[];
+  /**
+   * One tapped response of one of `operations`. `json` is the parsed body of a 200, or null for
+   * any other status or an unreadable body (a session surface reads statuses). Never throws: the
+   * module catches and counts what it throws.
+   */
+  receive(op: string, response: NetResponse, json: unknown, ctx: SurfaceContext): void;
+  /**
+   * This surface's own `more` for one of its feeds, overriding the generic scroll to the end.
+   * Returns what a command returns (`{ satisfied: true }`, a value, or steps).
+   */
+  more?(args: { feed: string; key?: string }, ctx: CommandContext): unknown;
+  /** Called with the document once parsed and after each same-document navigation. */
+  onDocument?(doc: Document, ctx: SurfaceContext): void;
+  commands?: Record<string, Command>;
+  values?: Record<string, ValueReader>;
+}
+
+/** Declares a surface: an identity function that checks its shape. */
+export const defineSurface = (surface: Surface): Surface => surface;
+
+/** The page runtime's parts a surface context is built from. */
+export type SurfaceRuntime = Pick<PageRuntime, "feed" | "location" | "document">;

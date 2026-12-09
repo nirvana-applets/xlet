@@ -16,7 +16,7 @@ type Entry = { key: string; post: PostView };
 type Thread = { earlier: Entry[]; focused: Entry; replies: Entry[]; read: boolean };
 
 const WATCHES = {
-  thread: screenWatch("post", "thread", { entity: { kind: "item" } }),
+  thread: screenWatch("post", "dom.thread", { entity: { kind: "item" } }),
   empty: screenWatch("post", "empty", { required: false }),
 };
 

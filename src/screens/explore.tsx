@@ -18,7 +18,7 @@ const watch = (reader: string, options: Omit<ScreenWatch, "id" | "spec" | "when"
 const EMPTY = watch("empty", { required: false });
 /** The watches of each section: only what the section on screen shows is read. */
 const SECTIONS: Record<string, Record<string, ScreenWatch>> = {
-  trends: { trends: watch("trends"), empty: EMPTY },
+  trends: { trends: watch("dom.trends"), empty: EMPTY },
   top: { results: watch("results", { entity: { kind: "post" } }), people: watch("people", { required: false }), empty: EMPTY },
   live: { results: watch("results", { entity: { kind: "post" } }), empty: EMPTY },
   user: { people: watch("people"), empty: EMPTY },
