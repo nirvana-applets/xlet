@@ -6,15 +6,16 @@ import { accountEvidence } from "./page/account.ts";
 import { startBlocking } from "./page/block.ts";
 import { createCommands } from "./page/commands.ts";
 import { createLists, type Lists } from "./page/lists.ts";
-import { operationOf } from "./page/normalize.ts";
+import { X_API_PATTERNS, xApiOf } from "./page/normalize.ts";
 import type { Surface, SurfaceContext } from "./page/registry.ts";
 import { tappedSignedOut } from "./page/session.ts";
 import { SURFACES } from "./page/surfaces.ts";
 
 /**
  * The page module. The surfaces of `src/page/surfaces.ts` publish feeds from X's own GraphQL
- * responses, which one tap copies as the page receives them, and add their commands and value
- * readers. What is left on X's page itself:
+ * responses (`xApiOf` tells X's API and the operation, on x.com or api.x.com), which one tap
+ * copies as the page receives them, and add their commands and value readers. What is left on X's
+ * page itself:
  *
  * - `account`: whether X's page shows an account, the router's sign-in evidence before X's first
  *   response arrives (`src/page/account.ts`);
@@ -50,7 +51,7 @@ for (const surface of SURFACES) {
 
 const byOperation = new Map<string, Surface[]>();
 for (const surface of SURFACES) for (const op of surface.operations) byOperation.set(op, [...(byOperation.get(op) ?? []), surface]);
-const patterns = [...new Set(["/i/api/graphql/", ...SURFACES.flatMap(surface => surface.patterns ?? [])])];
+const patterns = [...new Set([...X_API_PATTERNS, ...SURFACES.flatMap(surface => surface.patterns ?? [])])];
 
 export default definePageModule({
   readers: {
@@ -88,10 +89,15 @@ export default definePageModule({
 
     // The tap first, so X's first responses are copied.
     page.net.tap(patterns, (response: NetResponse) => {
-      const op = operationOf(response.url);
-      if (!op) return;
+      // `tap.seen` counts every delivery, `tap.x` those of X's own API, `tap.unread` X's operations
+      // no surface reads: the self-test tells "nothing tapped" from "X's API moved" from "unread".
+      count("tap.seen");
+      const api = xApiOf(response.url);
+      if (!api) { count("tap.foreign"); return; }
+      count("tap.x");
+      const op = api.op;
       const targets = byOperation.get(op);
-      if (!targets) return;
+      if (!targets) { count("tap.unread"); return; }
       count(`op.${op}`);
       let json: unknown = null;
       if (response.status === 200 && response.body) {

@@ -228,8 +228,15 @@ function TapChecks() {
         return setChecks([{ label: "Reading X's responses", state: "bad", text: "X's page didn't answer. Open Home, then run again." }]);
       }
       const operations = operationsOf(result.value);
+      const counted = result.value as Record<string, unknown>;
+      const tally = (name: string) => typeof counted[name] === "number" ? counted[name] as number : 0;
+      const seen = tally("tap.seen"), fromX = tally("tap.x");
       setChecks(operations.length === 0
-        ? [{ label: "Reading X's responses", state: "off", text: "None read yet. Open Home, then run again." }]
+        ? [seen === 0
+          ? { label: "Reading X's responses", state: "bad", text: "No X responses seen: X's page delivered none to the app. Open Home, then run again." }
+          : fromX === 0
+            ? { label: "Reading X's responses", state: "bad", text: `No X responses seen: ${seen} other responses reached the app, none from X's API address.` }
+            : { label: "Reading X's responses", state: "bad", text: `X answered ${fromX} times, with no operation the app reads.` }]
         : [
           { label: "Reading X's responses", state: "ok", text: "Supported" },
           { label: "Operations seen", state: "ok", text: `${operations.length}: ${operations.slice(0, 4).map(op => op.name).join(", ")}${operations.length > 4 ? ", …" : ""}` },

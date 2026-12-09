@@ -35,9 +35,15 @@ export interface Surface {
   /** A short name, for debugging. */
   name: string;
   feeds: FeedDeclaration[];
-  /** GraphQL operation names this surface receives. One operation may reach several surfaces. */
+  /**
+   * Operation names this surface receives, as `xApiOf` names them: a GraphQL operation, or
+   * `rest:<version>/<path>` for a REST answer. One operation may reach several surfaces.
+   */
   operations: string[];
-  /** Extra tap URL patterns (plain substrings) besides `/i/api/graphql/`. */
+  /**
+   * Extra tap URL patterns (plain substrings) besides `X_API_PATTERNS`, such as `/1.1/` for a REST
+   * answer. Only what `xApiOf` accepts as X's own API reaches `receive`, whatever matched here.
+   */
   patterns?: string[];
   /**
    * One tapped response of one of `operations`. `json` is the parsed body of a 200, or null for

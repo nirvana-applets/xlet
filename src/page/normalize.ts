@@ -45,10 +45,39 @@ export function at(root: unknown, ...paths: string[]): unknown {
 
 // ---- Requests ----------------------------------------------------------------------------------
 
-/** The operation of a GraphQL URL: `/i/api/graphql/<queryId>/<OperationName>`. */
-export function operationOf(url: string): string | null {
-  const match = /\/i\/api\/graphql\/[^/]+\/([A-Za-z0-9_]+)/.exec(url);
-  return match ? match[1] : null;
+/**
+ * The tap's URL substrings for X's API. The tap matches plain substrings of the final URL, so these
+ * are wide on purpose and `xApiOf` decides precisely. X has served its GraphQL API both at
+ * `https://x.com/i/api/graphql/<id>/<Op>` and at `https://api.x.com/graphql/<id>/<Op>`; `/graphql/`
+ * is in both. A surface that reads a REST answer adds its own substring, such as `/1.1/`.
+ */
+export const X_API_PATTERNS: readonly string[] = ["/graphql/"];
+
+/** X's own hosts: x.com and twitter.com and their subdomains, such as api.x.com. */
+const X_HOST = /^(?:[a-z0-9-]+\.)*(?:x|twitter)\.com$/;
+
+/** A response of X's own API: a GraphQL operation by name, or a REST path as `rest:<version>/<path>`. */
+export interface XApi {
+  kind: "graphql" | "rest";
+  op: string;
+}
+
+/**
+ * The one test of "is this X's API, and which operation": an https URL on X's own hosts whose path
+ * is `/graphql/<id>/<Op>` or REST `/1.1/…` or `/2/…`, each with or without X's older `/i/api`
+ * prefix. Anything else, such as another site's `/graphql/`, is null. Every surface gets its
+ * operation from here, never from the URL itself.
+ */
+export function xApiOf(url: string): XApi | null {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return null; }
+  if (parsed.protocol !== "https:" || !X_HOST.test(parsed.hostname.toLowerCase())) return null;
+  const path = parsed.pathname.replace(/^\/i\/api(?=\/)/, "");
+  const graphql = /^\/graphql\/[A-Za-z0-9_-]+\/([A-Za-z0-9_]+)\/?$/.exec(path);
+  if (graphql) return { kind: "graphql", op: graphql[1] };
+  const rest = /^\/(1\.1|2)\/([A-Za-z0-9_./-]+?)(?:\.json)?$/.exec(path);
+  if (rest) return { kind: "rest", op: `rest:${rest[1]}/${rest[2]}` };
+  return null;
 }
 
 /** The request's `variables` (a GET's query parameter), or null (a POST: the tap has no body). */
