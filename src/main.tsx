@@ -2,6 +2,12 @@ import { mount } from "@nirvanacp/sdk/react";
 import { App } from "./app";
 import { OVERLAY_SCREENS, ROUTES, signInUrl } from "./routes";
 import "./theme.css";
+import "./styles/x2.css";
+import "./styles/x3.css";
+import "./styles/x4.css";
+import "./styles/x5.css";
+import "./styles/x6.css";
+import "./styles/x7.css";
 import { applyStoredTheme } from "./ui/themes";
 import "./ui/scrolling";
 
