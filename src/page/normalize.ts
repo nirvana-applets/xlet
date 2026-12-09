@@ -158,7 +158,7 @@ export function readInstructions<T>(response: unknown, read: ItemReader<T>, keyO
   };
   /** True when `content` was a cursor, which it then records. */
   const cursor = (content: Json, id: string): boolean => {
-    const type = (str(content.cursorType) ?? str(at(content, "itemContent.cursorType", "content.cursorType")) ?? "").toLowerCase();
+    const type = (str(content.cursorType) ?? str(content.cursor_type) ?? str(at(content, "itemContent.cursorType", "content.cursorType")) ?? "").toLowerCase();
     if (!type && !id.startsWith("cursor-")) return false;
     const value = str(content.value) ?? str(at(content, "itemContent.value", "content.value"));
     if (!value) return true;
@@ -172,7 +172,7 @@ export function readInstructions<T>(response: unknown, read: ItemReader<T>, keyO
     for (const value of items) {
       const holder = obj(value);
       const item = obj(holder?.item);
-      const id = str(holder?.entryId) ?? "";
+      const id = str(holder?.entryId) ?? str(holder?.entry_id) ?? "";
       if (!item) { page.skipped++; continue; }
       const content = obj(item.itemContent) ?? obj(item.content) ?? item;
       if (cursor(content, id)) continue;
@@ -208,7 +208,7 @@ export function readInstructions<T>(response: unknown, read: ItemReader<T>, keyO
     else if (type === "TimelineReplaceEntry") {
       const e = obj(instruction.entry);
       const content = obj(e?.content);
-      if (content) cursor(content, str(e?.entryId) ?? "");
+      if (content) cursor(content, str(e?.entryId) ?? str(e?.entry_id) ?? "");
     } else if (type === "TimelineAddToModule") moduleItems(arr(instruction.moduleItems));
     else if (type === "TimelineClearCache") page.clear = true;
     else if (type === "TimelineTerminateTimeline" && str(instruction.direction) === "Bottom") page.ended = true;
@@ -299,7 +299,8 @@ export function readPost(result: unknown, textMax: number, withQuote: boolean): 
  * A post's `legacy` fields wherever X puts them. X has moved them out of `legacy`: the text and its
  * range to `details`, the counts to `counts`, the viewer's like, repost and bookmark to
  * `perspective`, and the entities to `url_entities`, `mention_entities`, `media_entities2` and
- * `details.hashtag_entities`. A field still in `legacy` wins.
+ * `details.hashtag_entities`. A field still in `legacy` wins, except the entity lists: `legacy`
+ * can keep a stub of them (only `expanded_url`), so a moved list that is not empty wins.
  */
 export function legacyOf(tweet: Json): Json {
   const legacy = obj(tweet.legacy) ?? {};
@@ -307,7 +308,7 @@ export function legacyOf(tweet: Json): Json {
   const counts = obj(tweet.counts) ?? {};
   const perspective = obj(tweet.perspective) ?? {};
   const entities = obj(legacy.entities) ?? {};
-  const list = (key: string, value: unknown) => (arr(entities[key]).length ? entities[key] : arr(value));
+  const list = (key: string, value: unknown) => (arr(value).length ? arr(value) : arr(entities[key]));
   const media = arr(tweet.media_entities2);
   return {
     full_text: details.full_text,

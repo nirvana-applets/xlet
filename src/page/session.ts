@@ -57,7 +57,7 @@ export const session = defineSurface({
   feeds: [
     { name: FEEDS.session, shape: "value", persist: true },
   ],
-  operations: ["HomeTimeline", "HomeLatestTimeline", "ViewerBadgeCounts", "fetchNotificationBadgeCountsQuery", "UserByScreenName", "viewerQuery"],
+  operations: ["HomeTimeline", "HomeLatestTimeline", "HomeLatestTimelineQuery", "ViewerBadgeCounts", "fetchNotificationBadgeCountsQuery", "UserByScreenName", "viewerQuery"],
   receive(op, response, json, ctx) {
     if (op === "viewerQuery") {
       // X's own question for its signed-in account: the viewer whatever its page draws.

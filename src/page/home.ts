@@ -1,5 +1,5 @@
 /**
- * Home: X's For you (`HomeTimeline`) and Following (`HomeLatestTimeline`) timelines, as the lists
+ * Home: X's For you (`HomeTimeline`) and Following (`HomeLatestTimeline`, lately `HomeLatestTimelineQuery`) timelines, as the lists
  * `home-foryou` and `home-following`, and which tab X's page shows as `home-active`. Signed in or
  * out is the session surface's (it receives the same operations).
  */
@@ -22,9 +22,9 @@ export const home = defineSurface({
     { name: FEEDS.following, persist: true },
     { name: FEEDS.active, shape: "value", persist: true },
   ],
-  operations: ["HomeTimeline", "HomeLatestTimeline"],
+  operations: ["HomeTimeline", "HomeLatestTimeline", "HomeLatestTimelineQuery"],
   receive(op, response, json, ctx) {
-    const tab: HomeTab = op === "HomeLatestTimeline" ? "following" : "foryou";
+    const tab: HomeTab = op.startsWith("HomeLatestTimeline") ? "following" : "foryou";
     const feed = tab === "following" ? FEEDS.following : FEEDS.foryou;
     if (json === null) return ctx.failed(feed);
     const page = readTimeline(json);
