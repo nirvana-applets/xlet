@@ -61,11 +61,13 @@ export function currentAccount(doc: Document): { handle: string; name: string | 
 /**
  * The router's account evidence: the handle when X shows its signed-in controls, false when it
  * shows a way to sign in, or, while it shows neither, when X answered the session's requests with
- * 401 or 403 (`tappedOut`); null otherwise. X's own controls win over a status, so a refused
- * request of a signed-in page never shows the sign-in page.
+ * 401 or 403 (`tappedOut`); else the session's `viewer` handle, from X's own `viewerQuery`, since
+ * X's newer pages carry neither the test ids nor the bootstrap state read above; null otherwise.
+ * X's own controls win over a status, so a refused request of a signed-in page never shows the
+ * sign-in page.
  */
-export function accountEvidence(doc: Document, tappedOut: boolean): string | false | null {
+export function accountEvidence(doc: Document, tappedOut: boolean, viewer: string | null): string | false | null {
   if (doc.readyState === "loading") return tappedOut ? false : null;
   if (signedOut(doc)) return false;
-  return currentAccount(doc)?.handle ?? (tappedOut ? false : null);
+  return currentAccount(doc)?.handle ?? (tappedOut ? false : viewer);
 }

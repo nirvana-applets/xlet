@@ -9,7 +9,7 @@ import { fail, recovered, startFailures } from "./page/errors.ts";
 import { createLists, type Lists } from "./page/lists.ts";
 import { X_API_PATTERNS, xApiOf } from "./page/normalize.ts";
 import type { Surface, SurfaceContext } from "./page/registry.ts";
-import { tappedSignedOut } from "./page/session.ts";
+import { tappedSignedOut, viewerHandle } from "./page/session.ts";
 import { SURFACES } from "./page/surfaces.ts";
 import { FEEDS } from "./shared/feeds.ts";
 
@@ -63,7 +63,7 @@ export default definePageModule({
     "composer.text": value(holdsText),
     "composer.media": value(holdsMedia),
     composer: value(composerState),
-    account: value(doc => accountEvidence(doc, tappedSignedOut())),
+    account: value(doc => accountEvidence(doc, tappedSignedOut(), viewerHandle())),
   },
   commands: {
     ...surfaceCommands,
