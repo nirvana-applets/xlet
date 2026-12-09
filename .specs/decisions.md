@@ -548,3 +548,38 @@
 - Choice and rationale: every screen reads the data layer, so the DOM list and value readers and the DOM commands the screens no longer call are deleted with `src/adapter/read.ts` and `src/adapter/pages.ts`. What still reads X's page has nothing in X's responses: the `account` evidence before X's first response, the composer (the applet's composer writes into X's own) and `playVideo` (X's own player). Display rules (`src/customize.ts`) test a `Post`, and `src/data/display.ts` applies them where each list is derived, once per change of its rows or of the rules, so a hidden post never reaches a list, the pill counts only shown rows, and the renderer only sets which rules are on. Home, a profile, Notifications and Saved draw through one bridge (`src/view/rows.ts`). Rows still draw through `toView` (`src/legacy.ts`), which keeps the shipped row and its visual design. `src/feed-hold.ts` stays: it holds the shown order, the anchor and the go-up and pill positions of a list, and reads no data from X's page. A quote opens from the quoted post's id in X's response, so `openQuote` is gone; Home's picture is the session's viewer.
 - Limits: not run on a device. A rule switched on removes a hidden row even when it is the row being read; rules change only in Settings, where no list shows.
 - Evidence and supersession: [page](../src/page.ts); [display](../src/data/display.ts); [rows](../src/view/rows.ts); [customize](../src/customize.ts); [lists](../src/components/lists.tsx). Supersedes the DOM reader parts of decisions 0049 and 0050 and the `openQuote` fix of the 2026-12-04 sweep.
+
+## decision-0079: X's API is read on its own hosts in both path forms
+
+- Date and origin: 2026-12-10; fix round F1 of the native-feel architecture. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: X serves its API from `api.x.com` as well as `x.com/i/api`, so a tap that matched only `/i/api/graphql` could see nothing. `xApiOf` (`src/page/normalize.ts`) accepts `/graphql/<id>/<Operation>` and `/i/api/graphql/<id>/<Operation>` on `x.com`, `twitter.com` and their subdomains, such as `api.x.com`, only, and every reader of the tap uses it. The tap counts what it saw so the Self-test can say "No X responses seen".
+- Limits: not run on a device.
+- Evidence: [normalize](../src/page/normalize.ts); [page](../src/page.ts).
+
+## decision-0080: Load failures reach the screens; rows are kept past the page's trim
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: a status other than 200 was dropped, so a failed list loaded for ever. The page files it in the `load-errors` value; the data layer shows `error` for an empty list or `moreFailed` (Try again, no automatic load) for a list with rows; a refresh failure toasts; a screen loading after 12 s shows a late notice with Retry. The page trims each list by UTF-8 bytes as the SDK measures them, never trimming a thread's focal post or its parents. The data layer accumulates up to 400 rows per list, and a row's actions are enabled only while its post is in the post table, so a row the page dropped cannot send an action for a post it no longer knows.
+- Limits: not run on a device. Rows beyond 400 still rest on the row bridge's entities.
+- Evidence: [errors](../src/page/errors.ts); [failures](../src/data/failures.ts); [accumulate](../src/data/accumulate.ts); [states](../src/ui/states.tsx); [lists](../src/components/lists.tsx).
+
+## decision-0081: Writes close X's menu, match in order and never report a seen write as failed
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `act` reports `busy` while X's menu is open, and the data layer presses Escape (`dismissMenu`) and tries once more; a repost whose result is unknown closes the menu, and fails when only the menu step ran. Expected writes are a queue pruned after 20 s, each response answering the oldest unanswered match. When X's write was seen, a late or failed `actResult` is "unknown". X's errors 139 and 327 mean the state already holds and count as done. A 401 or 403 signs out only when X's page shows no account, since X answers some reads with 403 while signed in. The page keeps at most 80 lists, evicting keyed lists least recently used first, and a request without variables appends only while a `more` waits.
+- Limits: not run on a device.
+- Evidence: [act](../src/page/act.ts); [actions](../src/data/actions.ts); [mutations](../src/page/mutations.ts); [session](../src/page/session.ts); [lists](../src/page/lists.ts).
+
+## decision-0082: The old row and hold modules stay for now
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: deleting `src/feed-hold.ts`, `src/model.ts` (about 40 importers), `src/screen.ts`, `src/legacy.ts`, the older style files and the second new-posts path touches most screens at once; this round did the data-layer parts (accumulation and actionability) and defers the deletion to its own change, where it can be checked on the phone.
+- Limits: the rows still draw through `toView`.
+- Evidence: [accumulate](../src/data/accumulate.ts).
+
+## decision-0083: Genesis frees an idle page only under memory pressure
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: Genesis has no idle timeout for a started context; it discards one only when the phone trims memory, and only for a client that reports its active context, as the SDK does. The `act` context therefore stays started until memory pressure, and the applet cannot release it: the SDK has no call to release or unload a started context. The gap is named for the SDK: a `context.release` call, or a discard the applet can ask for.
+- Limits: until the SDK has the call, `act` holds its page until Genesis trims memory.
+- Evidence: [actions](../src/data/actions.ts).
