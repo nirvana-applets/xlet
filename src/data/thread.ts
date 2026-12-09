@@ -60,13 +60,16 @@ export function createThread(deps: Deps) {
           seeds.set(known, focal);
         }
       }
+      // Rows without the focal post (it should never be trimmed away, see `page/thread.ts`) keep
+      // the conversation last shown rather than emptying it.
+      const lost = at < 0 && rows.length > 0 && previous?.read === true;
       return {
         status: snap.status,
-        focal,
-        earlier: keep(previous?.earlier, at > 0 ? rows.slice(0, at) : NONE),
-        replies: keep(previous?.replies, at >= 0 ? rows.slice(at + 1) : NONE),
-        read: at >= 0,
-        missing: snap.status === "ready" && at < 0 && (rows.length > 0 || snap.complete),
+        focal: lost ? previous.focal : focal,
+        earlier: lost ? previous.earlier : keep(previous?.earlier, at > 0 ? rows.slice(0, at) : NONE),
+        replies: lost ? previous.replies : keep(previous?.replies, at >= 0 ? rows.slice(at + 1) : NONE),
+        read: lost || at >= 0,
+        missing: !lost && snap.status === "ready" && at < 0 && (rows.length > 0 || snap.complete),
         complete: snap.complete,
         loadingMore: more.running(FEEDS.thread, id),
         updatedAt: snap.updatedAt,

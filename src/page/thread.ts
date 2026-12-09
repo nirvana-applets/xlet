@@ -12,7 +12,7 @@ import type { CommandSteps, Locator } from "@nirvanacp/sdk/page";
 import { FEEDS } from "../shared/feeds.ts";
 import { locationOf, validId } from "../shared/links.ts";
 import type { Row } from "../shared/types.ts";
-import type { Lists } from "./lists.ts";
+import type { Lists, Pinned } from "./lists.ts";
 import { arr, at, FOCAL_TEXT_MAX, findInstructions, obj, readPost, readTimeline, requestOf, str, variablesOf, type Page } from "./normalize.ts";
 import { defineSurface } from "./registry.ts";
 
@@ -26,6 +26,19 @@ const CONTROL_CSS = '[data-testid="cellInnerDiv"] [role="button"]';
 /** X's label for the control when the response did not carry one. */
 const SHOW_MORE_TEXT = "Show more replies";
 const KEPT_MAX = 40;
+
+/**
+ * The thread's trim rule: the focal post and the posts above it are never dropped, so a long
+ * conversation loses its oldest loaded replies instead of the post it is about.
+ */
+function pinnedTo(focal: string): Pinned<Row> {
+  let of: readonly Row[] | null = null;
+  let at = -1;
+  return (_row, index, items) => {
+    if (of !== items) { of = items; at = items.findIndex(row => row.post.id === focal); }
+    return at >= 0 && index <= at;
+  };
+}
 
 /** The list engine, kept from the first response so `more` can read the lists. */
 let lists: Lists | null = null;
@@ -92,7 +105,7 @@ export const thread = defineSurface({
     ctx.count("skipped.thread", page.skipped);
     const request = requestOf(response.url);
     // A first page replaces what the list held, such as the focal row alone.
-    ctx.lists.accept(FEEDS.thread, focal, page, request, rowKey, request.cursor ? undefined : "replace");
+    ctx.lists.accept(FEEDS.thread, focal, page, request, rowKey, request.cursor ? undefined : "replace", pinnedTo(focal));
     const label = showMoreLabel(json);
     if (label) showMore.set(focal, label);
     else showMore.delete(focal);

@@ -59,14 +59,21 @@ export interface Lists {
   direction(feed: string, key: string | undefined, request: Request): Way;
   /**
    * Merges `page` into the list, `way` defaulting to `direction()` (`page.clear` replaces), and
-   * publishes it. Returns the way taken.
+   * publishes it. Returns the way taken. `pinned` marks items the trim never drops (see `Pinned`).
    */
-  accept<T>(feed: string, key: string | undefined, page: Page<T>, request: Request, keyOf: (item: T) => string, way?: Way): Way;
+  accept<T>(feed: string, key: string | undefined, page: Page<T>, request: Request, keyOf: (item: T) => string, way?: Way, pinned?: Pinned<T>): Way;
   /** `more` started for this list: the next page without a known cursor appends. */
   expectMore(feed: string, key?: string): void;
   /** Forgets a list, such as a keyed list the page no longer shows. */
   reset(feed: string, key?: string): void;
 }
+
+/**
+ * Items a trim keeps whatever the caps say, such as a thread's focal post and the posts above it.
+ * Asked once per item of the merged list before anything is dropped. When only pinned items are
+ * left the trim stops; the SDK then cuts from the end of the published list, after them.
+ */
+export type Pinned<T> = (item: T, index: number, items: readonly T[]) => boolean;
 
 const id = (feed: string, key?: string) => (key === undefined ? feed : `${feed}\u0000${key}`);
 const empty = <T>(): ListState<T> => ({ items: [], top: null, bottom: null, ended: false, appended: 0, merged: 0 });
@@ -104,7 +111,7 @@ export function createLists(
     return pending || scrolled() > SCROLLED_PX ? "append" : "top";
   }
 
-  function accept<T>(feed: string, key: string | undefined, page: Page<T>, request: Request, keyOf: (item: T) => string, forced?: Way): Way {
+  function accept<T>(feed: string, key: string | undefined, page: Page<T>, request: Request, keyOf: (item: T) => string, forced?: Way, pinned?: Pinned<T>): Way {
     const state = get<T>(feed, key);
     const way: Way = page.clear ? "replace" : forced ?? direction(feed, key, request);
     const incoming = page.items;
@@ -132,23 +139,36 @@ export function createLists(
       if (state.items.length === incoming.length) state.ended = page.ended;
     }
     state.merged++;
-    trim(state, maxOf(feed), way === "append" ? "start" : "end", keyOf);
+    trim(state, maxOf(feed), way === "append" ? "start" : "end", keyOf, pinned);
     handle(feed, key).publish(state.items.map(item => ({ key: keyOf(item), value: item })), { complete: state.ended });
     return way;
   }
 
   /**
    * Caps a list by count and by the SDK's byte measure: drops from the end after a top merge, from
-   * the start after an append.
+   * the start after an append, skipping pinned items.
    */
-  function trim<T>(state: ListState<T>, max: number, from: "start" | "end", keyOf: (item: T) => string) {
-    if (state.items.length > max) state.items = from === "end" ? state.items.slice(0, max) : state.items.slice(state.items.length - max);
-    const each = state.items.map(item => bytesOf(keyOf(item), item));
+  function trim<T>(state: ListState<T>, max: number, from: "start" | "end", keyOf: (item: T) => string, pinned?: Pinned<T>) {
+    const items = state.items;
+    const keep = items.map((item, index) => pinned?.(item, index, items) === true);
+    const each = items.map(item => bytesOf(keyOf(item), item));
+    const dropped = new Array<boolean>(items.length).fill(false);
+    let count = items.length;
     let size = each.reduce((sum, bytes) => sum + bytes, 2);
-    let start = 0;
-    let end = state.items.length;
-    while (size > BYTES_MAX && end - start > 1) size -= from === "end" ? each[--end] : each[start++];
-    if (start > 0 || end < state.items.length) state.items = state.items.slice(start, end);
+    // The next item to drop from `from`, skipping pinned ones; -1 when only pinned ones are left.
+    let cursor = from === "end" ? items.length - 1 : 0;
+    const next = () => {
+      while (cursor >= 0 && cursor < items.length && (keep[cursor] || dropped[cursor])) cursor += from === "end" ? -1 : 1;
+      return cursor >= 0 && cursor < items.length ? cursor : -1;
+    };
+    while ((count > max || size > BYTES_MAX) && count > 1) {
+      const at = next();
+      if (at < 0) break;
+      dropped[at] = true;
+      count--;
+      size -= each[at];
+    }
+    if (count < items.length) state.items = items.filter((_, index) => !dropped[index]);
   }
 
   return {
