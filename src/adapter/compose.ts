@@ -1,5 +1,4 @@
 import { imageUrl } from "../model.ts";
-import { clean } from "./read.ts";
 
 /**
  * X's composer at `/compose/post`. The editor is a rich text editor, the file input is hidden
@@ -14,6 +13,11 @@ const REMOVE = '[aria-label="Remove media"]';
 
 /** Collapses whitespace, so the editor's line breaks and the applet's text compare equal. */
 const flat = (value: string) => value.replace(/\s+/g, " ").trim();
+
+/** Text with its whitespace collapsed, cut to `limit` characters. */
+function clean(value: string | null | undefined, limit = 300): string {
+  return [...(value ?? "").replace(/\s+/g, " ").trim()].slice(0, limit).join("");
+}
 
 const editor = (doc: Document) => doc.querySelector(EDITOR);
 

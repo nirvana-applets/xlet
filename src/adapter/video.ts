@@ -1,7 +1,10 @@
-import { postIdOf, postSelector, reachPost, type CommandResult } from "./read.ts";
+import type { CommandSteps, Step } from "@nirvanacp/sdk/page";
+import { validId } from "../model.ts";
 
 const PLAYER = '[data-testid="videoPlayer"]';
 const POST = 'article[data-testid="tweet"]';
+/** How long the player waits for X to draw the post after a scroll to its place. */
+const REACH_MS = 4_000;
 const OVERLAY_ID = "genesis-play-video";
 /** How long the overlay waits for the trusted tap that starts the player. */
 const ARM_MS = 10_000;
@@ -26,7 +29,7 @@ let armed: (() => void) | null = null;
  * own exit), the video pauses. X's streams are `blob:` sources that only its player can play, so
  * the applet cannot play them itself.
  */
-export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; index?: unknown } | undefined): CommandResult {
+export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; index?: unknown } | undefined): CommandSteps {
   const index = typeof args?.index === "number" && Number.isInteger(args.index) && args.index >= 0 ? args.index : 0;
   const { article, steps, wait } = reachPost(doc, args?.id, args?.at);
   const id = args!.id as string;
@@ -43,6 +46,27 @@ export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; ind
     until: now => now.documentElement.hasAttribute(PLAYING),
     deadlineMs: (wait ?? 0) + FULLSCREEN_MS,
   };
+}
+
+/** A selector for the article whose own permalink names the post `id`, not one quoting it. */
+function postSelector(id: string): string {
+  // An article quoting the post links it inside its quote box (`div[role="link"]`), so that one
+  // is excluded.
+  const permalink = `a[href$="/status/${id}"] time`;
+  return `${POST}:has(${permalink}):not(:has(div[role="link"] ${permalink}))`;
+}
+
+/**
+ * The post `id` in `doc`, or, when X's list dropped its cell, the scroll back to `at` (where the
+ * list placed it, when known), after which the command's tap waits for X to draw it. A post that
+ * is neither drawn nor placed is not on the page, and the caller opens it instead.
+ */
+function reachPost(doc: Document, id: unknown, at: unknown): { article: Element | null; steps: Step[]; wait?: number } {
+  if (!validId(id)) throw new Error("Not a post");
+  const article = doc.querySelector(postSelector(id as string));
+  if (article) return { article, steps: [] };
+  if (typeof at !== "number" || !Number.isFinite(at) || at < 0) throw new Error("This post isn't on the page");
+  return { article: null, steps: [{ op: "scroll", to: { y: at } }], wait: REACH_MS };
 }
 
 /** The post's own players, not those of a post it quotes. */
@@ -65,7 +89,7 @@ function arm(doc: Document, id: string, index: number) {
     // and runs the timer, which takes the overlay away before the user can touch it.
     if (!event.isTrusted || Date.now() > until) return;
     start(doc, () => {
-      const article = [...doc.querySelectorAll(POST)].find(element => postIdOf(element) === id);
+      const article = doc.querySelector(postSelector(id));
       return article ? ownPlayers(article)[index] : undefined;
     });
   };
