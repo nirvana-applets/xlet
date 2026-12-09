@@ -47,7 +47,7 @@ function readViewer(doc: Document, ctx: SurfaceContext) {
   readFrom = doc;
   const handle = account.handle.toLowerCase();
   const before = state.viewer?.handle.toLowerCase() === handle ? state.viewer : null;
-  const avatar = imageUrl(doc.querySelector('[data-testid="DashButton_ProfileIcon_Link"] img, [data-testid="SideNav_AccountSwitcher_Button"] img')?.getAttribute("src")) ?? before?.avatar ?? null;
+  const avatar = imageUrl(doc.querySelector('[data-testid="DashButton_ProfileIcon_Link"] img, [data-testid="SideNav_AccountSwitcher_Button"] img, button[aria-label="Account menu"] img')?.getAttribute("src")) ?? before?.avatar ?? null;
   state = { signedIn: true, viewer: { handle, name: account.name ?? before?.name ?? null, avatar, id: before?.id ?? null } };
   publish(ctx);
 }

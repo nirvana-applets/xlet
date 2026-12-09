@@ -22,7 +22,7 @@ const MORE_DEADLINE_MS = 10_000;
 /** At the end with no spinner this long: X has nothing more to load right now. */
 const SETTLED_MS = 1500;
 /** X's cursor cells hold their control as a button. */
-const CONTROL_CSS = '[data-testid="cellInnerDiv"] [role="button"]';
+const CONTROL_CSS = ':is([data-testid="cellInnerDiv"], li[data-index]) :is([role="button"], button)';
 /** X's label for the control when the response did not carry one. */
 const SHOW_MORE_TEXT = "Show more replies";
 const KEPT_MAX = 40;
