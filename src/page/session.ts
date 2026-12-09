@@ -1,11 +1,12 @@
 /**
  * The session (`session`, a value kept across starts): signed in or out, and the viewer.
  *
- * Signed in or out comes from tapped statuses: a 200 on a home operation or `ViewerBadgeCounts`
+ * Signed in or out comes from tapped statuses: a 200 on a home operation or on X's badge counts
  * means in, a 401 or 403 means out unless X's page still shows an account, and so does a sign-in
- * URL. After a 401 or 403 the viewer is read again. The viewer's handle and name come
- * from X's own document (`currentAccount`), read in `onDocument` and, while X has not rendered
- * its controls yet, again on later responses until found for that document. The avatar comes
+ * URL. After a 401 or 403 the viewer is read again. The viewer comes from X's own `viewerQuery`
+ * when X asks it, and its handle and name also from X's own document (`currentAccount`), read in
+ * `onDocument` and, while X has not rendered its controls yet, again on later responses until
+ * found for that document. The avatar comes
  * from X's profile control or from a `UserByScreenName` of the viewer's own handle.
  */
 import { currentAccount } from "./account.ts";
@@ -56,11 +57,22 @@ export const session = defineSurface({
   feeds: [
     { name: FEEDS.session, shape: "value", persist: true },
   ],
-  operations: ["HomeTimeline", "HomeLatestTimeline", "ViewerBadgeCounts", "UserByScreenName"],
+  operations: ["HomeTimeline", "HomeLatestTimeline", "ViewerBadgeCounts", "fetchNotificationBadgeCountsQuery", "UserByScreenName", "viewerQuery"],
   receive(op, response, json, ctx) {
+    if (op === "viewerQuery") {
+      // X's own question for its signed-in account: the viewer whatever its page draws.
+      const user = obj(at(json, "data.viewer.user_results.result"));
+      const read = user ? readUser(user) : null;
+      if (!read) return;
+      const handle = read.handle.toLowerCase();
+      const before = state.viewer?.handle.toLowerCase() === handle ? state.viewer : null;
+      state = { signedIn: true, viewer: { handle, name: read.name || before?.name || null, avatar: read.avatar ?? before?.avatar ?? null, id: read.id || before?.id || null } };
+      publish(ctx);
+      return;
+    }
     if (op === "UserByScreenName") {
       // Only the viewer's own account adds its avatar and id; any other is the profile surface's.
-      const user = obj(at(json, "data.user.result"));
+      const user = obj(at(json, "data.user.result", "data.user_result_by_screen_name.result"));
       const read = user ? readUser(user) : null;
       const viewer = state.viewer;
       if (!read || !viewer || read.handle.toLowerCase() !== viewer.handle.toLowerCase()) return;

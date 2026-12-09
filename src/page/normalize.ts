@@ -286,7 +286,7 @@ export function readPost(result: unknown, textMax: number, withQuote: boolean): 
     at: timeOf(str(legacy.created_at), id, num(at(tweet, "details.created_at_ms"))),
   };
   if (cut) post.cut = true;
-  const replyTo = str(legacy.in_reply_to_screen_name);
+  const replyTo = str(legacy.in_reply_to_screen_name) ?? str(at(tweet, "reply_to_user_results.result.core.screen_name"));
   if (validHandle(replyTo)) post.replyTo = { handle: replyTo };
   if (withQuote) {
     const quoted = obj(at(tweet, "quoted_status_result.result", "legacy.quoted_status_result.result", "quoted_tweet_results.result"));
@@ -380,7 +380,7 @@ export function readUser(user: Json): User | null {
     name: (str(at(user, "core.name", "legacy.name")) ?? handle).slice(0, 60),
     handle,
     avatar: imageUrl(at(user, "avatar.image_url", "legacy.profile_image_url_https")),
-    verified: bool(user.is_blue_verified) || bool(legacy.verified) || bool(at(user, "verification.verified")),
+    verified: bool(user.is_blue_verified) || bool(legacy.verified) || bool(at(user, "verification.verified")) || bool(at(user, "verification.is_blue_verified")),
     protected: bool(legacy.protected) || bool(at(user, "privacy.protected")),
   };
 }
@@ -396,11 +396,12 @@ export function readPerson(user: Json): Person | null {
 
 /** A profile's header from `UserByScreenName`: counts sit in `legacy` or, lately, elsewhere. */
 export function readProfile(response: unknown): Profile | null {
-  const user = obj(at(response, "data.user.result", "data.user_result.result", "data.user_results.result"));
+  const user = obj(at(response, "data.user.result", "data.user_result.result", "data.user_results.result", "data.user_result_by_screen_name.result"));
   if (!user) return null;
   const person = readPerson(user);
   if (!person) return null;
-  const joined = Date.parse(str(at(user, "core.created_at", "legacy.created_at")) ?? "");
+  const joinedMs = num(at(user, "core.created_at_ms"));
+  const joined = joinedMs > 0 ? joinedMs : Date.parse(str(at(user, "core.created_at", "legacy.created_at")) ?? "");
   const link = at(user, "legacy.entities.url.urls.0.expanded_url", "legacy.url");
   return {
     ...person,
