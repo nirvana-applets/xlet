@@ -1,0 +1,43 @@
+/**
+ * What every data module is given, and the snapshot shapes the renderer reads. No UI framework here:
+ * a renderer subscribes to a store and reads `getSnapshot()`, which keeps its identity while
+ * nothing it shows changed.
+ */
+import type { ContextHandle, Genesis } from "@nirvanacp/sdk";
+import type { FeedStatus, FeedStore, Scheduler, Store } from "@nirvanacp/sdk/data";
+import type { Row } from "../shared/types.ts";
+import type { Posts } from "./posts.ts";
+
+export type { FeedSnapshot, FeedStatus, Store } from "@nirvanacp/sdk/data";
+export type Status = FeedStatus;
+
+/** A list of rows as a screen shows it. Each row's post is the post table's, overlay applied. */
+export interface ListSnapshot<T = Row> {
+  status: Status;
+  items: readonly T[];
+  /** False while X offers more rows. */
+  complete: boolean;
+  /** A `more` for this list runs. */
+  loadingMore: boolean;
+  updatedAt: number | null;
+}
+
+/** Runs the page's `more` command for a list, at most one at a time per list. */
+export interface More {
+  run(feed: string, key?: string): void;
+  running(feed: string, key?: string): boolean;
+}
+
+export interface Deps {
+  genesis: Genesis;
+  /** The `primary` context, whose page publishes every feed the UI reads. */
+  context: ContextHandle;
+  scheduler: Scheduler;
+  posts: Posts;
+  more: More;
+  /** One store per feed (and key), shared by every module that reads it. */
+  feed<R = unknown, V = unknown>(name: string, options?: { key?: string; persist?: boolean }): FeedStore<R, V>;
+}
+
+/** The snapshot a store gives. */
+export type Snapshot<T> = T extends Store<infer S> ? S : never;

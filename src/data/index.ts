@@ -1,0 +1,88 @@
+/**
+ * The X applet's data layer: the page module's feeds as framework-free stores, one module per
+ * surface, sharing one scheduler (every store changes once per animation frame), one post table
+ * and one `more` runner. A renderer reaches it through `src/view/renderer.ts`. Nothing here
+ * imports a UI framework.
+ *
+ * Persisted feeds paint at once from the copy Genesis kept, marked stale; the page's fresh copy
+ * replaces it as soon as X's response arrives.
+ */
+import type { Genesis } from "@nirvanacp/sdk";
+import { createScheduler, feedStore, type FeedStore } from "@nirvanacp/sdk/data";
+import { watchId } from "../shared/feeds.ts";
+import { createActions } from "./actions.ts";
+import { createExplore } from "./explore.ts";
+import { createHome } from "./home.ts";
+import { createMarks } from "./marks.ts";
+import { createNotifications } from "./notifications.ts";
+import { createPosts } from "./posts.ts";
+import { createPresentation } from "./presentation.ts";
+import { createProfile } from "./profile.ts";
+import { createRoute } from "./route.ts";
+import { createSaved } from "./saved.ts";
+import { createSearch } from "./search.ts";
+import { createSession } from "./session.ts";
+import { createThread } from "./thread.ts";
+import type { Deps, More } from "./types.ts";
+
+export type { Deps, ListSnapshot, More, Status, Store } from "./types.ts";
+export type { HomeSnapshot } from "./home.ts";
+export type { Overlay, Outcome, Posts } from "./posts.ts";
+export type { RouteState } from "./route.ts";
+export type { PresentationState } from "./presentation.ts";
+export type { Marks } from "./marks.ts";
+
+/** The longest a `more` may run before the list takes another. */
+const MORE_DEADLINE_MS = 12_000;
+
+export function createAppData(genesis: Genesis) {
+  const context = genesis.context("primary");
+  const scheduler = createScheduler();
+  context.subscribe(() => scheduler.schedule());
+  const posts = createPosts(scheduler);
+
+  const stores = new Map<string, FeedStore<unknown, unknown>>();
+  const feed = <R = unknown, V = unknown>(name: string, options: { key?: string; persist?: boolean } = {}): FeedStore<R, V> => {
+    const id = watchId(name, options.key);
+    let store = stores.get(id);
+    if (!store) {
+      store = feedStore(context, name, { key: options.key, persist: options.persist, scheduler, id });
+      stores.set(id, store);
+    }
+    return store as FeedStore<R, V>;
+  };
+
+  const runningMore = new Set<string>();
+  const more: More = {
+    running: (name, key) => runningMore.has(watchId(name, key)),
+    run(name, key) {
+      const id = watchId(name, key);
+      if (runningMore.has(id)) return;
+      runningMore.add(id);
+      scheduler.schedule();
+      context.invoke("more", key === undefined ? { feed: name } : { feed: name, key }, { deadlineMs: MORE_DEADLINE_MS })
+        .catch(() => undefined)
+        .finally(() => { runningMore.delete(id); scheduler.schedule(); });
+    },
+  };
+
+  const deps: Deps = { genesis, context, scheduler, posts, more, feed };
+  return {
+    scheduler,
+    posts,
+    route: createRoute(deps),
+    presentation: createPresentation(deps),
+    marks: createMarks(genesis),
+    home: createHome(deps),
+    thread: createThread(deps),
+    profile: createProfile(deps),
+    search: createSearch(deps),
+    explore: createExplore(deps),
+    notifications: createNotifications(deps),
+    saved: createSaved(deps),
+    session: createSession(deps),
+    actions: createActions(deps),
+  };
+}
+
+export type AppData = ReturnType<typeof createAppData>;
