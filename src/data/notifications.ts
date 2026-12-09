@@ -1,11 +1,59 @@
 /**
- * Stub, filled by X4: Notifications (feed `notifications`). `index.ts` already
- * wires it in.
+ * Notifications (feed `notifications`): notices and posts in X's order, load more and refresh.
+ * The feed fills only while X's page shows `/notifications`: visiting it marks notifications
+ * seen, so nothing opens it ahead of the screen and nothing polls it.
  */
-import type { Deps } from "./types.ts";
+import { derived } from "@nirvanacp/sdk/data";
+import { FEEDS } from "../shared/feeds.ts";
+import type { NotificationItem, Row } from "../shared/types.ts";
+import { createRefresh } from "./saved.ts";
+import type { Deps, ListSnapshot } from "./types.ts";
 
-export function createNotifications(_deps: Deps) {
-  return {};
+export interface NotificationsSnapshot extends ListSnapshot<NotificationItem> {
+  refreshing: boolean;
+}
+
+export function createNotifications(deps: Deps) {
+  const { scheduler, posts, more } = deps;
+  const feed = deps.feed<NotificationItem>(FEEDS.notifications, { persist: true });
+  const refresh = createRefresh(deps, [feed]);
+  let source: readonly NotificationItem[] = [];
+  let rows: readonly Row[] = [];
+  let items: readonly NotificationItem[] = [];
+
+  // Each post item's post is the post table's, overlay applied; the array keeps its identity
+  // while nothing in it changed.
+  const withPosts = (next: readonly NotificationItem[]): readonly NotificationItem[] => {
+    const before = rows;
+    rows = posts.rows(next.flatMap(item => (item.kind === "post" ? [item.row] : [])), rows);
+    if (next === source && rows === before) return items;
+    source = next;
+    let i = 0;
+    items = next.map(item => (item.kind === "post" ? { kind: "post", row: rows[i++] } : item));
+    return items;
+  };
+
+  const list = derived<NotificationsSnapshot>(scheduler, () => {
+    const snap = feed.getSnapshot();
+    return {
+      status: snap.status,
+      items: withPosts(snap.items),
+      complete: snap.complete,
+      loadingMore: more.running(FEEDS.notifications),
+      updatedAt: snap.updatedAt,
+      refreshing: refresh.running(),
+    };
+  }, (a, b) => a.status === b.status && a.items === b.items && a.complete === b.complete && a.loadingMore === b.loadingMore
+    && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing);
+
+  return {
+    list,
+    loadMore() {
+      if (feed.getSnapshot().complete) return;
+      more.run(FEEDS.notifications);
+    },
+    refresh: refresh.start,
+  };
 }
 
 export type Notifications = ReturnType<typeof createNotifications>;

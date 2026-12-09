@@ -1,9 +1,17 @@
 /**
- * Stub, filled by X4: X's own bookmarks (`x-bookmarks`) and the account's likes (`x-likes`). X redirects to `/i/history` and `/i/history/likes`; both locations count.
- * The feed declarations are final; `receive` does nothing yet.
+ * X's own bookmarks (`x-bookmarks`, from `Bookmarks`) and the account's likes (`x-likes`, from
+ * `Likes`), both kept across starts. X redirects `/i/bookmarks` to `/i/history` and
+ * `/<handle>/likes` to `/i/history/likes`; either location counts. Likes are read only for the
+ * account itself: another account's likes page is not the `x-likes` list.
  */
 import { FEEDS } from "../shared/feeds.ts";
+import { locationOf } from "../shared/links.ts";
+import type { Row } from "../shared/types.ts";
+import { readTimeline, requestOf } from "./normalize.ts";
 import { defineSurface } from "./registry.ts";
+import { viewerHandle } from "./session.ts";
+
+const rowKey = (row: Row) => row.post.id;
 
 export const saved = defineSurface({
   name: "saved",
@@ -12,7 +20,21 @@ export const saved = defineSurface({
     { name: FEEDS.likes, persist: true },
   ],
   operations: ["Bookmarks", "Likes"],
-  receive() {
-    // Filled by X4.
+  receive(op, response, json, ctx) {
+    if (json === null) return;
+    if (op === "Likes") {
+      const shown = locationOf(ctx.location.href);
+      if (shown?.kind === "likes" && shown.handle && shown.handle.toLowerCase() !== viewerHandle()) { ctx.count("dropped.likes"); return; }
+    }
+    const feed = op === "Likes" ? FEEDS.likes : FEEDS.bookmarks;
+    const page = readTimeline(json);
+    ctx.count(`skipped.${feed}`, page.skipped);
+    const way = ctx.lists.accept(feed, undefined, page, requestOf(response.url), rowKey);
+    // A first page with nothing for an empty list: nothing saved.
+    const list = ctx.lists.get(feed);
+    if (way !== "append" && page.items.length === 0 && list.items.length === 0 && !list.ended) {
+      list.ended = true;
+      ctx.feed(feed).publish([], { complete: true });
+    }
   },
 });
