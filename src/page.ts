@@ -85,7 +85,7 @@ export default definePageModule({
       return h;
     };
     const scrolled = () => (page.document.scrollingElement ?? page.document.documentElement)?.scrollTop ?? 0;
-    const current = createLists(handleOf, scrolled, name => maxOf.get(name) ?? PAGE_ROWS_MAX, recovered);
+    const current = createLists(handleOf, name => maxOf.get(name) ?? PAGE_ROWS_MAX, recovered);
     lists = current;
     startFailures(handleOf(FEEDS.loadErrors));
     /** The failed response being received, while the surfaces receive it; null for a 200 with JSON. */

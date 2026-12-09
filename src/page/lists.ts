@@ -10,8 +10,6 @@ import type { Page } from "./normalize.ts";
 
 /** A response this soon after `more` is that list's bottom. */
 const MORE_MS = 12_000;
-/** A POST first page and a scrolled page are told apart by this scroll. */
-const SCROLLED_PX = 200;
 /**
  * The bytes a published list may hold, measured as the SDK measures a publish (UTF-8 of each
  * `{ key, data }` record plus one, plus two), kept under the SDK's cap so the SDK never cuts the tail
@@ -75,12 +73,14 @@ export interface Lists {
  */
 export type Pinned<T> = (item: T, index: number, items: readonly T[]) => boolean;
 
+/** Lists kept at once; past it the least recently used keyed list goes. */
+const LISTS_MAX = 80;
+
 const id = (feed: string, key?: string) => (key === undefined ? feed : `${feed}\u0000${key}`);
 const empty = <T>(): ListState<T> => ({ items: [], top: null, bottom: null, ended: false, appended: 0, merged: 0 });
 
 export function createLists(
   handle: (feed: string, key?: string) => FeedHandle,
-  scrolled: () => number,
   maxOf: (feed: string) => number = () => PAGE_ROWS_MAX,
   /** Told after each page merged into a list. */
   merged: (feed: string, key?: string) => void = () => undefined,
@@ -91,11 +91,20 @@ export function createLists(
   const get = <T>(feed: string, key?: string): ListState<T> => {
     const k = id(feed, key);
     let state = lists.get(k);
+    if (state && key !== undefined) {
+      // A keyed list used again moves to the end: the least recently used one goes first.
+      lists.delete(k);
+      lists.set(k, state);
+    }
     if (!state) {
       state = empty();
       lists.set(k, state);
-      // Keyed lists the page no longer shows are dropped first, as the SDK drops their feeds.
-      if (lists.size > 80) lists.delete(lists.keys().next().value!);
+      // Only keyed lists go, least recently used first: Home and the other fixed lists stay.
+      if (lists.size > LISTS_MAX) {
+        for (const other of lists.keys()) {
+          if (other.includes("\u0000") && other !== k) { lists.delete(other); break; }
+        }
+      }
     }
     return state as ListState<T>;
   };
@@ -108,9 +117,9 @@ export function createLists(
     if (cursor && cursor === state.top) return "top";
     if (cursor) return pending || state.items.length > 0 ? "append" : "top";
     if (known) return "top";
-    // Without the request's variables (a POST), the page's own scroll tells: it scrolls down only
-    // when `more` scrolls it.
-    return pending || scrolled() > SCROLLED_PX ? "append" : "top";
+    // Without the request's variables (a POST), only a `more` in flight appends: X's page stays
+    // scrolled after one, and a later poll of its first page is a top page.
+    return pending ? "append" : "top";
   }
 
   function accept<T>(feed: string, key: string | undefined, page: Page<T>, request: Request, keyOf: (item: T) => string, forced?: Way, pinned?: Pinned<T>): Way {
@@ -128,8 +137,9 @@ export function createLists(
       const before = state.bottom;
       state.items = state.items.concat(added);
       if (page.bottom) state.bottom = page.bottom;
-      // X says so, or a bottom page brought nothing new: no new rows and no new bottom cursor.
-      state.ended = page.ended || (added.length === 0 && (!page.bottom || page.bottom === before));
+      // X says so, or a bottom page brought nothing new: no new rows and no new bottom cursor. A
+      // request whose variables are unknown may not be a bottom page at all: only X ends it.
+      state.ended = page.ended || (request.known && added.length === 0 && (!page.bottom || page.bottom === before));
       state.appended++;
       more.delete(id(feed, key));
     } else {
