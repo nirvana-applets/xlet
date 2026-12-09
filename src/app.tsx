@@ -34,12 +34,13 @@ import { ProviderScreen } from "./screens/provider";
 import { ProfileScreen } from "./screens/profile";
 import { RepostScreen } from "./screens/repost";
 import { SettingsScreen } from "./screens/settings";
+import { HomeScreen } from "./screens/home";
 import { TimelineScreen } from "./screens/timeline";
 
 type ScreenProps = { screen: CurrentScreen };
 
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
-  home: TimelineScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
+  home: HomeScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
   profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
   shelf: ShelfScreen, libsearch: LibrarySearchScreen, keep: KeepScreen,
   chat: ChatScreen, conversation: ConversationScreen, settings: SettingsScreen,

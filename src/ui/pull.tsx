@@ -24,8 +24,11 @@ function drawPull(indicator: HTMLDivElement | null, pull: number, active: boolea
   if (turner) turner.style.transform = active ? "" : `rotate(${turn * 270}deg)`;
 }
 
-/** Spread `handlers` on the screen's scroller. `loading` is `status.status === "loading" || status.stale`. */
-export function usePullToRefresh(loading: boolean, contextId?: string): PullState {
+/**
+ * Spread `handlers` on the screen's scroller. `loading` is `status.status === "loading" || status.stale`.
+ * `onRefresh` replaces the router's reload, for a screen whose data layer runs the refresh.
+ */
+export function usePullToRefresh(loading: boolean, contextId?: string, onRefresh?: () => void): PullState {
   const { reload } = useRouter();
   const [active, setActive] = useState(false);
   const indicator = useRef<HTMLDivElement>(null);
@@ -48,7 +51,7 @@ export function usePullToRefresh(loading: boolean, contextId?: string): PullStat
     pull.current = to;
     drawPull(indicator.current, to, active);
   };
-  const run = () => { if (active) return; setActive(true); started.current = false; reload(contextId); };
+  const run = () => { if (active) return; setActive(true); started.current = false; if (onRefresh) onRefresh(); else reload(contextId); };
   const reset = () => { origin.current = null; move(0); };
   return {
     active, indicator,

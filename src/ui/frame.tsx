@@ -47,10 +47,10 @@ export function TopBar({ title, sub, back = false, large = false, onBack, action
 }
 
 /** The labeled Refresh control for people who do not pull: an icon button whose name says what it does. */
-export function RefreshButton({ busy, contextId }: { busy: boolean; contextId?: string }) {
+export function RefreshButton({ busy, contextId, onRefresh }: { busy: boolean; contextId?: string; onRefresh?: () => void }) {
   const { reload } = useRouter();
   return <button type="button" className="icon-button" aria-label={busy ? "Refreshing" : "Refresh"} aria-busy={busy} disabled={busy}
-    onClick={() => { showNewest(); reload(contextId); }}>
+    onClick={() => { showNewest(); if (onRefresh) onRefresh(); else reload(contextId); }}>
     <Icon name="refresh" className={busy ? "spinning" : undefined} />
   </button>;
 }
@@ -59,10 +59,10 @@ export function RefreshButton({ busy, contextId }: { busy: boolean; contextId?: 
  * The scroller of a routed screen: the delayed progress bar above it, `aria-busy`, pull to refresh
  * and the scroll position the router remembers per history entry.
  */
-export function PageScroller({ busy, contextId, pull = true, className, children }: {
-  busy: boolean; contextId?: string; pull?: boolean; className?: string; children: ReactNode;
+export function PageScroller({ busy, contextId, pull = true, onRefresh, className, children }: {
+  busy: boolean; contextId?: string; pull?: boolean; onRefresh?: () => void; className?: string; children: ReactNode;
 }) {
-  const state = usePullToRefresh(busy, contextId);
+  const state = usePullToRefresh(busy, contextId, onRefresh);
   return <>
     <ProgressBar active={busy} />
     <ScrollMemory className={`screen${className ? ` ${className}` : ""}`} aria-busy={busy} {...(pull ? state.handlers : {})}>
