@@ -2,7 +2,8 @@
  * The session (`session`, a value kept across starts): signed in or out, and the viewer.
  *
  * Signed in or out comes from tapped statuses: a 200 on a home operation or `ViewerBadgeCounts`
- * means in, a 401 or 403 means out, and so does a sign-in URL. The viewer's handle and name come
+ * means in, a 401 or 403 means out unless X's page still shows an account, and so does a sign-in
+ * URL. After a 401 or 403 the viewer is read again. The viewer's handle and name come
  * from X's own document (`currentAccount`), read in `onDocument` and, while X has not rendered
  * its controls yet, again on later responses until found for that document. The avatar comes
  * from X's profile control or from a `UserByScreenName` of the viewer's own handle.
@@ -71,7 +72,11 @@ export const session = defineSurface({
       if (state.signedIn !== true) { state = { ...state, signedIn: true }; publish(ctx); }
       readViewer(ctx.document, ctx);
     } else if (response.status === 401 || response.status === 403) {
+      // X's own controls still show an account: one refused request is not a sign-out.
+      if (currentAccount(ctx.document)?.handle) return;
       state = { signedIn: false, viewer: null };
+      // The next 200 reads the viewer of this same document again.
+      readFrom = null;
       publish(ctx);
     }
   },
