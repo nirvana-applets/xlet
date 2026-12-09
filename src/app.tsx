@@ -55,8 +55,8 @@ type PrimaryPage = "home" | "notifications" | "saved";
 
 /**
  * The five tabs of the redesign, icons only. Search is the Explore context; Chat is an overlay
- * screen with no website page and a dot when an answer is ready; Profile is the account context,
- * which opens the signed-in account's profile. Home, Notifications and Bookmarks share the primary
+ * screen with no website page and a dot when an answer is ready; Profile opens the signed-in account's
+ * profile in the primary context, through the account settings page when the handle is not known. Home, Notifications and Bookmarks share the primary
  * context, whose start page is Home; Notifications is reached from the bell in Home's header and
  * marks the Home tab.
  */
@@ -125,14 +125,21 @@ function Shell() {
   if (base?.id === "library") lastSaved.current = "library";
   else if (base?.id === "saved" && primary === "saved") lastSaved.current = "x";
 
-  const root = isTabRoot(base, state.contexts);
+  // The Profile tab marks the profile it opened until another tab is chosen or the screen changes.
+  const profileKey = useRef<string | null>(null);
+  if (base?.id === "account") profileKey.current = "account";
+  else if (profileKey.current === "account" && base?.id === "profile") profileKey.current = base.key;
+  else if (profileKey.current && base && base.key !== profileKey.current && base.id !== "account") profileKey.current = null;
+  const onProfile = !!profileKey.current && (base?.id === "account" || base?.key === profileKey.current);
+
+  const root = isTabRoot(base, state.contexts) || onProfile;
   const place: Place = { id: base?.key ?? "website", index: index.current, depth, tab: root, drawer: false };
   const baseMotion = usePlaceMotion(place);
   const sheetMotion = useSheetMotion(sheet);
 
   const page = primary ?? lastPrimary.current;
   const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" || base?.id === "shelf" || base?.id === "libsearch" || base?.id === "keep" ? "saved"
-    : active === "explore" ? "search" : active === "account" ? "profile" : page === "notifications" ? "home" : page;
+    : active === "explore" ? "search" : onProfile ? "profile" : page === "notifications" ? "home" : page;
   const answerReady = usePill()?.state === "ready";
 
   const toTop = () => {
@@ -143,8 +150,9 @@ function Shell() {
     const here = tab === current;
     if (tab === "search") return select("explore");
     if (tab === "profile") {
-      if (here && active === "account" && root) return toTop();
-      return select("account");
+      if (here && root) return toTop();
+      profileKey.current = "account";
+      return navigate({ url: `${ORIGIN}/settings/account`, context: "primary" });
     }
     if (tab === "chat") {
       if (here) return toTop();
@@ -197,8 +205,7 @@ function Shell() {
 
 /**
  * The tab roots, where the tab bar shows: Home, Notifications, Bookmarks (Library, On X, Likes),
- * Chat, Explore's start page, and the Profile context's own profile, reached when the side menu
- * opened Profile before the account was known (no tab is marked there).
+ * Chat and Explore's start page. The Profile tab's own profile is added by the shell.
  */
 function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?: string | null; index?: number } | undefined>): boolean {
   if (!screen) return false;
@@ -208,7 +215,6 @@ function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?
     case "home": case "notifications": return true;
     case "saved": return primaryTab(contexts.primary?.url ?? null) === "saved";
     case "explore": return screen.context === "explore" && atStart;
-    case "account": case "profile": return screen.context === "account" && atStart;
     default: return false;
   }
 }

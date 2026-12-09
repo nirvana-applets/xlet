@@ -25,7 +25,7 @@ export function AccountScreen(_: { screen: CurrentScreen }) {
   const handle = screen.phase === "fresh" ? screen.data ?? null : null;
 
   useEffect(() => {
-    if (handle) navigate({ url: profileUrl(handle), context: "account", mode: "replace" });
+    if (handle) navigate({ url: profileUrl(handle), context: "primary", mode: "replace" });
   }, [handle, navigate]);
 
   if (screen.phase === "auth") return <>

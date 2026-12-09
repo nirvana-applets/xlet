@@ -19,10 +19,6 @@
       "startUrl": "https://x.com/explore"
     },
     {
-      "id": "account",
-      "startUrl": "https://x.com/settings/account"
-    },
-    {
       "id": "act",
       "startUrl": "https://x.com/home",
       "start": "lazy"
