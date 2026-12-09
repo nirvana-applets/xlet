@@ -6,7 +6,8 @@
  *
  * The operation names were not observed by the census: each is matched by a pattern, and only the
  * `RULES` table changes when X names them otherwise. A response names the post it changed only for
- * some operations (`postIdOf`); otherwise the record is matched to the single write in flight.
+ * some operations (`postIdOf`); otherwise the record answers the oldest unanswered write of that
+ * action and direction, so a late answer to a write that timed out never answers the next one.
  * Nothing here reads the DOM, and nothing kept is website text except X's short error message.
  */
 import { FEEDS, MUTATIONS_MAX } from "../shared/feeds.ts";
@@ -45,16 +46,23 @@ const EXPECT_MS = 20_000;
 const ERROR_MAX = 120;
 
 let seq = 0;
-let expected: Expected | null = null;
+/** The writes started in the last 20 s, oldest first. */
+let expected: Expected[] = [];
 
-/** `act` started a write: the next matching response answers it. Replaces any earlier one. */
+const prune = (now: number) => {
+  if (expected.length && now - expected[0].since >= EXPECT_MS) expected = expected.filter(write => now - write.since < EXPECT_MS);
+};
+
+/** `act` started a write: the oldest unanswered write that a response matches takes it. */
 export function expect(write: Omit<Expected, "since" | "result">): void {
-  expected = { ...write, since: Date.now(), result: null };
+  const now = Date.now();
+  prune(now);
+  expected.push({ ...write, since: now, result: null });
 }
 
-/** The response that answered the write `token`, or null while none came (or the token is no longer the current one). */
+/** The response that answered the write `token`, or null while none came (or 20 s passed). */
 export function resultOf(token: string): Mutation | null {
-  return expected?.token === token ? expected.result : null;
+  return expected.find(write => write.token === token)?.result ?? null;
 }
 
 /** The post a response names itself, where X puts one: an undone repost names its source, a new post its own id. */
@@ -92,9 +100,9 @@ export const mutations = defineSurface({
     if (!rule) return;
     const now = Date.now();
     const named = postIdOf(rule.action, json);
-    const waiting = expected && expected.result === null && now - expected.since < EXPECT_MS
-      && expected.action === rule.action && expected.on === rule.on && (named === null || named === expected.postId)
-      ? expected : null;
+    prune(now);
+    const waiting = expected.find(write => write.result === null && write.action === rule.action && write.on === rule.on
+      && (named === null || named === write.postId)) ?? null;
     const error = errorOf(response.status, json);
     const record: Mutation = {
       seq: ++seq,
