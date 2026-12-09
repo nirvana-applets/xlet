@@ -25,6 +25,8 @@ const SEARCH_TABS = [{ id: "", label: "Top" }, { id: "live", label: "Latest" }, 
 
 /** A search that showed nothing this long loads its URL, once. */
 const FALLBACK_MS = 4000;
+/** How long clicking X's own result tab may take. */
+const TAB_MS = 4000;
 /** Load more starts this far before the end of the list. */
 const AHEAD_PX = 1600;
 
@@ -149,11 +151,16 @@ function Results({ url, query, hashtag, tab, header }: { url: string; query: str
  */
 function useLoadFallback(feed: SearchFeed, key: string, url: string, arrived: boolean) {
   const data = useAppData();
+  const genesis = useGenesis();
   const { navigate } = useRouter();
   useEffect(() => {
     if (arrived) return;
     const timer = setTimeout(() => {
-      if (data.search.takeFallback(feed, key)) navigate({ url, context: "primary", mode: "replace", sameDocument: false });
+      if (!data.search.takeFallback(feed, key)) return;
+      // X's own result tab first, inside the document; the URL is loaded only when that fails.
+      const load = () => navigate({ url, context: "primary", mode: "replace", sameDocument: false });
+      genesis.context("primary").invoke("searchTab", { url }, { deadlineMs: TAB_MS })
+        .then(result => { if (result.outcome !== "observed" || (result.value as { clicked?: boolean } | undefined)?.clicked === false) load(); }, load);
     }, FALLBACK_MS);
     return () => clearTimeout(timer);
   }, [data, navigate, feed, key, url, arrived]);

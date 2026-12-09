@@ -11,6 +11,11 @@ import { locationOf } from "../shared/links.ts";
 import type { Person, Row, SearchProduct } from "../shared/types.ts";
 import { at, obj, readInstructions, readPerson, readTimeline, requestOf, str, type Json, type Page } from "./normalize.ts";
 import { defineSurface, type SurfaceContext } from "./registry.ts";
+import type { CommandSteps } from "@nirvanacp/sdk/page";
+
+/** Set on the result tab `searchTab` clicks. */
+const TAB_MARK = "data-genesis-search-tab";
+const TAB_MS = 3000;
 
 const PRODUCTS = new Set<string>(["Top", "Latest", "Media", "People"]);
 
@@ -65,6 +70,33 @@ export const search = defineSurface({
     { name: FEEDS.searchPeople, keyed: true },
   ],
   operations: ["SearchTimeline", "SearchByRawQuery"],
+  commands: {
+    /**
+     * Shows the search `url` by clicking X's own result tab, inside the document, when X's page
+     * shows the same query on another tab: X then asks for the results as it does for a person's
+     * tap. Returns `{ clicked: false }` when there is no such tab to click, and the caller loads
+     * the URL instead.
+     */
+    searchTab(context, args: { url?: string }) {
+      const doc = context.document;
+      let want: URL;
+      try { want = new URL(String(args?.url)); } catch { return { clicked: false }; }
+      const here = new URL(doc.location.href);
+      const query = (url: URL) => normQuery(url.searchParams.get("q") ?? "");
+      if (here.pathname !== "/search" || want.pathname !== "/search" || !query(want) || query(here) !== query(want)) return { clicked: false };
+      const product = productOf(want.searchParams.get("f"));
+      const tabs = [...doc.querySelectorAll<HTMLAnchorElement>('[role="tablist"] a[role="tab"][href^="/search?"]')]
+        .filter(tab => productOf(new URL(tab.href, here).searchParams.get("f")) === product);
+      if (tabs.length !== 1 || tabs[0].getAttribute("aria-selected") === "true") return { clicked: false };
+      for (const marked of doc.querySelectorAll(`[${TAB_MARK}]`)) marked.removeAttribute(TAB_MARK);
+      tabs[0].setAttribute(TAB_MARK, "");
+      return {
+        steps: [{ op: "click", target: { css: `[${TAB_MARK}]`, strict: true } }],
+        until: (now: Document) => now.querySelector(`[${TAB_MARK}]`)?.getAttribute("aria-selected") === "true",
+        deadlineMs: TAB_MS,
+      } satisfies CommandSteps;
+    },
+  },
   receive(_op, response, json, ctx) {
     const found = searchOf(requestOf(response.url).vars, ctx);
     if (json === null) return found ? ctx.failed(found.product === "People" ? FEEDS.searchPeople : FEEDS.search, found.key) : undefined;
