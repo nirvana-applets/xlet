@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useEntity, useGenesis, useRouter, useWatch, type RouteStatus, type ScreenData, type ScreenWatch, type WatchValue } from "@nirvanacp/sdk/react";
+import { useEntity, useGenesis, useRouter, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
 import { authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
@@ -12,24 +12,6 @@ import { whenScreen } from "./routes";
 export function useScreenWatch<V = unknown, R = unknown>(screen: string, reader: string, options: { persist?: boolean } = {}) {
   return useWatch<V, R>(`${screen}:${reader}`, { reader }, { when: whenScreen(screen), ...options });
 }
-
-/**
- * A page module reader as one watch of a screen's `useScreenData`, on that screen's pages only.
- * The id is the one `useScreenWatch` gives, so both share one watch.
- */
-export const screenWatch = (screen: string, reader: string, options: Omit<ScreenWatch, "id" | "spec" | "when"> = {}): ScreenWatch =>
-  ({ id: `${screen}:${reader}`, spec: { reader }, when: whenScreen(screen), ...options });
-
-/** The path and query of a URL, the part that names X's page. */
-const pageOf = (url: string) => {
-  try { const parsed = new URL(url); return parsed.pathname.replace(/\/$/, "") + parsed.search; } catch { return url; }
-};
-
-/**
- * True when a watch's value was read from the page at `url`, kept or current. A screen that keeps
- * its instance while its URL changes, as Explore and Saved do, draws only its own page's values.
- */
-export const readFrom = (watch: WatchValue, url: string) => watch.view !== null && pageOf(watch.view.url) === pageOf(url);
 
 /**
  * The newest record of a post any list delivered: a timeline or thread row (entity `item`) or a
@@ -58,19 +40,6 @@ export function useRoute(): RouteStatus {
   const { status } = useRouter();
   return status();
 }
-
-/**
- * What a screen's progress bar and Refresh show: true while the page reads newer data than the
- * screen draws. A failed or late page is not refreshing any more, so Refresh can be tapped again.
- */
-export const busyOf = (data: ScreenData<unknown>, route: RouteStatus) => data.refreshing && route.status !== "error";
-
-/**
- * True when the screen draws kept data its page could not refresh: the page failed, or ran out of
- * its budget, after the data showed. The screen then says so above it.
- */
-export const keptAfterError = (data: ScreenData<unknown>, route: RouteStatus) =>
-  data.data !== undefined && (data.phase === "error" || (data.phase === "fresh" && route.status === "error"));
 
 const SIGNED_OUT_KEY = "x-bookmarks.signedOut";
 

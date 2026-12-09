@@ -115,11 +115,6 @@ export interface MediaTile {
   image: string | null;
 }
 
-export interface MediaData {
-  image: string | null;
-  hasNext: boolean;
-}
-
 export interface AccountData {
   handle: string | null;
   name: string | null;

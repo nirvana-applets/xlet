@@ -1,8 +1,4 @@
 import { definePageModule, feed, value, type Command, type FeedHandle, type NetResponse, type Reader } from "@nirvanacp/sdk/page";
-import {
-  empty, selfAvatar, handle, header, loadMore, people, photos,
-  openQuote, posts, quote, results, setBookmarked, setLiked, setReposted, thread, tiles, trends,
-} from "./adapter/pages.ts";
 import { playVideo } from "./adapter/video.ts";
 import { composerReady, composerState, discardComposer, holdsMedia, holdsText } from "./adapter/compose.ts";
 import { PAGE_ROWS_MAX } from "./shared/feeds.ts";
@@ -16,12 +12,14 @@ import { tappedSignedOut } from "./page/session.ts";
 import { SURFACES } from "./page/surfaces.ts";
 
 /**
- * The page module. Two sources, side by side while the screens move over:
+ * The page module. The surfaces of `src/page/surfaces.ts` publish feeds from X's own GraphQL
+ * responses, which one tap copies as the page receives them, and add their commands and value
+ * readers. What is left on X's page itself:
  *
- * - The surfaces of `src/page/surfaces.ts` publish feeds from X's own GraphQL responses, which one
- *   tap copies as the page receives them, and add their commands and value readers.
- * - The DOM readers and commands below serve the screens not moved yet. Two of them are renamed
- *   (`dom.thread`, `dom.trends`) because feeds now hold their old names.
+ * - `account`: whether X's page shows an account, the router's sign-in evidence before X's first
+ *   response arrives (`src/page/account.ts`);
+ * - the composer readers and `discardComposer`: the applet's composer writes into X's own;
+ * - `playVideo`: a video plays full screen in X's own player on the hidden page.
  *
  * X's own controls carry the account's session, which never leaves the page. The hidden page
  * loads no images, media or fonts (`src/page/block.ts`): the applet draws them from the URLs in
@@ -63,29 +61,11 @@ export default definePageModule({
     "composer.media": value(holdsMedia),
     composer: value(composerState),
     account: value(doc => accountEvidence(doc, tappedSignedOut())),
-    selfAvatar: value(selfAvatar),
-    timeline: posts,
-    "dom.thread": thread,
-    header,
-    posts,
-    "dom.trends": trends,
-    people,
-    results,
-    tiles,
-    empty,
-    photos,
-    handle,
   },
   commands: {
     ...surfaceCommands,
     ...createCommands(SURFACES, () => lists, () => ({ ...counts })),
-    setLiked: ({ document }, args) => setLiked(document, args),
-    setBookmarked: ({ document }, args) => setBookmarked(document, args),
-    setReposted: ({ document }, args) => setReposted(document, args),
-    quote: ({ document }, args) => quote(document, args),
-    openQuote: ({ document }, args) => openQuote(document, args),
     discardComposer: ({ document }) => discardComposer(document),
-    loadMore: ({ document }) => loadMore(document),
     playVideo: ({ document }, args) => playVideo(document, args),
   },
   start(page) {

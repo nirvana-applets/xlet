@@ -10,10 +10,10 @@ Spirit animal: 🦉 Owl
 - Contexts, each with its own website history:
   - `primary` (`/home`): Home, Notifications, On X and Likes (screen `saved`), profiles opened from the side menu, and the composer.
   - `explore` (`/explore`).
-  - `act` (`/home`, `start: "lazy"`): reserved for X's own controls on a post the primary page does not show; nothing uses it yet (decision-0076).
+  - `act` (`/home`, `start: "lazy"`): X's own controls for a like, repost, bookmark or quote on a post the primary page does not show (decision-0076).
   - The `account` context is gone (decision-0076): the Profile tab and the side menu open the account route in `primary`, which replaces itself with the profile.
 - Tabs: Home, Search, Chat, Bookmarks and Profile, as the redesign draws them (decision-0045). Notifications opens from a bell in Home's header.
-- Route screens: `home`, `notifications`, `saved`, `explore`, `post`, `profile`, `media`, `compose` and `account`.
+- Route screens: `home`, `notifications`, `saved`, `explore`, `post`, `profile`, `media`, `compose` and `account`. Every screen route needs the account (`requiresAccount`).
 - Overlay screens: `library` (the Bookmarks tab's root), `chat`, `conversation` and `settings`.
 - Sheets (overlay screens drawn as sheets): `folders` (Add to folder), `folder` (a folder's menu), `bookmark` (a library row's menu), `repost`, `menu` (the side menu, from the start edge), `download`, `export`, `provider`, `ask`, `answer` and `chatmenu`.
 - Service: `library`, the shared `bookmarks` servelet from the repository `nirvana-applets/bookmark-servelet`, which runs on the phone (decision-0033). Every request goes under the namespace `x:<handle in lower case>` (decision-0034). The applet has no servelet code and no `servelets/` directory. The database is in Genesis's private storage for this applet; the old `bookmarks` service's database is not read or imported.
@@ -88,7 +88,7 @@ Known gaps (platform or repository work, not this applet's):
 
 ## Routes
 
-The router table and its order are in [src/routes.ts](../src/routes.ts). It lists `home`, `root`, `notifications`, `bookmarks`, `own-likes`, `bookmarks-alias`, `explore`, `search`, `hashtag`, `website-reply`, `compose`, `account`, `photo`, `post`, `likes`, `replies`, `profile-media`, the `website-*` paths in `X_PAGES`, then `profile`. Any URL without a route shows X's page in its context.
+The router table and its order are in [src/routes.ts](../src/routes.ts). It lists `home`, `root`, `notifications`, `bookmarks`, `own-likes`, `bookmarks-alias`, `post-web` (`/i/web/status/:id`), `explore`, `search`, `hashtag`, `website-reply`, `compose`, `account`, `photo`, `post`, `likes`, `replies`, `profile-media`, the `website-*` paths in `X_PAGES`, then `profile`. Any URL without a route shows X's page in its context.
 
 | Route id | Screen | Loading, empty, sign-in and error | Back | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
@@ -101,22 +101,33 @@ The router table and its order are in [src/routes.ts](../src/routes.ts). It list
 | post | `post` | Post skeleton with a thread line; while X counts replies and none are read, the page is held awake for them (at most 10 s per post) with a "Loading replies" spinner; "No replies yet." once X's thread is read (`fresh`), X counts no replies, none are read, and that has held for 1.5 s; more replies load as the end comes near | Context history | implemented | static |
 | replies, profile-media, profile | `profile` | Banner and header skeleton, then a feed or grid skeleton; the header stays while a section loads; empty text only from X's own empty state (decision-0049); a missing or suspended account shows X's empty text with View on X; error | Context history | implemented | static |
 
+When the website shows is the router's `decide` in `src/routes.ts` (decision-0077):
+
+| Situation | What the person sees |
+| --- | --- |
+| Signed in, a routed screen, page loading, ready or failed | The applet's screen, with its own skeleton or error view |
+| Account not known yet (cold start, no evidence) | The applet's screen in its loading state; never the website |
+| Signed out (X's responses or X's page say so) on a screen route | X's sign-in page, as the website, until a page reports an account; then the screen comes back |
+| A website route (`X_PAGES`: Messages `/i/chat`, lists, settings and the rest; the reply composer) or a URL with no route | X's page, as the website, on purpose |
+| A handle route whose first segment is not an account (such as `/verified-choose`) | X's page |
+| "Open on X", View website, Edit profile, Following and Followers | X's page (pinned until Done), with the website cue on the control |
+| The page reports `auth` or `unsupported` | X's page |
+
+No timer reveals the website. The hidden page loads no images, media or fonts (`src/page/block.ts`); Genesis lifts the block while the website shows, and the applet lifts it while X's player plays a video full screen from the hidden page.
+
 Every route keeps its applet screen while its page is late or failed (decision-0049): `src/main.tsx` sets no `onError`, and the router's default is `"applet"`. A page still loading past its readiness deadline draws the screen's error view ("X did not answer in time.", Try again, View website) when there is nothing to show, and "Couldn't refresh. Showing the last copy." over kept content; the composer shows its error line and the photo viewer its message. Links open with `sameDocument: true`, which asks X to route inside the current page; a Genesis or a page that cannot loads the URL instead.
 
 ## Page module
 
-[src/page.ts](../src/page.ts) builds the page module from two sources (decision-0076):
+[src/page.ts](../src/page.ts) builds the page module from X's own responses (decisions 0076, 0078):
 
-- **Surfaces** (`src/page/surfaces.ts`): each surface declares its feeds, the X operations its tap receives, its commands and its values. One network tap reads X's `/i/api/graphql` responses and hands each to the surfaces that name its operation; `src/page/normalize.ts` turns a timeline response into rows. Home publishes `home-foryou`, `home-following` and `home-active`, all persisted, and has the `homeTab` command; `more` loads a list's next page. The thread, profile, search, explore, notifications, saved, session, mutations and act surfaces declare their final feeds and receive nothing yet.
-- **The earlier DOM readers**, kept for the screens that still read them. `thread` and `trends` are now `dom.thread` and `dom.trends`, since the feeds took those names.
+- **Surfaces** (`src/page/surfaces.ts`): each surface declares its feeds, the X operations its tap receives, its commands and its values. One network tap reads X's `/i/api/graphql` responses and hands each to the surfaces that name its operation; `src/page/normalize.ts` turns a timeline response into rows. Home, thread, profile, search, explore, notifications, saved and session publish feeds; `homeTab`, `more`, `act`, `actResult` and `tapCounts` are the surfaces' commands. The page itself never sends a request to X: it navigates, and X's page asks.
+- **What still reads X's page**, each because there is nothing in X's responses for it:
+  - `account`: whether X's page shows an account, the router's sign-in evidence until X's first response says (`src/page/account.ts`);
+  - `ready.compose`, `composer`, `composer.text`, `composer.media` and `discardComposer`: the applet's composer writes into X's own;
+  - `playVideo`: a video plays full screen in X's own player on the hidden page.
 
-The data layer (`src/data`, decision-0076) reads the feeds as stores; the UI reaches it through `src/view/renderer.ts`. Home reads it; every other screen still reads the DOM readers below.
-- **Ready readers:** `ready.timeline`, `ready.post`, `ready.profile`, `ready.explore`, `ready.media`, `ready.account` and `ready.compose`.
-- **Lists:** `timeline`, `posts`, `thread`, `trends`, `people`, `results` and `tiles` (X's photo and video grid on search Media, which renders `li` tiles without posts).
-- **Values:** `header`, `empty`, `photos`, `handle`, `account`, `composer`, `composer.text` and `composer.media`.
-- **Commands:**
-  - `setLiked` and `setBookmarked` wait for the control's pressed state to change.
-  - `loadMore` waits for the last row to change. It answers `{ done: true }` at once, without scrolling, when the list has no row or X's page already shows its end with nothing loading (decision-0049).
+The data layer (`src/data`) reads the feeds as stores; the UI reaches it through `src/view/renderer.ts`, and every list draws through `src/view/rows.ts`, which files each row as the `item` entity the shipped row reads (`src/legacy.ts` `toView`). Display rules (`src/customize.ts`) are applied in the data layer (`src/data/display.ts`) to Home, Notifications and a profile's Posts and Replies; Saved and Media are never filtered.
 
 Each screen opens its watches through `whenScreen(screen)`, so a watch reads only on its own screen's pages.
 
@@ -127,10 +138,10 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | Tabs | Select the tab's context or URL | `select`, `navigate` | | implemented | static |
 | Scrolling a tab root | The top bar and tab bar move away on a scroll down and return on a scroll up or near the top (decision-0023) | | | implemented | device |
 | Home avatar | Open the side menu: Profile, Bookmarks, Settings; each row closes it and goes there (decision-0041) | `navigate({ screen: "menu" })` | | implemented | static |
-| Post body, avatar, quote | Open the post or profile at once with its skeleton. A quote without the quoted post's address (X's text-only quote box) opens through `openQuote`, which clicks X's box, on rows read from X's page while signed in; a saved row without the address keeps it disabled | `navigate({ url })`, `openQuote` | "Couldn't open the quoted post" | implemented | static |
+| Post body, avatar, quote | Open the post or profile at once with its skeleton. A quote opens the quoted post from the id in X's response; a saved row without the address keeps it disabled | `navigate({ url })` | | implemented | static |
 | Notification row | Open the post it names; the headline is bold, the post's text grey, with X's own type icon (decision-0026) | `navigate({ url })` | | implemented | device |
-| Like | Toggle on X; a post X dropped from its page is scrolled back to first (decision-0025) | `setLiked` | Optimistic state with a pop animation; a failure or unconfirmed result reverts and says so in a toast | implemented | static |
-| Bookmark (tap) | Save to or remove from the Library; also bookmark or un-bookmark on X while "Also bookmark on X" is on (decisions 0034, 0040) | `library` service `PUT`/`DELETE bookmarks/{postId}`; `setBookmarked` best effort | The icon changes in the same frame; X is written only after the store write succeeds; "Saved" with Add to folder, or "Removed from Bookmarks" with Undo, which restores the Library only; a failed store write rolls back with a toast and leaves X alone; an X failure logs its code only | implemented | static |
+| Like | Toggle on X; a post X dropped from its page is scrolled back to first (decision-0025) | `act` (`like`) | Optimistic state with a pop animation; a failure or unconfirmed result reverts and says so in a toast | implemented | static |
+| Bookmark (tap) | Save to or remove from the Library; also bookmark or un-bookmark on X while "Also bookmark on X" is on (decisions 0034, 0040) | `library` service `PUT`/`DELETE bookmarks/{postId}`; `act` (`bookmark`) best effort | The icon changes in the same frame; X is written only after the store write succeeds; "Saved" with Add to folder, or "Removed from Bookmarks" with Undo, which restores the Library only; a failed store write rolls back with a toast and leaves X alone; an X failure logs its code only | implemented | static |
 | Bookmark (long press, 450 ms), private row File | Save if needed, then open Add to folder | `folders` sheet | | implemented | static |
 | Add to folder sheet | New folder, then folders (recent first) with colour, count and a tick; a tap toggles at once; several posts get the folder in one batch | `library` service | "You already have a folder with that name"; "You have reached 200 folders"; a conflict rereads once, then "This changed elsewhere. Try again." | implemented | static |
 | Library: search, folder rail, rows, selection | Search the store after 200 ms; filter by All, Unfiled or a folder; open a post; a row's long press opens its sheet (folders, note of 280 characters, Select, Remove with Undo); a chip's long press opens Rename, Colour, Move left, Move right, Export, Delete; selection offers Add to folder, Remove from folder, Export, Remove (decision-0040) | `library` service, pages of 30 | Skeleton rows; distinct empty texts for the library, a folder and a search; a retry row; sign-in state with no handle | implemented | static |
@@ -142,10 +153,10 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | Export sheet | Choose a format, load the source in pages of 100 with Cancel, then Share (up to 100 000 characters) or Save part n of m; image cards one at a time in any of the eight themes (decisions 0036, 0046) | `genesis.share`, `genesis.downloads.save` first in the tap | "Loading n of total"; "Images could not be included" | implemented | static |
 | Settings | Library (Also bookmark on X, Export everything, Clear library with a typed "clear"), Media (Autoplay GIFs, Hide posts that are only a video, Autoplay on x.com), Assistant (providers, Add provider, Keep Ask open), Detection (Pangram, disabled), Data (Export settings without keys, What this app cannot do yet) (decision-0041) | `settings`, `providers` storage; `library` service only on Export or Clear | | implemented | static |
 | Provider sheet | Preset, label, key (masked as `••••` and the last four), base URL for Custom, model with Fetch models, Test, instructions, Save, Remove (decision-0038) | `providers` storage; `fetch` to the provider | "Works, n ms" or the plain error | implemented | static |
-| Repost button | Open the `repost` sheet: Repost or Undo repost, and Quote, which opens the composer holding the post (decision-0025) | `setReposted`, `quote` | The row shows the requested state until X confirms; failure and unconfirmed toasts; "Couldn't open the quote" | implemented | device |
+| Repost button | Open the `repost` sheet: Repost or Undo repost, and Quote, which opens the composer holding the post (decision-0025) | `act` (`repost`, `quote`) | The row shows the requested state until X confirms; failure and unconfirmed toasts; "Couldn't open the quote" | implemented | device |
 | Reply bar | Pinned under a post's conversation when signed in: the account's picture and "Post your reply", which opens X's reply composer for the focus post, with the cue (decision-0027) | `navigate({ url })` | | implemented | device |
-| Like motion | A like made here pops the heart and opens a pink ring around it; the count takes the action's color (decision-0028) | `setLiked` | | implemented | device |
-| End of a list | X loads more rows, by itself when the end comes within 1600 px of the screen and the current page has delivered rows (decisions 0022, 0049) | `loadMore` | Spinner; "You're all caught up for now." at once when X's page shows its end; a failure note with Try again, which stops autoloading. A load that runs to its 10 s deadline shows no note and does not retry by itself; the list loads again only once its last row changes or the screen is refreshed (decision-0050, limit) | implemented | device (before decision-0049) |
+| Like motion | A like made here pops the heart and opens a pink ring around it; the count takes the action's color (decision-0028) | `act` (`like`) | | implemented | device |
+| End of a list | X loads more rows, by itself when the end comes within 1600 px of the screen and the current page has delivered rows (decisions 0022, 0049) | `more` | Spinner; "You're all caught up for now." at once when X's page shows its end; a failure note with Try again, which stops autoloading. A load that runs to its 10 s deadline shows no note and does not retry by itself; the list loads again only once its last row changes or the screen is refreshed (decision-0050, limit) | implemented | device (before decision-0049) |
 | Pull to refresh, Refresh button | Reload the page; Refresh goes to the top, where the newest arrive; the list merges, never drops rows (decision-0031) | `reload` | Pull indicator; progress bar | implemented | device |
 | Video in a row | Plays full screen with sound in X's player over the applet; Back pauses it and returns to the same place; a row X dropped opens its post (decision-0030) | `useGrant("fullscreen")`, `playVideo` | "Couldn't play the video." toast with Play on X | implemented | device |
 | New posts pill, go-up button | The pill shows newer rows waiting above on Home and Notifications; go-up shows on the reader's scroll up three screens down; both go to the top (decision-0032) | | | implemented | device |
@@ -166,7 +177,7 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | Video playback | The feed draws each video at its shape with its length; a tap plays it full screen in X's player over the applet, with no page change (decision-0030). GIFs play inline, silent, while "Autoplay GIFs" is on, and on a tap otherwise (decisions 0021, 0042) | implemented | device |
 | Save a post's photos and GIF | The private row's Download: photos at `name=orig`, a GIF's MP4 from `video.twimg.com` (decision-0043) | implemented | static |
 | Save a video | Not possible: X streams videos to its own player from `blob:` sources (decision-0035) | blocked | static |
-| Bookmark on X | `setBookmarked`, best effort beside the Library save while "Also bookmark on X" is on | implemented | static |
+| Bookmark on X | `act` (`bookmark`), best effort beside the Library save while "Also bookmark on X" is on | implemented | static |
 | Autoplay setting, `/settings/autoplay` | X's page, opened from Settings → Media; the applet never writes X's settings | implemented | static |
 | Reply composer, `/compose/post?in_reply_to=` | X's page (website on purpose) | implemented | static |
 | Sign-in, `/i/flow/login` | X's page through `signInUrl` | implemented | static |
@@ -183,7 +194,7 @@ Each screen opens its watches through `whenScreen(screen)`, so a watch reads onl
 | `chats` | Applet document storage | Chat id (UUID) | 1 | `{ id, title, providerId, model, post, messageCount, pinned, createdAtMs, updatedAtMs, lastAnswer }`; at most 200, the oldest unpinned goes first |
 | `messages` | Applet document storage | `<chatId>:<seq, five digits>` | 1 | `{ chatId, seq, role, text, state, error, model, atMs, usage }`, the first user message with `context`; an answer is cut at 24 000 characters and 26 000 bytes (decision-0039) |
 | `preferences`, `operations` | Applet document storage | | 1 | No longer written; earlier documents are left alone |
-| Home's `timeline` and `empty` watches, `persist: true` | Genesis's watch store for the applet, on the phone | Watch id | Reader's | The reader's post records as Home last showed them (names, handles, avatars, text, counts, quotes, video posters), drawn stale at the next start. Not narrowed to ids, text and image URLs: a narrower value needs a second reader over the same rows and could not draw the row (decision-0050). Sign-out calls `forget({ current: true })` on every context, which clears the watches' copies, the entities and Genesis's copies, and the applet's in-memory avatars, media and authors |
+| Persisted feeds (`home-foryou`, `home-following`, `home-active`, `session`, `notifications` and the saved lists), `persist: true` | Genesis's watch store for the applet, on the phone | Feed id | Feed's | The rows as X's responses gave them, drawn stale at the next start until X's fresh copy arrives (decision-0076). Sign-out calls `forget({ current: true })` on every context, which clears the watches' copies, the entities and Genesis's copies, and the applet's in-memory avatars, media and authors |
 
 The namespace is created with `PUT /v1/namespaces/x:<handle>` once per run before its first other request. The servelet starts only when Bookmarks, the folder picker, an export or Clear library opens, or on a write. The store's routes and limits are in the servelet repository's `bookmarks/README.md`. The plan's `checks` collection for Pangram results is not created, since Check is off.
 
@@ -210,6 +221,7 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 
 ## Current work and verification
 
+- Presentation, integration and the old path removed, 2026-12-10 (decisions 0077 and 0078, branch `feat/native-feel-architecture`): every screen route needs the account and the router's `decide` shows the website only signed out, on purpose or by Genesis's controls; `/i/web/status/:id` opens the post screen; the hidden page blocks images, media and fonts. Display rules moved to the data layer, the lists share one bridge, Home's picture comes from the session, and a quote opens from its id. The DOM list and value readers (`timeline`, `dom.thread`, `header`, `posts`, `dom.trends`, `people`, `results`, `tiles`, `empty`, `photos`, `handle`, `selfAvatar`, the `ready.*` readers but `ready.compose`) and the commands `setLiked`, `setBookmarked`, `setReposted`, `quote`, `openQuote` and `loadMore` are deleted with `src/adapter/read.ts`, `src/adapter/pages.ts`, `src/pending.ts`, `ShowMore` and the unused screen helpers. `check` passes with no warnings and `build` passes. Not run on a device.
 - Data layer foundation and Home, 2026-12-10 (decision-0076, branch `feat/native-feel-architecture`): SDK and tools 0.3.1; context `account` removed and lazy context `act` added; the page surfaces, the timeline normaliser and the list engine; the data layer with the post table and its overlay; Home reads For you and Following from the data layer with the remembered tab, the New posts pill, load more and refresh, and paints the kept copy at once. Notifications, X's bookmarks and likes, posts, profiles, Explore, search and the composer still read the DOM readers. `check` and `build` pass. Not run on a device: whether X asks for newer Home posts while the page is hidden, which the pill needs, is not known; Refresh is the path when it does not.
 
 - UI performance, stage 2, 2026-12-06 (decisions 0053 to 0070, branch `feat/ui-performance`), one commit per item so each is measured and reverted alone: the tab bar has no backdrop blur; skeletons breathe in opacity; list changes wait while a finger is down or a fling runs and show at scroll idle, 220 ms (bug 17); the floating pills drop their shadows while their list scrolls; a held list's row renderer stays the same and only changed rows hear of a change; the row being read is found among the rows an observer saw, the browser's scroll anchoring holds it with the manual pin as the fallback, and its restore stops once settled; a pull moves its indicator without a render; the go-up button follows the scroll only far down; the People skeleton has no follow buttons (bug 21); a scroll to the top turns scroll anchoring off until it settles (bug 12); screen changes take 200 ms and none plays over a fling; a tap's pressed look shows at pointerdown; the progress bar runs on a full-width track (F); a search match has no side padding (bug 11); the Bookmarks header keeps its title (bug 15). Every virtual list recycles its rows, with a post's video and pop counts kept per post (decision-0070). `typecheck`, `check` and `build` pass with no warnings after every commit. Not run on a device: each item's keep or revert waits for the plan's gate 2 on the phone.

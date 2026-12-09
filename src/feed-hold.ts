@@ -89,11 +89,6 @@ function saveAnchor(id: string, anchor: Anchor | null) {
   } catch { /* storage unavailable: the position lasts only while the applet runs */ }
 }
 
-/** How many rows the list `id` holds in memory, so a screen can draw it while X loads its page. */
-export function heldRows(id: string): number {
-  return lists.get(id)?.order.length ?? 0;
-}
-
 /** Forgets every held list and the saved anchor, as the sign-out rule forgets kept pages. */
 export function forgetHeldLists() {
   lists.clear();

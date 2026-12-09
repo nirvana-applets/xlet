@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useEntity, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
+import { useEntity, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
@@ -71,12 +71,6 @@ interface ListFields { context: { text: string; url: string | null } | null; at:
  * own list has no text for it, such as a row its list holds after X's page dropped it, draws this.
  */
 const listTexts = new Map<string, ListText>();
-
-/** The post records a post's own page read: their whole text and long time never reach a list row. */
-const detailReads = new WeakSet<PostView>();
-
-/** Marks the record of the post a post page shows, so no list row draws its text. */
-export const markDetailRead = (post: PostView) => { detailReads.add(post); };
 
 /** Shown when no list read a post's text and only its own page did. */
 const NO_LIST_TEXT: ListText = { parts: [], textState: "unavailable", time: "" };
@@ -225,10 +219,9 @@ export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context =
   const item = useSettled(useEntity<FeedItem | null>("item", id), id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   // Text only from a list read: this list's, else any list's, else the record itself when a list
-  // filed it with text (its own, which `steady` keeps). A record the post's own page filed, or a
-  // kept cell whose text could come from one, never gives its text to a row.
+  // filed it with text (its own, which `steady` keeps).
   const own = text ?? listTexts.get(id)
-    ?? (item?.kind === "post" && !detailReads.has(item.post) && item.post.textState !== "unavailable" ? null : NO_LIST_TEXT);
+    ?? (item?.kind === "post" && item.post.textState !== "unavailable" ? null : NO_LIST_TEXT);
   const post = useMemo(() => shared && {
     ...shared, ...own, at, context: context === null ? null : { text: context, url: contextUrl },
   }, [shared, own, at, context, contextUrl]);
@@ -372,52 +365,6 @@ export const PersonRow = memo(function PersonRow({ person }: { person: Person })
     </span>
   </button>;
 });
-
-/** How far below the screen the end of a list starts the next page, as X's app does before the end shows. */
-const AHEAD_PX = 1600;
-
-/**
- * The end of a list. As in X's app, the next page loads by itself when the end comes within
- * `AHEAD_PX` of the screen: the page module scrolls X's page to its end, and a spinner shows while
- * it runs. It loads again while the end stays near, and stops at X's end. `after` is the key of the
- * last row read from this page, or null while the screen is not fresh or the list is empty: then
- * nothing loads, since there is no row to load after. A call that ran out of time loads again only
- * once the list ends somewhere else, and a failure waits for Try again, so it never loops against X.
- */
-export function ShowMore({ after, busy = false, context }: { after: string | null; busy?: boolean; context?: string }) {
-  const more = useLoadMore("loadMore", { after, context });
-  const [near, setNear] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-  const { state, load } = more;
-
-  useEffect(() => {
-    const node = end.current;
-    if (!node) return;
-    const seen = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting),
-      { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
-    seen.observe(node);
-    return () => seen.disconnect();
-  }, []);
-
-  // Nothing loads while the page reloads, which would fail against a page that is not there yet.
-  useEffect(() => {
-    if (near && after !== null && state === "idle" && !busy && document.visibilityState === "visible") load();
-  }, [near, after, state, busy, load]);
-
-  return <div className="more" ref={end}>
-    {state === "done" && <p className="more-note" role="status">You're all caught up for now.</p>}
-    {state === "failed" && <p className="more-note" role="alert">Couldn't load more posts.</p>}
-    {state === "loading" && <span className="spinner more-spinner" role="status" aria-label="Loading more posts" />}
-    {state === "failed" && <button type="button" className="button secondary" disabled={after === null} onClick={load}>Try again</button>}
-  </div>;
-}
-
-/** The last key of a list read from this page, as `ShowMore` loads after it; null while not `fresh`. */
-export function lastKey(fresh: boolean, ...orders: (readonly string[] | undefined)[]): string | null {
-  if (!fresh) return null;
-  const order = orders.find(keys => keys && keys.length > 0);
-  return order ? order[order.length - 1]! : null;
-}
 
 /** Each cell of X's media grid, about a third of the screen's width. */
 const TILE_PX = 130;

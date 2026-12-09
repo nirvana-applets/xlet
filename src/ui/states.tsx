@@ -3,16 +3,6 @@ import { useRouter } from "@nirvanacp/sdk/react";
 import type { ErrorBody } from "@nirvanacp/sdk";
 import { RetryButton } from "./feedback";
 
-/** A list placeholder: avatar and text rows. Build other shapes from the same .sk classes. */
-export function Skeleton({ label, rows = 7, avatar = true }: { label: string; rows?: number; avatar?: boolean }) {
-  return <div className="skeleton" role="status" aria-busy="true" aria-label={label}>
-    {Array.from({ length: rows }, (_, index) => <div key={index} className="skeleton-row" aria-hidden="true">
-      {avatar && <span className="sk sk-avatar" />}
-      <div><span className="sk sk-line" style={{ width: "40%" }} /><span className="sk sk-line" /><span className="sk sk-line" style={{ width: index % 3 === 2 ? "55%" : "75%" }} /></div>
-    </div>)}
-  </div>;
-}
-
 /** True once a loading state was shown, so the content that replaces it fades in; cached content does not. */
 export function useSawLoading(loading: boolean): boolean {
   const saw = useRef(loading);
