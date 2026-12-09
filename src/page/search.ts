@@ -1,6 +1,7 @@
 /**
  * Search: Top, Latest and Media results (`search`, keyed `<product>:<normQuery(rawQuery)>`) and
- * People (`search-people`, keyed by the normalised query), from X's `SearchTimeline`. The key comes
+ * People (`search-people`, keyed by the normalised query), from X's `SearchTimeline`, lately
+ * `SearchByRawQuery`. The key comes
  * from the request's `rawQuery` and `product`; when the request carries no variables, from the
  * page's own search or hashtag URL. A hashtag page's Top results always go under the hashtag key
  * the screen computes, whatever spelling of the tag X sends as `rawQuery`.
@@ -26,6 +27,8 @@ function searchOf(vars: Json | null, ctx: SurfaceContext): { product: SearchProd
     else if (shown?.kind === "hashtag") { query = `#${shown.tag}`; product = "Top"; }
     else return null;
   }
+  // A request that names its query but not its product answers the shown search's product.
+  if (product === null) product = shown?.kind === "search" ? productOf(shown.product) : "Top";
   if (!product || !PRODUCTS.has(product) || !normQuery(query)) return null;
   const p = product as SearchProduct;
   if (p === "People") return { product: p, key: normQuery(query) };
@@ -61,7 +64,7 @@ export const search = defineSurface({
     { name: FEEDS.search, keyed: true },
     { name: FEEDS.searchPeople, keyed: true },
   ],
-  operations: ["SearchTimeline"],
+  operations: ["SearchTimeline", "SearchByRawQuery"],
   receive(_op, response, json, ctx) {
     const found = searchOf(requestOf(response.url).vars, ctx);
     if (json === null) return found ? ctx.failed(found.product === "People" ? FEEDS.searchPeople : FEEDS.search, found.key) : undefined;
