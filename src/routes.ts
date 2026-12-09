@@ -3,7 +3,7 @@ import type { RouterRoute } from "@nirvanacp/sdk/react";
 
 /** Timelines that only an account has: Home, Notifications, Bookmarks and Likes. */
 const TIMELINE = { ready: { reader: "ready.timeline" }, requiresAccount: true };
-const SEARCH = { screen: "explore", context: "explore", ready: { reader: "ready.explore" } };
+const SEARCH = { screen: "explore", context: "primary", ready: { reader: "ready.explore" } };
 const PROFILE = { screen: "profile", ready: { reader: "ready.profile" } };
 
 /**
@@ -18,8 +18,8 @@ const X_PAGES = [
 /**
  * The route table in match order. Every landing URL of the core journeys has a route here,
  * including x.com's root, which X serves to signed-out people as a landing page. `/:handle`
- * matches any one-segment path, so it stays last. A search loads its URL: X answers a new query
- * reliably only to a loaded page; every other route moves inside X's document.
+ * matches any one-segment path, so it stays last. Every route moves inside X's document; a search
+ * that brings nothing within 4 s loads its URL once (`src/screens/explore.tsx`).
  */
 export const ROUTES: RouterRoute[] = [
   { id: "home", pattern: "/home", screen: "home", context: "primary", ...TIMELINE },
@@ -29,7 +29,7 @@ export const ROUTES: RouterRoute[] = [
   { id: "own-likes", pattern: "/i/history/likes", screen: "saved", context: "primary", ...TIMELINE },
   { id: "bookmarks-alias", pattern: "/i/bookmarks", screen: "saved", context: "primary", ...TIMELINE },
   { id: "explore", pattern: "/explore/*", ...SEARCH },
-  { id: "search", pattern: "/search", query: ["q"], ...SEARCH, navigation: "load" },
+  { id: "search", pattern: "/search", query: ["q"], ...SEARCH },
   { id: "hashtag", pattern: "/hashtag/:tag", ...SEARCH },
   // A reply keeps X's own composer, which shows the post it answers; a new post uses the applet's.
   { id: "website-reply", pattern: "/compose/post", query: ["in_reply_to"], website: true },

@@ -15,10 +15,6 @@
       "startUrl": "https://x.com/home"
     },
     {
-      "id": "explore",
-      "startUrl": "https://x.com/explore"
-    },
-    {
       "id": "act",
       "startUrl": "https://x.com/home",
       "start": "lazy"

@@ -55,7 +55,7 @@ type TabId = "home" | "search" | "chat" | "saved" | "profile";
 type PrimaryPage = "home" | "notifications" | "saved";
 
 /**
- * The five tabs of the redesign, icons only. Search is the Explore context; Chat is an overlay
+ * The five tabs of the redesign, icons only. Search opens Explore in the primary context; Chat is an overlay
  * screen with no website page and a dot when an answer is ready; Profile opens the signed-in account's
  * profile in the primary context, through the account settings page when the handle is not known. Home, Notifications and Bookmarks share the primary
  * context, whose start page is Home; Notifications is reached from the bell in Home's header and
@@ -140,7 +140,7 @@ function Shell() {
 
   const page = primary ?? lastPrimary.current;
   const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" || base?.id === "shelf" || base?.id === "libsearch" || base?.id === "keep" ? "saved"
-    : active === "explore" ? "search" : onProfile ? "profile" : page === "notifications" ? "home" : page;
+    : base?.id === "explore" ? "search" : onProfile ? "profile" : page === "notifications" ? "home" : page;
   const answerReady = usePill()?.state === "ready";
 
   const toTop = () => {
@@ -149,7 +149,7 @@ function Shell() {
   };
   const choose = (tab: TabId) => {
     const here = tab === current;
-    if (tab === "search") return select("explore");
+    if (tab === "search") return here && root ? toTop() : navigate({ url: `${ORIGIN}/explore`, context: "primary" });
     if (tab === "profile") {
       if (here && root) return toTop();
       profileKey.current = "account";
@@ -215,7 +215,7 @@ function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?
   switch (screen.id) {
     case "home": case "notifications": return true;
     case "saved": return primaryTab(contexts.primary?.url ?? null) === "saved";
-    case "explore": return screen.context === "explore" && atStart;
+    case "explore": return !screen.params.q && !screen.params.tag;
     default: return false;
   }
 }
