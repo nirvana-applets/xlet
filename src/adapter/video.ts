@@ -1,9 +1,8 @@
 import type { CommandSteps, Step } from "@nirvanacp/sdk/page";
+import { articleOf, ownOf, postSelector } from "../page/act.ts";
 import { allowVideo } from "../page/block.ts";
 import { validId } from "../shared/links.ts";
 
-const PLAYER = '[data-testid="videoPlayer"]';
-const POST = 'article[data-testid="tweet"]';
 /** How long the player waits for X to draw the post after a scroll to its place. */
 const REACH_MS = 4_000;
 const OVERLAY_ID = "genesis-play-video";
@@ -40,21 +39,13 @@ export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; ind
     steps: [
       ...steps,
       // After a scroll, X draws the post a moment later.
-      ...(wait ? [{ op: "wait" as const, for: { target: { css: `${postSelector(id)} ${PLAYER}` }, state: "attached" as const }, timeoutMs: wait }] : []),
+      ...(wait ? [{ op: "wait" as const, for: { target: { css: `:is(${postSelector(id)}) video` }, state: "attached" as const }, timeoutMs: wait }] : []),
       { op: "click", target: { css: `#${OVERLAY_ID}` }, input: "trusted" },
     ],
     // Full screen alone is not enough: a refused request is shown and ended a moment later.
     until: now => now.documentElement.hasAttribute(PLAYING),
     deadlineMs: (wait ?? 0) + FULLSCREEN_MS,
   };
-}
-
-/** A selector for the article whose own permalink names the post `id`, not one quoting it. */
-function postSelector(id: string): string {
-  // An article quoting the post links it inside its quote box (`div[role="link"]`), so that one
-  // is excluded.
-  const permalink = `a[href$="/status/${id}"] time`;
-  return `${POST}:has(${permalink}):not(:has(div[role="link"] ${permalink}))`;
 }
 
 /**
@@ -64,15 +55,21 @@ function postSelector(id: string): string {
  */
 function reachPost(doc: Document, id: unknown, at: unknown): { article: Element | null; steps: Step[]; wait?: number } {
   if (!validId(id)) throw new Error("Not a post");
-  const article = doc.querySelector(postSelector(id as string));
+  const article = articleOf(doc, id as string);
   if (article) return { article, steps: [] };
   if (typeof at !== "number" || !Number.isFinite(at) || at < 0) throw new Error("This post isn't on the page");
   return { article: null, steps: [{ op: "scroll", to: { y: at } }], wait: REACH_MS };
 }
 
-/** The post's own players, not those of a post it quotes. */
+/**
+ * The post's own players, not those of a post it quotes: the earlier app's by their test id, the
+ * newer app's as the pressable box around each of its own videos (or, for a GIF, the video's box).
+ */
 function ownPlayers(article: Element): HTMLElement[] {
-  return [...article.querySelectorAll<HTMLElement>(PLAYER)].filter(player => !player.closest('div[role="link"]'));
+  const marked = ownOf(article, '[data-testid="videoPlayer"]') as HTMLElement[];
+  if (marked.length) return marked;
+  const boxes = (ownOf(article, "video") as HTMLElement[]).map(video => video.closest<HTMLElement>("[data-press-control]") ?? video.parentElement!);
+  return [...new Set(boxes)].filter(box => box && article.contains(box));
 }
 
 function arm(doc: Document, id: string, index: number) {
@@ -90,7 +87,7 @@ function arm(doc: Document, id: string, index: number) {
     // and runs the timer, which takes the overlay away before the user can touch it.
     if (!event.isTrusted || Date.now() > until) return;
     start(doc, () => {
-      const article = doc.querySelector(postSelector(id));
+      const article = articleOf(doc, id);
       return article ? ownPlayers(article)[index] : undefined;
     });
   };
@@ -105,6 +102,8 @@ function arm(doc: Document, id: string, index: number) {
   armed = disarm;
 }
 
+/** The text of X's own retry button in a player that failed to load. */
+const RELOAD_TEXT = "Reload";
 /** Marks the player shown full screen, so the stylesheet can find it. */
 const MARK = "data-genesis-video";
 const STYLE_ID = "genesis-video-style";
@@ -121,8 +120,9 @@ const STYLE = `
 html, body { background: #000 !important; }
 body * { visibility: hidden !important; }
 [${MARK}], [${MARK}] * { visibility: visible !important; }
-[data-testid="cellInnerDiv"]:has([${MARK}]) { transform: none !important; }
-[${MARK}] { position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; background: #000 !important; }`;
+*:has([${MARK}]) { transform: none !important; contain: none !important; filter: none !important; will-change: auto !important; }
+[${MARK}] { position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; background: #000 !important; }
+[${MARK}] video { object-fit: contain !important; }`;
 
 /**
  * Full screen goes to the page's root, not to X's player: X replaces its player while it starts and
@@ -152,8 +152,19 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   // played. The video's end is left alone: only a new player is started.
   let own = false;
   let played = false;
+  // The hidden page blocks video until the tap, so X's player may already show its error. Its own
+  // Reload asks for the stream again, now allowed; once per player, and never after the user's input.
+  const retried = new WeakSet<HTMLElement>();
+  const retry = () => {
+    if (own || !player || retried.has(player)) return;
+    const reload = [...player.querySelectorAll<HTMLElement>('button, [role="button"]')].find(button => (button.textContent ?? "").trim() === RELOAD_TEXT);
+    if (!reload) return;
+    retried.add(player);
+    reload.click();
+  };
   const input = (event: Event) => { if (event.isTrusted) own = true; };
   const unmute = () => {
+    retry();
     const current = video();
     if (own || !current) return;
     if (current.muted) current.muted = false;
@@ -221,6 +232,7 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   doc.getElementById(STYLE_ID)?.remove();
   doc.head.append(style);
   player.setAttribute(MARK, "");
+  retry();
   play();
   observer.observe(doc.body, { childList: true, subtree: true });
   doc.addEventListener("fullscreenchange", changed);
