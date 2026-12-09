@@ -7,10 +7,13 @@ import { derived } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { NotificationItem, Row } from "../shared/types.ts";
 import { createRefresh } from "./saved.ts";
+import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
 export interface NotificationsSnapshot extends ListSnapshot<NotificationItem> {
   refreshing: boolean;
+  /** Counts the refreshes that ended without a fresh copy. */
+  refreshFailed: number;
 }
 
 export function createNotifications(deps: Deps) {
@@ -36,16 +39,20 @@ export function createNotifications(deps: Deps) {
 
   const list = derived<NotificationsSnapshot>(scheduler, () => {
     const snap = feed.getSnapshot();
+    const items = shown(withPosts(snap.items));
+    const failed = withFailure(deps.failure(FEEDS.notifications), snap.status, snap.updatedAt, items.length);
     return {
-      status: snap.status,
-      items: shown(withPosts(snap.items)),
+      status: failed.status,
+      items,
       complete: snap.complete,
       loadingMore: more.running(FEEDS.notifications),
+      moreFailed: failed.moreFailed,
       updatedAt: snap.updatedAt,
       refreshing: refresh.running(),
+      refreshFailed: refresh.failed(),
     };
   }, (a, b) => a.status === b.status && a.items === b.items && a.complete === b.complete && a.loadingMore === b.loadingMore
-    && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing);
+    && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing && a.refreshFailed === b.refreshFailed);
 
   return {
     list,

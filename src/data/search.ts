@@ -9,11 +9,14 @@
 import { derived, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Person, Row } from "../shared/types.ts";
+import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
 export interface SearchSnapshot<T> extends ListSnapshot<T> {
   /** A pull to refresh runs. */
   refreshing: boolean;
+  /** Counts the refreshes that ended without a fresh copy. */
+  refreshFailed: number;
 }
 
 export type SearchFeed = typeof FEEDS.search | typeof FEEDS.searchPeople;
@@ -23,11 +26,13 @@ const REFRESH_MS = 10_000;
 const STORES_MAX = 24;
 
 const same = <T>(a: SearchSnapshot<T>, b: SearchSnapshot<T>) => a.status === b.status && a.items === b.items && a.complete === b.complete
-  && a.loadingMore === b.loadingMore && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing;
+  && a.loadingMore === b.loadingMore && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing
+  && a.refreshFailed === b.refreshFailed;
 
 export function createSearch(deps: Deps) {
   const { context, scheduler, posts, more } = deps;
   let refreshing = false;
+  let refreshFailed = 0;
   let refreshFrom = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   const fellBack = new Set<string>();
@@ -44,10 +49,11 @@ export function createSearch(deps: Deps) {
     return store;
   };
 
-  const endRefresh = () => {
+  const endRefresh = (failed = false) => {
     clearTimeout(refreshTimer);
     if (!refreshing) return;
     refreshing = false;
+    if (failed) refreshFailed++;
     scheduler.schedule();
   };
 
@@ -68,7 +74,8 @@ export function createSearch(deps: Deps) {
     return derived<SearchSnapshot<Row>>(scheduler, () => {
       const snap = feed.getSnapshot();
       rows = posts.rows(snap.items, rows);
-      return { status: snap.status, items: rows, complete: snap.complete, loadingMore: more.running(FEEDS.search, key), updatedAt: snap.updatedAt, refreshing };
+      const failed = withFailure(deps.failure(FEEDS.search, key), snap.status, snap.updatedAt, rows.length);
+      return { status: failed.status, items: rows, complete: snap.complete, loadingMore: more.running(FEEDS.search, key), moreFailed: failed.moreFailed, updatedAt: snap.updatedAt, refreshing, refreshFailed };
     }, same);
   });
 
@@ -77,7 +84,8 @@ export function createSearch(deps: Deps) {
     feeds.add(feed);
     return derived<SearchSnapshot<Person>>(scheduler, () => {
       const snap = feed.getSnapshot();
-      return { status: snap.status, items: snap.items, complete: snap.complete, loadingMore: more.running(FEEDS.searchPeople, key), updatedAt: snap.updatedAt, refreshing };
+      const failed = withFailure(deps.failure(FEEDS.searchPeople, key), snap.status, snap.updatedAt, snap.items.length);
+      return { status: failed.status, items: snap.items, complete: snap.complete, loadingMore: more.running(FEEDS.searchPeople, key), moreFailed: failed.moreFailed, updatedAt: snap.updatedAt, refreshing, refreshFailed };
     }, same);
   });
 

@@ -126,6 +126,19 @@ export interface Session {
 
 export type MutationAction = "like" | "repost" | "bookmark" | "post" | "delete";
 
+/**
+ * A tapped read X did not answer: a status other than 200, or a body that is not JSON. Filed for
+ * the list it was for (`feed`, `key`) when the surface could tell, else with `feed: null`. A later
+ * page merged into that list removes it.
+ */
+export interface LoadFailure {
+  op: string;
+  status: number;
+  feed: string | null;
+  key: string | null;
+  at: number;
+}
+
 /** One tapped write response, as the `mutations` feed logs it. */
 export interface Mutation {
   seq: number;

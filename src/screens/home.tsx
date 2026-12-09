@@ -8,7 +8,7 @@ import { Avatar, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } fro
 import { Icon } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton } from "../ui/skeletons";
-import { LoadError } from "../ui/states";
+import { LateError, LoadError, useLate, useRefreshFailed } from "../ui/states";
 import { COPY, useAppData } from "../view/renderer.ts";
 import { bridgeRows, watchOf } from "../view/rows.ts";
 import { ListEnd } from "./post";
@@ -41,17 +41,20 @@ export function HomeScreen(_: { screen: CurrentScreen }) {
 
   const options = (["foryou", "following"] as HomeTab[]).map(id => ({ id, label: COPY.tabs[id], go: () => data.home.setTab(id) }));
   const empty = snap.status === "ready" && snap.complete && snap.items.length === 0;
+  const late = useLate(!signedOut && snap.status !== "error" && snap.items.length === 0 && !empty, tab);
+  useRefreshFailed(snap.refreshFailed, COPY.refreshFailed);
   return <>
     <TopBar actions={<><NotificationsButton />{!signedOut && <RefreshButton busy={snap.refreshing} onRefresh={refresh} />}</>}><HomeTitle /></TopBar>
     {signedOut ? <SignInNotice reason="Sign in to see your timeline." />
       : snap.status === "error" ? <LoadError error={null} site="X" />
+      : late.late ? <><Segments label="Timelines" options={options} active={tab} /><LateError onRetry={late.retry} /></>
       : snap.items.length === 0 && !empty ? <><Segments label="Timelines" options={options} active={tab} /><FeedSkeleton label="Loading Home" /></>
       : <PageScroller busy={snap.refreshing} onRefresh={refresh}>
         <Segments label="Timelines" options={options} active={tab} />
         {empty ? <EmptyNotice title="Nothing here yet"><p>{COPY.emptyHome}</p></EmptyNotice> : <>
           {snap.newCount > 0 && <button type="button" className="newer-pill" onClick={showNew}><Icon name="up" /> {COPY.newPosts(snap.newCount)}</button>}
           <FeedList key={tab} items={items} actionable={snap.status === "ready"} list={`home:${tab}`} persist />
-          <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} count={snap.items.length}
+          <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} failed={snap.moreFailed} count={snap.items.length}
             load={() => data.home.loadMore(tab)} label="Loading more posts" end={COPY.end} />
         </>}
       </PageScroller>}

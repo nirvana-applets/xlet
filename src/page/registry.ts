@@ -29,6 +29,11 @@ export interface SurfaceContext {
   scrolled(): number;
   /** Counts a debug event, such as a dropped response; `tapCounts` returns the counts. */
   count(name: string, by?: number): void;
+  /**
+   * The response being received failed (its `json` is null): files it in `load-errors` for this
+   * list, so its screen shows an error instead of loading forever. Does nothing for a 200 with JSON.
+   */
+  failed(feed: string, key?: string | null): void;
 }
 
 export interface Surface {
@@ -47,8 +52,9 @@ export interface Surface {
   patterns?: string[];
   /**
    * One tapped response of one of `operations`. `json` is the parsed body of a 200, or null for
-   * any other status or an unreadable body (a session surface reads statuses). Never throws: the
-   * module catches and counts what it throws.
+   * any other status or an unreadable body (a session surface reads statuses); a list surface then
+   * calls `ctx.failed` for the list it was for. Never throws: the module catches and counts what it
+   * throws.
    */
   receive(op: string, response: NetResponse, json: unknown, ctx: SurfaceContext): void;
   /**

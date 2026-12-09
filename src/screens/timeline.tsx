@@ -8,7 +8,7 @@ import { BookmarkSegments } from "../components/bookmarks";
 import { EmptyNotice, SignInNotice } from "../components/states";
 import { PageScroller, RefreshButton, TopBar } from "../ui/frame";
 import { FeedSkeleton, NotificationsSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading } from "../ui/states";
+import { LateError, LoadError, useLate, useRefreshFailed, useSawLoading } from "../ui/states";
 import { useRoute } from "../screen";
 import type { Store } from "../data/index.ts";
 import type { NotificationsSnapshot } from "../data/notifications.ts";
@@ -96,8 +96,12 @@ function List({ kind }: { kind: ListKind }) {
   const items = useMemo(() => watchOf(snap), [snap.items, snap.status, snap.complete, snap.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const fadeIn = useSawLoading(snap.items.length === 0);
   const notifications = kind === "notifications";
+  const empty = snap.status === "ready" && snap.complete && snap.items.length === 0;
+  const late = useLate(snap.status !== "error" && snap.items.length === 0 && !empty, kind);
+  useRefreshFailed(snap.refreshFailed, COPY.refreshFailed);
 
   if (snap.status === "error" && snap.items.length === 0) return <LoadError error={null} site="X" />;
+  if (late.late) return <LateError onRetry={late.retry} />;
   if (snap.status === "ready" && snap.complete && snap.items.length === 0) return <PageScroller busy={snap.refreshing} onRefresh={refresh}>
     <EmptyNotice title="Nothing here yet"><p>{EMPTY[kind]}</p></EmptyNotice>
   </PageScroller>;
@@ -107,7 +111,7 @@ function List({ kind }: { kind: ListKind }) {
     <div className={fadeIn ? "reveal" : undefined}>
       <FeedList items={items} actionable={snap.status === "ready"} list={notifications ? "/notifications" : kind === "likes" ? "/i/history/likes" : "/i/history"}
         persist pill={notifications} exact={!notifications} />
-      <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} count={snap.items.length}
+      <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} failed={snap.moreFailed} count={snap.items.length}
         load={load} label="Loading more" end={COPY.end} />
     </div>
   </PageScroller>;

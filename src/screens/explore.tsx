@@ -10,7 +10,7 @@ import { PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui
 import { Icon } from "../ui/icons";
 import { tap } from "../ui/press";
 import { FeedSkeleton, GridSkeleton, PeopleSkeleton, TrendsSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading } from "../ui/states";
+import { LateError, LoadError, useLate, useRefreshFailed, useSawLoading } from "../ui/states";
 import { useRoute } from "../screen";
 import { useSettled } from "../ui/scroll-idle";
 import type { SearchFeed, SearchSnapshot } from "../data/search.ts";
@@ -122,12 +122,15 @@ function Results({ url, query, hashtag, tab, header }: { url: string; query: str
   const fadeIn = useSawLoading(snap.items.length === 0);
   const empty = snap.status === "ready" && snap.complete && snap.items.length === 0;
   const load = () => data.search.loadMore(feed, key);
+  const late = useLate(!empty && snap.items.length === 0 && snap.status !== "error", `${feed}:${key}`);
+  useRefreshFailed(snap.refreshFailed, COPY.refreshFailed);
   return <>
     {header(bar)}
     {empty ? <PageScroller busy={snap.refreshing} onRefresh={refresh}>
       <EmptyNotice title={`No results for “${query}”`}><p>Try searching for something else.</p></EmptyNotice>
     </PageScroller>
       : snap.items.length === 0 ? (snap.status === "error" ? <LoadError error={null} site="X" />
+        : late.late ? <LateError onRetry={late.retry} />
         : people ? <PeopleSkeleton /> : product === "Media" ? <GridSkeleton /> : <FeedSkeleton label="Searching" />)
       : <PageScroller busy={snap.refreshing} onRefresh={refresh}>
         <div className={fadeIn ? "reveal" : undefined}>
@@ -216,14 +219,18 @@ function More({ snap, load }: { snap: SearchSnapshot<unknown>; load(): void }) {
     if (!node) return;
     const seen = new IntersectionObserver(([entry]) => {
       const { snap: now, load: run } = latest.current;
-      if (entry.isIntersecting && now.status === "ready" && !now.complete && !now.loadingMore) run();
+      if (entry.isIntersecting && now.status === "ready" && !now.complete && !now.loadingMore && !now.moreFailed) run();
     }, { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
     seen.observe(node);
     return () => seen.disconnect();
   }, []);
   return <div className="more" ref={end}>
     {snap.loadingMore && <span className="spinner more-spinner" role="status" aria-label="Loading more" />}
-    {snap.complete && snap.items.length > 0 && <p className="more-note" role="status">{COPY.end}</p>}
+    {snap.moreFailed && !snap.loadingMore && <div className="more-note" role="alert">
+      <p>{COPY.moreFailed}</p>
+      <button type="button" className="button secondary" onClick={load}>Try again</button>
+    </div>}
+    {snap.complete && snap.items.length > 0 && !snap.moreFailed && <p className="more-note" role="status">{COPY.end}</p>}
   </div>;
 }
 

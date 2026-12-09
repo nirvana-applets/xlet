@@ -8,6 +8,7 @@ import { derived, feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/d
 import { FEEDS, profileKey, watchId } from "../shared/feeds.ts";
 import { tilesOf, type Tile } from "../shared/media.ts";
 import type { Profile as Header, Row, Session } from "../shared/types.ts";
+import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot, Status } from "./types.ts";
 
 export type ProfileTab = "posts" | "replies" | "media";
@@ -55,16 +56,18 @@ export function createProfile(deps: Deps) {
         tiled = rows;
         tiles = rows.length ? tilesOf(rows) : NO_TILES;
       }
+      const failed = withFailure(deps.failure(FEED_OF[tab], key), snap.status, snap.updatedAt, rows.length);
       return {
-        status: snap.status,
+        status: failed.status,
         items: rows,
         tiles,
         complete: snap.complete,
         loadingMore: more.running(FEED_OF[tab], key),
+        moreFailed: failed.moreFailed,
         updatedAt: snap.updatedAt,
       };
     }, (a, b) => a.status === b.status && a.items === b.items && a.tiles === b.tiles && a.complete === b.complete
-      && a.loadingMore === b.loadingMore && a.updatedAt === b.updatedAt);
+      && a.loadingMore === b.loadingMore && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt);
   };
 
   const create = (key: string): Entry => {
@@ -77,7 +80,7 @@ export function createProfile(deps: Deps) {
       const snap = value.getSnapshot();
       const viewer = session.getSnapshot().value?.viewer?.handle;
       return {
-        status: snap.status,
+        status: withFailure(deps.failure(FEEDS.profile, key), snap.status, snap.updatedAt, snap.value ? 1 : 0).status,
         profile: snap.value,
         own: !!viewer && profileKey(viewer) === key,
         updatedAt: snap.updatedAt,

@@ -87,8 +87,9 @@ export const thread = defineSurface({
   ],
   operations: ["TweetDetail", "TweetResultByRestId"],
   receive(op, response, json, ctx) {
-    if (json === null) return;
     lists = ctx.lists;
+    // X's conversation is the thread's answer; a failed first read of the post alone is not.
+    if (json === null) return op === "TweetDetail" ? ctx.failed(FEEDS.thread, focalOf(response.url, ctx.location.href)) : undefined;
     if (op === "TweetResultByRestId") {
       // Only the post X's page opens, and only before its conversation arrived.
       const shown = locationOf(ctx.location.href);

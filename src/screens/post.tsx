@@ -7,10 +7,10 @@ import { PrivateRow } from "../components/private-row";
 import { EmptyNotice } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
 import { PostSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
+import { LateError, LoadError, useHeld, useLate, useSawLoading, WebsiteCue } from "../ui/states";
 import { useSettled } from "../ui/scroll-idle";
 import { useKnownPost, useRoute } from "../screen";
-import { useAppData } from "../view/renderer.ts";
+import { COPY, useAppData } from "../view/renderer.ts";
 import type { Row } from "../shared/types.ts";
 
 /** Load more starts this far before the end of the list. */
@@ -26,16 +26,7 @@ const TRIES_MAX = 3;
 
 const NO_VIEWS: PostView[] = [];
 
-/** True once `on` has held, without a break and for the same `key`, for `ms`. */
-export function useHeld(on: boolean, key: string, ms: number): boolean {
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (!on) return;
-    const timer = setTimeout(() => setHeld(true), ms);
-    return () => { clearTimeout(timer); setHeld(false); };
-  }, [on, key, ms]);
-  return on && held;
-}
+export { useHeld };
 
 /**
  * A post in its conversation, from the data layer's thread. The posts above the focal post draw
@@ -78,6 +69,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   // X's page published a thread without the post, or says nothing about a post the applet never saw.
   const nothing = useHeld(focal === null && snap.status === "ready" && route.status === "ready", id, NOTHING_MS);
   const gone = focal === null && (snap.missing || nothing);
+  const late = useLate(focal === null && !gone && snap.status !== "error", id);
 
   return <>
     <TopBar title="Post" back actions={<RefreshButton busy={busy} onRefresh={refresh} />} />
@@ -85,7 +77,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
       : gone ? <PageScroller busy={busy} onRefresh={refresh}>
         <EmptyNotice title="This post isn't available"><p>X has nothing to show for it.</p></EmptyNotice>
       </PageScroller>
-      : focal === null ? <PostSkeleton />
+      : focal === null ? (late.late ? <LateError onRetry={late.retry} /> : <PostSkeleton />)
       : <PageScroller busy={busy} onRefresh={refresh}>
         <div className={fadeIn ? "reveal" : undefined}>
           <div className="feed thread">
@@ -97,8 +89,9 @@ export function PostScreen(_: { screen: CurrentScreen }) {
             estimateHeight={200} renderItem={reply} recycle />}
           {waiting && !waitedOut && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
           {noReplies && <p className="list-end">No replies yet.</p>}
-          {replyKeys.length > 0 && <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore}
-            count={snap.replies.length} load={() => data.thread.loadMore(id)} label="Loading more replies" />}
+          {(replyKeys.length > 0 || snap.status === "error") && <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore}
+            failed={snap.moreFailed || snap.status === "error"} count={snap.replies.length}
+            load={snap.status === "error" ? refresh : () => data.thread.loadMore(id)} label="Loading more replies" />}
         </div>
       </PageScroller>}
     {focal && actionable && <footer className="reply-bar">
@@ -115,18 +108,19 @@ export function PostScreen(_: { screen: CurrentScreen }) {
  * still in view (X's page may need a second step, such as tapping its own "Show more replies").
  * After a few loads that bring nothing it waits until the list grows. `end` shows once X has no more.
  */
-export function ListEnd({ status, complete, loadingMore, count, load, label, end }: {
-  status: string; complete: boolean; loadingMore: boolean; count: number; load(): void; label: string; end?: string;
+export function ListEnd({ status, complete, loadingMore, failed = false, count, load, label, end }: {
+  status: string; complete: boolean; loadingMore: boolean; failed?: boolean; count: number; load(): void; label: string; end?: string;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const near = useRef(false);
   const tries = useRef({ count, tries: 0 });
-  const latest = useRef({ status, complete, loadingMore, count, load });
-  latest.current = { status, complete, loadingMore, count, load };
+  const latest = useRef({ status, complete, loadingMore, failed, count, load });
+  latest.current = { status, complete, loadingMore, failed, count, load };
   const maybe = useCallback(() => {
     const now = latest.current;
     if (tries.current.count !== now.count) tries.current = { count: now.count, tries: 0 };
-    if (!near.current || now.status !== "ready" || now.complete || now.loadingMore || tries.current.tries >= TRIES_MAX) return;
+    // A refused load waits for Retry: loading again on its own would only be refused again.
+    if (!near.current || now.status !== "ready" || now.complete || now.loadingMore || now.failed || tries.current.tries >= TRIES_MAX) return;
     if (document.visibilityState !== "visible") return;
     tries.current.tries++;
     now.load();
@@ -142,6 +136,10 @@ export function ListEnd({ status, complete, loadingMore, count, load, label, end
   useEffect(() => { if (!loadingMore) maybe(); }, [loadingMore, status, count, maybe]);
   return <div className="more" ref={node}>
     {loadingMore && <span className="spinner more-spinner" role="status" aria-label={label} />}
-    {end && complete && count > 0 && <p className="more-note" role="status">{end}</p>}
+    {failed && !loadingMore && <div className="more-note" role="alert">
+      <p>{COPY.moreFailed}</p>
+      <button type="button" className="button secondary" onClick={() => { tries.current = { count, tries: 0 }; load(); }}>Try again</button>
+    </div>}
+    {end && complete && count > 0 && !failed && <p className="more-note" role="status">{end}</p>}
   </div>;
 }

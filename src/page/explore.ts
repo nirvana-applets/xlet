@@ -75,8 +75,8 @@ export const explore = defineSurface({
   ],
   operations: ["ExplorePage", "GenericTimelineById"],
   receive(op, _response, json, ctx) {
-    if (json === null) return;
     if (op === "GenericTimelineById" && !ctx.location.pathname.startsWith("/explore")) return;
+    if (json === null) return op === "ExplorePage" ? ctx.failed(FEEDS.trends) : undefined;
     const items = trendItems(obj(json)?.data ?? json, []);
     const trends = items.map(readTrend).filter((trend): trend is Trend => trend !== null);
     ctx.count(`skipped.${FEEDS.trends}`, items.length - trends.length);

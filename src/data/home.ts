@@ -9,6 +9,7 @@
 import { derived, sameItems, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { HomeTab, Row } from "../shared/types.ts";
+import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
 export interface HomeSnapshot extends ListSnapshot {
@@ -16,6 +17,8 @@ export interface HomeSnapshot extends ListSnapshot {
   newCount: number;
   /** A pull to refresh runs. */
   refreshing: boolean;
+  /** Counts the refreshes that ended without a fresh copy: each new one is told once. */
+  refreshFailed: number;
 }
 
 const TAB_KEY = "x.homeTab";
@@ -41,6 +44,7 @@ export function createHome(deps: Deps) {
 
   let tab = readTab();
   let refreshing = false;
+  let refreshFailed = 0;
   let refreshFrom = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -58,10 +62,11 @@ export function createHome(deps: Deps) {
     if (shown.value !== tab) pickTab(tab);
   });
 
-  const endRefresh = () => {
+  const endRefresh = (failed = false) => {
     clearTimeout(refreshTimer);
     if (!refreshing) return;
     refreshing = false;
+    if (failed) refreshFailed++;
     scheduler.schedule();
   };
   // A refresh ends at the first live copy of either list after it started, or after 10 s.
@@ -101,17 +106,21 @@ export function createHome(deps: Deps) {
           pill.release = false;
         }
       }
+      const failed = withFailure(deps.failure(feedOf(which)), snap.status, snap.updatedAt, items.length);
       return {
-        status: snap.status,
+        status: failed.status,
         items,
         complete: snap.complete,
         loadingMore: more.running(feedOf(which)),
+        moreFailed: failed.moreFailed,
         updatedAt: snap.updatedAt,
         newCount,
         refreshing,
+        refreshFailed,
       };
     }, (a, b) => a.status === b.status && a.items === b.items && a.complete === b.complete && a.loadingMore === b.loadingMore
-      && a.updatedAt === b.updatedAt && a.newCount === b.newCount && a.refreshing === b.refreshing);
+      && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt && a.newCount === b.newCount && a.refreshing === b.refreshing
+      && a.refreshFailed === b.refreshFailed);
     lists.set(which, store);
     return store;
   };
@@ -147,8 +156,8 @@ export function createHome(deps: Deps) {
       refreshFrom = Date.now();
       resetPills();
       scheduler.schedule();
-      refreshTimer = setTimeout(endRefresh, REFRESH_MS);
-      context.reload().catch(endRefresh);
+      refreshTimer = setTimeout(() => endRefresh(true), REFRESH_MS);
+      context.reload().catch(() => endRefresh(true));
     },
   };
 }

@@ -21,7 +21,7 @@ export const saved = defineSurface({
   ],
   operations: ["Bookmarks", "Likes"],
   receive(op, response, json, ctx) {
-    if (json === null) return;
+    if (json === null) return ctx.failed(op === "Likes" ? FEEDS.likes : FEEDS.bookmarks);
     if (op === "Likes") {
       const shown = locationOf(ctx.location.href);
       if (shown?.kind === "likes" && shown.handle && shown.handle.toLowerCase() !== viewerHandle()) { ctx.count("dropped.likes"); return; }

@@ -5,10 +5,13 @@
 import { derived, type FeedStore, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Row } from "../shared/types.ts";
+import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
 export interface SavedSnapshot extends ListSnapshot {
   refreshing: boolean;
+  /** Counts the refreshes that ended without a fresh copy. */
+  refreshFailed: number;
 }
 
 export type SavedKind = "bookmarks" | "likes";
@@ -22,12 +25,14 @@ const REFRESH_MS = 10_000;
 export function createRefresh(deps: Deps, feeds: FeedStore<unknown, unknown>[]) {
   const { context, scheduler } = deps;
   let running = false;
+  let failed = 0;
   let from = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const end = () => {
+  const end = (failing = false) => {
     clearTimeout(timer);
     if (!running) return;
     running = false;
+    if (failing) failed++;
     scheduler.schedule();
   };
   scheduler.listen(() => {
@@ -39,13 +44,15 @@ export function createRefresh(deps: Deps, feeds: FeedStore<unknown, unknown>[]) 
   });
   return {
     running: () => running,
+    /** Counts the refreshes that ended after 10 s or a failed reload, without a fresh copy. */
+    failed: () => failed,
     start() {
       if (running) return;
       running = true;
       from = Date.now();
       scheduler.schedule();
-      timer = setTimeout(end, REFRESH_MS);
-      context.reload().catch(end);
+      timer = setTimeout(() => end(true), REFRESH_MS);
+      context.reload().catch(() => end(true));
     },
   };
 }
@@ -66,16 +73,19 @@ export function createSaved(deps: Deps) {
     return derived<SavedSnapshot>(scheduler, () => {
       const snap = feed.getSnapshot();
       rows = posts.rows(snap.items, rows);
+      const failed = withFailure(deps.failure(feedOf(kind)), snap.status, snap.updatedAt, rows.length);
       return {
-        status: snap.status,
+        status: failed.status,
         items: rows,
         complete: snap.complete,
         loadingMore: more.running(feedOf(kind)),
+        moreFailed: failed.moreFailed,
         updatedAt: snap.updatedAt,
         refreshing: refresh.running(),
+        refreshFailed: refresh.failed(),
       };
     }, (a, b) => a.status === b.status && a.items === b.items && a.complete === b.complete && a.loadingMore === b.loadingMore
-      && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing);
+      && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing && a.refreshFailed === b.refreshFailed);
   };
   const lists: Record<SavedKind, Store<SavedSnapshot>> = { bookmarks: make("bookmarks"), likes: make("likes") };
 

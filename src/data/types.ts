@@ -5,7 +5,7 @@
  */
 import type { ContextHandle, Genesis } from "@nirvanacp/sdk";
 import type { FeedStatus, FeedStore, Scheduler, Store } from "@nirvanacp/sdk/data";
-import type { Row } from "../shared/types.ts";
+import type { LoadFailure, Row } from "../shared/types.ts";
 import type { Display } from "./display.ts";
 import type { Posts } from "./posts.ts";
 
@@ -20,6 +20,8 @@ export interface ListSnapshot<T = Row> {
   complete: boolean;
   /** A `more` for this list runs. */
   loadingMore: boolean;
+  /** X refused the list's last read while it had rows: its end offers a retry. */
+  moreFailed: boolean;
   updatedAt: number | null;
 }
 
@@ -38,6 +40,8 @@ export interface Deps {
   more: More;
   /** The display rules the settings turn on, which list modules apply to their rows. */
   display: Display;
+  /** The last failed read X answered for a list (`load-errors`), or null. */
+  failure(feed: string, key?: string): LoadFailure | null;
   /** One store per feed (and key), shared by every module that reads it. */
   feed<R = unknown, V = unknown>(name: string, options?: { key?: string; persist?: boolean }): FeedStore<R, V>;
 }

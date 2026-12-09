@@ -82,6 +82,8 @@ export function createLists(
   handle: (feed: string, key?: string) => FeedHandle,
   scrolled: () => number,
   maxOf: (feed: string) => number = () => PAGE_ROWS_MAX,
+  /** Told after each page merged into a list. */
+  merged: (feed: string, key?: string) => void = () => undefined,
 ): Lists {
   const lists = new Map<string, ListState<unknown>>();
   const more = new Map<string, number>();
@@ -141,6 +143,7 @@ export function createLists(
     state.merged++;
     trim(state, maxOf(feed), way === "append" ? "start" : "end", keyOf, pinned);
     handle(feed, key).publish(state.items.map(item => ({ key: keyOf(item), value: item })), { complete: state.ended });
+    merged(feed, key);
     return way;
   }
 

@@ -5,6 +5,7 @@
  * header and post author read, turns the id into the handle; without it the page's own profile is
  * the key, and a response neither names is dropped and counted.
  */
+import { recovered } from "./errors.ts";
 import { FEEDS, profileKey } from "../shared/feeds.ts";
 import { locationOf, validId } from "../shared/links.ts";
 import type { Row } from "../shared/types.ts";
@@ -45,12 +46,22 @@ export const profile = defineSurface({
   ],
   operations: ["UserByScreenName", "UserOriginalsTimeline", "UserTweets", "UserRepliesTimeline", "UserTweetsAndReplies", "UserVideoTimeline", "UserMedia"],
   receive(op, response, json, ctx) {
-    if (json === null) return;
+    if (json === null) {
+      const shown = locationOf(ctx.location.href);
+      const handle = shown?.kind === "profile" ? profileKey(shown.handle) : null;
+      if (op === "UserByScreenName") return handle ? ctx.failed(FEEDS.profile, handle) : undefined;
+      const failedFeed = FEED_OF[op];
+      if (!failedFeed) return;
+      const id = str(requestOf(response.url).vars?.userId);
+      const failedKey = (id ? users.get(id) : undefined) ?? handle;
+      return failedKey ? ctx.failed(failedFeed, failedKey) : undefined;
+    }
     if (op === "UserByScreenName") {
       const header = readProfile(json);
       if (!header) { ctx.count("dropped.profile"); return; }
       rememberUser(header.id, header.handle);
       ctx.feed(FEEDS.profile, profileKey(header.handle)).set(header);
+      recovered(FEEDS.profile, profileKey(header.handle));
       return;
     }
     const feed = FEED_OF[op];

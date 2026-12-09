@@ -24,9 +24,9 @@ export const home = defineSurface({
   ],
   operations: ["HomeTimeline", "HomeLatestTimeline"],
   receive(op, response, json, ctx) {
-    if (json === null) return;
     const tab: HomeTab = op === "HomeLatestTimeline" ? "following" : "foryou";
     const feed = tab === "following" ? FEEDS.following : FEEDS.foryou;
+    if (json === null) return ctx.failed(feed);
     const page = readTimeline(json);
     ctx.count(`skipped.${feed}`, page.skipped);
     const way = ctx.lists.accept(feed, undefined, page, requestOf(response.url), rowKey);

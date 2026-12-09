@@ -63,8 +63,8 @@ export const search = defineSurface({
   ],
   operations: ["SearchTimeline"],
   receive(_op, response, json, ctx) {
-    if (json === null) return;
     const found = searchOf(requestOf(response.url).vars, ctx);
+    if (json === null) return found ? ctx.failed(found.product === "People" ? FEEDS.searchPeople : FEEDS.search, found.key) : undefined;
     if (!found) { ctx.count("dropped.search"); return; }
     if (found.product === "People") {
       accept(ctx, FEEDS.searchPeople, found.key, readInstructions(json, readUserItem, personKey), response.url, personKey);

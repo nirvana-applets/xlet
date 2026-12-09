@@ -21,6 +21,7 @@ export const FEEDS = {
   trends: "trends",
   session: "session",
   mutations: "mutations",
+  loadErrors: "load-errors",
 } as const;
 export type FeedName = (typeof FEEDS)[keyof typeof FEEDS];
 
@@ -28,6 +29,8 @@ export type FeedName = (typeof FEEDS)[keyof typeof FEEDS];
 export const PAGE_ROWS_MAX = 150;
 export const DATA_ROWS_MAX = 400;
 export const MUTATIONS_MAX = 20;
+/** Failed reads the `load-errors` value keeps, newest last. */
+export const LOAD_ERRORS_MAX = 20;
 
 /** A search query as a key: trimmed, white space collapsed, lower case. */
 export const normQuery = (query: string) => query.trim().replace(/\s+/g, " ").toLowerCase();

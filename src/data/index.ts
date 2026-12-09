@@ -13,6 +13,7 @@ import { watchId } from "../shared/feeds.ts";
 import { createActions } from "./actions.ts";
 import { createDisplay } from "./display.ts";
 import { createExplore } from "./explore.ts";
+import { createFailures } from "./failures.ts";
 import { createHome } from "./home.ts";
 import { createMarks } from "./marks.ts";
 import { createNotifications } from "./notifications.ts";
@@ -69,7 +70,8 @@ export function createAppData(genesis: Genesis) {
   };
 
   const display = createDisplay(scheduler);
-  const deps: Deps = { genesis, context, scheduler, posts, more, display, feed };
+  const failure = createFailures(name => feed<never, unknown>(name));
+  const deps: Deps = { genesis, context, scheduler, posts, more, display, feed, failure };
   const session = createSession(deps);
   return {
     scheduler,

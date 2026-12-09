@@ -10,7 +10,7 @@ import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOp
 import { Icon, Verified } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
+import { LateError, LoadError, useLate, useSawLoading, WebsiteCue } from "../ui/states";
 import { useKnownAuthor, useRoute } from "../screen";
 import { COPY, useAppData } from "../view/renderer.ts";
 import type { Profile, TextPart } from "../shared/types.ts";
@@ -96,6 +96,9 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   const empty = useHeld(list.status === "ready" && shown === 0 && !list.loadingMore, `${handle}${section.id}`, list.complete ? 0 : EMPTY_MS);
   const missing = useHeld(profile === null && head.status !== "error" && route.status === "ready", handle, NOTHING_MS);
 
+  const lateHead = useLate(profile === null && !missing && head.status !== "error", handle);
+  const lateList = useLate(profile !== null && shown === 0 && !empty && list.status !== "error", `${handle}${section.id}`);
+
   let body;
   if (shown === 0) body = empty
     ? <EmptyNotice title={head.profile?.protected ? "These posts are protected" : `@${handle} has nothing here yet`}>
@@ -103,11 +106,12 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
         : section.tab === "replies" ? "Replies show up here." : media ? "Photos and videos show up here." : "Posts show up here."}</p>
     </EmptyNotice>
     : list.status === "error" ? <LoadError error={null} site="X" />
+    : lateList.late ? <LateError onRetry={lateList.retry} />
     : media ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />;
   else body = <>
     {media ? <TileGrid items={tiles} />
       : <FeedList items={items} actionable={actionable} list={path || `profile:${handle}${section.id}`} />}
-    <ListEnd status={list.status} complete={list.complete} loadingMore={list.loadingMore} count={list.items.length}
+    <ListEnd status={list.status} complete={list.complete} loadingMore={list.loadingMore} failed={list.moreFailed} count={list.items.length}
       load={() => data.profile.loadMore(handle, section.tab)} label="Loading more posts" end={COPY.end} />
   </>;
 
@@ -118,7 +122,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
         <RefreshButton busy={busy} onRefresh={refresh} /></>} />
     {head.status === "error" && profile === null ? <LoadError error={null} site="X" />
       : missing ? <EmptyNotice title="This account doesn't exist" website><p>X has nothing to show for @{handle}.</p></EmptyNotice>
-      : profile === null ? <ProfileSkeleton />
+      : profile === null ? (lateHead.late ? <LateError onRetry={lateHead.retry} /> : <ProfileSkeleton />)
       : <PageScroller busy={busy} onRefresh={refresh} className="profile-screen">
         <div className={fadeIn ? "reveal" : undefined}>
           <Header profile={profile} />

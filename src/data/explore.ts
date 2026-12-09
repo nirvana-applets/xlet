@@ -4,6 +4,7 @@
  */
 import { derived } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
+import { withFailure } from "./failures.ts";
 import type { Trend } from "../shared/types.ts";
 import type { Deps, Status } from "./types.ts";
 
@@ -38,7 +39,7 @@ export function createExplore(deps: Deps) {
 
   const trends = derived<TrendsSnapshot>(scheduler, () => {
     const snap = feed.getSnapshot();
-    return { status: snap.status, items: snap.items, updatedAt: snap.updatedAt, refreshing };
+    return { status: withFailure(deps.failure(FEEDS.trends), snap.status, snap.updatedAt, snap.items.length).status, items: snap.items, updatedAt: snap.updatedAt, refreshing };
   }, (a, b) => a.status === b.status && a.items === b.items && a.updatedAt === b.updatedAt && a.refreshing === b.refreshing);
 
   return {

@@ -5,11 +5,13 @@ import { PAGE_ROWS_MAX } from "./shared/feeds.ts";
 import { accountEvidence } from "./page/account.ts";
 import { startBlocking } from "./page/block.ts";
 import { createCommands } from "./page/commands.ts";
+import { fail, recovered, startFailures } from "./page/errors.ts";
 import { createLists, type Lists } from "./page/lists.ts";
 import { X_API_PATTERNS, xApiOf } from "./page/normalize.ts";
 import type { Surface, SurfaceContext } from "./page/registry.ts";
 import { tappedSignedOut } from "./page/session.ts";
 import { SURFACES } from "./page/surfaces.ts";
+import { FEEDS } from "./shared/feeds.ts";
 
 /**
  * The page module. The surfaces of `src/page/surfaces.ts` publish feeds from X's own GraphQL
@@ -83,9 +85,17 @@ export default definePageModule({
       return h;
     };
     const scrolled = () => (page.document.scrollingElement ?? page.document.documentElement)?.scrollTop ?? 0;
-    const current = createLists(handleOf, scrolled, name => maxOf.get(name) ?? PAGE_ROWS_MAX);
+    const current = createLists(handleOf, scrolled, name => maxOf.get(name) ?? PAGE_ROWS_MAX, recovered);
     lists = current;
-    const ctx: SurfaceContext = { feed: handleOf, lists: current, location: page.location, document: page.document, scrolled, count };
+    startFailures(handleOf(FEEDS.loadErrors));
+    /** The failed response being received, while the surfaces receive it; null for a 200 with JSON. */
+    let failing: { op: string; status: number; filed: boolean } | null = null;
+    const failed = (feed: string, key?: string | null) => {
+      if (!failing) return;
+      failing.filed = true;
+      fail({ op: failing.op, status: failing.status, feed, key: key ?? null, at: Date.now() });
+    };
+    const ctx: SurfaceContext = { feed: handleOf, lists: current, location: page.location, document: page.document, scrolled, count, failed };
 
     // The tap first, so X's first responses are copied.
     page.net.tap(patterns, (response: NetResponse) => {
@@ -103,6 +113,8 @@ export default definePageModule({
       if (response.status === 200 && response.body) {
         try { json = JSON.parse(response.body); } catch { count("errors.json"); }
       }
+      failing = json === null && response.method !== "OPTIONS" ? { op, status: response.status, filed: false } : null;
+      if (failing) count(`failed.${response.status}`);
       for (const surface of targets) {
         try {
           surface.receive(op, response, json, ctx);
@@ -111,6 +123,8 @@ export default definePageModule({
           console.warn(`X applet: ${surface.name} could not read ${op}`, error);
         }
       }
+      if (failing && !failing.filed) fail({ op, status: response.status, feed: null, key: null, at: Date.now() });
+      failing = null;
     });
 
     const documented = SURFACES.filter(surface => surface.onDocument);

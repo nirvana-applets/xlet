@@ -62,7 +62,7 @@ export const notifications = defineSurface({
   ],
   operations: ["NotificationsTimeline"],
   receive(_op, response, json, ctx) {
-    if (json === null) return;
+    if (json === null) return ctx.failed(FEEDS.notifications);
     const page = readInstructions(json, readNotification, itemKey);
     ctx.count(`skipped.${FEEDS.notifications}`, page.skipped);
     const way = ctx.lists.accept(FEEDS.notifications, undefined, page, requestOf(response.url), itemKey);
