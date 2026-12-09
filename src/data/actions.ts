@@ -92,8 +92,13 @@ export function createActions(deps: Deps) {
     return otherwise;
   }
 
-  /** Runs `act` once in `ctx`. */
-  async function attempt(ctx: ContextHandle, args: Record<string, unknown>): Promise<Attempt> {
+  /** Closes a menu X left open in `ctx`, so it cannot take the next click. */
+  async function dismiss(ctx: ContextHandle) {
+    await ctx.invoke("dismissMenu", {}, { deadlineMs: 2500 }).catch(() => undefined);
+  }
+
+  /** Runs `act` once in `ctx`; a menu left open is closed and the write tried once more. */
+  async function attempt(ctx: ContextHandle, args: Record<string, unknown>, again = false): Promise<Attempt> {
     let result;
     try {
       result = await ctx.invoke<ActReport>("act", args, { deadlineMs: ACT_DEADLINE_MS });
@@ -104,6 +109,10 @@ export function createActions(deps: Deps) {
     if (result.outcome === "observed") {
       if (isReport(value)) {
         if (value.status === "satisfied" || value.status === "would-click") return { kind: "done", outcome: "satisfied", report: value };
+        if (value.status === "busy") {
+          await dismiss(ctx);
+          return again ? { kind: "done", outcome: "failed", report: value } : attempt(ctx, args, true);
+        }
         if (ELSEWHERE.has(value.status)) return { kind: "elsewhere", report: value };
         return { kind: "done", outcome: "failed", report: value };
       }
@@ -115,7 +124,13 @@ export function createActions(deps: Deps) {
     // Refused before any click (such as a control that is no longer unique).
     if (result.outcome === "failed") return { kind: "done", outcome: "failed" };
     // Clicked, then X's response did not come in time, or the menu did not open.
-    return { kind: "done", outcome: await confirmed(ctx, "unknown") };
+    const outcome = await confirmed(ctx, "unknown");
+    if (outcome === "unknown" && args.action === "repost") {
+      // The menu may be open still. Only the first click ran: the menu's confirm, the write, never did.
+      await dismiss(ctx);
+      if (result.completedSteps === 1) return { kind: "done", outcome: "failed" };
+    }
+    return { kind: "done", outcome };
   }
 
   /** Sends `ctx` to the post's page unless it shows it; true when it navigated. */

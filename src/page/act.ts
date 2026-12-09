@@ -9,6 +9,9 @@
  * and when exactly one control of that article matches. A write then waits for X's tapped response
  * (`mutations.ts`); `actResult` hands that record to the caller.
  *
+ * A menu X left open (a repost menu that opened late) would take the next click: `act` then
+ * answers `busy` and clicks nothing, and `dismissMenu` closes it with Escape.
+ *
  * `dryRun: true` locates the control and reports what it would click and the state it shows, and
  * clicks nothing. Its report holds ids, selectors, counts and states, never page text.
  */
@@ -30,6 +33,7 @@ export type ActStatus =
   | "ambiguous" // more than one article proves it, or the click selector reaches another one
   | "unproven" // the click selector does not resolve to the proven article
   | "no-control" // the article shows no control for this action
+  | "busy" // a menu is open: `dismissMenu` closes it first
   | "bad-args";
 
 /** What `act` returns as a value (it returns steps when it clicks). */
@@ -82,6 +86,9 @@ const CONTROLS: Record<Exclude<ActAction, "quote">, Controls> = {
   bookmark: { on: "bookmark", off: "removeBookmark" },
 };
 const QUOTE_ITEM = '[role="menu"] a[role="menuitem"][href="/compose/post"]';
+const MENU = '[role="menu"]';
+/** How long Escape may take to close an open menu. */
+const DISMISS_MS = 1500;
 
 /** An element belongs to the article itself, not to a post it quotes. */
 const own = (element: Element, article: Element) =>
@@ -192,6 +199,13 @@ export const act = defineSurface({
           reason: "needs a post id, an action and a boolean on",
         } satisfies ActReport;
       }
+      if (!dryRun && doc.querySelector(MENU)) {
+        return {
+          dryRun, status: "busy", postId, action, on, path: doc.location?.pathname ?? "", found: false, matched: false,
+          articles: 0, proven: 0, candidates: 0, selector: null, control: null, controls: 0, state: "unknown", actionable: false, wouldClick: [],
+          reason: "a menu is open",
+        } satisfies ActReport;
+      }
       const { report } = locate(doc, postId, action, on, dryRun);
       if (dryRun || report.status !== "would-click") return report;
       const [first, second] = report.wouldClick;
@@ -214,6 +228,15 @@ export const act = defineSurface({
         ],
         until: () => resultOf(token) !== null,
         deadlineMs: WRITE_MS,
+      } satisfies CommandSteps;
+    },
+    /** Closes a menu left open with Escape; satisfied when none is open. */
+    dismissMenu(context) {
+      if (!context.document.querySelector(MENU)) return { satisfied: true };
+      return {
+        steps: [{ op: "press", key: "Escape" }],
+        until: (now: Document) => !now.querySelector(MENU),
+        deadlineMs: DISMISS_MS,
       } satisfies CommandSteps;
     },
     /** The tapped response that answered the last write `act` started, or null. */
