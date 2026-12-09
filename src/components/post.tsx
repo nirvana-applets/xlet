@@ -111,8 +111,9 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
             <FadeImage src={src} />
           </button>)}
         </div>}
-        {/* Keyed by post: a recycled row must not carry one post's player state to the next. */}
-        {post.video ? <InlineVideo key={post.postId} video={post.video} poster={post.poster} label={`video from ${post.name}`}
+        {/* Keyed by post: a recycled row must not carry one post's player state to the next. The key
+            differs from the post's own id, which `below` may carry in the same children. */}
+        {post.video ? <InlineVideo key={`video:${post.postId}`} video={post.video} poster={post.poster} label={`video from ${post.name}`}
           onOpen={post.video.gif ? openPost : () => void playVideo()} />
           : post.videos > 0 && <button type="button" className="video-tile" onClick={() => void playVideo()}>
           <span className="video-play"><Icon name="play" filled /></span>
