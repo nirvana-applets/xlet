@@ -44,6 +44,8 @@ const ACT_DEADLINE_MS = 11_000;
 const REACH_MS = 10_000;
 const POLL_MS = 500;
 const QUOTE_DEADLINE_MS = 8000;
+/** X's errors for a write it already holds: 139 already liked, 327 already reposted. */
+const ALREADY = /^(139|327) /;
 /** Statuses where this page cannot prove the post, so another page may. */
 const ELSEWHERE = new Set(["not-found", "ambiguous", "unproven", "no-control"]);
 
@@ -87,7 +89,7 @@ export function createActions(deps: Deps) {
     try {
       const result = await ctx.invoke<{ mutation: Mutation | null }>("actResult", {}, { deadlineMs: 3000 });
       const mutation = result.value?.mutation;
-      if (mutation) return mutation.ok ? "ok" : "failed";
+      if (mutation) return mutation.ok ? "ok" : ALREADY.test(mutation.error ?? "") ? "satisfied" : "failed";
     } catch { /* below */ }
     return otherwise;
   }
@@ -116,8 +118,8 @@ export function createActions(deps: Deps) {
         if (ELSEWHERE.has(value.status)) return { kind: "elsewhere", report: value };
         return { kind: "done", outcome: "failed", report: value };
       }
-      // The clicks ran and X answered.
-      return { kind: "done", outcome: await confirmed(ctx, "failed") };
+      // The clicks ran and X answered: a record that cannot be read back leaves the write unknown, never rolled back.
+      return { kind: "done", outcome: await confirmed(ctx, "unknown") };
     }
     // Nothing reached the page: a navigation or a page not ready cancelled it.
     if (result.outcome === "cancelled") return { kind: "elsewhere", report: null, error: `cancelled:${result.code ?? ""}` };
