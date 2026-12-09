@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import type { LinkHint } from "@nirvanacp/sdk";
 import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
 import { showNewest } from "../feed-hold";
@@ -19,6 +19,13 @@ export function useOpenUrl() {
     try { navigate(linkHint ? { url, linkHint } : { url }); } catch (error) { console.error("X could not open", url, error); }
   }, [navigate]);
 }
+
+/**
+ * True for the screen the shell shows as a tab's root, with the tab bar: the Profile tab's own
+ * profile, which sits in the primary context like any profile, has no Back there.
+ */
+export const TabRoot = createContext(false);
+export const useTabRoot = () => useContext(TabRoot);
 
 /**
  * A screen's header. A pushed screen gets Back; a tab root gets none. The right side stays clear

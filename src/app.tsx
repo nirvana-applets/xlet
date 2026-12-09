@@ -11,6 +11,7 @@ import { useForgetOnSignOut } from "./screen";
 import { useAppliedTheme, useSettings } from "./settings";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
+import { TabRoot } from "./ui/frame";
 import { Icon, type IconName } from "./ui/icons";
 import { usePressWake } from "./ui/wake";
 import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
@@ -58,7 +59,7 @@ type PrimaryPage = "home" | "notifications" | "saved";
 /**
  * The five tabs of the redesign, icons only. Search opens Explore in the primary context; Chat is an overlay
  * screen with no website page and a dot when an answer is ready; Profile opens the signed-in account's
- * profile in the primary context, through the account settings page when the handle is not known. Home, Notifications and Bookmarks share the primary
+ * profile in the primary context, through the account settings page when the session does not know the handle yet. Home, Notifications and Bookmarks share the primary
  * context, whose start page is Home; Notifications is reached from the bell in Home's header and
  * marks the Home tab.
  */
@@ -128,11 +129,12 @@ function Shell() {
   if (base?.id === "library") lastSaved.current = "library";
   else if (base?.id === "saved" && primary === "saved") lastSaved.current = "x";
 
-  // The Profile tab marks the profile it opened until another tab is chosen or the screen changes.
+  // The Profile tab marks the profile it opened until another tab is chosen. The profile sits in
+  // the primary context's history like any page, so Back from a post opened on it returns to the
+  // tab's root, with the tab bar and no Back.
   const profileKey = useRef<string | null>(null);
   if (base?.id === "account") profileKey.current = "account";
   else if (profileKey.current === "account" && base?.id === "profile") profileKey.current = base.key;
-  else if (profileKey.current && base && base.key !== profileKey.current && base.id !== "account") profileKey.current = null;
   const onProfile = !!profileKey.current && (base?.id === "account" || base?.key === profileKey.current);
 
   const root = isTabRoot(base, state.contexts) || onProfile;
@@ -151,6 +153,7 @@ function Shell() {
   };
   const choose = (tab: TabId) => {
     const here = tab === current;
+    if (tab !== "profile") profileKey.current = null;
     if (tab === "search") return here && root ? toTop() : navigate({ url: `${ORIGIN}/explore`, context: "primary" });
     if (tab === "profile") {
       if (here && root) return toTop();
@@ -183,7 +186,7 @@ function Shell() {
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
     <main className="content">
       <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
-        {Base && base && <Base key={base.key} screen={base} />}
+        {Base && base && <TabRoot.Provider value={root}><Base key={base.key} screen={base} /></TabRoot.Provider>}
       </Stage>
       <GhostLayer layer={baseLayer} />
     </main>

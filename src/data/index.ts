@@ -67,11 +67,12 @@ export function createAppData(genesis: Genesis) {
   };
 
   const deps: Deps = { genesis, context, scheduler, posts, more, feed };
+  const session = createSession(deps);
   return {
     scheduler,
     posts,
     route: createRoute(deps),
-    presentation: createPresentation(deps),
+    presentation: createPresentation(deps, session),
     marks: createMarks(genesis),
     home: createHome(deps),
     thread: createThread(deps),
@@ -80,7 +81,7 @@ export function createAppData(genesis: Genesis) {
     explore: createExplore(deps),
     notifications: createNotifications(deps),
     saved: createSaved(deps),
-    session: createSession(deps),
+    session,
     actions: createActions(deps),
   };
 }

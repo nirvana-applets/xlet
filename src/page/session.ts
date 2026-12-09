@@ -7,7 +7,7 @@
  * its controls yet, again on later responses until found for that document. The avatar comes
  * from X's profile control or from a `UserByScreenName` of the viewer's own handle.
  */
-import { currentAccount } from "../adapter/read.ts";
+import { currentAccount } from "./account.ts";
 import { FEEDS } from "../shared/feeds.ts";
 import { imageUrl, isSignInUrl } from "../shared/links.ts";
 import type { Session } from "../shared/types.ts";
@@ -21,6 +21,9 @@ let readFrom: Document | null = null;
 
 /** The viewer's handle in lower case, or null until known. */
 export const viewerHandle = (): string | null => state.viewer?.handle.toLowerCase() ?? null;
+
+/** X answered the session's own requests with 401 or 403, or its page is at a sign-in URL. */
+export const tappedSignedOut = (): boolean => state.signedIn === false;
 
 function publish(ctx: SurfaceContext) {
   const text = JSON.stringify(state);

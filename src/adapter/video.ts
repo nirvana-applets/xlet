@@ -1,5 +1,6 @@
 import type { CommandSteps, Step } from "@nirvanacp/sdk/page";
-import { validId } from "../model.ts";
+import { allowVideo } from "../page/block.ts";
+import { validId } from "../shared/links.ts";
 
 const PLAYER = '[data-testid="videoPlayer"]';
 const POST = 'article[data-testid="tweet"]';
@@ -27,7 +28,7 @@ let armed: (() => void) | null = null;
  * overlay's handler finds the player by post id, starts its `<video>` and asks for fullscreen,
  * which the grant lets Genesis show over the applet. When fullscreen ends (Back, or the player's
  * own exit), the video pauses. X's streams are `blob:` sources that only its player can play, so
- * the applet cannot play them itself.
+ * the applet cannot play them itself. The hidden page's block is lifted while the video plays.
  */
 export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; index?: unknown } | undefined): CommandSteps {
   const index = typeof args?.index === "number" && Number.isInteger(args.index) && args.index >= 0 ? args.index : 0;
@@ -195,6 +196,7 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
     view.clearTimeout(lost);
     style.remove();
     doc.documentElement.removeAttribute(PLAYING);
+    allowVideo(false);
     // X may have replaced the player since the last frame.
     if (!player?.isConnected) player = find();
     const current = video();
@@ -214,6 +216,8 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
       if (doc.fullscreenElement && player?.isConnected) doc.documentElement.setAttribute(PLAYING, "");
     });
   };
+  // The hidden page blocks video; X's player needs its stream while it plays over the applet.
+  allowVideo(true);
   doc.getElementById(STYLE_ID)?.remove();
   doc.head.append(style);
   player.setAttribute(MARK, "");

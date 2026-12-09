@@ -1,15 +1,18 @@
 import { definePageModule, feed, value, type Command, type FeedHandle, type NetResponse, type Reader } from "@nirvanacp/sdk/page";
 import {
-  accountEvidence, accountReady, empty, selfAvatar, exploreReady, handle, header, loadMore, mediaReady, people, photos, postReady,
-  openQuote, posts, profileReady, quote, results, setBookmarked, setLiked, setReposted, thread, tiles, timelineReady, trends,
+  empty, selfAvatar, handle, header, loadMore, people, photos,
+  openQuote, posts, quote, results, setBookmarked, setLiked, setReposted, thread, tiles, trends,
 } from "./adapter/pages.ts";
 import { playVideo } from "./adapter/video.ts";
 import { composerReady, composerState, discardComposer, holdsMedia, holdsText } from "./adapter/compose.ts";
 import { PAGE_ROWS_MAX } from "./shared/feeds.ts";
+import { accountEvidence } from "./page/account.ts";
+import { startBlocking } from "./page/block.ts";
 import { createCommands } from "./page/commands.ts";
 import { createLists, type Lists } from "./page/lists.ts";
 import { operationOf } from "./page/normalize.ts";
 import type { Surface, SurfaceContext } from "./page/registry.ts";
+import { tappedSignedOut } from "./page/session.ts";
 import { SURFACES } from "./page/surfaces.ts";
 
 /**
@@ -20,8 +23,9 @@ import { SURFACES } from "./page/surfaces.ts";
  * - The DOM readers and commands below serve the screens not moved yet. Two of them are renamed
  *   (`dom.thread`, `dom.trends`) because feeds now hold their old names.
  *
- * X's own controls carry the account's session, which never leaves the page. Images and video
- * are not blocked: X's own player still plays videos over the applet.
+ * X's own controls carry the account's session, which never leaves the page. The hidden page
+ * loads no images, media or fonts (`src/page/block.ts`): the applet draws them from the URLs in
+ * X's responses, and Genesis lifts the block while it shows the website.
  */
 
 const counts: Record<string, number> = {};
@@ -54,17 +58,11 @@ export default definePageModule({
   readers: {
     ...feedReaders,
     ...surfaceValues,
-    "ready.timeline": value(timelineReady),
-    "ready.post": value(postReady),
-    "ready.profile": value(profileReady),
-    "ready.explore": value(exploreReady),
-    "ready.media": value(mediaReady),
-    "ready.account": value(accountReady),
     "ready.compose": value(composerReady),
     "composer.text": value(holdsText),
     "composer.media": value(holdsMedia),
     composer: value(composerState),
-    account: value(accountEvidence),
+    account: value(doc => accountEvidence(doc, tappedSignedOut())),
     selfAvatar: value(selfAvatar),
     timeline: posts,
     "dom.thread": thread,
@@ -91,6 +89,7 @@ export default definePageModule({
     playVideo: ({ document }, args) => playVideo(document, args),
   },
   start(page) {
+    startBlocking(page);
     const handles = new Map<string, FeedHandle>();
     const handleOf = (name: string, key?: string): FeedHandle => {
       const id = key === undefined ? name : `${name}\u0000${key}`;

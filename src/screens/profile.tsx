@@ -8,7 +8,7 @@ import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type ProfileHeader }
 import { FeedList, TileGrid } from "../components/lists";
 import { EmptyNotice } from "../components/states";
 import { RichText } from "../components/text";
-import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
+import { Avatar, FadeImage, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl, useTabRoot } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { rememberOpener } from "../ui/sheet";
 import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
@@ -70,7 +70,7 @@ function shownOfKnown(header: ProfileHeader): Shown {
 export function ProfileScreen(_: { screen: CurrentScreen }) {
   const data = useAppData();
   const genesis = useGenesis();
-  const { navigate, state } = useRouter();
+  const { navigate } = useRouter();
   const route = useRoute();
   const handle = route.params.handle ?? "";
   const path = route.url ? new URL(route.url).pathname : "";
@@ -89,7 +89,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   const busy = head.status === "stale" || list.status === "stale";
   const refresh = data.profile.refresh;
   // The Profile tab's own profile is its root: no Back there.
-  const root = state.active === "account" && (state.contexts.account?.index ?? 0) === 0;
+  const root = useTabRoot();
   const actionable = route.signedIn === true && list.status === "ready";
 
   const shown = media ? list.tiles.length : list.items.length;
