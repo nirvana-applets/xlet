@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { useCommand, useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
 import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
 import { validChat, type StoredChat } from "../ai/asks";
 import { ORIGIN } from "../model";
@@ -163,7 +163,7 @@ export function SelfTestPage({ defaultId }: { defaultId: string }) {
   const { defaultProvider, loading } = useProviders(defaultId);
   const [ran, setRan] = useState(false);
   return <>
-    <Group label="Checks" note="The app reads X's own page and patches nothing on X. These checks look at this phone only.">
+    <Group label="Checks" note="The app reads X's own page and the responses X sends it, and patches nothing on X. These checks look at this phone only.">
       <CheckRow check={{ label: "X page", state: status(active).signedIn === false ? "bad" : "ok",
         text: status(active).signedIn === false ? "Signed out of X" : "Readable" }} />
       <CheckRow check={{ label: "File saves", state: genesis.limits.userActions === true ? "ok" : "bad",
@@ -198,9 +198,46 @@ export function RanChecks({ providerId }: { providerId: string }) {
   const store: Check = { label: "Bookmark store", state: library.status === "ready" ? "ok" : library.status === "error" ? "bad" : "off",
     text: library.status === "ready" ? "Working" : library.status === "error" ? libraryMessage(library.error) : library.signedOut ? "Signed out of X" : "Starting…" };
   return <>
+    <TapChecks />
     <CheckRow check={store} />
     {ai && <CheckRow check={ai} />}
   </>;
+}
+
+/** The operation names in X's responses the applet read, most read first, from the page's counts. */
+function operationsOf(counts: unknown): { name: string; count: number }[] {
+  if (!counts || typeof counts !== "object") return [];
+  return Object.entries(counts as Record<string, unknown>)
+    .flatMap(([key, count]) => key.startsWith("op.") && typeof count === "number" && count > 0 ? [{ name: key.slice(3), count }] : [])
+    .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * The checks of how the applet reads X: whether X's page hands its own responses to the applet,
+ * and which of X's operations it has read since the page opened. A page that answers has its tap;
+ * one that read no operation yet says so, since only X's own requests fill it.
+ */
+function TapChecks() {
+  const tapCounts = useCommand<undefined, Record<string, number>>("tapCounts", "primary");
+  const [checks, setChecks] = useState<Check[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    tapCounts().then(result => {
+      if (!live) return;
+      if (result.outcome === "failed" || !result.value || typeof result.value !== "object") {
+        return setChecks([{ label: "Reading X's responses", state: "bad", text: "X's page didn't answer. Open Home, then run again." }]);
+      }
+      const operations = operationsOf(result.value);
+      setChecks(operations.length === 0
+        ? [{ label: "Reading X's responses", state: "off", text: "None read yet. Open Home, then run again." }]
+        : [
+          { label: "Reading X's responses", state: "ok", text: "Supported" },
+          { label: "Operations seen", state: "ok", text: `${operations.length}: ${operations.slice(0, 4).map(op => op.name).join(", ")}${operations.length > 4 ? ", …" : ""}` },
+        ]);
+    });
+    return () => { live = false; };
+  }, [tapCounts]);
+  return <>{(checks ?? [{ label: "Reading X's responses", state: "off", text: "Checking…" }]).map(check => <CheckRow key={check.label} check={check} />)}</>;
 }
 
 export function CheckRow({ check }: { check: Check }) {

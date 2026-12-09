@@ -1,5 +1,6 @@
 import type { PostView } from "./model";
 import type { Settings } from "./settings";
+import type { Post } from "./shared/types.ts";
 
 /** The kinds of list a display rule can apply to. Saved lists (`saved`) are never filtered. */
 export type ListKind = "timeline" | "profile" | "saved";
@@ -13,6 +14,8 @@ export interface DisplayRule {
   id: keyof Settings & string;
   appliesTo: readonly ListKind[];
   test(post: PostView): boolean;
+  /** The same test on a post read from X's own responses, for lists the data layer filters. */
+  testPost(post: Post): boolean;
 }
 
 /**
@@ -25,9 +28,20 @@ export function videoOnly(post: PostView): boolean {
   return post.parts.every(part => part.text.trim() === "");
 }
 
+/** `videoOnly` for a post read from X's own responses: a video, no photo, no quote and no text. */
+export function videoOnlyPost(post: Post): boolean {
+  const moving = post.media.find(media => media.type !== "photo");
+  if (!moving || moving.type === "gif") return false;
+  if (post.media.some(media => media.type === "photo") || post.quoted || post.tombstone) return false;
+  return post.parts.every(part => part.text.trim() === "");
+}
+
 export const RULES: readonly DisplayRule[] = [
-  { id: "hideVideoOnly", appliesTo: ["timeline", "profile"], test: videoOnly },
+  { id: "hideVideoOnly", appliesTo: ["timeline", "profile"], test: videoOnly, testPost: videoOnlyPost },
 ];
+
+/** True when one of `rules` hides a post read from X's own responses. */
+export const hidesPost = (rules: readonly DisplayRule[], post: Post) => rules.some(rule => rule.testPost(post));
 
 /** The rules the settings turn on for a kind of list; none for a saved list. */
 export function rulesFor(kind: ListKind, settings: Settings): DisplayRule[] {

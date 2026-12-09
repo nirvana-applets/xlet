@@ -9,6 +9,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
 import { useAppResume, useGenesis, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
 import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
+import type { Post } from "./shared/types.ts";
+import { toSnapshot } from "./snapshot";
 
 // ---- Records --------------------------------------------------------------------------------
 
@@ -812,7 +814,8 @@ async function clearLibrary(): Promise<void> {
 }
 
 export const actions = {
-  save: (post: PostView, folderIds?: string[]) => savePost(snapshotOf(post), { folderIds }),
+  /** Saves a post, read from X's responses or from its page, as the same `v: 2` snapshot. */
+  save: (post: Post | PostView, folderIds?: string[]) => savePost(toSnapshot(post), { folderIds }),
   remove: removePost,
   restore,
   setFolders,
