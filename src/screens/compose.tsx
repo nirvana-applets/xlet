@@ -127,7 +127,7 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
       });
       if (attached.outcome !== "observed") return settle(attached, "photos");
     }
-    const posted = await site.click(css(POST_BUTTON), {
+    const posted = await site.click(POST_BUTTON, {
       timeoutMs: 15_000, navigates: true, expect: { notUrl: [{ pattern: "/i/flow/*" }] },
     });
     if (posted.outcome !== "observed") return settle(posted, "post");

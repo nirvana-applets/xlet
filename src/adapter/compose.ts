@@ -1,14 +1,20 @@
 import { imageUrl } from "../model.ts";
 
 /**
- * X's composer at `/compose/post`. The editor is a rich text editor, the file input is hidden
- * behind the media button, and X shows a thumbnail with a remove button for each attached file.
+ * X's composer at `/compose/post`. X's newer web app shows it as a dialog over the page it came
+ * from, with a plain text area, a hidden file input behind Add media, and a Post button disabled
+ * until there is something to post; it has no test ids, so its parts are found by their place in
+ * the dialog and their text. The earlier app's test ids are still read.
  */
 
-export const EDITOR = '[data-testid="tweetTextarea_0"]';
-export const FILE_INPUT = 'input[data-testid="fileInput"]';
-export const POST_BUTTON = '[data-testid="tweetButton"]';
-const ATTACHMENTS = '[data-testid="attachments"]';
+const DIALOG = '[role="dialog"]';
+export const EDITOR = `[data-testid="tweetTextarea_0"], ${DIALOG} textarea`;
+export const FILE_INPUT = `input[data-testid="fileInput"], ${DIALOG} input[type="file"]`;
+/** X's Post button: the earlier app's by its test id, the newer one's as the dialog's button reading Post. */
+const POST_CSS = `[data-testid="tweetButton"], ${DIALOG} button`;
+const POST_TEXT = "Post";
+export const POST_BUTTON = { css: POST_CSS, text: POST_TEXT, exact: true, strict: true };
+const ATTACHMENTS = `[data-testid="attachments"]`;
 const REMOVE = '[aria-label="Remove media"]';
 
 /** Collapses whitespace, so the editor's line breaks and the applet's text compare equal. */
@@ -19,11 +25,21 @@ function clean(value: string | null | undefined, limit = 300): string {
   return [...(value ?? "").replace(/\s+/g, " ").trim()].slice(0, limit).join("");
 }
 
-const editor = (doc: Document) => doc.querySelector(EDITOR);
+/** The editor, when there is exactly one: a thread's second post would make it ambiguous. */
+const editor = (doc: Document) => {
+  const found = doc.querySelectorAll(EDITOR);
+  return found.length === 1 ? found[0] : null;
+};
+
+/** The one Post button, or null. */
+function postButton(doc: Document): HTMLElement | null {
+  const found = [...doc.querySelectorAll<HTMLElement>(POST_CSS)].filter(button => (button.textContent ?? "").trim() === POST_TEXT);
+  return found.length === 1 ? found[0] : null;
+}
 
 /** The composer is ready once X shows its editor and its file input. */
 export const composerReady = (doc: Document) =>
-  doc.readyState !== "loading" && editor(doc) !== null && doc.querySelector(FILE_INPUT) !== null;
+  doc.readyState !== "loading" && editor(doc) !== null && doc.querySelectorAll(FILE_INPUT).length === 1;
 
 /** The post X's composer quotes: the card in the attachments that names its author. */
 const quoteCard = (box: Element | null) => box?.querySelector(QUOTE_AUTHOR)?.closest("button, [role=\"link\"]") ?? null;
@@ -89,10 +105,13 @@ export function editorText(doc: Document): string {
  */
 export function discardComposer(doc: Document) {
   const holds = editorText(doc) !== "" || doc.querySelector(ATTACHMENTS) !== null;
+  const back = doc.querySelector('[data-testid="app-bar-back"]')
+    ? { css: '[data-testid="app-bar-back"]' }
+    : { css: `${DIALOG} button[aria-label="Close"]`, strict: true };
   return {
     steps: [
-      { op: "click" as const, target: { css: '[data-testid="app-bar-back"]' } },
-      ...(holds ? [{ op: "click" as const, target: { css: '[data-testid="confirmationSheetCancel"]' }, timeoutMs: 3_000 }] : []),
+      { op: "click" as const, target: back },
+      ...(holds ? [{ op: "click" as const, target: { css: `[data-testid="confirmationSheetCancel"], ${DIALOG} button, [role="alertdialog"] button`, text: "Discard", exact: true }, timeoutMs: 3_000 }] : []),
     ],
     until: (now: Document) => now.location.pathname !== "/compose/post",
   };
@@ -103,7 +122,7 @@ export function discardComposer(doc: Document) {
  * enabled, and X's message, if any.
  */
 export function composerState(doc: Document) {
-  const button = doc.querySelector(POST_BUTTON);
+  const button = postButton(doc);
   const disabled = !button || button.getAttribute("aria-disabled") === "true" || (button as HTMLButtonElement).disabled === true;
   const toast = doc.querySelector('[data-testid="toast"]');
   return {
