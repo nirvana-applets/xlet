@@ -71,6 +71,14 @@ export function createActions(deps: Deps) {
   let running = false;
   /** Per post: writes queued or running, and the flags whose last write did not fail. */
   const open = new Map<string, { jobs: number; kept: Overlay; failed: boolean }>();
+  /**
+   * The `act` context starts on the first write that `primary` cannot run, and is kept: the SDK
+   * has no call that unloads a started context. Genesis frees its page itself, under memory
+   * pressure only: the host's `trim_memory` discards idle covered pages (`discard_first` at
+   * RUNNING_CRITICAL, `discard_idle` from MODERATE) when the client follows `context.discarded`,
+   * which this SDK does. `act` is never shown, held or active, so it is the first page to go; the
+   * next write restores it. There is no discard after a time without use.
+   */
   let actContext: ContextHandle | null = null;
   const actOf = () => (actContext ??= genesis.context("act"));
 
