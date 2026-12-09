@@ -516,9 +516,12 @@ export function textParts(raw: string, range: unknown[], entities: Json, media: 
   }
   for (const value of media) {
     const e = obj(value);
-    const url = str(e?.url);
-    if (!e || !url) continue;
+    if (!e) continue;
     const [s, t] = indices(e);
+    // X's newer media entities keep the indices but not the `t.co` link they cover.
+    const covered = cps.slice(s, t).join("");
+    const url = str(e.url) ?? (/^https:\/\/t\.co\/[A-Za-z0-9]+$/.test(covered) ? covered : null);
+    if (!url) continue;
     spans.push({ start: s, end: t, expect: url, text: "" });
   }
 
