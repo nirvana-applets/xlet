@@ -10,7 +10,8 @@ Spirit animal: 🦉 Owl
 - Contexts, each with its own website history:
   - `primary` (`/home`): Home, Notifications, On X and Likes (screen `saved`), profiles opened from the side menu, and the composer.
   - `explore` (`/explore`).
-  - `account` (`/settings/account`): finds the signed-in account's profile when the side menu opens Profile before the account is known. It is no longer a tab (decision-0041). The signed-in account itself is read from `primary` (decision-0051).
+  - `act` (`/home`, `start: "lazy"`): reserved for X's own controls on a post the primary page does not show; nothing uses it yet (decision-0076).
+  - The `account` context is gone (decision-0076): the Profile tab and the side menu open the account route in `primary`, which replaces itself with the profile.
 - Tabs: Home, Search, Chat, Bookmarks and Profile, as the redesign draws them (decision-0045). Notifications opens from a bell in Home's header.
 - Route screens: `home`, `notifications`, `saved`, `explore`, `post`, `profile`, `media`, `compose` and `account`.
 - Overlay screens: `library` (the Bookmarks tab's root), `chat`, `conversation` and `settings`.
@@ -104,7 +105,12 @@ Every route keeps its applet screen while its page is late or failed (decision-0
 
 ## Page module
 
-[src/page.ts](../src/page.ts) is unchanged in behavior by the revamp.
+[src/page.ts](../src/page.ts) builds the page module from two sources (decision-0076):
+
+- **Surfaces** (`src/page/surfaces.ts`): each surface declares its feeds, the X operations its tap receives, its commands and its values. One network tap reads X's `/i/api/graphql` responses and hands each to the surfaces that name its operation; `src/page/normalize.ts` turns a timeline response into rows. Home publishes `home-foryou`, `home-following` and `home-active`, all persisted, and has the `homeTab` command; `more` loads a list's next page. The thread, profile, search, explore, notifications, saved, session, mutations and act surfaces declare their final feeds and receive nothing yet.
+- **The earlier DOM readers**, kept for the screens that still read them. `thread` and `trends` are now `dom.thread` and `dom.trends`, since the feeds took those names.
+
+The data layer (`src/data`, decision-0076) reads the feeds as stores; the UI reaches it through `src/view/renderer.ts`. Home reads it; every other screen still reads the DOM readers below.
 - **Ready readers:** `ready.timeline`, `ready.post`, `ready.profile`, `ready.explore`, `ready.media`, `ready.account` and `ready.compose`.
 - **Lists:** `timeline`, `posts`, `thread`, `trends`, `people`, `results` and `tiles` (X's photo and video grid on search Media, which renders `li` tiles without posts).
 - **Values:** `header`, `empty`, `photos`, `handle`, `account`, `composer`, `composer.text` and `composer.media`.
@@ -203,6 +209,8 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 - [ ] Website cue on every control that shows the website: implemented, not checked.
 
 ## Current work and verification
+
+- Data layer foundation and Home, 2026-12-10 (decision-0076, branch `feat/native-feel-architecture`): SDK and tools 0.3.1; context `account` removed and lazy context `act` added; the page surfaces, the timeline normaliser and the list engine; the data layer with the post table and its overlay; Home reads For you and Following from the data layer with the remembered tab, the New posts pill, load more and refresh, and paints the kept copy at once. Notifications, X's bookmarks and likes, posts, profiles, Explore, search and the composer still read the DOM readers. `check` and `build` pass. Not run on a device: whether X asks for newer Home posts while the page is hidden, which the pill needs, is not known; Refresh is the path when it does not.
 
 - UI performance, stage 2, 2026-12-06 (decisions 0053 to 0070, branch `feat/ui-performance`), one commit per item so each is measured and reverted alone: the tab bar has no backdrop blur; skeletons breathe in opacity; list changes wait while a finger is down or a fling runs and show at scroll idle, 220 ms (bug 17); the floating pills drop their shadows while their list scrolls; a held list's row renderer stays the same and only changed rows hear of a change; the row being read is found among the rows an observer saw, the browser's scroll anchoring holds it with the manual pin as the fallback, and its restore stops once settled; a pull moves its indicator without a render; the go-up button follows the scroll only far down; the People skeleton has no follow buttons (bug 21); a scroll to the top turns scroll anchoring off until it settles (bug 12); screen changes take 200 ms and none plays over a fling; a tap's pressed look shows at pointerdown; the progress bar runs on a full-width track (F); a search match has no side padding (bug 11); the Bookmarks header keeps its title (bug 15). Every virtual list recycles its rows, with a post's video and pop counts kept per post (decision-0070). `typecheck`, `check` and `build` pass with no warnings after every commit. Not run on a device: each item's keep or revert waits for the plan's gate 2 on the phone.
 - UI performance, stage 3, 2026-12-06 (decisions 0071 and 0072, branch `feat/ui-performance`), one commit per item: a list row that opens its post tells Genesis whether X's page holds the post's link (decision-0071). A tap wakes X's page at pointerdown and still opens on the lift; a scroll or fling takes no hold (decision-0072). `typecheck`, `check` and `build` pass with no warnings after every commit. Not run on a device.
