@@ -1,6 +1,6 @@
 /**
- * X's own bookmarks (`x-bookmarks`, from `Bookmarks`) and the account's likes (`x-likes`, from
- * `Likes`), both kept across starts. X redirects `/i/bookmarks` to `/i/history` and
+ * X's own bookmarks (`x-bookmarks`, from `Bookmarks`, lately `BookmarkTimeline`) and the account's
+ * likes (`x-likes`, from `Likes`, lately `likesQuery`), both kept across starts. X redirects `/i/bookmarks` to `/i/history` and
  * `/<handle>/likes` to `/i/history/likes`; either location counts. Likes are read only for the
  * account itself: another account's likes page is not the `x-likes` list.
  */
@@ -19,14 +19,15 @@ export const saved = defineSurface({
     { name: FEEDS.bookmarks, persist: true },
     { name: FEEDS.likes, persist: true },
   ],
-  operations: ["Bookmarks", "Likes"],
+  operations: ["Bookmarks", "BookmarkTimeline", "Likes", "likesQuery"],
   receive(op, response, json, ctx) {
-    if (json === null) return ctx.failed(op === "Likes" ? FEEDS.likes : FEEDS.bookmarks);
-    if (op === "Likes") {
+    const likes = op === "Likes" || op === "likesQuery";
+    if (json === null) return ctx.failed(likes ? FEEDS.likes : FEEDS.bookmarks);
+    if (likes) {
       const shown = locationOf(ctx.location.href);
       if (shown?.kind === "likes" && shown.handle && shown.handle.toLowerCase() !== viewerHandle()) { ctx.count("dropped.likes"); return; }
     }
-    const feed = op === "Likes" ? FEEDS.likes : FEEDS.bookmarks;
+    const feed = likes ? FEEDS.likes : FEEDS.bookmarks;
     const page = readTimeline(json);
     ctx.count(`skipped.${feed}`, page.skipped);
     const way = ctx.lists.accept(feed, undefined, page, requestOf(response.url), rowKey);

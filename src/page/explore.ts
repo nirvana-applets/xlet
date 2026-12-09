@@ -73,8 +73,10 @@ export const explore = defineSurface({
   feeds: [
     { name: FEEDS.trends, persist: true },
   ],
-  operations: ["ExplorePage", "GenericTimelineById"],
-  receive(op, _response, json, ctx) {
+  // X's newer pages name the same requests `explorePageQuery` and `genericTimelineQuery`.
+  operations: ["ExplorePage", "explorePageQuery", "GenericTimelineById", "genericTimelineQuery"],
+  receive(name, _response, json, ctx) {
+    const op = name === "explorePageQuery" ? "ExplorePage" : name === "genericTimelineQuery" ? "GenericTimelineById" : name;
     if (op === "GenericTimelineById" && !ctx.location.pathname.startsWith("/explore")) return;
     if (json === null) return op === "ExplorePage" ? ctx.failed(FEEDS.trends) : undefined;
     const items = trendItems(obj(json)?.data ?? json, []);
