@@ -12,7 +12,24 @@ import type { Page } from "./normalize.ts";
 const MORE_MS = 12_000;
 /** A POST first page and a scrolled page are told apart by this scroll. */
 const SCROLLED_PX = 200;
-const BYTES_MAX = 200_000;
+/**
+ * The bytes a published list may hold, measured as the SDK measures a publish (UTF-8 of each
+ * `{ key, data }` record plus one, plus two), kept under the SDK's cap so the SDK never cuts the tail
+ * of a list this engine already trimmed.
+ */
+const BYTES_MAX = 190_000;
+const encoder = new TextEncoder();
+/** Each item's published size, by item object: a list is not encoded again on each page. */
+const sizes = new WeakMap<object, { key: string; bytes: number }>();
+
+/** An item's size as the SDK counts it in a publish. */
+function bytesOf(key: string, item: unknown): number {
+  const cached = item !== null && typeof item === "object" ? sizes.get(item) : undefined;
+  if (cached && cached.key === key) return cached.bytes;
+  const bytes = encoder.encode(JSON.stringify({ key, data: item ?? null })).length + 1;
+  if (item !== null && typeof item === "object") sizes.set(item, { key, bytes });
+  return bytes;
+}
 
 export type Way = "append" | "top" | "replace";
 
@@ -115,19 +132,23 @@ export function createLists(
       if (state.items.length === incoming.length) state.ended = page.ended;
     }
     state.merged++;
-    trim(state, maxOf(feed), way === "append" ? "start" : "end");
+    trim(state, maxOf(feed), way === "append" ? "start" : "end", keyOf);
     handle(feed, key).publish(state.items.map(item => ({ key: keyOf(item), value: item })), { complete: state.ended });
     return way;
   }
 
-  /** Caps a list: drops from the end after a top merge, from the start after an append. */
-  function trim(state: ListState<unknown>, max: number, from: "start" | "end") {
+  /**
+   * Caps a list by count and by the SDK's byte measure: drops from the end after a top merge, from
+   * the start after an append.
+   */
+  function trim<T>(state: ListState<T>, max: number, from: "start" | "end", keyOf: (item: T) => string) {
     if (state.items.length > max) state.items = from === "end" ? state.items.slice(0, max) : state.items.slice(state.items.length - max);
-    let size = JSON.stringify(state.items).length;
-    while (size > BYTES_MAX && state.items.length > 1) {
-      const dropped = from === "end" ? state.items.pop() : state.items.shift();
-      size -= JSON.stringify(dropped).length + 1;
-    }
+    const each = state.items.map(item => bytesOf(keyOf(item), item));
+    let size = each.reduce((sum, bytes) => sum + bytes, 2);
+    let start = 0;
+    let end = state.items.length;
+    while (size > BYTES_MAX && end - start > 1) size -= from === "end" ? each[--end] : each[start++];
+    if (start > 0 || end < state.items.length) state.items = state.items.slice(start, end);
   }
 
   return {
