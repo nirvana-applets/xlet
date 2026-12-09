@@ -234,7 +234,7 @@ export function itemRow(container: unknown, entryId: string, focal: string | nul
   if (!result) return null;
   const outer = tweetOf(result);
   if (!outer) return null;
-  const retweeted = at(outer, "legacy.retweeted_status_result.result", "retweeted_status_result.result");
+  const retweeted = at(outer, "legacy.retweeted_status_result.result", "retweeted_status_result.result", "legacy.retweeted_status_results.result", "retweeted_status_results.result");
   if (retweeted) {
     const by = authorOf(outer);
     const post = readPost(retweeted, TEXT_MAX, true);
@@ -264,7 +264,7 @@ export function readPost(result: unknown, textMax: number, withQuote: boolean): 
   if (!r || str(r.__typename) === "TweetTombstone") return null;
   const tweet = tweetOf(r);
   if (!tweet) return null;
-  const legacy = obj(tweet.legacy) ?? {};
+  const legacy = legacyOf(tweet);
   const id = str(tweet.rest_id) ?? str(legacy.id_str);
   if (!validId(id)) return null;
   const author = authorOf(tweet);
@@ -283,16 +283,47 @@ export function readPost(result: unknown, textMax: number, withQuote: boolean): 
     liked: bool(legacy.favorited),
     reposted: bool(legacy.retweeted),
     bookmarked: bool(legacy.bookmarked),
-    at: timeOf(str(legacy.created_at), id),
+    at: timeOf(str(legacy.created_at), id, num(at(tweet, "details.created_at_ms"))),
   };
   if (cut) post.cut = true;
   const replyTo = str(legacy.in_reply_to_screen_name);
   if (validHandle(replyTo)) post.replyTo = { handle: replyTo };
   if (withQuote) {
-    const quoted = obj(at(tweet, "quoted_status_result.result", "legacy.quoted_status_result.result"));
+    const quoted = obj(at(tweet, "quoted_status_result.result", "legacy.quoted_status_result.result", "quoted_tweet_results.result"));
     if (quoted) post.quoted = str(quoted.__typename) === "TweetTombstone" ? tombstone(quoted) : readPost(quoted, QUOTE_TEXT_MAX, false);
   }
   return post;
+}
+
+/**
+ * A post's `legacy` fields wherever X puts them. X has moved them out of `legacy`: the text and its
+ * range to `details`, the counts to `counts`, the viewer's like, repost and bookmark to
+ * `perspective`, and the entities to `url_entities`, `mention_entities`, `media_entities2` and
+ * `details.hashtag_entities`. A field still in `legacy` wins.
+ */
+export function legacyOf(tweet: Json): Json {
+  const legacy = obj(tweet.legacy) ?? {};
+  const details = obj(tweet.details) ?? {};
+  const counts = obj(tweet.counts) ?? {};
+  const perspective = obj(tweet.perspective) ?? {};
+  const entities = obj(legacy.entities) ?? {};
+  const list = (key: string, value: unknown) => (arr(entities[key]).length ? entities[key] : arr(value));
+  const media = arr(tweet.media_entities2);
+  return {
+    full_text: details.full_text,
+    display_text_range: details.display_text_range,
+    ...counts,
+    ...perspective,
+    ...legacy,
+    entities: {
+      ...entities,
+      urls: list("urls", tweet.url_entities),
+      user_mentions: list("user_mentions", tweet.mention_entities),
+      hashtags: list("hashtags", details.hashtag_entities),
+      media: list("media", media),
+    },
+    ...(obj(legacy.extended_entities) || !media.length ? {} : { extended_entities: { media } }),
+  };
 }
 
 function tombstone(result: Json): Post | null {
@@ -319,10 +350,11 @@ function countsOf(tweet: Json, legacy: Json): Counts {
   };
 }
 
-/** The post's time: X's `created_at`, else the time in its snowflake id. */
-export function timeOf(createdAt: string | null, id: string): number {
+/** The post's time: X's `created_at`, else its `created_at_ms`, else the time in its snowflake id. */
+export function timeOf(createdAt: string | null, id: string, createdAtMs = 0): number {
   const parsed = createdAt ? Date.parse(createdAt) : NaN;
   if (Number.isFinite(parsed)) return parsed;
+  if (createdAtMs > 0) return createdAtMs;
   try {
     return Number((BigInt(id) >> 22n) + SNOWFLAKE_EPOCH);
   } catch {
