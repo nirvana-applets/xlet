@@ -1,54 +1,68 @@
-import { useEffect, useRef, useState } from "react";
-import { useGenesis, useRouter, useScreenData, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage, photoDownload } from "../actions";
-import { ORIGIN, photosOf, type MediaData } from "../model";
+import { ORIGIN, photosOf } from "../model";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
 import { PhotoSkeleton } from "../ui/skeletons";
 import { WebsiteCue } from "../ui/states";
-import { readFrom, screenWatch, useRoute } from "../screen";
+import { useKnownPost, useRoute } from "../screen";
+import { imageUrl } from "../shared/links.ts";
+import type { Post } from "../shared/types.ts";
+import { useAppData } from "../view/renderer.ts";
+import { useHeld } from "./post";
 
 const SWIPE = 60;
+/** How long a photo no list or thread holds is waited for before the viewer says so. */
+const NOTHING_MS = 6_000;
 
-const WATCHES = { photos: screenWatch("media", "photos") };
+/** A photo at X's large size. */
+function large(src: string): string | null {
+  const safe = imageUrl(src);
+  if (!safe) return null;
+  const url = new URL(safe);
+  if (url.pathname.startsWith("/media/")) url.searchParams.set("name", "large");
+  return url.href;
+}
+
+const photosOfPost = (post: Post | null | undefined) => {
+  const photos = (post?.media ?? []).flatMap(media => media.type === "photo" ? [large(media.url)].filter((url): url is string => url !== null) : []);
+  return photos.length ? photos : null;
+};
 
 /**
- * A full-screen photo on black, over the tab bar. Previous and Next (buttons or a sideways
- * swipe) move through the post's photos here when the applet opened them, without moving X's
- * page, so Close returns to the list as it was. A photo opened from a link pages through X's
- * viewer instead, replacing this entry. Save and Share are first awaits of their taps, as
- * Android's user actions need.
+ * A full-screen photo on black, over the tab bar. The post's photos come from what the applet
+ * already read: the photos a row remembered when it opened them, else the post table, else the
+ * post's thread, which X's page reads for the photo's URL. Previous and Next (buttons or a sideways
+ * swipe) move through them here without moving X's page, so Close returns to the list as it was.
+ * Save and Share are first awaits of their taps, as Android's user actions need.
  */
 export function MediaScreen(_: { screen: CurrentScreen }) {
   const genesis = useGenesis();
-  const { navigate, back, viewWebsite, active } = useRouter();
+  const data = useAppData();
+  const { back, viewWebsite, active } = useRouter();
   const { show } = useToast();
   const route = useRoute();
   const { handle = "", id = "", index } = route.params;
   const opened = Number(index) || 1;
-  // The photos the applet opened from a post: they page here, without X's viewer.
-  const known = photosOf(id);
-  const screen = useScreenData({
-    watches: WATCHES,
-    // Only the photo X's viewer shows for this URL; another photo's read is not this one.
-    select: ({ photos }) => readFrom(photos, route.url) ? photos.value as MediaData | null ?? undefined : undefined,
-    // X's viewer is ready but shows no photo here.
-    emptyWhen: ({ photos }) => photos.value === null,
-  });
+  const thread = useStore(data.thread.of(id));
+  const view = useKnownPost(id);
+  const photos = useMemo(() => photosOf(id) ?? photosOfPost(thread.focal?.post ?? data.posts.get(id))
+    ?? (view?.photos.length ? view.photos.flatMap(photo => large(photo) ?? []) : null),
+  [id, thread.focal, view, data.posts]);
   const [shown, setShown] = useState(opened);
   useEffect(() => setShown(opened), [id, opened]);
-  const position = known ? Math.min(shown, known.length) : opened;
-  const data = screen.data;
-  const image = known ? known[position - 1] : data?.image;
-  // The viewer failed, is late, or shows no photo here: say so instead of loading forever.
-  const failed = screen.phase === "error" || screen.phase === "empty";
-  const hasNext = known ? position < known.length : data?.hasNext === true;
+  const position = photos ? Math.max(1, Math.min(shown, photos.length)) : opened;
+  const image = photos ? photos[position - 1] ?? null : null;
+  // X's page has nothing for the post, or no photo of it arrives: say so instead of loading forever.
+  const silent = useHeld(!photos, id, NOTHING_MS);
+  const failed = !photos && (thread.missing || thread.status === "error" || silent);
+  const hasNext = photos ? position < photos.length : false;
   const download = image ? photoDownload(image, handle, id, position) : null;
   const userActions = genesis.limits.userActions === true;
   const swipe = useRef<number | null>(null);
 
-  const go = (to: number) => known ? setShown(to) : navigate({ url: `${ORIGIN}/${handle}/status/${id}/photo/${to}`, mode: "replace" });
-  const count = known && known.length > 1 ? `Photo ${position} of ${known.length}` : position > 1 || hasNext ? `Photo ${position}` : "";
+  const go = (to: number) => setShown(to);
   const save = async () => {
     if (!download) return;
     if (!userActions) return viewWebsite();
@@ -72,7 +86,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   return <div className="media-viewer" role="dialog" aria-label={`Photo ${position}`}>
     <header className="media-bar">
       <button type="button" className="icon-button" aria-label="Close" onClick={back}><Icon name="close" /></button>
-      <span className="media-count" aria-live="polite">{count && <span className="media-chip">{known && known.length > 1 ? `${position} of ${known.length}` : count}</span>}</span>
+      <span className="media-count" aria-live="polite">{photos && photos.length > 1 && <span className="media-chip">{`${position} of ${photos.length}`}</span>}</span>
     </header>
     <div className="media-stage"
       onPointerDown={event => { swipe.current = event.clientX; }}
@@ -94,8 +108,8 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
           </div>
           : <PhotoSkeleton />}
     </div>
-    {known && known.length > 1 && <span className="media-dots" aria-hidden="true">
-      {known.map((_, index) => <span key={index} className={`media-dot${index + 1 === position ? " on" : ""}`} />)}
+    {photos && photos.length > 1 && <span className="media-dots" aria-hidden="true">
+      {photos.map((_, i) => <span key={i} className={`media-dot${i + 1 === position ? " on" : ""}`} />)}
     </span>}
     <nav className="media-nav" aria-label="Photo actions">
       <button type="button" className="icon-button" aria-label="Previous photo" disabled={position <= 1} onClick={() => go(position - 1)}><Icon name="left" /></button>

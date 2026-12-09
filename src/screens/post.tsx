@@ -1,70 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useScreenData, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
-import { lastOwnAvatar, ORIGIN, type FeedItem, type PostView } from "../model";
-import { FeedRow, lastKey, listText, markDetailRead, ShowMore } from "../components/lists";
+import { useStore, VirtualList, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { toView } from "../legacy";
+import { lastOwnAvatar, ORIGIN, type PostView } from "../model";
 import { PostRow } from "../components/post";
 import { PrivateRow } from "../components/private-row";
-import { EmptyNotice, InlineError } from "../components/states";
+import { EmptyNotice } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
 import { PostSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
-import { busyOf, keptAfterError, screenWatch, useKnownPost, useRoute, useScreenWatch } from "../screen";
 import { useSettled } from "../ui/scroll-idle";
+import { useKnownPost, useRoute } from "../screen";
+import { useAppData } from "../view/renderer.ts";
+import type { Row } from "../shared/types.ts";
 
-type Entry = { key: string; post: PostView };
-/** The conversation as drawn: the posts above the focused one, the post, and its replies. */
-type Thread = { earlier: Entry[]; focused: Entry; replies: Entry[]; read: boolean };
-
-const WATCHES = {
-  thread: screenWatch("post", "dom.thread", { entity: { kind: "item" } }),
-  empty: screenWatch("post", "empty", { required: false }),
-};
-
-/** Splits a thread read at the post the URL names; undefined while the read does not hold it. */
-function split(thread: WatchValue, id: string): Thread | undefined {
-  const posts = thread.order.flatMap(key => {
-    const item = thread.records[key] as FeedItem | null | undefined;
-    return item?.kind === "post" ? [{ key, post: item.post }] : [];
-  });
-  const focus = posts.findIndex(({ post }) => post.postId === id);
-  if (focus >= 0) markDetailRead(posts[focus]!.post);
-  return focus < 0 ? undefined : { earlier: posts.slice(0, focus), focused: posts[focus]!, replies: posts.slice(focus + 1), read: true };
-}
-
-/** How long the page is held awake for the replies X counts, per post. */
+/** Load more starts this far before the end of the list. */
+const AHEAD_PX = 1600;
+/** How long the replies X counts are waited for before the spinner gives way. */
 const REPLIES_WAIT_MS = 10_000;
 /** How long "no replies" must hold before the note shows: X fills the count and replies late. */
 const NO_REPLIES_MS = 1_500;
+/** How long X's page may say nothing about a post opened from a link before it reads as unavailable. */
+const NOTHING_MS = 6_000;
+/** Loads in a row that bring no rows before the list stops asking while its end stays in view. */
+const TRIES_MAX = 3;
 
-/** Whether X counts replies for the post: its count is not empty or "0". */
-function counts(post: PostView): boolean {
-  const count = post.replies.trim();
-  return count !== "" && count !== "0";
-}
-
-/** Whether a read thread holds the post and X counts replies for it, but none are read yet. */
-function owesReplies(thread: Thread | undefined): boolean {
-  return thread !== undefined && thread.read && counts(thread.focused.post) && thread.replies.length === 0;
-}
-
-/**
- * True once `ms` has passed since `on` first held for `key`. The clock starts the first time `on`
- * holds for a key and is not restarted when `on` drops and returns; a new key starts again.
- */
-function useLimit(on: boolean, key: string, ms: number): boolean {
-  const [over, setOver] = useState<string | null>(null);
-  const start = useRef<{ key: string; at: number } | null>(null);
-  useEffect(() => {
-    if (!on || over === key) return;
-    if (start.current?.key !== key) start.current = { key, at: Date.now() };
-    const timer = setTimeout(() => setOver(key), Math.max(0, start.current.at + ms - Date.now()));
-    return () => clearTimeout(timer);
-  }, [on, key, ms, over]);
-  return over === key;
-}
+const NO_VIEWS: PostView[] = [];
 
 /** True once `on` has held, without a break and for the same `key`, for `ms`. */
-function useHeld(on: boolean, key: string, ms: number): boolean {
+export function useHeld(on: boolean, key: string, ms: number): boolean {
   const [held, setHeld] = useState(false);
   useEffect(() => {
     if (!on) return;
@@ -75,91 +38,110 @@ function useHeld(on: boolean, key: string, ms: number): boolean {
 }
 
 /**
- * A post in its conversation. X shows one column; the post the URL names splits it into the
- * posts above it (drawn joined by a thread line) and the replies below. As in X's app, a bar
- * pinned under the conversation opens X's reply composer for the post. A post opened from a list
- * draws at once from that list's record (`seed`) while X's page loads its replies.
+ * A post in its conversation, from the data layer's thread. The posts above the focal post draw
+ * joined by a thread line, the replies below. A post opened from a list draws at once from the post
+ * table (or, from a list not on the data layer yet, from the row it was opened from); X's replies
+ * follow. As in X's app, a bar pinned under the conversation opens X's reply composer for the post.
  */
 export function PostScreen(_: { screen: CurrentScreen }) {
+  const data = useAppData();
   const route = useRoute();
   const open = useOpenUrl();
   const id = route.params.id ?? "";
+  const snap = useStore(data.thread.of(id));
   const known = useKnownPost(id);
-  const empty = useScreenWatch<string | null>("post", "empty");
-  // X counts replies for the read post but none are read: X draws them after the post, so the page
-  // is held awake for them (a resting page stops reading), at most 10 s per post.
-  const [owed, setOwed] = useState(false);
-  const spent = useLimit(owed, id, REPLIES_WAIT_MS);
-  const screen = useScreenData({
-    watches: WATCHES,
-    select: ({ thread }, seed: PostView | undefined): Thread | undefined =>
-      split(thread, id) ?? (seed ? { earlier: [], focused: { key: seed.postId, post: seed }, replies: [], read: false } : undefined),
-    // X has nothing for the URL: its own empty state, or a ready page whose thread does not hold
-    // the post. Before the route is ready the column can still hold the previous thread. A post
-    // whose cell X has not filled yet reads as a null record under its key: that waits.
-    emptyWhen: ({ thread, empty }) => !split(thread, id)
-      && (empty.value !== null || (route.status === "ready" && thread.order.length > 0 && !thread.order.includes(id))),
-    waitWhen: ({ thread }) => !spent && owesReplies(split(thread, id)),
-    seed: () => known,
-  });
-  const { phase, data } = screen;
-  const owes = owesReplies(data);
-  if (owes !== owed) setOwed(owes);
-  const busy = busyOf(screen, route);
-  const fadeIn = useSawLoading(phase === "loading");
-  // Only X's own page can act on a post: never the record it was opened from.
-  const fresh = phase === "fresh" && data?.read === true;
-  const actionable = route.signedIn === true && fresh;
-  const kept = keptAfterError(screen, route);
-  // The post's own reply count, as X draws it: empty or "0" when it has none.
-  const counted = data !== undefined && counts(data.focused.post);
-  // Replies X counts load below (X-4), with a spinner in their place while the page is held for them.
-  const loadingReplies = fresh && owes && !spent;
-  // A post X counts none for says so once its thread is read and that has held for a moment: X
-  // fills the count and the replies a little after the post.
-  const noReplies = useHeld(fresh && data !== undefined && !counted && data.replies.length === 0, id, NO_REPLIES_MS);
-  // The replies' keys, the same array while they stay the same, so the list is not measured again.
+  const focal = useMemo(() => snap.focal ? toView(snap.focal) : known ?? null, [snap.focal, known]);
+  const fadeIn = useSawLoading(focal === null);
+  // Only a post X's page read can be acted on: never the copy it was opened from.
+  const actionable = route.signedIn === true && snap.read && snap.status === "ready";
+  const busy = snap.status === "stale";
+  const refresh = data.thread.refresh;
+
+  const earlier = useMemo(() => snap.earlier.map(row => toView(row)), [snap.earlier]);
+  const replyViews = useMemo(() => snap.replies.length ? snap.replies.map(row => toView(row)) : NO_VIEWS, [snap.replies]);
   // Replies change only while the page is still, so a tap opens the reply it pressed.
-  const shownReplies = useSettled(data?.replies, id);
-  const joined = shownReplies?.map(entry => entry.key).join("\n") ?? "";
+  const replies = useSettled(snap.replies, id);
+  const joined = replies.map(row => row.post.id).join("\n");
   const replyKeys = useMemo(() => joined ? joined.split("\n") : [], [joined]);
-  // Each reply's note, place on X's page and text come from this thread's own read, not another list's.
-  const replies = shownReplies;
-  const own = useMemo(() => new Map(replies?.map(entry => [entry.key, { post: entry.post, text: listText(entry.post) }])), [replies]);
+  const byId = useMemo(() => new Map<string, Row>(replies.map(row => [row.post.id, row])), [replies]);
   const reply = useCallback((key: string) => {
-    const { post, text } = own.get(key) ?? {};
-    return <FeedRow id={key} actionable={actionable}
-      context={post?.context?.text ?? null} contextUrl={post?.context?.url ?? null} at={post?.at ?? null} text={text ?? null} />;
-  }, [own, actionable]);
+    const row = byId.get(key);
+    return row ? <PostRow post={toView(row)} actionable={actionable} threaded={row.linked === true} /> : null;
+  }, [byId, actionable]);
+
+  // X counts replies for the post: they load below, with a spinner in their place for a while.
+  const count = focal?.replies.trim() ?? "";
+  const counted = count !== "" && count !== "0";
+  const waiting = focal !== null && counted && snap.replies.length === 0 && !snap.complete && snap.status !== "error";
+  const waitedOut = useHeld(waiting, id, REPLIES_WAIT_MS);
+  const noReplies = useHeld(snap.read && snap.status === "ready" && !counted && snap.replies.length === 0, id, NO_REPLIES_MS);
+  // X's page published a thread without the post, or says nothing about a post the applet never saw.
+  const nothing = useHeld(focal === null && snap.status === "ready" && route.status === "ready", id, NOTHING_MS);
+  const gone = focal === null && (snap.missing || nothing);
 
   return <>
-    <TopBar title="Post" back actions={<RefreshButton busy={busy} />} />
-    {phase === "error" && !data ? <LoadError error={screen.error} site="X" />
-      : phase === "empty" ? <PageScroller busy={busy}>
-        <EmptyNotice title={empty.value ?? "This post isn't available"}><p>X has nothing to show for it.</p></EmptyNotice>
+    <TopBar title="Post" back actions={<RefreshButton busy={busy} onRefresh={refresh} />} />
+    {snap.status === "error" && focal === null ? <LoadError error={null} site="X" />
+      : gone ? <PageScroller busy={busy} onRefresh={refresh}>
+        <EmptyNotice title="This post isn't available"><p>X has nothing to show for it.</p></EmptyNotice>
       </PageScroller>
-      : !data ? <PostSkeleton />
-      : <PageScroller busy={busy}>
+      : focal === null ? <PostSkeleton />
+      : <PageScroller busy={busy} onRefresh={refresh}>
         <div className={fadeIn ? "reveal" : undefined}>
-          {kept && <InlineError>{route.status === "error" ? "Couldn't refresh. Showing the last copy." : "Some replies couldn't be read."}</InlineError>}
           <div className="feed thread">
-            {data.earlier.map(({ key, post }) => <PostRow key={key} post={post} actionable={actionable} threaded />)}
-            <PostRow key={data.focused.key} post={data.focused.post} actionable={actionable} focus
-              below={<PrivateRow key={data.focused.post.postId} post={data.focused.post} actionable={actionable}
-                earlier={data.earlier.map(entry => entry.post)} replies={data.replies.map(entry => entry.post)} />} />
+            {snap.earlier.map((row, i) => <PostRow key={row.post.id} post={earlier[i]!} actionable={actionable} threaded />)}
+            <PostRow key={focal.postId} post={focal} actionable={actionable} focus
+              below={<PrivateRow key={focal.postId} post={focal} actionable={actionable} earlier={earlier} replies={replyViews} />} />
           </div>
-          {data.replies.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
+          {replyKeys.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
             estimateHeight={200} renderItem={reply} recycle />}
-          {loadingReplies && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
+          {waiting && !waitedOut && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
           {noReplies && <p className="list-end">No replies yet.</p>}
-          {(counted || data.replies.length > 0) && <ShowMore busy={busy} after={lastKey(fresh, replyKeys)} />}
+          {replyKeys.length > 0 && <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore}
+            count={snap.replies.length} load={() => data.thread.loadMore(id)} label="Loading more replies" />}
         </div>
       </PageScroller>}
-    {data && actionable && <footer className="reply-bar">
-      <button type="button" className="reply-pill" onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${data.focused.post.postId}`)}>
+    {focal && actionable && <footer className="reply-bar">
+      <button type="button" className="reply-pill" onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${focal.postId}`)}>
         <Avatar src={lastOwnAvatar()} size={32} name="" />
         <span className="reply-pill-text">Post your reply</span> <WebsiteCue />
       </button>
     </footer>}
   </>;
+}
+
+/**
+ * The end of a list: loads more as it nears the screen, and again when a load ends with the end
+ * still in view (X's page may need a second step, such as tapping its own "Show more replies").
+ * After a few loads that bring nothing it waits until the list grows. `end` shows once X has no more.
+ */
+export function ListEnd({ status, complete, loadingMore, count, load, label, end }: {
+  status: string; complete: boolean; loadingMore: boolean; count: number; load(): void; label: string; end?: string;
+}) {
+  const node = useRef<HTMLDivElement>(null);
+  const near = useRef(false);
+  const tries = useRef({ count, tries: 0 });
+  const latest = useRef({ status, complete, loadingMore, count, load });
+  latest.current = { status, complete, loadingMore, count, load };
+  const maybe = useCallback(() => {
+    const now = latest.current;
+    if (tries.current.count !== now.count) tries.current = { count: now.count, tries: 0 };
+    if (!near.current || now.status !== "ready" || now.complete || now.loadingMore || tries.current.tries >= TRIES_MAX) return;
+    if (document.visibilityState !== "visible") return;
+    tries.current.tries++;
+    now.load();
+  }, []);
+  useEffect(() => {
+    const element = node.current;
+    if (!element) return;
+    const seen = new IntersectionObserver(([entry]) => { near.current = entry.isIntersecting; maybe(); },
+      { root: element.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
+    seen.observe(element);
+    return () => seen.disconnect();
+  }, [maybe]);
+  useEffect(() => { if (!loadingMore) maybe(); }, [loadingMore, status, count, maybe]);
+  return <div className="more" ref={node}>
+    {loadingMore && <span className="spinner more-spinner" role="status" aria-label={label} />}
+    {end && complete && count > 0 && <p className="more-note" role="status">{end}</p>}
+  </div>;
 }
