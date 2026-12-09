@@ -9,6 +9,7 @@
 import { derived, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Person, Row } from "../shared/types.ts";
+import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -70,10 +71,12 @@ export function createSearch(deps: Deps) {
   const results = (key: string) => remember<Row>(`r:${key}`, () => {
     const feed = deps.feed<Row>(FEEDS.search, { key });
     feeds.add(feed);
-    let rows: readonly Row[] = [];
+    let read: readonly Row[] = [];
+    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts) });
     return derived<SearchSnapshot<Row>>(scheduler, () => {
       const snap = feed.getSnapshot();
-      rows = posts.rows(snap.items, rows);
+      read = posts.rows(snap.items, read);
+      const rows = held(read);
       const failed = withFailure(deps.failure(FEEDS.search, key), snap.status, snap.updatedAt, rows.length);
       return { status: failed.status, items: rows, complete: snap.complete, loadingMore: more.running(FEEDS.search, key), moreFailed: failed.moreFailed, updatedAt: snap.updatedAt, refreshing, refreshFailed };
     }, same);
@@ -82,10 +85,12 @@ export function createSearch(deps: Deps) {
   const people = (key: string) => remember<Person>(`p:${key}`, () => {
     const feed = deps.feed<Person>(FEEDS.searchPeople, { key });
     feeds.add(feed);
+    const held = createAccumulator<Person>({ keyOf: person => person.handle.toLowerCase() });
     return derived<SearchSnapshot<Person>>(scheduler, () => {
       const snap = feed.getSnapshot();
-      const failed = withFailure(deps.failure(FEEDS.searchPeople, key), snap.status, snap.updatedAt, snap.items.length);
-      return { status: failed.status, items: snap.items, complete: snap.complete, loadingMore: more.running(FEEDS.searchPeople, key), moreFailed: failed.moreFailed, updatedAt: snap.updatedAt, refreshing, refreshFailed };
+      const items = held(snap.items);
+      const failed = withFailure(deps.failure(FEEDS.searchPeople, key), snap.status, snap.updatedAt, items.length);
+      return { status: failed.status, items, complete: snap.complete, loadingMore: more.running(FEEDS.searchPeople, key), moreFailed: failed.moreFailed, updatedAt: snap.updatedAt, refreshing, refreshFailed };
     }, same);
   });
 

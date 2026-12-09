@@ -7,6 +7,7 @@ import { derived } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { NotificationItem, Row } from "../shared/types.ts";
 import { createRefresh } from "./saved.ts";
+import { createAccumulator, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -23,6 +24,21 @@ export function createNotifications(deps: Deps) {
   let source: readonly NotificationItem[] = [];
   let rows: readonly Row[] = [];
   let items: readonly NotificationItem[] = [];
+  const refreshRow = rowRefresher(posts);
+  const carried = new WeakMap<NotificationItem, NotificationItem>();
+  const held = createAccumulator<NotificationItem>({
+    keyOf: item => (item.kind === "post" ? `p:${item.row.post.id}` : `n:${item.notice.id}`),
+    refresh(item) {
+      if (item.kind !== "post") return item;
+      const row = refreshRow(item.row);
+      if (row === item.row) return item;
+      const hit = carried.get(item);
+      if (hit && hit.kind === "post" && hit.row === row) return hit;
+      const next: NotificationItem = { kind: "post", row };
+      carried.set(item, next);
+      return next;
+    },
+  });
   const shown = deps.display.filter<NotificationItem>("timeline", item => (item.kind === "post" ? item.row.post : null));
 
   // Each post item's post is the post table's, overlay applied; the array keeps its identity
@@ -39,7 +55,7 @@ export function createNotifications(deps: Deps) {
 
   const list = derived<NotificationsSnapshot>(scheduler, () => {
     const snap = feed.getSnapshot();
-    const items = shown(withPosts(snap.items));
+    const items = shown(held(withPosts(snap.items)));
     const failed = withFailure(deps.failure(FEEDS.notifications), snap.status, snap.updatedAt, items.length);
     return {
       status: failed.status,

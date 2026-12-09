@@ -9,6 +9,7 @@
 import { derived, sameItems, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { HomeTab, Row } from "../shared/types.ts";
+import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -87,12 +88,13 @@ export function createHome(deps: Deps) {
     const feed = feeds[which];
     const pill = pills[which];
     let read: readonly Row[] = [];
+    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts) });
     const shown = deps.display.filter<Row>("timeline", row => row.post);
     store = derived<HomeSnapshot>(scheduler, previous => {
       const snap = feed.getSnapshot();
       read = posts.rows(snap.items, read);
       // The pill counts and holds only the rows the display rules let the list show.
-      const rows = shown(read);
+      const rows = shown(held(read));
       let items = rows;
       let newCount = 0;
       if (snap.status === "ready" && rows.length > 0) {

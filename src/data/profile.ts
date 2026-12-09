@@ -8,6 +8,7 @@ import { derived, feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/d
 import { FEEDS, profileKey, watchId } from "../shared/feeds.ts";
 import { tilesOf, type Tile } from "../shared/media.ts";
 import type { Profile as Header, Row, Session } from "../shared/types.ts";
+import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot, Status } from "./types.ts";
 
@@ -44,6 +45,7 @@ export function createProfile(deps: Deps) {
 
   const list = (key: string, tab: ProfileTab, feed: FeedStore<Row>): Store<ProfileListSnapshot> => {
     let read: readonly Row[] = [];
+    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts) });
     // The display rules apply to Posts and Replies; Media shows every photo and video as a tile.
     const shown = tab === "media" ? (rows: readonly Row[]) => rows : deps.display.filter<Row>("profile", row => row.post);
     let tiles: readonly Tile[] = NO_TILES;
@@ -51,7 +53,7 @@ export function createProfile(deps: Deps) {
     return derived<ProfileListSnapshot>(scheduler, () => {
       const snap = feed.getSnapshot();
       read = posts.rows(snap.items, read);
-      const rows = shown(read);
+      const rows = shown(held(read));
       if (tab === "media" && tiled !== rows) {
         tiled = rows;
         tiles = rows.length ? tilesOf(rows) : NO_TILES;

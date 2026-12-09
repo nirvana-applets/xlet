@@ -5,6 +5,7 @@
 import { derived, type FeedStore, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Row } from "../shared/types.ts";
+import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -69,10 +70,13 @@ export function createSaved(deps: Deps) {
 
   const make = (kind: SavedKind): Store<SavedSnapshot> => {
     const feed = feeds[kind];
-    let rows: readonly Row[] = [];
+    let read: readonly Row[] = [];
+    // X's saved lists are exact: a row X no longer returns goes, unless the page trimmed its window.
+    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts), exact: true });
     return derived<SavedSnapshot>(scheduler, () => {
       const snap = feed.getSnapshot();
-      rows = posts.rows(snap.items, rows);
+      read = posts.rows(snap.items, read);
+      const rows = held(read);
       const failed = withFailure(deps.failure(feedOf(kind)), snap.status, snap.updatedAt, rows.length);
       return {
         status: failed.status,

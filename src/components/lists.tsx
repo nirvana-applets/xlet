@@ -7,6 +7,7 @@ import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
 import { useSettled } from "../ui/scroll-idle";
 import { PostRow } from "./post";
+import { useAppData } from "../view/renderer.ts";
 
 /** A list watch with no rows, for a held list whose page X is not showing. */
 export const NO_ROWS: WatchValue<unknown, FeedItem | null> = {
@@ -111,6 +112,11 @@ class ListRows {
   private readonly fields = new Map<string, ListFields>();
   private onPage = new Set<string>();
   private actionable = false;
+  /**
+   * Whether the data layer's post table holds a post: such a row can be acted on even after X's page
+   * dropped it, because a write reaches any post through the `act` context.
+   */
+  known: (key: string) => boolean = () => false;
   private readonly views = new Map<string, RowView>();
   private readonly listeners = new Map<string, Set<() => void>>();
   /** Rows whose view changed since the list last told its rows: all of them after `actionable` flips. */
@@ -151,7 +157,7 @@ class ListRows {
     let view = this.views.get(key);
     if (!view) {
       const here = this.onPage.has(key);
-      view = { fields: this.fields.get(key) ?? null, here, actionable: this.actionable && here };
+      view = { fields: this.fields.get(key) ?? null, here, actionable: this.actionable && (here || this.known(key)) };
       this.views.set(key, view);
     }
     return view;
@@ -176,6 +182,7 @@ const keptRows = new Map<string, ListRows>();
 const KEPT_LISTS = 16;
 
 function useListRows(list: string, items: WatchValue<unknown, FeedItem | null>, actionable: boolean): ListRows {
+  const { posts } = useAppData();
   const rows = useMemo(() => {
     const kept = keptRows.get(list) ?? new ListRows();
     keptRows.delete(list);
@@ -183,6 +190,7 @@ function useListRows(list: string, items: WatchValue<unknown, FeedItem | null>, 
     if (keptRows.size > KEPT_LISTS) keptRows.delete(keptRows.keys().next().value!);
     return kept;
   }, [list]);
+  rows.known = key => posts.get(key) !== null;
   // Read during the render, so rows drawn in it see the page; told after it, so rows it skipped redraw.
   rows.read(items, actionable);
   useLayoutEffect(() => { rows.notify(); });
