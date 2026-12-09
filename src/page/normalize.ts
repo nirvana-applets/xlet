@@ -318,13 +318,37 @@ export function legacyOf(tweet: Json): Json {
     ...legacy,
     entities: {
       ...entities,
-      urls: list("urls", tweet.url_entities),
+      urls: linkedStubs(list("urls", tweet.url_entities), str(legacy.full_text) ?? str(details.full_text) ?? "", arr(legacy.display_text_range ?? details.display_text_range)),
       user_mentions: list("user_mentions", tweet.mention_entities),
       hashtags: list("hashtags", details.hashtag_entities),
       media: list("media", media),
     },
     ...(obj(legacy.extended_entities) || !media.length ? {} : { extended_entities: { media } }),
   };
+}
+
+/**
+ * Link entities that are stubs (an `expanded_url` without its `t.co` link or indices), paired in
+ * order with the `t.co` links of the shown text when the counts agree; otherwise as they are.
+ */
+function linkedStubs(urls: unknown[], text: string, range: unknown[]): unknown[] {
+  if (!urls.length || urls.some(u => str(obj(u)?.url))) return urls;
+  const cps = Array.from(text);
+  const to = range.length === 2 ? num(range[1]) : cps.length;
+  const links: { url: string; start: number }[] = [];
+  const pattern = /https:\/\/t\.co\/[A-Za-z0-9]+/g;
+  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+    const start = Array.from(text.slice(0, m.index)).length;
+    if (start < to) links.push({ url: m[0], start });
+  }
+  if (links.length !== urls.length) return urls;
+  return urls.map((u, i) => {
+    const expanded = str(obj(u)?.expanded_url);
+    if (!expanded) return u;
+    const bare = expanded.replace(/^https?:\/\/(www\.)?/, "");
+    return { url: links[i].url, expanded_url: expanded, display_url: bare.length > 26 ? `${bare.slice(0, 26)}…` : bare,
+      indices: [links[i].start, links[i].start + links[i].url.length] };
+  });
 }
 
 function tombstone(result: Json): Post | null {
