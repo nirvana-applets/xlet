@@ -6,6 +6,7 @@
 import type { ContextHandle, Genesis } from "@nirvanacp/sdk";
 import type { FeedStatus, FeedStore, Scheduler, Store } from "@nirvanacp/sdk/data";
 import type { Row } from "../shared/types.ts";
+import type { Display } from "./display.ts";
 import type { Posts } from "./posts.ts";
 
 export type { FeedSnapshot, FeedStatus, Store } from "@nirvanacp/sdk/data";
@@ -35,6 +36,8 @@ export interface Deps {
   scheduler: Scheduler;
   posts: Posts;
   more: More;
+  /** The display rules the settings turn on, which list modules apply to their rows. */
+  display: Display;
   /** One store per feed (and key), shared by every module that reads it. */
   feed<R = unknown, V = unknown>(name: string, options?: { key?: string; persist?: boolean }): FeedStore<R, V>;
 }

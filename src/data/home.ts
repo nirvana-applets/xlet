@@ -81,10 +81,13 @@ export function createHome(deps: Deps) {
     if (store) return store;
     const feed = feeds[which];
     const pill = pills[which];
-    let rows: readonly Row[] = [];
+    let read: readonly Row[] = [];
+    const shown = deps.display.filter<Row>("timeline", row => row.post);
     store = derived<HomeSnapshot>(scheduler, previous => {
       const snap = feed.getSnapshot();
-      rows = posts.rows(snap.items, rows);
+      read = posts.rows(snap.items, read);
+      // The pill counts and holds only the rows the display rules let the list show.
+      const rows = shown(read);
       let items = rows;
       let newCount = 0;
       if (snap.status === "ready" && rows.length > 0) {

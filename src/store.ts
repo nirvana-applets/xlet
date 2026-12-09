@@ -254,7 +254,6 @@ async function call(path: string, method = "GET", body?: unknown): Promise<unkno
 
 export const namespaceOf = (handle: string) => "x:" + handle.toLowerCase();
 const base = (ns: string) => `/v1/namespaces/${encodeURIComponent(ns)}`;
-const item = (ns: string, itemId: string) => `${base(ns)}/bookmarks/${encodeURIComponent(itemId)}`;
 
 /** The namespace is created once per run, before its first other request. */
 const ensured = new Map<string, Promise<void>>();

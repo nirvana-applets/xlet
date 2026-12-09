@@ -76,7 +76,7 @@ export function toView(item: Row | Post): PostView {
       handle: post.quoted.author.handle || null,
       name: post.quoted.author.name || post.quoted.author.handle,
       text: post.quoted.tombstone ?? post.quoted.parts.map(part => part.text).join(""),
-      url: post.quoted.author.handle ? postUrlOf(post.quoted.id, post.quoted.author.handle) : null,
+      url: post.quoted.id ? postUrlOf(post.quoted.id, post.quoted.author.handle || null) : null,
     } : null,
     context: row.repostBy ? { text: `${row.repostBy.name || row.repostBy.handle} reposted`, url: profileUrlOf(row.repostBy.handle) }
       : row.pinned ? { text: "Pinned", url: null } : null,

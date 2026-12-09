@@ -1,10 +1,8 @@
 import { useMemo } from "react";
-import type { Genesis } from "@nirvanacp/sdk";
 import { useGenesis, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
-import type { Store } from "../data/index.ts";
 import type { ProfileListSnapshot, ProfileTab } from "../data/profile.ts";
-import { countLabel, toView } from "../legacy";
-import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type ProfileHeader } from "../model";
+import { countLabel } from "../legacy";
+import { ORIGIN, profileUrl, type MediaTile, type ProfileHeader } from "../model";
 import { FeedList, TileGrid } from "../components/lists";
 import { EmptyNotice } from "../components/states";
 import { RichText } from "../components/text";
@@ -15,7 +13,8 @@ import { FeedSkeleton, GridSkeleton, ProfileSkeleton } from "../ui/skeletons";
 import { LoadError, useSawLoading, WebsiteCue } from "../ui/states";
 import { useKnownAuthor, useRoute } from "../screen";
 import { COPY, useAppData } from "../view/renderer.ts";
-import type { Profile, Row, TextPart } from "../shared/types.ts";
+import type { Profile, TextPart } from "../shared/types.ts";
+import { bridgeRows, watchOf } from "../view/rows.ts";
 import { ListEnd, useHeld } from "./post";
 
 const SECTIONS: { id: string; tab: ProfileTab; label: string }[] = [
@@ -107,7 +106,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
     : media ? <GridSkeleton /> : <FeedSkeleton label="Loading posts" rows={3} />;
   else body = <>
     {media ? <TileGrid items={tiles} />
-      : <FeedList items={items} actionable={actionable} list={path || `profile:${handle}${section.id}`} kind="profile" />}
+      : <FeedList items={items} actionable={actionable} list={path || `profile:${handle}${section.id}`} />}
     <ListEnd status={list.status} complete={list.complete} loadingMore={list.loadingMore} count={list.items.length}
       load={() => data.profile.loadMore(handle, section.tab)} label="Loading more posts" end={COPY.end} />
   </>;
@@ -155,17 +154,6 @@ function Header({ profile }: { profile: Shown }) {
   </header>;
 }
 
-/** The rows as the shipped list reads them: a watch value over the `item` entities. */
-function watchOf(snap: ProfileListSnapshot): WatchValue<unknown, FeedItem | null> {
-  const records: Record<string, FeedItem> = {};
-  for (const row of snap.items) records[row.post.id] = { kind: "post", post: toView(row) };
-  return {
-    status: snap.status === "loading" ? "loading" : "ready", idle: false, stale: snap.status !== "ready", value: null,
-    order: snap.items.map(row => row.post.id), records, error: null, truncated: false, complete: snap.complete,
-    view: null, updatedAt: snap.updatedAt, bound: snap.status === "ready",
-  };
-}
-
 /** The Media tiles as the shipped grid reads them. */
 function tilesWatch(snap: ProfileListSnapshot): WatchValue<unknown, MediaTile | null> {
   const records: Record<string, MediaTile> = {};
@@ -175,25 +163,4 @@ function tilesWatch(snap: ProfileListSnapshot): WatchValue<unknown, MediaTile | 
     order: snap.tiles.map(tile => tile.key), records, error: null, truncated: false, complete: snap.complete,
     view: null, updatedAt: snap.updatedAt, bound: snap.status === "ready",
   };
-}
-
-/**
- * Files each shown row as the `item` entity the shipped row reads, after every flush and before
- * React draws it. One subscription per store, for the life of the store.
- */
-const bridged = new WeakSet<Store<ProfileListSnapshot>>();
-function bridgeRows(genesis: Genesis, store: Store<ProfileListSnapshot>) {
-  if (bridged.has(store)) return;
-  bridged.add(store);
-  const put = new Map<string, unknown>();
-  const sync = () => {
-    for (const row of store.getSnapshot().items as readonly Row[]) {
-      const view = toView(row);
-      if (put.get(row.post.id) === view) continue;
-      put.set(row.post.id, view);
-      genesis.entities.put("item", row.post.id, { kind: "post", post: view } satisfies FeedItem, Date.now());
-    }
-  };
-  sync();
-  store.subscribe(sync);
 }

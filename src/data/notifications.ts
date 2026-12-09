@@ -20,6 +20,7 @@ export function createNotifications(deps: Deps) {
   let source: readonly NotificationItem[] = [];
   let rows: readonly Row[] = [];
   let items: readonly NotificationItem[] = [];
+  const shown = deps.display.filter<NotificationItem>("timeline", item => (item.kind === "post" ? item.row.post : null));
 
   // Each post item's post is the post table's, overlay applied; the array keeps its identity
   // while nothing in it changed.
@@ -37,7 +38,7 @@ export function createNotifications(deps: Deps) {
     const snap = feed.getSnapshot();
     return {
       status: snap.status,
-      items: withPosts(snap.items),
+      items: shown(withPosts(snap.items)),
       complete: snap.complete,
       loadingMore: more.running(FEEDS.notifications),
       updatedAt: snap.updatedAt,

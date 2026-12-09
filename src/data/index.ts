@@ -11,6 +11,7 @@ import type { Genesis } from "@nirvanacp/sdk";
 import { createScheduler, feedStore, type FeedStore } from "@nirvanacp/sdk/data";
 import { watchId } from "../shared/feeds.ts";
 import { createActions } from "./actions.ts";
+import { createDisplay } from "./display.ts";
 import { createExplore } from "./explore.ts";
 import { createHome } from "./home.ts";
 import { createMarks } from "./marks.ts";
@@ -31,6 +32,7 @@ export type { Overlay, Outcome, Posts } from "./posts.ts";
 export type { RouteState } from "./route.ts";
 export type { PresentationState } from "./presentation.ts";
 export type { Marks } from "./marks.ts";
+export type { Display } from "./display.ts";
 
 /** The longest a `more` may run before the list takes another. */
 const MORE_DEADLINE_MS = 12_000;
@@ -66,11 +68,13 @@ export function createAppData(genesis: Genesis) {
     },
   };
 
-  const deps: Deps = { genesis, context, scheduler, posts, more, feed };
+  const display = createDisplay(scheduler);
+  const deps: Deps = { genesis, context, scheduler, posts, more, display, feed };
   const session = createSession(deps);
   return {
     scheduler,
     posts,
+    display,
     route: createRoute(deps),
     presentation: createPresentation(deps, session),
     marks: createMarks(genesis),

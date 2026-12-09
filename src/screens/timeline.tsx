@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Genesis } from "@nirvanacp/sdk";
 import { useGenesis, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { actions, libraryMessage, useLibrary } from "../store";
 import { useToast } from "../ui/feedback";
-import { toView } from "../legacy";
-import type { FeedItem, NoticeView } from "../model";
+import type { FeedItem } from "../model";
 import { FeedList } from "../components/lists";
-import { BookmarkSegments, shortTime } from "../components/bookmarks";
+import { BookmarkSegments } from "../components/bookmarks";
 import { EmptyNotice, SignInNotice } from "../components/states";
 import { PageScroller, RefreshButton, TopBar } from "../ui/frame";
 import { FeedSkeleton, NotificationsSkeleton } from "../ui/skeletons";
@@ -17,7 +15,8 @@ import type { NotificationsSnapshot } from "../data/notifications.ts";
 import type { SavedSnapshot } from "../data/saved.ts";
 import { COPY, useAppData } from "../view/renderer.ts";
 import { ORIGIN } from "../shared/links.ts";
-import type { Notification, NotificationItem, Row } from "../shared/types.ts";
+import { bridgeRows, watchOf } from "../view/rows.ts";
+import { ListEnd } from "./post";
 
 type Kind = "notifications" | "bookmarks" | "likes" | "other-likes";
 type ListKind = Exclude<Kind, "other-likes">;
@@ -33,16 +32,6 @@ const EMPTY: Record<ListKind, string> = {
   notifications: "Likes, replies and follows show up here.",
   bookmarks: "Bookmark posts to find them here later.",
   likes: "Posts you like show up here.",
-};
-
-/** Load more starts this far before the end of the list. */
-const AHEAD_PX = 1600;
-
-/** Filled glyphs for a notice's type, drawn in its tone's color; other types show the bell. */
-const GLYPHS: Partial<Record<Notification["kind"], string>> = {
-  like: "M12 20.2s-8.2-4.7-8.2-10.6a4.6 4.6 0 0 1 8.2-2.9 4.6 4.6 0 0 1 8.2 2.9c0 5.9-8.2 10.6-8.2 10.6z",
-  repost: "M4.5 3.9 1 7.4h2.5v8.1A3.5 3.5 0 0 0 7 19h6.5v-2H7a1.5 1.5 0 0 1-1.5-1.5V7.4H8zM19.5 20.1 23 16.6h-2.5V8.5A3.5 3.5 0 0 0 17 5h-6.5v2H17a1.5 1.5 0 0 1 1.5 1.5v8.1H16z",
-  follow: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.4-4.2 3.7-7 8-7s7.6 2.8 8 7z",
 };
 
 /** Which list a URL shows. Another account's likes use this screen without the Bookmarks segments. */
@@ -102,7 +91,7 @@ function Refresh({ kind }: { kind: ListKind }) {
 function List({ kind }: { kind: ListKind }) {
   const genesis = useGenesis();
   const { store, load, refresh } = useList(kind);
-  bridgeItems(genesis, store);
+  bridgeRows(genesis, store);
   const snap = useStore(store);
   const items = useMemo(() => watchOf(snap), [snap.items, snap.status, snap.complete, snap.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const fadeIn = useSawLoading(snap.items.length === 0);
@@ -117,104 +106,11 @@ function List({ kind }: { kind: ListKind }) {
     {kind === "bookmarks" && snap.status === "ready" && <AddLoaded items={items} />}
     <div className={fadeIn ? "reveal" : undefined}>
       <FeedList items={items} actionable={snap.status === "ready"} list={notifications ? "/notifications" : kind === "likes" ? "/i/history/likes" : "/i/history"}
-        persist pill={notifications} exact={!notifications} kind={notifications ? "timeline" : "saved"} />
-      <More snap={snap} load={load} />
+        persist pill={notifications} exact={!notifications} />
+      <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} count={snap.items.length}
+        load={load} label="Loading more" end={COPY.end} />
     </div>
   </PageScroller>;
-}
-
-/** The end of the list: loads more as it nears the screen, says when X has no more. */
-function More({ snap, load }: { snap: ListSnap; load(): void }) {
-  const end = useRef<HTMLDivElement>(null);
-  const latest = useRef({ snap, load });
-  latest.current = { snap, load };
-  useEffect(() => {
-    const node = end.current;
-    if (!node) return;
-    const seen = new IntersectionObserver(([entry]) => {
-      const { snap: now, load: run } = latest.current;
-      if (entry.isIntersecting && now.status === "ready" && !now.complete && !now.loadingMore) run();
-    }, { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
-    seen.observe(node);
-    return () => seen.disconnect();
-  }, []);
-  return <div className="more" ref={end}>
-    {snap.loadingMore && <span className="spinner more-spinner" role="status" aria-label="Loading more" />}
-    {snap.complete && snap.items.length > 0 && <p className="more-note" role="status">{COPY.end}</p>}
-  </div>;
-}
-
-type Item = Row | NotificationItem;
-const isRow = (item: Item): item is Row => !("kind" in item);
-const keyOf = (item: Item) => (isRow(item) ? item.post.id : item.kind === "post" ? item.row.post.id : `n:${item.notice.id}`);
-
-/** A notification as the shipped notice row reads it. */
-function noticeView(notice: Notification): NoticeView {
-  const title = notice.text.map(part => part.text).join("");
-  const body = notice.post ? notice.post.parts.map(part => part.text).join("").slice(0, 280) : "";
-  return {
-    id: notice.id,
-    text: [title, body].filter(Boolean).join(" "),
-    title,
-    summary: "",
-    time: notice.at > 0 ? shortTime(new Date(notice.at).toISOString()) || null : null,
-    body,
-    icon: GLYPHS[notice.kind] ?? null,
-    tone: notice.kind === "like" ? "like" : notice.kind === "repost" ? "repost" : "other",
-    url: notice.url ?? (notice.post ? `${ORIGIN}/${notice.post.author.handle}/status/${notice.post.id}` : null),
-    avatars: notice.users.flatMap(user => (user.avatar ? [user.avatar] : [])),
-  };
-}
-
-const views = new WeakMap<object, FeedItem>();
-/** The `item` entity an item shows as; one per item object, so an unchanged item keeps its view. */
-function viewOf(item: Item): FeedItem {
-  let view = views.get(item);
-  if (!view) {
-    view = isRow(item) ? { kind: "post", post: toView(item) }
-      : item.kind === "post" ? { kind: "post", post: toView(item.row) }
-      : { kind: "notice", notice: noticeView(item.notice) };
-    views.set(item, view);
-  }
-  return view;
-}
-
-/** The items as the shipped list reads them: a watch value over the `item` entities. */
-function watchOf(snap: ListSnap): WatchValue<unknown, FeedItem | null> {
-  const records: Record<string, FeedItem> = {};
-  const order: string[] = [];
-  for (const item of snap.items as readonly Item[]) {
-    const key = keyOf(item);
-    order.push(key);
-    records[key] = viewOf(item);
-  }
-  return {
-    status: snap.status === "loading" ? "loading" : "ready", idle: false, stale: snap.status !== "ready", value: null,
-    order, records, error: null, truncated: false, complete: snap.complete,
-    view: null, updatedAt: snap.updatedAt, bound: snap.status === "ready",
-  };
-}
-
-/**
- * Files each shown item as the `item` entity the shipped rows read, after every flush and before
- * React draws it. One subscription per store, for the life of the applet.
- */
-const bridged = new WeakSet<object>();
-function bridgeItems(genesis: Genesis, store: Store<ListSnap>) {
-  if (bridged.has(store)) return;
-  bridged.add(store);
-  const put = new Map<string, FeedItem>();
-  const sync = () => {
-    for (const item of store.getSnapshot().items as readonly Item[]) {
-      const key = keyOf(item);
-      const view = viewOf(item);
-      if (put.get(key) === view) continue;
-      put.set(key, view);
-      genesis.entities.put("item", key, view, Date.now());
-    }
-  };
-  sync();
-  store.subscribe(sync);
 }
 
 /**

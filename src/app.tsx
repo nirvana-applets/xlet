@@ -9,6 +9,7 @@ import { appDataOf } from "./view/renderer.ts";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
 import { useAppliedTheme, useSettings } from "./settings";
+import { rulesFor } from "./customize";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { TabRoot } from "./ui/frame";
@@ -92,11 +93,17 @@ function Shell() {
   // The account watch sits on the primary page: its first live value is that page's.
   const primaryLive = useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
-  useSettings();
+  const [settings] = useSettings();
   useAppliedTheme();
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
   // again, once, for an answer that going to the background cut off.
   const genesis = useGenesis();
+  // The display rules the settings turn on reach the data layer, which filters the lists' rows.
+  // Set while drawing, before any list reads its rows, so a hidden post never paints; setting the
+  // same rules again changes nothing.
+  const { display } = appDataOf(genesis);
+  display.set("timeline", rulesFor("timeline", settings));
+  display.set("profile", rulesFor("profile", settings));
   attachAsks(genesis);
   const viewer = useStore(appDataOf(genesis).session.state).viewer;
   // A press wakes the page of the context an open from the shown screen navigates, once the
@@ -217,7 +224,6 @@ function Shell() {
 function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?: string | null; index?: number } | undefined>): boolean {
   if (!screen) return false;
   if (screen.id === "library" || screen.id === "chat") return true;
-  const atStart = (contexts[screen.context]?.index ?? 0) === 0;
   switch (screen.id) {
     case "home": case "notifications": return true;
     case "saved": return primaryTab(contexts.primary?.url ?? null) === "saved";

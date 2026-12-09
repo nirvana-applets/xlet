@@ -1,9 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useEntity, useGenesis, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
+import { useEntity, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
 import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
-import { applyRules, rulesFor, type ListKind } from "../customize";
-import { useSettings } from "../settings";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
@@ -35,25 +33,15 @@ interface FeedListProps {
   pill?: boolean;
   /** Drops rows X's page no longer lists, as Saved needs when a post is unbookmarked or unliked. */
   exact?: boolean;
-  /** Which display rules apply (see `src/customize.ts`): none to a list the person saved or liked. */
-  kind: ListKind;
 }
 
-function HeldList({ items: latest, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
+function HeldList({ items: latest, actionable, list, persist = false, pill = false, exact = false }: FeedListProps) {
   const id = "feed:" + list;
   // X's changes reach the rows once the list is still: none while a finger is down or a fling runs.
   const items = useSettled(latest, list);
   const feed = useHeldFeed(id, items, persist, exact);
-  const genesis = useGenesis();
-  const [settings] = useSettings();
-  const rules = useMemo(() => rulesFor(kind, settings), [kind, settings]);
-  // Filtered once per change of the list, before it, so a hidden post takes no room and no row is
-  // measured for it; the row being read stays.
-  const { anchorKey } = feed;
-  const keys = useMemo(() => applyRules(feed.order, rules, key => {
-    const item = genesis.entities.get<FeedItem>("item", key);
-    return item?.kind === "post" ? item.post : undefined;
-  }, anchorKey()), [feed.order, rules, genesis, anchorKey]);
+  // The display rules already left out the posts they hide, in the data layer.
+  const keys = feed.order;
   // Each row reads its own fields from the list's rows, so `renderItem` stays the same function and
   // a change draws only the rows it changed, not every row the list has drawn.
   const rows = useListRows(id, items, actionable);

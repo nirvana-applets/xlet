@@ -3,7 +3,7 @@ import { useCommand, useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/re
 import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
 import { validChat, type StoredChat } from "../ai/asks";
 import { ORIGIN } from "../model";
-import { useSettings, type Settings } from "../settings";
+import type { Settings } from "../settings";
 import { libraryMessage, useAccount, useLibrary } from "../store";
 import { Group, Row, SwitchRow } from "../ui/list";
 import { Icon } from "../ui/icons";

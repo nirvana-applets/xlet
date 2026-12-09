@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
 import type { LinkHint } from "@nirvanacp/sdk";
-import { useCommand, useGrant, useRouter, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
+import { useCommand, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
 import { useToast } from "../ui/feedback";
@@ -118,7 +118,7 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           <span className="video-play"><Icon name="play" filled /></span>
           <span>{post.videos > 1 ? `Play the first of ${post.videos} videos` : "Play video"}</span>
         </button>}
-        {post.quote && <QuoteButton post={post} quote={post.quote} onPage={onPage} focus={focus} />}
+        {post.quote && <QuoteButton quote={post.quote} />}
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
           {post.time && <time dateTime={post.dateTime ?? undefined}>{post.time}</time>}
           {post.time && post.views && " · "}
@@ -133,26 +133,14 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
 });
 
 /**
- * A quoted post. With the quoted post's address it opens that; X's quote box without media has
- * none, so on a row read from X's page `openQuote` clicks X's box and X opens the quoted post in
- * page. When X's page no longer holds the row's cell, the row opens its own post instead, where
- * the quote box opens. A row not on X's page without the address, such as a saved post, stays disabled.
+ * A quoted post. It opens the quoted post's address, which X's response always gives; a saved post
+ * kept without it stays disabled.
  */
-function QuoteButton({ post, quote, onPage, focus }: { post: PostView; quote: NonNullable<PostView["quote"]>; onPage: boolean; focus: boolean }) {
+function QuoteButton({ quote }: { quote: NonNullable<PostView["quote"]> }) {
   const open = useOpenUrl();
-  const context = useScreen()?.context;
-  const { status } = useRouter();
-  const openQuote = useCommand<{ id: string; at: number | null }>("openQuote");
-  const { show } = useToast();
   const url = quote.url;
-  const clickable = url !== null || (onPage && status(context).signedIn === true);
-  const press = async () => {
-    if (url) return open(url);
-    const result = await openQuote({ id: post.postId, at: post.at });
-    if (result.outcome === "observed" || result.outcome === "cancelled") return;
-    if (focus) show({ text: "Couldn't open the quoted post" });
-    else open(post.url);
-  };
+  const clickable = url !== null;
+  const press = () => { if (url) open(url); };
   return <button type="button" className="quote" disabled={!clickable} onClick={() => void press()}>
     <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
     {quote.text && <span className="quote-text" dir="auto">{quote.text}</span>}

@@ -42,12 +42,15 @@ export function createProfile(deps: Deps) {
   const open = new Map<string, Entry>();
 
   const list = (key: string, tab: ProfileTab, feed: FeedStore<Row>): Store<ProfileListSnapshot> => {
-    let rows: readonly Row[] = [];
+    let read: readonly Row[] = [];
+    // The display rules apply to Posts and Replies; Media shows every photo and video as a tile.
+    const shown = tab === "media" ? (rows: readonly Row[]) => rows : deps.display.filter<Row>("profile", row => row.post);
     let tiles: readonly Tile[] = NO_TILES;
     let tiled: readonly Row[] | null = null;
     return derived<ProfileListSnapshot>(scheduler, () => {
       const snap = feed.getSnapshot();
-      rows = posts.rows(snap.items, rows);
+      read = posts.rows(snap.items, read);
+      const rows = shown(read);
       if (tab === "media" && tiled !== rows) {
         tiled = rows;
         tiles = rows.length ? tilesOf(rows) : NO_TILES;
