@@ -139,13 +139,19 @@ function Shell() {
   if (base?.id === "library") lastSaved.current = "library";
   else if (base?.id === "saved" && primary === "saved") lastSaved.current = "x";
 
-  // The Profile tab marks the profile it opened until another tab is chosen. The profile sits in
-  // the primary context's history like any page, so Back from a post opened on it returns to the
-  // tab's root, with the tab bar and no Back.
+  // The Profile tab marks the account it opened, by handle, until another tab is chosen: its
+  // Posts, Replies and Media replace the history entry, which changes the screen's key, and stay
+  // the tab's root. The profile sits in the primary context's history like any page, so Back from
+  // a post opened on it returns to the tab's root, with the tab bar and no Back; another account's
+  // profile opened from there is a pushed screen.
   const profileKey = useRef<string | null>(null);
+  const ownHandle = viewer ? viewer.handle.toLowerCase() : null;
+  const baseHandle = base?.id === "profile" ? (base.params.handle ?? "").toLowerCase() : null;
   if (base?.id === "account") profileKey.current = "account";
-  else if (profileKey.current === "account" && base?.id === "profile") profileKey.current = base.key;
-  const onProfile = !!profileKey.current && (base?.id === "account" || base?.key === profileKey.current);
+  // Only the viewer's own profile is adopted, never the screen still showing while the tab's
+  // navigation runs.
+  else if (profileKey.current === "account" && baseHandle && (ownHandle === null || baseHandle === ownHandle)) profileKey.current = baseHandle;
+  const onProfile = !!profileKey.current && (base?.id === "account" || (baseHandle !== null && baseHandle === profileKey.current));
 
   const root = isTabRoot(base, state.contexts) || onProfile;
   const place: Place = { id: base?.key ?? "website", index: index.current, depth, tab: root, drawer: false };
@@ -167,7 +173,7 @@ function Shell() {
     if (tab === "search") return here && root ? toTop() : navigate({ url: `${ORIGIN}/explore`, context: "primary" });
     if (tab === "profile") {
       if (here && root) return toTop();
-      profileKey.current = "account";
+      profileKey.current = viewer ? viewer.handle.toLowerCase() : "account";
       // The session's handle opens the profile itself; without it, the account settings page reads it.
       return navigate({ url: viewer ? profileUrl(viewer.handle) : `${ORIGIN}/settings/account`, context: "primary" });
     }
