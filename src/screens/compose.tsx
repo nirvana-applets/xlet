@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { css, type ActionResult } from "@nirvanacp/sdk";
-import { useCommand, useFilePicker, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useCommand, useFilePicker, useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { EDITOR, FILE_INPUT, POST_BUTTON, type QuotedPost } from "../adapter/compose";
 import { SignInNotice } from "../components/states";
@@ -11,6 +11,8 @@ import { Confirm } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { useAccount } from "../store";
 import { useRoute, useScreenWatch } from "../screen";
+import { lastOwnAvatar } from "../model";
+import { useAppData } from "../view/renderer.ts";
 
 /** X's own limits: four photos per post, and 280 characters for most accounts. */
 const MAX_PHOTOS = 4;
@@ -36,6 +38,8 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
   const site = genesis.context(active);
   const page = useRoute();
   const me = useAccount().account;
+  // The account's picture from X's own responses, as Home's header shows it; the initial without one (X-21).
+  const myAvatar = useStore(useAppData().session.state).viewer?.avatar ?? lastOwnAvatar();
   const { show } = useToast();
   const { files, pick, remove } = useFilePicker();
   const [text, setText] = useState("");
@@ -168,7 +172,7 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
     </header>
     {busy && <div className="progress" role="progressbar" aria-label="Posting" />}
     <div className="compose-body">
-      <Avatar src={null} size={40} name={me?.name ?? me?.handle ?? undefined} />
+      <Avatar src={myAvatar} size={40} name={me?.name ?? me?.handle ?? undefined} />
       <div className="compose-main">
         <label className="visually-hidden" htmlFor="compose-text">Post text</label>
         <textarea id="compose-text" className={quoted ? "compose-text short" : "compose-text"} value={text} placeholder={quoted ? "Add a comment" : "What's happening?"} autoFocus
