@@ -108,6 +108,26 @@ const RELOAD_TEXT = "Reload";
 /** Marks the player shown full screen, so the stylesheet can find it. */
 const MARK = "data-genesis-video";
 const STYLE_ID = "genesis-video-style";
+const CLOSE_ID = "genesis-video-close";
+/**
+ * The close button over the full-screen player, outside X's body so the stylesheet leaves it
+ * shown: a dark disc at the top start, below the status bar, away from Genesis's menu corner.
+ */
+const CLOSE_STYLE = "position:fixed;z-index:2147483647;top:max(calc(env(safe-area-inset-top, 0px) + 12px), 36px);left:12px;"
+  + "display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;"
+  + "background:rgba(0,0,0,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);color:#fff;visibility:visible;cursor:pointer;-webkit-tap-highlight-color:transparent";
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The close button's cross, built as elements: X's page may refuse markup set as HTML. */
+function closeIcon(doc: Document): SVGElement {
+  const svg = doc.createElementNS(SVG, "svg");
+  for (const [name, value] of [["viewBox", "0 0 24 24"], ["width", "24"], ["height", "24"], ["fill", "none"], ["stroke", "currentColor"],
+    ["stroke-width", "2.2"], ["stroke-linecap", "round"], ["aria-hidden", "true"]]) svg.setAttribute(name, value);
+  const path = doc.createElementNS(SVG, "path");
+  path.setAttribute("d", "M6 6l12 12M18 6L6 18");
+  svg.append(path);
+  return svg;
+}
 /** The user's own input, after which the player's sound and pause are theirs. */
 const INPUTS = ["pointerdown", "keydown"] as const;
 /** The video's own events, which do not bubble, caught on the way down. */
@@ -141,6 +161,12 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   const style = doc.createElement("style");
   style.id = STYLE_ID;
   style.textContent = STYLE;
+  const close = doc.createElement("button");
+  close.id = CLOSE_ID;
+  close.type = "button";
+  close.setAttribute("aria-label", "Close video");
+  close.style.cssText = CLOSE_STYLE;
+  close.append(closeIcon(doc));
   let frame = 0;
   const video = () => player?.querySelector("video") ?? null;
   const play = () => {
@@ -209,6 +235,7 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
     view.clearTimeout(late);
     view.clearTimeout(lost);
     style.remove();
+    close.remove();
     doc.documentElement.removeAttribute(PLAYING);
     allowVideo(false);
     // X may have replaced the player since the last frame.
@@ -233,7 +260,15 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   // The hidden page blocks video; X's player needs its stream while it plays over the applet.
   allowVideo(true);
   doc.getElementById(STYLE_ID)?.remove();
+  doc.getElementById(CLOSE_ID)?.remove();
   doc.head.append(style);
+  // Back also leaves; the button is the visible way out, and its tap never reaches X.
+  close.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    leave();
+  });
+  doc.documentElement.append(close);
   player.setAttribute(MARK, "");
   retry();
   play();
