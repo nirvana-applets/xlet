@@ -422,6 +422,8 @@ export function readPerson(user: Json): Person | null {
   return { ...base, bio: textParts(bio, [], entities, [], 400).parts };
 }
 
+const followsOf = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null);
+
 /** A profile's header from `UserByScreenName`: counts sit in `legacy` or, lately, elsewhere. */
 export function readProfile(response: unknown): Profile | null {
   const user = obj(at(response, "data.user.result", "data.user_result.result", "data.user_results.result", "data.user_result_by_screen_name.result"));
@@ -440,6 +442,7 @@ export function readProfile(response: unknown): Profile | null {
     location: (str(at(user, "location.location", "legacy.location")) ?? "").slice(0, 100),
     url: safeLink(link),
     joinedAt: Number.isFinite(joined) ? joined : null,
+    follows: followsOf(at(user, "relationship_perspectives.following", "legacy.following")),
   };
 }
 

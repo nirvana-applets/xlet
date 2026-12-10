@@ -35,6 +35,8 @@ export interface Profile extends Person {
   url: string | null;
   /** Epoch milliseconds, or null. */
   joinedAt: number | null;
+  /** Whether the signed-in account follows this one, as X's profile response says; null when it does not say. */
+  follows?: boolean | null;
 }
 
 export interface Media {

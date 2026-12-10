@@ -110,7 +110,7 @@ When the website shows is the router's `decide` in `src/routes.ts` (decision-007
 | Signed out (X's responses or X's page say so) on a screen route | X's sign-in page, as the website, until a page reports an account; then the screen comes back |
 | A website route (`X_PAGES`: Messages `/i/chat`, lists, settings and the rest; the reply composer) or a URL with no route | X's page, as the website, on purpose |
 | A handle route whose first segment is not an account (such as `/verified-choose`) | X's page |
-| "Open on X", View website, Edit profile, Following and Followers | X's page (pinned until Done), with the website cue on the control |
+| "Open on X", View website, Edit profile, Follow (decision-0086), Following and Followers | X's page (pinned until Done), with the website cue on the control |
 | The page reports `auth` or `unsupported` | X's page |
 
 No timer reveals the website. The hidden page loads no images, media or fonts (`src/page/block.ts`); Genesis lifts the block while the website shows, and the applet lifts it while X's player plays a video full screen from the hidden page.

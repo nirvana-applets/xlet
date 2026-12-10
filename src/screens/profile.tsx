@@ -38,6 +38,8 @@ interface Shown {
   details: string;
   links: { label: string; url: string }[];
   own: boolean;
+  /** Whether the account follows this profile, when X said so. */
+  follows: boolean | null;
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -49,7 +51,7 @@ function shownOf(profile: Profile, own: boolean): Shown {
   const base = profileUrl(profile.handle);
   return {
     handle: profile.handle, name: profile.name, verified: profile.verified, avatar: profile.avatar, banner: profile.banner,
-    bio: profile.bio, details, own,
+    bio: profile.bio, details, own, follows: own ? null : profile.follows ?? null,
     links: [
       { label: `${countLabel(profile.following) || "0"} Following`, url: `${base}/following` },
       { label: `${countLabel(profile.followers) || "0"} Followers`, url: `${base}/verified_followers` },
@@ -58,7 +60,7 @@ function shownOf(profile: Profile, own: boolean): Shown {
 }
 
 function shownOfKnown(header: ProfileHeader): Shown {
-  return { ...header, bio: header.description ? [{ text: header.description }] : [] };
+  return { ...header, bio: header.description ? [{ text: header.description }] : [], follows: null };
 }
 
 /**
@@ -137,12 +139,18 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
 
 function Header({ profile }: { profile: Shown }) {
   const open = useOpenUrl();
+  const { viewWebsite } = useRouter();
   return <header className="profile">
     <div className="banner">{profile.banner && <FadeImage src={profile.banner} width={3} height={1} />}</div>
     <div className="profile-top">
       <Avatar src={profile.avatar} size={80} name={profile.name} />
       {profile.own && <button type="button" className="button secondary small" onClick={() => open(`${ORIGIN}/settings/profile`)}>
         Edit profile <WebsiteCue />
+      </button>}
+      {/* Following is X's own action: the pill shows the state X sent and opens this profile on X (X-4). */}
+      {!profile.own && profile.follows !== null && <button type="button" className={`button small ${profile.follows ? "secondary" : "follow"}`}
+        aria-label={`${profile.follows ? "Following" : "Follow"} @${profile.handle}, opens website`} onClick={() => viewWebsite()}>
+        {profile.follows ? "Following" : "Follow"} <WebsiteCue />
       </button>}
     </div>
     <h2 className="profile-name" dir="auto">{profile.name}{profile.verified && <Verified />}</h2>

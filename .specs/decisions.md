@@ -597,3 +597,10 @@
 - Choice and rationale: the shell paints its splash and the status and navigation bars from the phone's light or dark mode, and no manifest or SDK field lets an applet set them. A fixed Dusk default therefore showed a white splash and status bar over a dark applet in light mode. Following the system (Mist in light, Dusk in dark) makes them agree. Stored documents written before carry `followSystem: false` because every write stores the whole document; they count as a choice only when the Theme page set `themeChosen` or the theme is not Dusk.
 - Limits: a theme chosen against the system's mode still meets the shell's bars of the other mode; the shell's bar colour is Material's surface, close to but not the theme's ground. A platform field for the applet's bar colour is a contract change, named for the runtime.
 - Evidence: [settings](../src/settings.ts), [themes](../src/ui/themes.ts).
+
+## decision-0086: Follow opens the profile on X
+
+- Date and origin: 2026-12-10; UI review fix round. Problem ID: `ui-review-fixes` · Problem: Fix the broken and unfinished elements the UI review found on the phone.
+- Choice and rationale: a profile header without Follow read as broken. The act page has no follow write with a proof of target, and a new write path is a product change, so the pill shows the state X's profile response carries and opens the profile on X, where X's own button acts. It carries the website cue like Edit profile.
+- Limits: when X's response leaves the state out, no pill shows.
+- Evidence: [profile screen](../src/screens/profile.tsx), [normalize](../src/page/normalize.ts).
