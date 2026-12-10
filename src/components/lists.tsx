@@ -51,13 +51,31 @@ function HeldList({ items: latest, actionable, list, persist = false, pill = fal
   const rows = useListRows(id, items, actionable);
   const renderItem = useCallback((key: string) => <ListRow rows={rows} rowKey={key} />, [rows]);
   const top = useRef<HTMLDivElement>(null);
+  const newer = useRef<HTMLButtonElement>(null);
+  const showPill = pill && feed.newer > 0;
+  // The pill steps aside while the reader scrolls down, over the rows being read, and comes back
+  // on a scroll up, as X's own does. Only the class changes, once per change of direction.
+  useEffect(() => {
+    const button = newer.current;
+    const scroller = button?.closest<HTMLElement>(".screen");
+    if (!button || !scroller) return;
+    let last = scroller.scrollTop;
+    const moved = () => {
+      const at = scroller.scrollTop;
+      if (Math.abs(at - last) < 4) return;
+      button.classList.toggle("away", at > last);
+      last = at;
+    };
+    scroller.addEventListener("scroll", moved, { passive: true });
+    return () => scroller.removeEventListener("scroll", moved);
+  }, [showPill]);
   return <div ref={feed.host}>
     <div ref={top} aria-hidden="true" />
-    {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
+    {showPill && <button ref={newer} type="button" className="newer-pill" onClick={feed.toTop}>
       <Icon name="up" /> New posts
     </button>}
     <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} recycle />
-    <GoUp top={top} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
+    <GoUp top={top} onTop={feed.toTop} hidden={showPill} />
   </div>;
 }
 

@@ -302,6 +302,9 @@ a { color: var(--link); text-decoration: none; }
 .newer-pill { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; width: max-content; height: 36px; margin: 0 auto -36px; padding: 0 16px; border-radius: 18px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; box-shadow: var(--shadow); animation: pill-in var(--dur-medium) var(--ease-out); }
 /* Under a screen's sticky tab strip (52 px and its rule), the pill sticks below it, never over a label. */
 .screen:has(> .segments) .newer-pill { top: 61px; }
+/* Scrolling down, the pill slides up out of the way of the rows being read; scrolling up brings it back. */
+.newer-pill { transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
+.newer-pill.away { transform: translateY(-56px); opacity: 0; pointer-events: none; }
 .newer-pill .icon { width: 16px; height: 16px; }
 .newer-pill:active { transform: scale(.97); }
 .go-up { position: sticky; bottom: 88px; z-index: 4; display: grid; place-items: center; width: 40px; height: 40px; margin: -40px 24px 0 auto; border-radius: 50%; background: var(--ground); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow); animation: pill-in var(--dur-medium) var(--ease-out); }
