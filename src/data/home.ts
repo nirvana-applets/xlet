@@ -9,7 +9,7 @@
 import { derived, sameItems, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { HomeTab, Row } from "../shared/types.ts";
-import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
+import { postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -96,7 +96,7 @@ export function createHome(deps: Deps) {
     // X's page reloads the timeline on the way back from another page, often with no row in common:
     // that copy waits above the rows being read, under the pill, instead of replacing them.
     // Following is in time order, so X's continuation of such a copy joins right below it.
-    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts), disjointAbove: true, ordered: which === "following" });
+    const held = deps.accumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts), disjointAbove: true, ordered: which === "following" });
     // Counts the copies whose last row changed: a load more that brought rows, wherever they joined.
     let grown = 0;
     let lastKey: string | undefined;
@@ -166,6 +166,8 @@ export function createHome(deps: Deps) {
       pills[which].release = true;
       scheduler.schedule();
     },
+    /** Forgets both pills' anchors, so another account's first page is accepted whole. */
+    forgetNew: resetPills,
     refresh() {
       if (refreshing) return;
       refreshing = true;

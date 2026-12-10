@@ -38,8 +38,14 @@ export interface AccumulateOptions<T> {
   ordered?: boolean;
 }
 
+/** Merges each copy of one list into the rows it holds; `reset()` forgets them (an account change). */
+export interface Accumulator<T> {
+  (copy: readonly T[]): readonly T[];
+  reset(): void;
+}
+
 /** Returns a function that merges each copy of one list into the rows it holds. */
-export function createAccumulator<T>(options: AccumulateOptions<T>) {
+export function createAccumulator<T>(options: AccumulateOptions<T>): Accumulator<T> {
   const { keyOf, refresh = (item: T) => item, max = DATA_ROWS_MAX, exact = false, disjointAbove = false, ordered = false } = options;
   let held: readonly T[] = [];
   let out: readonly T[] = [];
@@ -69,7 +75,7 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
     return [...copy.slice(0, lead), ...above.map(refresh), ...copy.slice(lead), ...below.map(refresh)];
   };
 
-  return (copy: readonly T[]): readonly T[] => {
+  const merge = (copy: readonly T[]): readonly T[] => {
     // A post shows once in a list, at its first place, however the copy came to hold it twice.
     const next = unique(copy, keyOf);
     const carry = !exact || next.length >= EXACT_WINDOW_MIN;
@@ -106,6 +112,11 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
     out = merged;
     return out;
   };
+  const reset = () => {
+    held = [];
+    carried = new Set();
+  };
+  return Object.assign(merge, { reset });
 }
 
 /** `items` without the repeats of a key, the first kept; `items` itself when it has none. */

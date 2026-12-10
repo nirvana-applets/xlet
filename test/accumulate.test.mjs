@@ -84,3 +84,14 @@ test("the held order of a list in time order keeps X's continuation above the ro
   // Ordinary load more appends in both.
   assert.deepEqual(holdOrder(keys(10, 6), keys(8, 3), false, true).order, keys(10, 3));
 });
+
+test("after reset, the first copy from another account shows none of the rows held before", () => {
+  for (const options of [{ keyOf }, { keyOf, disjointAbove: true, ordered: true }]) {
+    const held = createAccumulator(options);
+    held(items(1, 2, 3));
+    // A load more drops the page's top rows; the list holds them.
+    assert.deepEqual(ids(held(items(3, 4))), ["1", "2", "3", "4"]);
+    held.reset();
+    assert.deepEqual(ids(held(items("b1", "b2"))), ["b1", "b2"]);
+  }
+});

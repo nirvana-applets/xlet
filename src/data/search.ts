@@ -9,7 +9,7 @@
 import { derived, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Person, Row } from "../shared/types.ts";
-import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
+import { postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -72,7 +72,7 @@ export function createSearch(deps: Deps) {
     const feed = deps.feed<Row>(FEEDS.search, { key });
     feeds.add(feed);
     let read: readonly Row[] = [];
-    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts) });
+    const held = deps.accumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts) });
     return derived<SearchSnapshot<Row>>(scheduler, () => {
       const snap = feed.getSnapshot();
       read = posts.rows(snap.items, read);
@@ -85,7 +85,7 @@ export function createSearch(deps: Deps) {
   const people = (key: string) => remember<Person>(`p:${key}`, () => {
     const feed = deps.feed<Person>(FEEDS.searchPeople, { key });
     feeds.add(feed);
-    const held = createAccumulator<Person>({ keyOf: person => person.handle.toLowerCase() });
+    const held = deps.accumulator<Person>({ keyOf: person => person.handle.toLowerCase() });
     return derived<SearchSnapshot<Person>>(scheduler, () => {
       const snap = feed.getSnapshot();
       const items = held(snap.items);

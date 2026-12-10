@@ -10,6 +10,7 @@
 import type { Genesis } from "@nirvanacp/sdk";
 import { createScheduler, feedStore, type FeedStore } from "@nirvanacp/sdk/data";
 import { watchId } from "../shared/feeds.ts";
+import { createAccumulator, type AccumulateOptions, type Accumulator } from "./accumulate.ts";
 import { createActions } from "./actions.ts";
 import { createDisplay } from "./display.ts";
 import { createExplore } from "./explore.ts";
@@ -71,13 +72,21 @@ export function createAppData(genesis: Genesis) {
 
   const display = createDisplay(scheduler);
   const failure = createFailures(name => feed<never, unknown>(name));
-  const deps: Deps = { genesis, context, scheduler, posts, more, display, feed, failure };
+  const accumulators = new Set<{ reset(): void }>();
+  const accumulator = <T>(options: AccumulateOptions<T>): Accumulator<T> => {
+    const held = createAccumulator(options);
+    accumulators.add(held);
+    return held;
+  };
+  const deps: Deps = { genesis, context, scheduler, posts, more, display, feed, failure, accumulator };
   const session = createSession(deps);
+  const home = createHome(deps);
 
   // The account the data belongs to: the kept session's viewer at first, then X's. When X shows
   // another account than the one known, without a sign-out between (X's account switcher), every
   // context forgets what it kept, the persisted lists included, and reads its page again, and the
-  // post table and its overlays go, so no row of the first account shows under the second. A
+  // post table and its overlays, every list's held rows and Home's pill anchors go, so no row of
+  // the first account shows under the second. A
   // sign-out is handled by the shell (`useForgetOnSignOut`), which forgets the same.
   let account: string | null = null;
   const accountListeners = new Set<() => void>();
@@ -90,6 +99,8 @@ export function createAppData(genesis: Genesis) {
     account = handle;
     if (!changed) return;
     posts.clear();
+    for (const held of accumulators) held.reset();
+    home.forgetNew();
     for (const id of genesis.contextIds) {
       const other = genesis.context(id);
       other.forget({ current: true, keepInputs: true });
@@ -110,7 +121,7 @@ export function createAppData(genesis: Genesis) {
     route: createRoute(deps),
     presentation: createPresentation(deps, session),
     marks: createMarks(genesis),
-    home: createHome(deps),
+    home,
     thread: createThread(deps),
     profile: createProfile(deps, session),
     search: createSearch(deps),

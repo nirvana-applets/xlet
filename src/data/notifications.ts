@@ -7,7 +7,7 @@ import { derived } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { NotificationItem, Row } from "../shared/types.ts";
 import { createRefresh } from "./saved.ts";
-import { createAccumulator, rowRefresher } from "./accumulate.ts";
+import { rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
 import type { Deps, ListSnapshot } from "./types.ts";
 
@@ -26,7 +26,7 @@ export function createNotifications(deps: Deps) {
   let items: readonly NotificationItem[] = [];
   const refreshRow = rowRefresher(posts);
   const carried = new WeakMap<NotificationItem, NotificationItem>();
-  const held = createAccumulator<NotificationItem>({
+  const held = deps.accumulator<NotificationItem>({
     keyOf: item => (item.kind === "post" ? `p:${item.row.post.id}` : `n:${item.notice.id}`),
     refresh(item) {
       if (item.kind !== "post") return item;
