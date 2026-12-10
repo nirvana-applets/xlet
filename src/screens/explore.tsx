@@ -168,7 +168,8 @@ function useLoadFallback(feed: SearchFeed, key: string, url: string, arrived: bo
 }
 
 function PostList({ id, rows, actionable }: { id: string; rows: readonly Row[]; actionable: boolean }) {
-  const keys = useMemo(() => rows.map(row => row.post.id), [rows]);
+  // Each post once: a repeat key would draw one post twice.
+  const keys = useMemo(() => [...new Set(rows.map(row => row.post.id))], [rows]);
   // Rows change or reorder only while the list is still, so a tap opens the row it pressed.
   const shown = useSettled(keys, id);
   const renderItem = useCallback((key: string) => <ResultRow id={key} actionable={actionable} />, [actionable]);

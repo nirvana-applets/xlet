@@ -47,7 +47,8 @@ function keepList(id: string, held: Held) {
  * unbookmarked post; rows past X's last shared row stay, since X has not loaded that far yet.
  */
 export function holdOrder(held: readonly string[], next: readonly string[], exact = false): { order: string[]; added: string[] } {
-  if (held.length === 0) return { order: next.slice(0, MAX_ROWS), added: [] };
+  if (held.length === 0) return { order: [...new Set(next)].slice(0, MAX_ROWS), added: [] };
+  held = [...new Set(held)];
   const listed = new Set(next);
   const shared = held.filter(key => listed.has(key));
   if (shared.length === 0) held = held.filter(key => !TEXT_KEY.test(key));

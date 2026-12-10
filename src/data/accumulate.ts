@@ -30,7 +30,9 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
   let held: readonly T[] = [];
   let out: readonly T[] = [];
 
-  return (next: readonly T[]): readonly T[] => {
+  return (copy: readonly T[]): readonly T[] => {
+    // A post shows once in a list, at its first place, however the copy came to hold it twice.
+    const next = unique(copy, keyOf);
     const carry = !exact || next.length >= EXACT_WINDOW_MIN;
     let merged: T[];
     if (!carry || held.length === 0 || next.length === 0) {
@@ -61,6 +63,18 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
     out = merged;
     return out;
   };
+}
+
+/** `items` without the repeats of a key, the first kept; `items` itself when it has none. */
+export function unique<T>(items: readonly T[], keyOf: (item: T) => string): readonly T[] {
+  const seen = new Set<string>();
+  let out: T[] | null = null;
+  items.forEach((item, index) => {
+    const key = keyOf(item);
+    if (!seen.has(key)) { seen.add(key); out?.push(item); return; }
+    out ??= items.slice(0, index);
+  });
+  return out ?? items;
 }
 
 /** A carried row with the post table's latest post, one object per row and post. */
