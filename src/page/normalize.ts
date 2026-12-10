@@ -338,9 +338,12 @@ function linkedStubs(urls: unknown[], text: string, range: unknown[]): unknown[]
   const links: { url: string; start: number }[] = [];
   const pattern = /https:\/\/t\.co\/[A-Za-z0-9]+/g;
   for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-    const start = Array.from(text.slice(0, m.index)).length;
-    if (start < to) links.push({ url: m[0], start });
+    links.push({ url: m[0], start: Array.from(text.slice(0, m.index)).length });
   }
+  // A link past the shown text is either an entity's (a quoted post's address) or the media's,
+  // which is not among the entities and comes last: those are dropped from the end until the
+  // counts agree, so the links inside the shown text still pair.
+  while (links.length > urls.length && links[links.length - 1].start >= to) links.pop();
   if (links.length !== urls.length) return urls;
   return urls.map((u, i) => {
     const expanded = str(obj(u)?.expanded_url);
