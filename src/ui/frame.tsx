@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type CSSProperties, type ReactNode } from "react";
 import type { LinkHint } from "@nirvanacp/sdk";
 import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
 import { showNewest } from "../feed-hold";
@@ -91,7 +91,7 @@ export function Segments({ label, options, active }: {
   return <nav className="segments" aria-label={label}>
     {options.map(option => <button type="button" key={option.id} className="segment" aria-current={option.id === active ? "page" : undefined}
       onClick={() => option.id !== active && option.go()}><span>{option.label}</span></button>)}
-    {index >= 0 && <i className="segment-thumb" style={{ width: `${100 / options.length}%`, transform: `translateX(${index * 100}%)` }} aria-hidden="true" />}
+    {index >= 0 && <i className="segment-thumb" style={{ "--count": options.length, transform: `translateX(${index * 100}%)` } as CSSProperties} aria-hidden="true" />}
   </nav>;
 }
 
