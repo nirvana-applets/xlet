@@ -5,7 +5,8 @@
  *
  * Each new copy of the list is merged by key: the rows held before the first row it shares with the
  * held list stay above it, the rows held after the last shared row stay below it, and the copy
- * itself replaces everything in between. A copy that shares no row starts the list again. Over the
+ * itself replaces everything in between. A copy that shares no row starts the list again, or, for a
+ * list that asks (`disjointAbove`), goes above the held rows. Over the
  * cap, rows below go first, then rows above. The rows carried from earlier copies are refreshed
  * through `refresh`, so a carried post shows the post table's latest state.
  */
@@ -22,13 +23,38 @@ export interface AccumulateOptions<T> {
   max?: number;
   /** The page's copy is the whole list unless it is as long as its window (Saved: a removed row goes). */
   exact?: boolean;
+  /**
+   * A copy that shares no row goes above the held rows instead of starting the list again, as
+   * Home's does when X's page reloads the timeline: the reader keeps the rows being read.
+   */
+  disjointAbove?: boolean;
 }
 
 /** Returns a function that merges each copy of one list into the rows it holds. */
 export function createAccumulator<T>(options: AccumulateOptions<T>) {
-  const { keyOf, refresh = (item: T) => item, max = DATA_ROWS_MAX, exact = false } = options;
+  const { keyOf, refresh = (item: T) => item, max = DATA_ROWS_MAX, exact = false, disjointAbove = false } = options;
   let held: readonly T[] = [];
   let out: readonly T[] = [];
+  /** `disjointAbove`: the rows a copy that shared none went above, held as one block. */
+  let carried = new Set<string>();
+
+  /** The copy merged into `rows` by the rule above, without `disjointAbove`. */
+  const mergeInto = (rows: readonly T[], next: readonly T[], keys: Set<string>): T[] => {
+    let first = -1;
+    let last = -1;
+    rows.forEach((item, index) => {
+      if (!keys.has(keyOf(item))) return;
+      if (first < 0) first = index;
+      last = index;
+    });
+    if (first < 0) return next.slice(0, max);
+    let above = rows.slice(0, first).filter(item => !keys.has(keyOf(item)));
+    let below = rows.slice(last + 1).filter(item => !keys.has(keyOf(item)));
+    const room = Math.max(0, max - next.length);
+    if (below.length > room) below = below.slice(0, room);
+    if (above.length + below.length > room) above = above.slice(above.length - (room - below.length));
+    return [...above.map(refresh), ...next.slice(0, max), ...below.map(refresh)];
+  };
 
   return (copy: readonly T[]): readonly T[] => {
     // A post shows once in a list, at its first place, however the copy came to hold it twice.
@@ -37,24 +63,27 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
     let merged: T[];
     if (!carry || held.length === 0 || next.length === 0) {
       merged = next.slice(0, max);
+      carried = new Set();
     } else {
       const keys = new Set(next.map(keyOf));
-      let first = -1;
-      let last = -1;
-      held.forEach((item, index) => {
-        if (!keys.has(keyOf(item))) return;
-        if (first < 0) first = index;
-        last = index;
-      });
-      if (first < 0) {
-        merged = next.slice(0, max);
+      const shares = held.some(item => keys.has(keyOf(item)));
+      if (!shares && disjointAbove) {
+        merged = [...next, ...held.map(refresh)].slice(0, max);
+        carried = new Set(held.map(keyOf));
+      } else if (!disjointAbove || carried.size === 0) {
+        merged = mergeInto(held, next, keys);
       } else {
-        let above = held.slice(0, first).filter(item => !keys.has(keyOf(item)));
-        let below = held.slice(last + 1).filter(item => !keys.has(keyOf(item)));
-        const room = Math.max(0, max - next.length);
-        if (below.length > room) below = below.slice(0, room);
-        if (above.length + below.length > room) above = above.slice(above.length - (room - below.length));
-        merged = [...above.map(refresh), ...next.slice(0, max), ...below.map(refresh)];
+        // The copy merges with the rows around the block; the block keeps its place below the rows
+        // that were above it, and X's continuation of its own rows joins after it, where the
+        // reader reaches it, not between the rows being read.
+        const block = held.filter(item => carried.has(keyOf(item)) && !keys.has(keyOf(item)));
+        const top = held.findIndex(item => carried.has(keyOf(item)) && !keys.has(keyOf(item)));
+        const around = mergeInto(held.filter(item => !carried.has(keyOf(item)) || keys.has(keyOf(item))), next, keys);
+        const before = new Set(held.slice(0, Math.max(0, top)).map(keyOf));
+        const split = around.reduce((at, item, index) => (before.has(keyOf(item)) ? index + 1 : at), 0);
+        merged = block.length === 0 ? around : [...around.slice(0, split), ...block.map(refresh), ...around.slice(split)].slice(0, max);
+        const kept = new Set(merged.map(keyOf));
+        carried = new Set(block.map(keyOf).filter(key => kept.has(key)));
       }
     }
     held = merged;

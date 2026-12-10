@@ -88,7 +88,9 @@ export function createHome(deps: Deps) {
     const feed = feeds[which];
     const pill = pills[which];
     let read: readonly Row[] = [];
-    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts) });
+    // X's page reloads the timeline on the way back from another page, often with no row in common:
+    // that copy waits above the rows being read, under the pill, instead of replacing them.
+    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts), disjointAbove: true });
     const shown = deps.display.filter<Row>("timeline", row => row.post);
     store = derived<HomeSnapshot>(scheduler, previous => {
       const snap = feed.getSnapshot();

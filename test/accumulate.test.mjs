@@ -18,3 +18,18 @@ test("a copy that repeats a post shows it once", () => {
   assert.deepEqual(ids(held(items(1, 1, 2))), ["1", "2"]);
   assert.deepEqual(ids(held(items(2, 3, 3, 4))), ["1", "2", "3", "4"]);
 });
+
+test("a list that asks keeps its rows below a copy that shares none, and X's continuation after them", () => {
+  const held = createAccumulator({ keyOf, disjointAbove: true });
+  held(items(1, 2, 3));
+  assert.deepEqual(ids(held(items(7, 8))), ["7", "8", "1", "2", "3"]);
+  assert.deepEqual(ids(held(items(7, 8, 9))), ["7", "8", "1", "2", "3", "9"]);
+  // A copy with new rows above joins above, as before.
+  assert.deepEqual(ids(held(items(6, 7, 8, 9))), ["6", "7", "8", "1", "2", "3", "9"]);
+});
+
+test("a list that does not ask starts again on a copy that shares no row", () => {
+  const held = createAccumulator({ keyOf });
+  held(items(1, 2, 3));
+  assert.deepEqual(ids(held(items(7, 8))), ["7", "8"]);
+});
