@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { ORIGIN, rememberOwnAvatar } from "../model";
-import { FeedList } from "../components/lists";
+import { FeedList, NewerPill } from "../components/lists";
 import { frontScroller, scrollToTop } from "../feed-hold";
 import { EmptyNotice, SignInNotice } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
@@ -33,6 +33,13 @@ export function HomeScreen(_: { screen: CurrentScreen }) {
 
   useEffect(() => { if (snap.items.length > 0) data.marks.painted(snap.status, snap.items.length); }, [data, snap.status, snap.items.length]);
 
+  // The pill's count only grows while it shows: X's page drops and adds rows above the list as it
+  // loads, which made the raw count jump up and down.
+  const counted = useRef({ tab, count: 0 });
+  const kept = counted.current.tab === tab ? counted.current.count : 0;
+  counted.current = { tab, count: snap.newCount > 0 ? Math.max(kept, snap.newCount) : 0 };
+  const newCount = counted.current.count;
+
   const showNew = () => {
     data.home.showNew(tab);
     const scroller = frontScroller();
@@ -52,7 +59,7 @@ export function HomeScreen(_: { screen: CurrentScreen }) {
       : <PageScroller busy={snap.refreshing} onRefresh={refresh}>
         <Segments label="Timelines" options={options} active={tab} />
         {empty ? <EmptyNotice title="Nothing here yet"><p>{COPY.emptyHome}</p></EmptyNotice> : <>
-          {snap.newCount > 0 && <button type="button" className="newer-pill" onClick={showNew}><Icon name="up" /> {COPY.newPosts(snap.newCount)}</button>}
+          {snap.newCount > 0 && <NewerPill onClick={showNew}>{COPY.newPosts(newCount)}</NewerPill>}
           <FeedList key={tab} items={items} actionable={snap.status === "ready"} list={`home:${tab}`} persist ordered={tab === "following"} />
           <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} failed={snap.moreFailed} count={snap.items.length}
             progress={snap.grown} load={() => data.home.loadMore(tab)} label="Loading more posts" end={COPY.end} />
