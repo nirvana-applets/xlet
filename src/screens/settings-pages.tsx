@@ -206,11 +206,12 @@ function LocateCheck() {
       if (first) {
         const ctx = genesis.context("act");
         await ctx.navigate(postUrlOf(first, null)).catch(() => undefined);
-        // The post's page draws the post a moment after it loads.
+        // The post's page draws the post a moment after it loads, and while it loads can show it
+        // twice; a write polls past both the same way (`ELSEWHERE` in the actions).
         for (let tries = 0; tries < 10; tries++) {
           await new Promise(resolve => setTimeout(resolve, 1000));
           page = (await ctx.invoke("locateFirst", { id: first }, { deadlineMs: 5000 }).catch(() => undefined))?.value as Located | undefined;
-          if (page?.posts[0] && page.posts[0].like.status !== "not-found") break;
+          if (page?.posts[0] && located(page.posts[0].like)) break;
         }
         genesis.debug("act.locate", { path: page?.path.replace(/^\/[^/]+\//, "/H/").replace(/\d+/g, "N") ?? "", posts: summary(page?.posts ?? []) });
       }
