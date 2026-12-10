@@ -226,6 +226,22 @@ function Shell() {
     navigate({ url: `${ORIGIN}${PATHS[tab]}`, context: "primary" });
   };
 
+  // Back on a tab root follows one rule, as in X's app: on another tab it goes Home, as the Home tab
+  // does, and on Home it leaves. It never walks back through the tabs visited before, which the
+  // primary context's history holds. Off a root, and under a sheet or a leave guard, the router answers.
+  // Registered after the router's handler, so it runs first; it reads the latest render's values.
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    if (!screen || sheet || state.leaveGuard || !root) return false;
+    if (current === "home" && primary === "home" && active === "primary" && depth === 0) {
+      genesis.leave();
+      return true;
+    }
+    choose("home");
+    return true;
+  };
+  useEffect(() => genesis.onBack(() => backRef.current()), [genesis]);
+
   // The tab bar is hidden while a sheet is open, so nothing behind the sheet takes taps.
   const tabs = root && !sheet;
   const barsAway = useBarsAway(base?.key ?? "website") && tabs;
