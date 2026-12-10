@@ -93,11 +93,17 @@ function motionOf({ from, to }: StackChange): StackMotion | undefined {
   // The Bookmarks segments share their header: a switch changes only what is under it, at once,
   // rather than fading two copies of the header through each other.
   if (segment(from) && segment(to)) return "none";
+  // A profile's sections (Posts, Replies, Media) share its header in the same way.
+  if (sameProfile(from, to)) return "none";
   return roots.get(from.key) && (roots.get(to.key) ?? rootOf(to)) ? "fade" : undefined;
 }
 
 /** One of the Bookmarks tab's segments: the Library, or the viewer's own bookmarks or likes on X. */
 const segment = (screen: CurrentScreen) => screen.id === "library" || (screen.id === "saved" && !screen.params.handle);
+
+/** Two sections of one account's profile. */
+const sameProfile = (a: CurrentScreen, b: CurrentScreen) => a.id === "profile" && b.id === "profile"
+  && (a.params.handle ?? "").toLowerCase() === (b.params.handle ?? "").toLowerCase();
 
 type TabId = "home" | "search" | "chat" | "saved" | "profile";
 /** The start pages of the primary context: Home, Notifications (from the bell in Home's header) and Bookmarks. */

@@ -1129,6 +1129,8 @@ button.ask-post:active { transform: scale(.98); }
 @supports (animation-timeline: scroll()) {
   .stage:has(.profile-screen) { timeline-scope: --profile; }
   .profile-screen { scroll-timeline: --profile block; }
-  .stage:has(.profile-screen) .top-bar-title { animation: profile-title linear both; animation-timeline: --profile; animation-range: 150px 210px; }
-  @keyframes profile-title { from { opacity: 0; transform: translateY(6px); } }
+  /* Hidden by default: a section too short to scroll has no active timeline, which would leave the
+     title shown above the name it repeats. */
+  .stage:has(.profile-screen) .top-bar-title { opacity: 0; animation: profile-title linear both; animation-timeline: --profile; animation-range: 150px 210px; }
+  @keyframes profile-title { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
