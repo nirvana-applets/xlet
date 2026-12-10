@@ -160,7 +160,7 @@ function Header({ profile }: { profile: Shown }) {
     {profile.links.length > 0 && <p className="profile-links">
       {/* Following and Followers are X's own lists: the website, with the cue. */}
       {profile.links.map(link => <a key={link.url} href={link.url} onClick={event => { event.preventDefault(); open(link.url); }}>
-        {link.label} <WebsiteCue />
+        {countAndLabel(link.label)} <WebsiteCue />
       </a>)}
     </p>}
   </header>;
@@ -175,4 +175,10 @@ function tilesWatch(snap: ProfileListSnapshot): WatchValue<unknown, MediaTile | 
     order: snap.tiles.map(tile => tile.key), records, error: null, truncated: false, complete: snap.complete,
     view: null, updatedAt: snap.updatedAt, bound: snap.status === "ready",
   };
+}
+
+/** "1.7K Following" as X sets it: the count bold in the text colour, the label quieter (X-15). */
+function countAndLabel(label: string) {
+  const match = /^(\S+) (.+)$/.exec(label);
+  return match ? <><strong>{match[1]}</strong> {match[2]}</> : label;
 }

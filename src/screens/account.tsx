@@ -23,5 +23,6 @@ export function AccountScreen(_: { screen: CurrentScreen }) {
     <TopBar title="Profile" />
     <SignInNotice reason="Sign in to see your profile and keep your bookmarks." />
   </>;
-  return <ProfileSkeleton label="Loading your profile" />;
+  // The profile's own header bar over the skeleton, so the banner and avatar sit where they will (X-13).
+  return <><TopBar /><ProfileSkeleton label="Loading your profile" /></>;
 }
