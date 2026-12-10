@@ -114,7 +114,8 @@ const MEDIA = ["canplay", "playing"] as const;
 /**
  * Shows only the marked player, over the whole screen. X's list moves each row with a transform,
  * which would hold a fixed player inside its row, so the marked player's row drops it. Hidden
- * ancestors with a visible descendant still draw that descendant.
+ * ancestors with a visible descendant still draw that descendant. The video itself fills the
+ * screen too, centred at its own shape, since X's player box keeps the height of its feed row.
  */
 const STYLE = `
 html, body { background: #000 !important; }
@@ -122,7 +123,8 @@ body * { visibility: hidden !important; }
 [${MARK}], [${MARK}] * { visibility: visible !important; }
 *:has([${MARK}]) { transform: none !important; contain: none !important; filter: none !important; will-change: auto !important; }
 [${MARK}] { position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; background: #000 !important; }
-[${MARK}] video { object-fit: contain !important; }`;
+[${MARK}] *:has(video) { transform: none !important; contain: none !important; }
+[${MARK}] video { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; object-fit: contain !important; }`;
 
 /**
  * Full screen goes to the page's root, not to X's player: X replaces its player while it starts and
