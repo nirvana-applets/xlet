@@ -129,7 +129,8 @@ function Results({ url, query, hashtag, tab, header }: { url: string; query: str
   return <>
     {header(bar)}
     {empty ? <PageScroller busy={snap.refreshing} onRefresh={refresh}>
-      <EmptyNotice title={`No results for “${query}”`}><p>Try searching for something else.</p></EmptyNotice>
+      {/* A fixed title, the query in the body at most two lines (X-19). */}
+      <EmptyNotice title={people ? "No people found" : "No results"}><p className="empty-query">Nothing on X matches “{query}”.</p><p>Try searching for something else.</p></EmptyNotice>
     </PageScroller>
       : snap.items.length === 0 ? (snap.status === "error" ? <LoadError error={null} site="X" />
         : late.late ? <LateError onRetry={late.retry} />
