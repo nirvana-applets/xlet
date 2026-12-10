@@ -646,3 +646,17 @@
 - Choice and rationale: `playVideo` threw when X had not drawn the post's player yet, which Genesis reports as `INVALID_STEPS`. It now scrolls to the post when needed and waits up to 4 s for the player; on failure a toast offers Retry and Open on X. The full-screen video draws its own close button below the status bar, which calls the same leave as Back, and the photo viewer's bar keeps clear of the status bar and the menu corner.
 - Limits: a player X never draws still fails after the wait.
 - Evidence: [video adapter](../src/adapter/video.ts), [post](../src/components/post.tsx), [feedback](../src/ui/feedback.tsx).
+
+## decision-0093: A list in time order keeps X's continuation below a reloaded copy
+
+- Date and origin: 2026-12-10; performance and stability pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: after a load more, X's page drops rows from its top; new posts it then put on top joined below those dropped rows, and after a reload X's continuation joined below the rows held from before, so Following showed older posts above newer ones until a cold start. The copy's lead rows now go on top of the held rows, and a list in time order puts the continuation right below the reloaded copy, in the data layer and in the held order. Load more keeps going, up to three rounds, while its rows join above the screen. For you keeps decision-0090: its order is X's, not time.
+- Limits: in Following, a reader at the bottom after a silent reload can need several load-more rounds before new rows reach the end of the list.
+- Evidence: [accumulate](../src/data/accumulate.ts), [home](../src/data/home.ts), [held order](../src/hold-order.ts), [tests](../test/accumulate.test.mjs).
+
+## decision-0094: The replies area says when replies take longer
+
+- Date and origin: 2026-12-10; performance and stability pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: the replies area drew nothing after its 10 s spinner when X answered later. It now shows a note that replies are taking longer, with Try again, which reloads X's page and waits again; replies that arrive late replace the note without a tap.
+- Limits: the note cannot tell a slow answer from a post whose replies X never sends.
+- Evidence: [post screen](../src/screens/post.tsx), [renderer](../src/view/renderer.ts).
