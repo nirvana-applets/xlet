@@ -6,8 +6,10 @@
  *
  * The operation names were not observed by the census: each is matched by a pattern, and only the
  * `RULES` table changes when X names them otherwise. A response names the post it changed only for
- * some operations (`postIdOf`); otherwise the record answers the oldest unanswered write of that
- * action and direction, so a late answer to a write that timed out never answers the next one.
+ * some operations (`postIdOf`). A response that names a post answers the oldest unanswered write
+ * of that post, action and direction. One that names none answers a write only when exactly one
+ * write of that action and direction waits; with two or more, it cannot tell them apart, answers
+ * none, and each stays unknown, so a late answer to one write is never given to another.
  * Nothing here reads the DOM, and nothing kept is website text except X's short error message.
  */
 import { FEEDS, MUTATIONS_MAX } from "../shared/feeds.ts";
@@ -53,7 +55,7 @@ const prune = (now: number) => {
   if (expected.length && now - expected[0].since >= EXPECT_MS) expected = expected.filter(write => now - write.since < EXPECT_MS);
 };
 
-/** `act` started a write: the oldest unanswered write that a response matches takes it. */
+/** `act` started a write, which a matching response answers (`answerOf`). */
 export function expect(write: Omit<Expected, "since" | "result">): void {
   const now = Date.now();
   prune(now);
@@ -63,6 +65,17 @@ export function expect(write: Omit<Expected, "since" | "result">): void {
 /** The response that answered the write `token`, or null while none came (or 20 s passed). */
 export function resultOf(token: string): Mutation | null {
   return expected.find(write => write.token === token)?.result ?? null;
+}
+
+/**
+ * The waiting write a response answers: with a post id, the oldest unanswered write of that post,
+ * action and direction; without one, the only unanswered write of that action and direction, and
+ * none when two or more wait. Pure, for the tests.
+ */
+export function answerOf(writes: readonly Expected[], action: MutationAction, on: boolean, named: string | null): Expected | null {
+  const waiting = writes.filter(write => write.result === null && write.action === action && write.on === on);
+  if (named !== null) return waiting.find(write => write.postId === named) ?? null;
+  return waiting.length === 1 ? waiting[0] : null;
 }
 
 /** The post a response names itself, where X puts one: an undone repost names its source, a new post its own id. */
@@ -107,8 +120,7 @@ export const mutations = defineSurface({
     const now = Date.now();
     const named = postIdOf(rule.action, json);
     prune(now);
-    const waiting = expected.find(write => write.result === null && write.action === rule.action && write.on === rule.on
-      && (named === null || named === write.postId)) ?? null;
+    const waiting = answerOf(expected, rule.action, rule.on, named);
     const error = errorOf(response.status, json);
     const record: Mutation = {
       seq: ++seq,
