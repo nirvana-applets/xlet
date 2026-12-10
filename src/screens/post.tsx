@@ -13,16 +13,24 @@ import { useKnownPost, useRoute } from "../screen";
 import { COPY, useAppData } from "../view/renderer.ts";
 import type { Row } from "../shared/types.ts";
 
-/** Load more starts this far before the end of the list. */
-const AHEAD_PX = 1600;
+/**
+ * Load more starts this far before the end of the list: X answers a load in 2 to 15 seconds, so
+ * it starts several screens early.
+ */
+const AHEAD_PX = 4000;
 /** How long the replies X counts are waited for before the spinner gives way. */
 const REPLIES_WAIT_MS = 10_000;
 /** How long "no replies" must hold before the note shows: X fills the count and replies late. */
 const NO_REPLIES_MS = 1_500;
 /** How long X's page may say nothing about a post opened from a link before it reads as unavailable. */
 const NOTHING_MS = 6_000;
-/** Loads in a row that bring no rows before the list stops asking while its end stays in view. */
+/** Loads in a row that bring no rows before the list stops asking and offers Try again. */
 const TRIES_MAX = 3;
+/**
+ * The wait after a load that brought no rows, before the next: X's page finishes a load before its
+ * rows reach the list, and an X that had nothing yet often has some a moment later.
+ */
+const RETRY_WAIT_MS = 2_500;
 
 const NO_VIEWS: PostView[] = [];
 
@@ -126,31 +134,51 @@ export function ListEnd({ status, complete, loadingMore, failed = false, count, 
   const node = useRef<HTMLDivElement>(null);
   const near = useRef(false);
   const tries = useRef({ count, progress, tries: 0 });
+  // Set once loads in a row brought nothing: the end then offers Try again instead of a spinner.
+  const [stuck, setStuck] = useState(false);
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const due = useRef(false);
   const latest = useRef({ status, complete, loadingMore, failed, count, progress, load });
   latest.current = { status, complete, loadingMore, failed, count, progress, load };
   const maybe = useCallback(() => {
     const now = latest.current;
-    if (tries.current.count !== now.count || tries.current.progress !== now.progress) tries.current = { count: now.count, progress: now.progress, tries: 0 };
+    if (tries.current.count !== now.count || tries.current.progress !== now.progress) {
+      tries.current = { count: now.count, progress: now.progress, tries: 0 };
+      clearTimeout(wait.current);
+      wait.current = undefined;
+      setStuck(false);
+    }
     // A refused load waits for Retry: loading again on its own would only be refused again.
-    if (!near.current || now.status !== "ready" || now.complete || now.loadingMore || now.failed || tries.current.tries >= TRIES_MAX) return;
+    if (!near.current || now.status !== "ready" || now.complete || now.loadingMore || now.failed || wait.current) return;
     if (document.visibilityState !== "visible") return;
+    if (tries.current.tries >= TRIES_MAX) { setStuck(true); return; }
+    // The first load goes at once; one after a load that brought nothing waits for its rows.
+    if (tries.current.tries > 0 && !due.current) {
+      wait.current = setTimeout(() => { wait.current = undefined; due.current = true; maybe(); }, RETRY_WAIT_MS);
+      return;
+    }
+    due.current = false;
     tries.current.tries++;
     now.load();
   }, []);
   useEffect(() => {
     const element = node.current;
     if (!element) return;
-    const seen = new IntersectionObserver(([entry]) => { near.current = entry.isIntersecting; maybe(); },
+    // One callback can carry several entries for the end, oldest first: the last is where it is now.
+    const seen = new IntersectionObserver(entries => { near.current = entries[entries.length - 1]!.isIntersecting; maybe(); },
       { root: element.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
     seen.observe(element);
-    return () => seen.disconnect();
+    return () => { seen.disconnect(); clearTimeout(wait.current); wait.current = undefined; };
   }, [maybe]);
   useEffect(() => { if (!loadingMore) maybe(); }, [loadingMore, status, count, progress, maybe]);
+  const retry = () => { clearTimeout(wait.current); wait.current = undefined; setStuck(false); tries.current = { count, progress, tries: 1 }; load(); };
+  // The end shows a spinner while more may come, so the list never ends in blank space.
+  const waiting = !complete && !failed && !stuck && status !== "error";
   return <div className="more" ref={node}>
-    {loadingMore && <span className="spinner more-spinner" role="status" aria-label={label} />}
-    {failed && !loadingMore && <div className="more-note" role="alert">
+    {(loadingMore || waiting) && <span className="spinner more-spinner" role="status" aria-label={label} />}
+    {(failed || stuck) && !loadingMore && <div className="more-note" role="alert">
       <p>{COPY.moreFailed}</p>
-      <button type="button" className="button secondary" onClick={() => { tries.current = { count, progress, tries: 0 }; load(); }}>Try again</button>
+      <button type="button" className="button secondary" onClick={retry}>Try again</button>
     </div>}
     {end && complete && count > 0 && !failed && <p className="more-note" role="status">{end}</p>}
   </div>;

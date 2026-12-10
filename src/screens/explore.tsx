@@ -226,9 +226,10 @@ function More({ snap, load }: { snap: SearchSnapshot<unknown>; load(): void }) {
   useEffect(() => {
     const node = end.current;
     if (!node) return;
-    const seen = new IntersectionObserver(([entry]) => {
+    // One callback can carry several entries for the end, oldest first: the last is where it is now.
+    const seen = new IntersectionObserver(entries => {
       const { snap: now, load: run } = latest.current;
-      if (entry.isIntersecting && now.status === "ready" && !now.complete && !now.loadingMore && !now.moreFailed) run();
+      if (entries[entries.length - 1]!.isIntersecting && now.status === "ready" && !now.complete && !now.loadingMore && !now.moreFailed) run();
     }, { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
     seen.observe(node);
     return () => seen.disconnect();

@@ -5,7 +5,8 @@
  *
  * Each new copy of the list is merged by key: the rows held before the first row it shares with the
  * held list stay above it, the rows held after the last shared row stay below it, and the copy
- * itself replaces everything in between. The copy's own rows before its first shared row are newer
+ * itself replaces everything in between. The copy's rows after its last shared row, which a load
+ * more brought, go below the rows held below it, at the end of the list. The copy's own rows before its first shared row are newer
  * than every held row, so they go on top, above the rows held from before. A copy that shares no
  * row starts the list again, or, for a list that asks (`disjointAbove`), goes above the held rows;
  * X's continuation of that copy then joins after the held rows, or, in a list in time order
@@ -72,7 +73,14 @@ export function createAccumulator<T>(options: AccumulateOptions<T>): Accumulator
     const have = new Set(rows.map(keyOf));
     const copy = next.slice(0, max);
     const lead = above.length === 0 ? 0 : Math.max(0, copy.findIndex(item => have.has(keyOf(item))));
-    return [...copy.slice(0, lead), ...above.map(refresh), ...copy.slice(lead), ...below.map(refresh)];
+    // The rows held below are the ones the page dropped from its end when a newer page went on
+    // top; X's page goes on loading after them, so the copy's rows past its last held row, which a
+    // load more brought, go below them, at the end the reader is at, not above the reader.
+    let tail = copy.length;
+    if (below.length > 0) {
+      while (tail > lead && !have.has(keyOf(copy[tail - 1]!))) tail--;
+    }
+    return [...copy.slice(0, lead), ...above.map(refresh), ...copy.slice(lead, tail), ...below.map(refresh), ...copy.slice(tail)];
   };
 
   const merge = (copy: readonly T[]): readonly T[] => {

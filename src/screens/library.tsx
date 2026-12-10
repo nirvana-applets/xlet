@@ -268,7 +268,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
   useEffect(() => {
     const node = end.current;
     if (!node) return;
-    const seen = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting),
+    const seen = new IntersectionObserver(entries => setNear(entries[entries.length - 1]!.isIntersecting),
       { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
     seen.observe(node);
     return () => seen.disconnect();
