@@ -41,8 +41,6 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
   const hashtag = url.pathname.startsWith("/hashtag/") ? decodeURIComponent(url.pathname.slice("/hashtag/".length)) : null;
   const query = url.pathname === "/search" ? url.searchParams.get("q") ?? "" : hashtag ? `#${hashtag}` : "";
   const tab = url.searchParams.get("f") ?? "";
-  /** The shown results have rows: X's page has the search in hand. */
-  const showing = useRef(false);
   const [draft, setDraft] = useState(query);
   const field = useRef<HTMLInputElement>(null);
   // A search opened elsewhere, or Back to another one, shows its words unless the person is typing.
@@ -58,18 +56,11 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
   return <>
     {/* The page key changes with the query, so each search starts at the top. */}
     {!query ? <Trends key="trends" header={topBar} />
-      : <Results key={resultsKey(url)} url={url.href} query={query} hashtag={hashtag} tab={tab} showing={showing}
+      : <Results key={`${url.pathname}?${url.searchParams.get("q") ?? ""}&${tab}`} url={url.href} query={query} hashtag={hashtag} tab={tab}
         header={bar => <>
           {topBar(bar)}
           <Segments label="Result type" active={tab} options={SEARCH_TABS.map(option => ({
-            // While X's page still loads the search, a move inside its document can be lost with that
-            // document: until results show, the tab loads its URL, so a tap during the skeleton counts.
-            ...option, go: () => {
-              const target = searchUrl(query, option.id || undefined);
-              const inside = route.status === "ready" && showing.current;
-              if (!inside) wholeLoads.add(resultsKey(new URL(target)));
-              navigate({ url: target, mode: "replace", ...(inside ? {} : { sameDocument: false }) });
-            },
+            ...option, go: () => navigate({ url: searchUrl(query, option.id || undefined), mode: "replace" }),
           }))} />
         </>} />}
   </>;
@@ -115,9 +106,7 @@ function Trends({ header }: { header: HeaderOf }) {
 }
 
 /** Top, Latest, People or Media for a search or a hashtag. */
-function Results({ url, query, hashtag, tab, header, showing }: {
-  url: string; query: string; hashtag: string | null; tab: string; header: HeaderOf; showing: { current: boolean };
-}) {
+function Results({ url, query, hashtag, tab, header }: { url: string; query: string; hashtag: string | null; tab: string; header: HeaderOf }) {
   const data = useAppData();
   const genesis = useGenesis();
   const product = hashtag ? "Top" : productOf(tab || null);
@@ -128,7 +117,6 @@ function Results({ url, query, hashtag, tab, header, showing }: {
   if (!people) bridgePosts(genesis, store as Store<SearchSnapshot<Row>>);
   const snap = useStore(store);
   const route = useRoute();
-  showing.current = snap.items.length > 0;
   useLoadFallback(feed, key, url, snap.status !== "loading" || snap.items.length > 0);
 
   const refresh = data.search.refresh;
@@ -158,14 +146,6 @@ function Results({ url, query, hashtag, tab, header, showing }: {
   </>;
 }
 
-/** A results page by its path, query and tab: what the screen keys `Results` by. */
-function resultsKey(url: URL): string {
-  return `${url.pathname}?${url.searchParams.get("q") ?? ""}&${url.searchParams.get("f") ?? ""}`;
-}
-
-/** Results pages a tab loaded as a whole document, so their load fallback is already spent. */
-const wholeLoads = new Set<string>();
-
 /**
  * After a search moved X's page inside its document: when nothing for its key arrived within 4 s,
  * loads the URL once, replacing the entry.
@@ -178,8 +158,6 @@ function useLoadFallback(feed: SearchFeed, key: string, url: string, arrived: bo
     if (arrived) return;
     const timer = setTimeout(() => {
       if (!data.search.takeFallback(feed, key)) return;
-      // A tab that loaded its URL is already the one load: loading it again would restart X's page.
-      if (wholeLoads.delete(resultsKey(new URL(url)))) return;
       // X's own result tab first, inside the document; the URL is loaded only when that fails.
       const load = () => navigate({ url, context: "primary", mode: "replace", sameDocument: false });
       genesis.context("primary").invoke("searchTab", { url }, { deadlineMs: TAB_MS })
