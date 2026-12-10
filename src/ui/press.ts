@@ -3,6 +3,8 @@ import { endWake, wakeOnPress } from "./wake";
 
 const HOLD_MS = 450;
 const SLOP_PX = 10;
+/** When a long press last fired: a lift after it, still within the tap limit, opens nothing (X11). */
+let heldAt = -Infinity;
 
 /** Scrolls seen anywhere in the document, counted by one listener that every press shares. */
 let scrolls = 0;
@@ -54,6 +56,7 @@ export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled
         // Any scroll while the finger is down means the person is moving the list, not holding.
         if (scrolledSince(mark)) return;
         fired.current = true;
+        heldAt = performance.now();
         latest.current(target);
       }, HOLD_MS);
       start.current = { x: event.clientX, y: event.clientY, timer };
@@ -131,7 +134,7 @@ function guardStrayClick() {
 }
 
 /** Whether the press started on a link or control inside `row` that handles its own click. */
-function onInner(event: PointerEvent<HTMLElement>): boolean {
+function onInner(event: PointerEvent<HTMLElement> | MouseEvent<HTMLElement>): boolean {
   const inner = (event.target as Element).closest("a, button, input, textarea, select, [role=button]");
   return inner !== null && inner !== event.currentTarget && event.currentTarget.contains(inner);
 }
@@ -144,15 +147,17 @@ function onInner(event: PointerEvent<HTMLElement>): boolean {
  * The element's own click that follows a press is swallowed, so nothing opens twice and a scroll
  * or a hold opens nothing; after a press that opened, the click is swallowed wherever it lands
  * until the next press, so it cannot hit the next screen. A click with no press before it, as
- * from a keyboard, opens. A press that starts on a link or control inside the element
- * leaves it to that control's own click. The press also wakes X's page at `pointerdown`
+ * from a keyboard, opens. A press or click that starts on a link or control inside the element
+ * leaves it to that control's own action. The press also wakes X's page at `pointerdown`
  * (`wakeOnPress`), so the page is at full speed when the lift opens; moving past 8 px, a cancelled
  * press or the open ends that hold. Spread the handlers on the element. Not a hook: every element shares one press, and one scroll listener.
  */
 export function tap(open: () => void, prepare?: () => void) {
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || onInner(event)) { press = null; showPressed(null); return; }
+      // An inner control's press is its own; it may already be the press under way.
+      if (onInner(event)) return;
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) { press = null; showPressed(null); return; }
       showPressed(event.currentTarget);
       press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), mark: scrollMark(), target: event.currentTarget };
       wakeOnPress();
@@ -165,12 +170,13 @@ export function tap(open: () => void, prepare?: () => void) {
     },
     onPointerUp(event: PointerEvent<HTMLElement>) {
       const start = press;
+      // The up bubbles from an inner control's press to the row: that press stays the inner one's.
+      if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
       press = null;
       showPressed(null);
-      if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
       guardStrayClick();
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
-      const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS;
+      const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS && heldAt < start.at;
       handled = { target: event.currentTarget, at: performance.now(), opened };
       // The open starts the route, which holds the page itself while it loads; a still press that
       // opened nothing keeps its hold until `WAKE_MS`.
@@ -180,6 +186,8 @@ export function tap(open: () => void, prepare?: () => void) {
     // The browser cancels the press when a pan starts.
     onPointerCancel() { press = null; showPressed(null); endWake(); },
     onClick(event: MouseEvent<HTMLElement>) {
+      // A click on a control inside the element is that control's, as its press was.
+      if (onInner(event)) return;
       const done = handled;
       if (done && done.target === event.currentTarget && performance.now() - done.at < CLICK_MS) {
         handled = null;

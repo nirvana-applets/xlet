@@ -1,6 +1,6 @@
 /**
  * Image cards: one PNG per saved post, drawn on a canvas 1 080 px wide from the post's snapshot,
- * as a panel in one of the app's eight themes over that theme's gradient, with the post link at the foot. Nothing here reads the
+ * as a panel in one of the app's themes over that theme's gradient, with the post link at the foot. Nothing here reads the
  * website: the avatar and the first photo or poster are the image URLs the snapshot kept.
  *
  * Images load with `crossOrigin = "anonymous"`. When X's image host does not allow that, the
@@ -41,6 +41,10 @@ const FRAME = 56;
  * `--surface`, the ink `--text` and `--text-2`, so text keeps the contrast the theme was checked for.
  */
 const COLORS: Record<CardTheme, { canvas: string; ink: string; ink2: string; line: string; stops: string[] }> = {
+  "solarized-light": { canvas: "#eee8d5", ink: "#073642", ink2: "#4f666d", line: "#d5d4c5", stops: ["#fdf6e3", "#eee8d5", "#9fcbe8", "#268bd2"] },
+  "solarized-dark": { canvas: "#073642", ink: "#eee8d5", ink2: "#9fadad", line: "#204a52", stops: ["#0a4a5c", "#268bd2", "#6c71c4", "#d33682"] },
+  white: { canvas: "#ffffff", ink: "#0b0d12", ink2: "#565d6b", line: "#e4e4e5", stops: ["#eef4ff", "#cfe0ff", "#8eb5ff", "#2f6bff"] },
+  black: { canvas: "#101114", ink: "#f3f4f6", ink2: "#9ea3ad", line: "#2a2b2e", stops: ["#0a1020", "#12397a", "#2f6bff", "#6ea4ff"] },
   dusk: { canvas: "#1c1f3c", ink: "#f4f1fb", ink2: "#aeadc9", line: "#33365a", stops: ["#3a3a72", "#7a6aa8", "#d4a2a6", "#f5d7be"] },
   harbor: { canvas: "#112146", ink: "#f2f5fb", ink2: "#a2b2cd", line: "#283863", stops: ["#1b376f", "#3c6cb0", "#ecdcbc", "#ee8c3c"] },
   moss: { canvas: "#152018", ink: "#eef2e6", ink2: "#a4b29e", line: "#2a362c", stops: ["#cfd9c2", "#8aa27e", "#4d6a46", "#101c0e"] },

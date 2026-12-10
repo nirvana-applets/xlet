@@ -73,6 +73,14 @@ export function shortTime(dateTime: string, now = Date.now()): string {
   return new Date(at).getFullYear() === new Date(now).getFullYear() ? MONTH.format(at) : DATE.format(at);
 }
 
+const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** X's full time for an opened post: "2:40 PM · Dec 7, 2026". */
+export function longTime(dateTime: string): string {
+  const at = Date.parse(dateTime);
+  return Number.isFinite(at) ? `${CLOCK.format(at)} · ${DATE.format(at)}` : "";
+}
+
 /**
  * A saved post drawn as a feed row from its snapshot, so it shows when the post is gone from X or
  * the phone is offline. A snapshot this applet cannot read shows its link only.
@@ -88,10 +96,10 @@ export function postOf(bookmark: Bookmark): PostView {
     time: snap?.dateTime ? shortTime(snap.dateTime) : "", dateTime: snap?.dateTime || null,
     parts: snap ? (snap.parts.length ? snap.parts : snap.text ? [{ text: snap.text }] : []) : [{ text: bookmark.url }],
     textState: "complete", photos: snap?.photos ?? [], videos: moving ? 1 : 0, poster: snap?.poster || null,
-    video: moving && snap?.poster ? { file: null, aspect: 16 / 9, length: null, gif: snap.media === "gif" } : null,
+    video: moving && snap?.poster ? { file: null, best: null, aspect: 16 / 9, length: null, gif: snap.media === "gif" } : null,
     replies: "", reposts: "", likes: "", views: "", liked: false, reposted: false, bookmarked: false,
     canLike: false, canBookmark: false, canRepost: false, at: null,
-    quote: snap?.quote ? { handle: snap.quote.handle || null, name: snap.quote.name, text: snap.quote.text, url: snap.quote.url || null } : null,
+    quote: snap?.quote ? { handle: snap.quote.handle || null, name: snap.quote.name, text: snap.quote.text, url: snap.quote.url || null, poster: null } : null,
     context: null,
   };
 }

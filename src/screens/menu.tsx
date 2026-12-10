@@ -1,5 +1,5 @@
 import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { lastOwnAvatar, profileUrl } from "../model";
+import { ORIGIN, lastOwnAvatar, profileUrl } from "../model";
 import { useAccount } from "../store";
 import { Avatar } from "../ui/frame";
 import { Icon, type IconName } from "../ui/icons";
@@ -10,13 +10,13 @@ import { Sheet } from "../ui/sheet";
  * Profile, Bookmarks and Settings. Each row closes the menu by leaving it for its destination.
  */
 export function MenuScreen(_: { screen: CurrentScreen }) {
-  const { navigate, select } = useRouter();
+  const { navigate } = useRouter();
   const { account } = useAccount();
   const handle = account?.handle ?? null;
 
   // Profile opens over Home in its history, so Back returns to Home. Before the account is known
   // the Profile context finds it.
-  const profile = () => handle ? navigate({ url: profileUrl(handle), context: "primary" }) : select("account");
+  const profile = () => handle ? navigate({ url: profileUrl(handle), context: "primary" }) : navigate({ url: `${ORIGIN}/settings/account`, context: "primary" });
   const rows: { label: string; icon: IconName; open(): void }[] = [
     { label: "Profile", icon: "person", open: profile },
     { label: "Bookmarks", icon: "bookmark", open: () => navigate({ screen: "library", mode: "root" }) },

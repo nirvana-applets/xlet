@@ -9,6 +9,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
 import { useAppResume, useGenesis, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
 import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
+import type { Post } from "./shared/types.ts";
+import { toSnapshot } from "./snapshot";
 
 // ---- Records --------------------------------------------------------------------------------
 
@@ -252,7 +254,6 @@ async function call(path: string, method = "GET", body?: unknown): Promise<unkno
 
 export const namespaceOf = (handle: string) => "x:" + handle.toLowerCase();
 const base = (ns: string) => `/v1/namespaces/${encodeURIComponent(ns)}`;
-const item = (ns: string, itemId: string) => `${base(ns)}/bookmarks/${encodeURIComponent(itemId)}`;
 
 /** The namespace is created once per run, before its first other request. */
 const ensured = new Map<string, Promise<void>>();
@@ -812,7 +813,8 @@ async function clearLibrary(): Promise<void> {
 }
 
 export const actions = {
-  save: (post: PostView, folderIds?: string[]) => savePost(snapshotOf(post), { folderIds }),
+  /** Saves a post, read from X's responses or from its page, as the same `v: 2` snapshot. */
+  save: (post: Post | PostView, folderIds?: string[]) => savePost(toSnapshot(post), { folderIds }),
   remove: removePost,
   restore,
   setFolders,

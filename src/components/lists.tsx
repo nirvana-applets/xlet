@@ -1,14 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useEntity, useGenesis, useLoadMore, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
-import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
+import { useEntity, useRouterActions, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
+import { videoViewOf } from "../legacy";
+import { ORIGIN, profileUrl, rememberAuthor, rememberVideo, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
-import { applyRules, rulesFor, type ListKind } from "../customize";
-import { useSettings } from "../settings";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
 import { useSettled } from "../ui/scroll-idle";
 import { PostRow } from "./post";
+import { useAppData } from "../view/renderer.ts";
 
 /** A list watch with no rows, for a held list whose page X is not showing. */
 export const NO_ROWS: WatchValue<unknown, FeedItem | null> = {
@@ -35,37 +35,51 @@ interface FeedListProps {
   pill?: boolean;
   /** Drops rows X's page no longer lists, as Saved needs when a post is unbookmarked or unliked. */
   exact?: boolean;
-  /** Which display rules apply (see `src/customize.ts`): none to a list the person saved or liked. */
-  kind: ListKind;
+  /** The list is in time order, newest first, as Following is: X's continuation after a reload joins below X's rows, not at the end. */
+  ordered?: boolean;
 }
 
-function HeldList({ items: latest, actionable, list, kind, persist = false, pill = false, exact = false }: FeedListProps) {
+/**
+ * The New posts pill. It steps aside while the reader scrolls down, over the rows being read, and
+ * comes back on a scroll up, as X's own does. Only the class changes, once per change of direction.
+ */
+export function NewerPill({ onClick, children }: { onClick(): void; children: ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const pill = button.current;
+    const scroller = pill?.closest<HTMLElement>(".screen");
+    if (!pill || !scroller) return;
+    let last = scroller.scrollTop;
+    const moved = () => {
+      const at = scroller.scrollTop;
+      if (Math.abs(at - last) < 4) return;
+      pill.classList.toggle("away", at > last);
+      last = at;
+    };
+    scroller.addEventListener("scroll", moved, { passive: true });
+    return () => scroller.removeEventListener("scroll", moved);
+  }, []);
+  return <button ref={button} type="button" className="newer-pill" onClick={onClick}><Icon name="up" /> {children}</button>;
+}
+
+function HeldList({ items: latest, actionable, list, persist = false, pill = false, exact = false, ordered = false }: FeedListProps) {
   const id = "feed:" + list;
   // X's changes reach the rows once the list is still: none while a finger is down or a fling runs.
   const items = useSettled(latest, list);
-  const feed = useHeldFeed(id, items, persist, exact);
-  const genesis = useGenesis();
-  const [settings] = useSettings();
-  const rules = useMemo(() => rulesFor(kind, settings), [kind, settings]);
-  // Filtered once per change of the list, before it, so a hidden post takes no room and no row is
-  // measured for it; the row being read stays.
-  const { anchorKey } = feed;
-  const keys = useMemo(() => applyRules(feed.order, rules, key => {
-    const item = genesis.entities.get<FeedItem>("item", key);
-    return item?.kind === "post" ? item.post : undefined;
-  }, anchorKey()), [feed.order, rules, genesis, anchorKey]);
+  const feed = useHeldFeed(id, items, persist, exact, ordered);
+  // The display rules already left out the posts they hide, in the data layer.
+  const keys = feed.order;
   // Each row reads its own fields from the list's rows, so `renderItem` stays the same function and
   // a change draws only the rows it changed, not every row the list has drawn.
   const rows = useListRows(id, items, actionable);
   const renderItem = useCallback((key: string) => <ListRow rows={rows} rowKey={key} />, [rows]);
   const top = useRef<HTMLDivElement>(null);
+  const showPill = pill && feed.newer > 0;
   return <div ref={feed.host}>
     <div ref={top} aria-hidden="true" />
-    {pill && feed.newer > 0 && <button type="button" className="newer-pill" onClick={feed.toTop}>
-      <Icon name="up" /> New posts
-    </button>}
+    {showPill && <NewerPill onClick={feed.toTop}>New posts</NewerPill>}
     <VirtualList id={id} className="feed virtual" keys={keys} estimateHeight={240} renderItem={renderItem} recycle />
-    <GoUp top={top} onTop={feed.toTop} hidden={pill && feed.newer > 0} />
+    <GoUp top={top} onTop={feed.toTop} hidden={showPill} />
   </div>;
 }
 
@@ -76,19 +90,13 @@ function HeldList({ items: latest, actionable, list, kind, persist = false, pill
 export type ListText = Pick<PostView, "parts" | "textState" | "time">;
 
 /** The fields of a post that belong to the list that read it: its note, its place on that page and its text. */
-interface ListFields { context: { text: string; url: string | null } | null; at: number | null; text: ListText | null }
+interface ListFields { context: { text: string; url: string | null } | null; at: number | null; text: ListText | null; linked: boolean }
 
 /**
  * Each post's text as any list last read it, by post id, at most `STEADY_POSTS` posts. A row whose
  * own list has no text for it, such as a row its list holds after X's page dropped it, draws this.
  */
 const listTexts = new Map<string, ListText>();
-
-/** The post records a post's own page read: their whole text and long time never reach a list row. */
-const detailReads = new WeakSet<PostView>();
-
-/** Marks the record of the post a post page shows, so no list row draws its text. */
-export const markDetailRead = (post: PostView) => { detailReads.add(post); };
 
 /** Shown when no list read a post's text and only its own page did. */
 const NO_LIST_TEXT: ListText = { parts: [], textState: "unavailable", time: "" };
@@ -112,7 +120,7 @@ function listFields(item: FeedItem | null | undefined, before: ListFields | unde
   const read = listText(item.post);
   // The same text keeps its object, so the row's memo holds while other rows change.
   const same = read && before?.text && read.parts === before.text.parts && read.textState === before.text.textState && read.time === before.text.time;
-  return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null };
+  return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null, linked: item.linked === true };
 }
 
 /** A row as its list draws it: its own fields, and whether X's page holds it and it can be acted on. */
@@ -129,6 +137,11 @@ class ListRows {
   private readonly fields = new Map<string, ListFields>();
   private onPage = new Set<string>();
   private actionable = false;
+  /**
+   * Whether the data layer's post table holds a post: such a row can be acted on even after X's page
+   * dropped it, because a write reaches any post through the `act` context.
+   */
+  known: (key: string) => boolean = () => false;
   private readonly views = new Map<string, RowView>();
   private readonly listeners = new Map<string, Set<() => void>>();
   /** Rows whose view changed since the list last told its rows: all of them after `actionable` flips. */
@@ -169,7 +182,7 @@ class ListRows {
     let view = this.views.get(key);
     if (!view) {
       const here = this.onPage.has(key);
-      view = { fields: this.fields.get(key) ?? null, here, actionable: this.actionable && here };
+      view = { fields: this.fields.get(key) ?? null, here, actionable: this.actionable && (here || this.known(key)) };
       this.views.set(key, view);
     }
     return view;
@@ -186,7 +199,7 @@ class ListRows {
   }
 }
 
-const sameFields = (a: ListFields, b: ListFields | undefined) => b !== undefined && a.text === b.text && a.at === b.at
+const sameFields = (a: ListFields, b: ListFields | undefined) => b !== undefined && a.text === b.text && a.at === b.at && a.linked === b.linked
   && a.context?.text === b.context?.text && a.context?.url === b.context?.url;
 
 /** Each held list's rows, as long as the list's rows are held (`MAX_LISTS` in feed-hold). */
@@ -194,6 +207,7 @@ const keptRows = new Map<string, ListRows>();
 const KEPT_LISTS = 16;
 
 function useListRows(list: string, items: WatchValue<unknown, FeedItem | null>, actionable: boolean): ListRows {
+  const { posts } = useAppData();
   const rows = useMemo(() => {
     const kept = keptRows.get(list) ?? new ListRows();
     keptRows.delete(list);
@@ -201,6 +215,7 @@ function useListRows(list: string, items: WatchValue<unknown, FeedItem | null>, 
     if (keptRows.size > KEPT_LISTS) keptRows.delete(keptRows.keys().next().value!);
     return kept;
   }, [list]);
+  rows.known = key => posts.get(key) !== null;
   // Read during the render, so rows drawn in it see the page; told after it, so rows it skipped redraw.
   rows.read(items, actionable);
   useLayoutEffect(() => { rows.notify(); });
@@ -214,7 +229,7 @@ const ListRow = memo(function ListRow({ rows, rowKey }: { rows: ListRows; rowKey
   const { fields, here, actionable } = view;
   return <FeedRow id={rowKey} actionable={actionable} onPage={here}
     context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null}
-    text={fields?.text ?? null} />;
+    text={fields?.text ?? null} threaded={fields?.linked === true} />;
 });
 
 interface FeedRowProps {
@@ -225,6 +240,8 @@ interface FeedRowProps {
   context?: string | null; contextUrl?: string | null; at?: number | null;
   /** The list's own read of the text, so the post's page never puts its whole text in the row. */
   text?: ListText | null;
+  /** Joined to the next row of its list as one conversation: a line runs from its avatar down. */
+  threaded?: boolean;
 }
 
 /**
@@ -233,18 +250,17 @@ interface FeedRowProps {
  * it, does not draw this one again; the note, the place on X's page and the text come from the
  * row's own list, since the post's own page files its whole text under the same key.
  */
-export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context = null, contextUrl = null, at = null, text = null, threaded = false }: FeedRowProps) {
   const item = useSettled(useEntity<FeedItem | null>("item", id), id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   // Text only from a list read: this list's, else any list's, else the record itself when a list
-  // filed it with text (its own, which `steady` keeps). A record the post's own page filed, or a
-  // kept cell whose text could come from one, never gives its text to a row.
+  // filed it with text (its own, which `steady` keeps).
   const own = text ?? listTexts.get(id)
-    ?? (item?.kind === "post" && !detailReads.has(item.post) && item.post.textState !== "unavailable" ? null : NO_LIST_TEXT);
+    ?? (item?.kind === "post" && item.post.textState !== "unavailable" ? null : NO_LIST_TEXT);
   const post = useMemo(() => shared && {
     ...shared, ...own, at, context: context === null ? null : { text: context, url: contextUrl },
   }, [shared, own, at, context, contextUrl]);
-  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item?.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
+  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} threaded={threaded} /> : item?.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
 });
 
 /** How far down, in screens, scrolling up shows the go-up button. */
@@ -375,7 +391,7 @@ export function NoticeRow({ notice }: { notice: NoticeView }) {
 
 export const PersonRow = memo(function PersonRow({ person }: { person: Person }) {
   const open = useOpenUrl();
-  return <button type="button" className="person row-press" {...tap(() => open(profileUrl(person.handle)))}>
+  return <button type="button" className="person row-press" {...tap(() => open(profileUrl(person.handle)), () => rememberAuthor(person))}>
     <Avatar src={person.avatar} name={person.name} />
     <span className="person-main">
       <span className="post-head"><strong>{person.name}</strong>{person.verified && <Verified />}</span>
@@ -385,58 +401,12 @@ export const PersonRow = memo(function PersonRow({ person }: { person: Person })
   </button>;
 });
 
-/** How far below the screen the end of a list starts the next page, as X's app does before the end shows. */
-const AHEAD_PX = 1600;
-
-/**
- * The end of a list. As in X's app, the next page loads by itself when the end comes within
- * `AHEAD_PX` of the screen: the page module scrolls X's page to its end, and a spinner shows while
- * it runs. It loads again while the end stays near, and stops at X's end. `after` is the key of the
- * last row read from this page, or null while the screen is not fresh or the list is empty: then
- * nothing loads, since there is no row to load after. A call that ran out of time loads again only
- * once the list ends somewhere else, and a failure waits for Try again, so it never loops against X.
- */
-export function ShowMore({ after, busy = false, context }: { after: string | null; busy?: boolean; context?: string }) {
-  const more = useLoadMore("loadMore", { after, context });
-  const [near, setNear] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-  const { state, load } = more;
-
-  useEffect(() => {
-    const node = end.current;
-    if (!node) return;
-    const seen = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting),
-      { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
-    seen.observe(node);
-    return () => seen.disconnect();
-  }, []);
-
-  // Nothing loads while the page reloads, which would fail against a page that is not there yet.
-  useEffect(() => {
-    if (near && after !== null && state === "idle" && !busy && document.visibilityState === "visible") load();
-  }, [near, after, state, busy, load]);
-
-  return <div className="more" ref={end}>
-    {state === "done" && <p className="more-note" role="status">You're all caught up for now.</p>}
-    {state === "failed" && <p className="more-note" role="alert">Couldn't load more posts.</p>}
-    {state === "loading" && <span className="spinner more-spinner" role="status" aria-label="Loading more posts" />}
-    {state === "failed" && <button type="button" className="button secondary" disabled={after === null} onClick={load}>Try again</button>}
-  </div>;
-}
-
-/** The last key of a list read from this page, as `ShowMore` loads after it; null while not `fresh`. */
-export function lastKey(fresh: boolean, ...orders: (readonly string[] | undefined)[]): string | null {
-  if (!fresh) return null;
-  const order = orders.find(keys => keys && keys.length > 0);
-  return order ? order[order.length - 1]! : null;
-}
-
 /** Each cell of X's media grid, about a third of the screen's width. */
 const TILE_PX = 130;
 
 /**
  * X's media grid, as search Media and profile Media show it: a photo opens the photo viewer, a
- * video opens its post, where it plays on X. Only the rows near the screen are drawn.
+ * video the video player (its post when X gave no file for it). Only the rows near the screen are drawn.
  */
 export function TileGrid({ items }: { items: WatchValue<unknown, MediaTile | null> }) {
   const { records } = items;
@@ -454,9 +424,21 @@ export function MediaCells({ id, keys, renderItem }: { id: string; keys: readonl
 
 const Tile = memo(function Tile({ tile }: { tile: MediaTile }) {
   const open = useOpenUrl();
+  const { navigate } = useRouterActions();
+  const { posts } = useAppData();
   const post = `${ORIGIN}/${tile.handle}/status/${tile.postId}`;
+  const choose = () => {
+    if (tile.kind === "photo") return open(`${post}/photo/${tile.index}`);
+    // A video with a file opens the player; one X streams only opens its post.
+    const media = posts.get(tile.postId)?.media[tile.index - 1];
+    const view = media?.video ? videoViewOf(media) : null;
+    const file = view?.best ?? view?.file;
+    if (!media || !view || !file) return open(post);
+    rememberVideo(tile.postId, { file, poster: media.url || null, aspect: view.aspect, gif: view.gif, url: post, at: 0 });
+    navigate({ screen: "video", params: { postId: tile.postId } });
+  };
   return <button type="button" className="media-tile" aria-label={`${tile.kind === "photo" ? "Photo" : "Video"} by @${tile.handle}`}
-    {...tap(() => open(tile.kind === "photo" ? `${post}/photo/${tile.index}` : post))}>
+    {...tap(choose)}>
     {tile.image ? <FadeImage src={tile.image} width={1} height={1} /> : <span className="media-tile-video"><Icon name="play" filled /></span>}
     {tile.kind === "video" && tile.image && <span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span>}
   </button>;

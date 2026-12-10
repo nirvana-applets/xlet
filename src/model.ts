@@ -43,18 +43,22 @@ export interface PostView {
   canRepost: boolean;
   /** Where X's list places the post, so a command can scroll X back to it after X drops its cell. */
   at: number | null;
-  quote: { handle: string | null; name: string; text: string; url: string | null } | null;
+  /** `poster` is the quoted post's first video or GIF, drawn with a play badge; the card never plays it. */
+  quote: { handle: string | null; name: string; text: string; url: string | null; poster: string | null } | null;
   /** "Name reposted" or "Pinned", linked to its account when X links it. */
   context: { text: string; url: string | null } | null;
 }
 
 /**
- * A video as X's player shows it. `file` is a direct MP4 on `video.twimg.com`, which X names only
- * for GIFs; other videos stream from `blob:` sources and play in X's own player. `aspect` is width
- * over height; `length` is X's label, such as "0:42".
+ * A video or GIF. `file` is the MP4 on `video.twimg.com` the row plays: a GIF's file, or the
+ * largest file of a video at or under the inline bitrate. `best` is the largest file, for the
+ * full-screen player. Both are null for a video X only streams (a live broadcast, some ads), which
+ * plays in X's own player from the post. `aspect` is width over height; `length` is X's label,
+ * such as "0:42".
  */
 export interface VideoView {
   file: string | null;
+  best: string | null;
   aspect: number;
   length: string | null;
   gif: boolean;
@@ -77,7 +81,8 @@ export interface NoticeView {
   avatars: string[];
 }
 
-export type FeedItem = { kind: "post"; post: PostView } | { kind: "notice"; notice: NoticeView };
+/** `linked`: joined to the next row of its list as one conversation. */
+export type FeedItem = { kind: "post"; post: PostView; linked?: boolean } | { kind: "notice"; notice: NoticeView };
 
 export interface Person {
   handle: string;
@@ -113,11 +118,6 @@ export interface MediaTile {
   kind: "photo" | "video";
   index: number;
   image: string | null;
-}
-
-export interface MediaData {
-  image: string | null;
-  hasNext: boolean;
 }
 
 export interface AccountData {
@@ -198,22 +198,80 @@ export function rememberPhotos(postId: string, photos: string[]) {
 /** The photos remembered for a post, or null when it was opened another way, such as a link. */
 export const photosOf = (postId: string) => openedPhotos.get(postId) ?? null;
 
-/** The post a row opened its author's profile from, by lowercase handle; only ids, so the records stay the entities'. */
-const authors = new Map<string, string>();
+/** A video the full-screen player shows: the file, its poster and shape, its post and where to start. */
+export interface OpenedVideo {
+  file: string;
+  poster: string | null;
+  aspect: number;
+  gif: boolean;
+  /** The post's address, for the player's Open post. */
+  url: string;
+  /** Seconds into the video, where the row's video stood. */
+  at: number;
+}
 
-/** Remembers the post whose author is opened, so the profile can draw its name and picture at once. */
-export function rememberAuthor(post: PostView) {
-  const handle = post.handle.toLowerCase();
+/** The video each post last opened full screen, kept as `rememberPhotos` keeps photos. */
+const openedVideos = new Map<string, OpenedVideo>();
+/** Where the player left each post's video, in seconds, until the row takes it back. */
+const reached = new Map<string, number>();
+
+/** Keeps the video a row or tile opens, so the player draws it at once. */
+export function rememberVideo(postId: string, video: OpenedVideo) {
+  openedVideos.delete(postId);
+  openedVideos.set(postId, video);
+  reached.delete(postId);
+  if (openedVideos.size > 50) openedVideos.delete(openedVideos.keys().next().value!);
+}
+
+/** The video remembered for a post, or null when the player was reached another way. */
+export const videoOf = (postId: string) => openedVideos.get(postId) ?? null;
+
+/** The player's last position for a post's video. */
+export function leaveVideo(postId: string, at: number) {
+  reached.set(postId, at);
+  if (reached.size > 50) reached.delete(reached.keys().next().value!);
+}
+
+/** The position the player left a post's video at, once: the row's video moves there. */
+export function takeVideoPosition(postId: string): number | null {
+  const at = reached.get(postId);
+  reached.delete(postId);
+  return at ?? null;
+}
+
+/**
+ * What a row knew of an account it opened, by lowercase handle: the id of a post of theirs (the
+ * record stays the entities'), or the name and picture a person row showed.
+ */
+const authors = new Map<string, string | Person>();
+
+/**
+ * Remembers the account a row opens, so the profile can draw its name and picture at once: a post
+ * row gives the post, a person row the person.
+ */
+export function rememberAuthor(from: PostView | Person) {
+  const handle = from.handle.toLowerCase();
   authors.delete(handle);
-  authors.set(handle, post.postId);
+  authors.set(handle, "postId" in from ? from.postId : from);
   if (authors.size > 50) authors.delete(authors.keys().next().value!);
 }
 
 /** The id of the post a row last opened `handle`'s profile from, or undefined. */
-export const authorPostOf = (handle: string) => authors.get(handle.toLowerCase());
+export const authorPostOf = (handle: string) => {
+  const known = authors.get(handle.toLowerCase());
+  return typeof known === "string" ? known : undefined;
+};
+
+/** The person a person row last opened `handle`'s profile from, or undefined. */
+export const authorPersonOf = (handle: string) => {
+  const known = authors.get(handle.toLowerCase());
+  return typeof known === "object" ? known : undefined;
+};
 
 /** Forgets the remembered authors when the account signs out, so no other account's visit uses them. */
 export const forgetAuthors = () => { authors.clear(); };
+/** Forgets the videos opened and the positions the player reached, for the next account (X9). */
+export const forgetVideos = () => { openedVideos.clear(); reached.clear(); };
 
 /** The account's picture as Home last showed it, for the reply bar on pages where X's header has none. */
 let ownAvatar: string | null = null;

@@ -526,3 +526,154 @@
 - Choice and rationale: the account watch sits on the primary page (stage 3), and the resume no longer reloads the account page. On resume `useAccountWatch` sets the account to unknown, and the SDK already asks every open watch whose guard matches for a fresh snapshot (`resumed`, through `watch.resync`); the account watch has no guard, so it is read again. That is the only fresh read the SDK offers: it reads the document X's page holds, its header and bootstrap state, and does not ask X whether the session is still the same. No reload is added for it: reloading the primary page on every resume costs the warm return the plan is about. Accepted gap: a sign-out or an account switch made elsewhere while the app was away is noticed only when the primary page loads again, or when a page X shows says there is no account (the shown context's `signedIn`, which `useAccountWatch` and `useForgetOnSignOut` follow at once). Until then the library and its writes use the last handle's namespace. X's own writes (like, repost, post) run on X's page, so X refuses one without a session and the shown page then reaches sign-in; the rows take writes only while the shown page says it is signed in.
 - Limits: the gap covers a session X ended while the primary page stayed loaded (a sign-out elsewhere, an expired cookie) and an account switched in another of this app's pages while the primary page was covered; an account switched in another browser does not change this app's session. A cheap session probe would need X's API from the page, which page modules may not call.
 - Evidence and supersession: [store](../src/store.ts) `useAccountWatch`; the SDK's `resumed` in `client/context.ts`. Supersedes nothing; it records the limit of the stage 3 change that moved the account watch to the primary page.
+
+## decision-0076: Home reads X's timeline responses through a data layer; the account context makes way for `act`
+
+- Date and origin: 2026-12-10; the developer's native-feel architecture plan, first part (foundation and Home). Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: the page module taps X's own `/i/api/graphql` responses and publishes them as feeds, instead of reading rows from the rendered page. Each surface is one file under `src/page/` with its feeds, operations, commands and values, listed in `src/page/surfaces.ts`, so parts of the applet move to it one at a time without editing a shared file. `src/page/normalize.ts` reads X's timeline instructions (add, pin, replace, module items, clear, terminate) into rows, skipping promoted entries. The data layer under `src/data` turns the feeds into stores (`@nirvanacp/sdk/data`), one module per surface, with one post table that every list reads, so a like shows on every row of the post at once. Nothing under `src/page`, `src/shared` or `src/data` imports a UI framework; the React UI reaches the data through `src/view/renderer.ts`. Home is the first screen on it: For you and Following, the tab remembered on the phone and set on X's page once X says which it shows, the New posts pill (rows X puts above the last first page wait until it is tapped), load more and refresh. The rows are drawn with the shipped row through a bridge (`src/legacy.ts`).
+- The manifest allows three contexts. The lazy `act` context, which X's controls on a post the primary page does not show will use, takes the place of `account`: the account route now runs in `primary`, and the Profile tab opens it there.
+- Limits: not run on a device. The pill depends on X asking for newer posts while its page is hidden, which no run has seen. The page no longer blocks X's images or video, so X's player keeps working. Screens other than Home still read the DOM readers, which stay registered.
+- Evidence and supersession: [page](../src/page.ts); [surfaces](../src/page/surfaces.ts); [normalize](../src/page/normalize.ts); [data](../src/data/index.ts); [posts](../src/data/posts.ts); [home data](../src/data/home.ts); [home screen](../src/screens/home.tsx); [manifest](../applet.json). Supersedes decision-0041 and decision-0051 where they place the account read in the `account` context.
+
+## decision-0077: X's website shows only signed out, on purpose or by Genesis's controls; the hidden page loads no media
+
+- Date and origin: 2026-12-10; the developer's native-feel architecture plan, presentation part, and its decisions note. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: every screen route needs the account (`requiresAccount`), and the router's `account.signedIn` reads `account`, which takes X's page and the session X's responses report (a 401 or 403 counts as signed out). The router's `decide` (`src/routes.ts`) is the SDK's explicit-only rule plus one case: the website shows while the context is pinned (Open on X, View website, or sign-in until an account shows), for a URL with no route or a website route (Messages `/i/chat`, lists, settings and the other `X_PAGES`, and the reply composer), for a handle route whose first segment is not an account, and when the page reports `auth` or `unsupported`. Loading, ready and error show the screen, which draws its own states; no deadline reveals the website, and an unknown account is loading, never the website, so nothing flickers. `/i/web/status/:id` opens the post screen. The ready readers that waited for X to draw (`ready.timeline`, `ready.post`, `ready.profile`, `ready.explore`, `ready.media`, `ready.account`) are gone: the screens read X's responses. The hidden page blocks images, media, fonts and `video.twimg.com` (`net.block`, `src/page/block.ts`), since the applet draws every image from the URLs in X's responses; Genesis lifts the block while it shows the website, and `playVideo` lifts it while X's player plays full screen from the hidden page, which Genesis does not count as shown. The Profile tab's own profile is a tab root, so Back from a post returns to it.
+- Limits: not run on a device. Whether X's player recovers from the earlier block of `video.twimg.com` once it is lifted is not known; dropping `media` from the block is the fallback. A cold deep link stays on the screen's loading state until the first account evidence arrives.
+- Evidence and supersession: [routes](../src/routes.ts); [block](../src/page/block.ts); [account](../src/page/account.ts); [video](../src/adapter/video.ts); [presentation](../src/data/presentation.ts). Supersedes the limit of decision-0076 that the page no longer blocks X's images or video.
+
+## decision-0078: The DOM readers are gone; display rules run in the data layer
+
+- Date and origin: 2026-12-10; the plan's integration pass and its last part (remove the old path). Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: every screen reads the data layer, so the DOM list and value readers and the DOM commands the screens no longer call are deleted with `src/adapter/read.ts` and `src/adapter/pages.ts`. What still reads X's page has nothing in X's responses: the `account` evidence before X's first response, the composer (the applet's composer writes into X's own) and `playVideo` (X's own player). Display rules (`src/customize.ts`) test a `Post`, and `src/data/display.ts` applies them where each list is derived, once per change of its rows or of the rules, so a hidden post never reaches a list, the pill counts only shown rows, and the renderer only sets which rules are on. Home, a profile, Notifications and Saved draw through one bridge (`src/view/rows.ts`). Rows still draw through `toView` (`src/legacy.ts`), which keeps the shipped row and its visual design. `src/feed-hold.ts` stays: it holds the shown order, the anchor and the go-up and pill positions of a list, and reads no data from X's page. A quote opens from the quoted post's id in X's response, so `openQuote` is gone; Home's picture is the session's viewer.
+- Limits: not run on a device. A rule switched on removes a hidden row even when it is the row being read; rules change only in Settings, where no list shows.
+- Evidence and supersession: [page](../src/page.ts); [display](../src/data/display.ts); [rows](../src/view/rows.ts); [customize](../src/customize.ts); [lists](../src/components/lists.tsx). Supersedes the DOM reader parts of decisions 0049 and 0050 and the `openQuote` fix of the 2026-12-04 sweep.
+
+## decision-0079: X's API is read on its own hosts in both path forms
+
+- Date and origin: 2026-12-10; fix round F1 of the native-feel architecture. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: X serves its API from `api.x.com` as well as `x.com/i/api`, so a tap that matched only `/i/api/graphql` could see nothing. `xApiOf` (`src/page/normalize.ts`) accepts `/graphql/<id>/<Operation>` and `/i/api/graphql/<id>/<Operation>` on `x.com`, `twitter.com` and their subdomains, such as `api.x.com`, only, and every reader of the tap uses it. The tap counts what it saw so the Self-test can say "No X responses seen".
+- Limits: not run on a device.
+- Evidence: [normalize](../src/page/normalize.ts); [page](../src/page.ts).
+
+## decision-0080: Load failures reach the screens; rows are kept past the page's trim
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: a status other than 200 was dropped, so a failed list loaded for ever. The page files it in the `load-errors` value; the data layer shows `error` for an empty list or `moreFailed` (Try again, no automatic load) for a list with rows; a refresh failure toasts; a screen loading after 12 s shows a late notice with Retry. The page trims each list by UTF-8 bytes as the SDK measures them, never trimming a thread's focal post or its parents. The data layer accumulates up to 400 rows per list, and a row's actions are enabled only while its post is in the post table, so a row the page dropped cannot send an action for a post it no longer knows.
+- Limits: not run on a device. Rows beyond 400 still rest on the row bridge's entities.
+- Evidence: [errors](../src/page/errors.ts); [failures](../src/data/failures.ts); [accumulate](../src/data/accumulate.ts); [states](../src/ui/states.tsx); [lists](../src/components/lists.tsx).
+
+## decision-0081: Writes close X's menu, match in order and never report a seen write as failed
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `act` reports `busy` while X's menu is open, and the data layer presses Escape (`dismissMenu`) and tries once more; a repost whose result is unknown closes the menu, and fails when only the menu step ran. Expected writes are a queue pruned after 20 s, each response answering the oldest unanswered match. When X's write was seen, a late or failed `actResult` is "unknown". X's errors 139 and 327 mean the state already holds and count as done. A 401 or 403 signs out only when X's page shows no account, since X answers some reads with 403 while signed in. The page keeps at most 80 lists, evicting keyed lists least recently used first, and a request without variables appends only while a `more` waits.
+- Limits: not run on a device.
+- Evidence: [act](../src/page/act.ts); [actions](../src/data/actions.ts); [mutations](../src/page/mutations.ts); [session](../src/page/session.ts); [lists](../src/page/lists.ts).
+
+## decision-0082: The old row and hold modules stay for now
+
+- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: deleting `src/feed-hold.ts`, `src/model.ts` (about 40 importers), `src/screen.ts`, `src/legacy.ts`, the older style files and the second new-posts path touches most screens at once; this round did the data-layer parts (accumulation and actionability) and defers the deletion to its own change, where it can be checked on the phone.
+- Limits: the rows still draw through `toView`.
+- Evidence: [accumulate](../src/data/accumulate.ts).
+
+## decision-0083: Genesis releases the idle act page; the applet cannot release it sooner
+
+- Date and origin: 2026-12-10; fix round F1, corrected in the engineering fix round. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `act` is a lazy context (`applet.json`). Genesis releases a started lazy context about 60 s after its last use, and discards it first under memory pressure because it is never shown, held or active; the next write restores it. The applet adds no release of its own: the SDK has no call to release or unload a started context. The first version of this decision said Genesis had no idle release, which was wrong.
+- Limits: after a write, `act` holds its page for about a minute. A `context.release` call in the SDK would let the applet free it as soon as the write ends.
+- Evidence: [actions](../src/data/actions.ts), [manifest](../applet.json).
+
+## decision-0084: X's page is found by role, label, structure and address, not by test ids alone
+
+- Date and origin: 2026-12-10; device fix round. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: X's newer page dropped the `data-testid` attributes the applet located its controls by. Every lookup in the page agent now also reads what X keeps for accessibility and navigation, and a test id stays only as one alternative in a selector list where X's older page still serves it: ARIA roles and labels (the like, repost, bookmark and share buttons, the composer dialog and its Post button, the search tabs), the structure around them (a post is the `article` whose status link matches the post id; the player is the element that holds its `video`), and addresses (`/status/<id>`, `/compose/post`). A control found this way is clicked through a mark attribute the agent sets on it, so the trusted click lands on that element and no other. The Self-test's Locate check runs every write as a dry run, which finds the control and reports it without clicking, so a change on X's side shows as a named missing control instead of a failed write.
+- Limits: a label is in X's interface language; the matchers cover English. A dry run proves the control is found, not that X accepts the click.
+- Evidence: [act](../src/page/act.ts), [video](../src/adapter/video.ts), [compose](../src/adapter/compose.ts), [account](../src/page/account.ts).
+
+## decision-0085: The theme follows the system until the person chooses one
+
+- Date and origin: 2026-12-10; UI review fix round. Problem ID: `ui-review-fixes` · Problem: Fix the broken and unfinished elements the UI review found on the phone.
+- Choice and rationale: the shell paints its splash and the status and navigation bars from the phone's light or dark mode, and no manifest or SDK field lets an applet set them. A fixed Dusk default therefore showed a white splash and status bar over a dark applet in light mode. Following the system (Mist in light, Dusk in dark) makes them agree. Stored documents written before carry `followSystem: false` because every write stores the whole document; they count as a choice only when the Theme page set `themeChosen` or the theme is not Dusk.
+- Limits: a theme chosen against the system's mode still meets the shell's bars of the other mode; the shell's bar colour is Material's surface, close to but not the theme's ground. A platform field for the applet's bar colour is a contract change, named for the runtime.
+- Evidence: [settings](../src/settings.ts), [themes](../src/ui/themes.ts).
+
+## decision-0086: Follow opens the profile on X
+
+- Date and origin: 2026-12-10; UI review fix round. Problem ID: `ui-review-fixes` · Problem: Fix the broken and unfinished elements the UI review found on the phone.
+- Choice and rationale: a profile header without Follow read as broken. The act page has no follow write with a proof of target, and a new write path is a product change, so the pill shows the state X's profile response carries and opens the profile on X, where X's own button acts. It carries the website cue like Edit profile.
+- Limits: when X's response leaves the state out, no pill shows.
+- Evidence: [profile screen](../src/screens/profile.tsx), [normalize](../src/page/normalize.ts).
+
+## decision-0087: A write control needs its label, its place and its pre-state
+
+- Date and origin: 2026-12-10; engineering review. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `act` found a control by its position in the action bar alone when its label did not match. X's newer page reorders and relabels the bar, so a position alone could click the wrong control. A control is now found only when its label and its place in the proven article agree; the click selector also requires the state the write turns away from, so a control X already toggled is not clicked back; the mark attribute the click uses is removed in a `finally`.
+- Limits: a label X renames is not found until the label table learns it; the Self-test Locate dry run names the miss.
+- Evidence: [act](../src/page/act.ts), [tests](../test/act.test.mjs).
+
+## decision-0088: A response without a post id answers only a sole pending write
+
+- Date and origin: 2026-12-10; engineering review. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: some of X's write responses name no post. Crediting one to the oldest pending write of its kind could mark the wrong post done when two were pending. It now answers a write only when that write is the sole one pending of its kind; otherwise the writes wait for their own responses or time out as unknown.
+- Limits: two quick writes of one kind on different posts can both end as unknown.
+- Evidence: [mutations](../src/page/mutations.ts), [tests](../test/mutations.test.mjs).
+
+## decision-0089: An account change forgets every kept list and post
+
+- Date and origin: 2026-12-10; engineering review. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: only sign-out forgot the kept copies, so a switch from one account to another showed the first account's lists until X's fresh copies came. When the session reports a different handle, the data layer forgets the lists, the post table and Genesis's kept copies, as on sign-out.
+- Limits: the first screen after a switch draws skeletons, not a kept copy.
+- Evidence: [data layer](../src/data/index.ts), [posts](../src/data/posts.ts).
+
+## decision-0090: X's disjoint Home copy waits above the rows being read
+
+- Date and origin: 2026-12-10; phone pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: when X's page reloads the timeline (on a return from Explore, for example) its copy shares no row with the list shown, and replacing the list moved the reader to the top and flashed every image. Home's list now puts such a copy above the held rows and marks the held rows as carried; the New posts pill counts the copy, later merges keep the carried block in place, and X's continuation goes after it. Every list also shows each post id once, and an image shown this session draws at once with no fade.
+- Limits: the held rows stay until a refresh or a restart; a very long session can carry up to the 400-row cap.
+- Evidence: [accumulate](../src/data/accumulate.ts), [home](../src/data/home.ts), [frame](../src/ui/frame.tsx), [tests](../test/accumulate.test.mjs).
+
+## decision-0091: A search result tab loads its URL while no results show
+
+- Date and origin: 2026-12-10; phone pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: a Latest tap during a slow search was lost, because an in-page navigation is dropped while X's document still loads. Until results show, a tab tap asks for a full load (`sameDocument: false`); once results show it navigates in the page as before.
+- Limits: the full load costs X's whole page; the slow first search itself is X's page and Genesis's fallback load, not the applet.
+- Evidence: [explore](../src/screens/explore.tsx).
+
+## decision-0092: The player gets a bounded wait and a way out
+
+- Date and origin: 2026-12-10; phone pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `playVideo` threw when X had not drawn the post's player yet, which Genesis reports as `INVALID_STEPS`. It now scrolls to the post when needed and waits up to 4 s for the player; on failure a toast offers Retry and Open on X. The full-screen video draws its own close button below the status bar, which calls the same leave as Back, and the photo viewer's bar keeps clear of the status bar and the menu corner.
+- Limits: a player X never draws still fails after the wait.
+- Evidence: [video adapter](../src/adapter/video.ts), [post](../src/components/post.tsx), [feedback](../src/ui/feedback.tsx).
+
+## decision-0093: A list in time order keeps X's continuation below a reloaded copy
+
+- Date and origin: 2026-12-10; performance and stability pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: after a load more, X's page drops rows from its top; new posts it then put on top joined below those dropped rows, and after a reload X's continuation joined below the rows held from before, so Following showed older posts above newer ones until a cold start. The copy's lead rows now go on top of the held rows, and a list in time order puts the continuation right below the reloaded copy, in the data layer and in the held order. Load more keeps going, up to three rounds, while its rows join above the screen. For you keeps decision-0090: its order is X's, not time.
+- Limits: in Following, a reader at the bottom after a silent reload can need several load-more rounds before new rows reach the end of the list.
+- Evidence: [accumulate](../src/data/accumulate.ts), [home](../src/data/home.ts), [held order](../src/hold-order.ts), [tests](../test/accumulate.test.mjs).
+
+## decision-0094: The replies area says when replies take longer
+
+- Date and origin: 2026-12-10; performance and stability pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: the replies area drew nothing after its 10 s spinner when X answered later. It now shows a note that replies are taking longer, with Try again, which reloads X's page and waits again; replies that arrive late replace the note without a tap.
+- Limits: the note cannot tell a slow answer from a post whose replies X never sends.
+- Evidence: [post screen](../src/screens/post.tsx), [renderer](../src/view/renderer.ts).
+
+## decision-0095: Videos play from the MP4 files in X's responses, in the row and in the applet's player
+
+- Date and origin: 2026-12-10; native-feel architecture pass, owner's choice. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Finding: X's timeline, thread, profile and search responses name `video/mp4` variants on `video.twimg.com` for ordinary videos too, not only GIFs; the applet kept them only for GIFs, a choice left from the time it read X's drawn page. Playing through X's player in the hidden page cost 1.5 s to 12 s per tap and often fell back to opening the post.
+- Choice and rationale: a video row has three targets. The play button (56 px, centre) plays the video in the row, muted, with a sound button (48 px) whose choice lasts while the applet runs, and the time left. Anywhere else on the video opens the applet's full-screen player (`video`, a viewer) at the row's position, with sound; Back leaves the row's video paused where the player stopped. The rest of the row opens the post. One video plays at a time, through the same registry as GIFs; a playing video stops when less than half of it shows, its screen is covered, the applet is hidden or the website shows. Nothing plays by itself except GIFs. A row picks the largest file at or under about 2.2 Mbps, the player the largest. Media grid tiles open the player; a quoted post's video shows its poster with a play badge and the card opens the quoted post. A video without a file (live broadcasts, some ads) opens its post from a row, and only the post's screen starts X's own player (`playVideo`).
+- Limits: X counts no views for these plays. The player follows the device's rotation only as far as Genesis rotates the applet. The files are requested from `video.twimg.com` by the applet, as GIFs and photos already are; no request goes to X's API.
+- Evidence and supersession: [video](../src/components/video.tsx), [player](../src/screens/player.tsx), [post row](../src/components/post.tsx), [lists](../src/components/lists.tsx), [normalize](../src/page/normalize.ts), [legacy](../src/legacy.ts). Supersedes decision-0021's and decision-0030's play rules (X's viewer and X's full-screen player) for videos with a file, and decision-0035's finding that X names MP4 files only for GIFs.
+
+## decision-0096: Solarized, White and Black are the main themes, and Solarized Auto is the default
+
+- Date and origin: 2026-12-10; native-feel architecture pass, owner's choice. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: Settings › Appearance leads with three themes as large cards: Solarized, White and Black. Solarized is one choice that follows the phone's light or dark mode (Auto), with a Light and Dark control under the cards for a fixed variant; White and Black never follow the phone. The eight earlier themes stay under "More themes", and the own light and dark pair moves to the bottom, so no stored choice disappears. The default for a fresh install is Solarized Auto. Solarized is canonical except for contrast: primary text is `base02` on light and `base2` on dark, secondary text is darkened or lifted `base01`/`base1`, and accents are the canonical hue darkened on light and lightened on dark; the canonical values stay in gradients, the backdrop glow and the shell accent (`#268bd2`). Character count, check marks and the verified tick now use the `--warn`, `--on-success` and `--on-accent` tokens instead of fixed colours.
+- Migration: a stored document counts as a choice when it has `themeChosen`, or names a theme other than Dusk (the old default) and Solarized Dark. Everyone else lands on Solarized Auto; a choice keeps all four stored fields, including an own pair. The document is not rewritten on read. The first-paint copy moves to a new key, and the old one is read only when it pins a theme other than Dusk.
+- Contrast: every text, accent, like, repost, danger, success and warn pair passes WCAG AA 4.5 on ground, surface and raised in all four new themes, except Solarized Light tertiary text and warn on surface (4.45 and 4.49), accepted as short tertiary labels that pass on ground.
+- Limits: the shell's status and navigation bars follow the phone's mode, so White on a dark phone or Black on a light phone shows bars in the phone's scheme; the SDK has no run-time call for them. The shell accent is static.
+- Evidence and supersession: [themes](../src/ui/themes.ts), [settings](../src/settings.ts), [tokens](../src/theme.css), [Appearance screen](../src/screens/settings.tsx), [cards](../src/cards.ts), [migration tests](../test/themes.test.mjs). Supersedes decision-0085's default (Mist in light, Dusk in dark).

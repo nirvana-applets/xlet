@@ -20,11 +20,14 @@ const PATHS = {
   check: "M5 12.5 10 17.5 19 7",
   photo: "M4.5 4.5h15a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM3.5 16l5-5 4.2 4.2 2.3-2.3 5.5 5.5M15.5 9h.01",
   feather: "M5 19 15.5 8.5M19.6 4.4C13 4.4 7 8.5 7 15.5V17h1.5c7 0 11.1-6 11.1-12.6zM5 21v-2",
-  refresh: "M20 11.5a8 8 0 1 0-2.3 5.7M20 4.5v7h-7",
+  refresh: "M20 12a8 8 0 1 0-2.3 5.7M20 5v7h-7",
   plus: "M12 5v14M5 12h14",
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13",
   play: "M8 5.5v13l10.5-6.5z",
+  pause: "M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z",
+  sound: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
+  muted: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.5l5 5M20.5 9.5l-5 5",
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
   copy: "M9 8.5h10a.5.5 0 0 1 .5.5v10.5a.5.5 0 0 1-.5.5H9a.5.5 0 0 1-.5-.5V9a.5.5 0 0 1 .5-.5zM15.5 8.5V5a.5.5 0 0 0-.5-.5H5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h3.5",
   send: "M4 12 20 4l-6 16-2.5-6.5zM11.5 13.5 20 4",
@@ -47,8 +50,12 @@ const PATHS = {
 };
 export type IconName = keyof typeof PATHS;
 
+/** Icons whose filled shape reads as something else (a filled lens is a dot): selected, they draw bolder. */
+const BOLD = new Set<IconName>(["search"]);
+
 export function Icon({ name, filled = false, className }: { name: IconName; filled?: boolean; className?: string }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${filled ? " filled" : ""}${className ? ` ${className}` : ""}`}>
+  const state = filled ? BOLD.has(name) ? " bold" : " filled" : "";
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${state}${className ? ` ${className}` : ""}`}>
     <path d={PATHS[name]} fillRule={name === "ask" ? "evenodd" : undefined} />
   </svg>;
 }

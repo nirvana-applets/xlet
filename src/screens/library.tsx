@@ -81,7 +81,7 @@ function ShelfTile({ name, color, posts, onOpen, onHold }: {
 
 /**
  * One folder, All saved or Unfiled (design 12): a hero in the folder's gradient with its name and
- * counts, Export, and the saved posts with their notes. Ask this folder is not built yet.
+ * counts, Export, and the saved posts with their notes. Ask this folder is not built, so it does not show.
  */
 export function ShelfScreen({ screen: here }: { screen: CurrentScreen }) {
   const { navigate, back } = useRouter();
@@ -113,10 +113,9 @@ export function ShelfScreen({ screen: here }: { screen: CurrentScreen }) {
   return <SavedList here={here} filter={filter} q="" listId={`shelf:${filter}`} onGone={() => back()}
     top={null} before={<>
       {hero}
-      <div className="shelf-actions">
-        <button type="button" className="button primary grow" disabled aria-description="Not built yet"><Icon name="sparkle" />Ask this folder · not yet</button>
-        {exportSource && <button type="button" className="button secondary" onClick={toExport}>Export</button>}
-      </div>
+      {exportSource && <div className="shelf-actions">
+        <button type="button" className="button secondary" onClick={toExport}>Export</button>
+      </div>}
     </>}
     empty={filter === "all" ? { title: "Nothing saved yet", text: "Tap the bookmark on any post." }
       : filter === "unfiled" ? { title: "Nothing unfiled", text: "Every saved post is in a folder." }
@@ -269,7 +268,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
   useEffect(() => {
     const node = end.current;
     if (!node) return;
-    const seen = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting),
+    const seen = new IntersectionObserver(entries => setNear(entries[entries.length - 1]!.isIntersecting),
       { root: node.closest(".screen"), rootMargin: `0px 0px ${AHEAD_PX}px 0px` });
     seen.observe(node);
     return () => seen.disconnect();
@@ -399,7 +398,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
 
 /**
  * A saved post as a feed row without its action bar, with its note and folders under it. A tap on
- * its text, time or note opens the saved post; its photos, links and author open as in a feed. A
+ * the row opens the saved post; its photos, links and author open as in a feed. A
  * long press opens its sheet. While selecting, a tap selects instead.
  */
 const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selecting, onToggle, onHold, onOpen }: {
@@ -412,15 +411,8 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
   const capture = (event: MouseEvent<HTMLElement>) => {
     hold.onClickCapture(event);
     if (event.isPropagationStopped()) return;
-    if (!selecting) {
-      // The text and the time open through `PostRow`'s own tap, on the finger's lift; the note and
-      // folders under it open here.
-      if (!(event.target as HTMLElement).closest(".saved-extra")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onOpen(id);
-      return;
-    }
+    // The row, its note and folders open through `PostRow`'s own tap, on the finger's lift.
+    if (!selecting) return;
     event.preventDefault();
     event.stopPropagation();
     onToggle(id);

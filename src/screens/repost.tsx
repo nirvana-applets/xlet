@@ -1,18 +1,19 @@
 import { useMemo } from "react";
-import { useCommand, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { validId } from "../model";
+import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { validHandle, validId } from "../shared/links.ts";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";
 import { Sheet } from "../ui/sheet";
 import { Notice } from "../ui/states";
+import { useAppData } from "../view/renderer.ts";
 
-interface RepostPost { postId: string; at: number | null; reposted: boolean }
+interface RepostPost { postId: string; handle: string | null; at: number | null; reposted: boolean }
 
 function parsePost(value: string | undefined): RepostPost | null {
   try {
     const parsed = JSON.parse(value ?? "") as RepostPost;
     if (!validId(parsed?.postId) || typeof parsed.reposted !== "boolean") return null;
-    return { ...parsed, at: typeof parsed.at === "number" ? parsed.at : null };
+    return { ...parsed, handle: validHandle(parsed.handle) ? parsed.handle : null, at: typeof parsed.at === "number" ? parsed.at : null };
   } catch {
     return null;
   }
@@ -20,29 +21,29 @@ function parsePost(value: string | undefined): RepostPost | null {
 
 /**
  * Repost and Quote, as X's app offers them in a sheet from the repost button. Repost closes the
- * sheet at once: the row shows the requested state from the pending command until X confirms it.
- * Quote opens X's composer holding the post, under the applet's composer, which shows the quote.
+ * sheet at once: the row shows the new state from the post table's overlay until X confirms it,
+ * and a failed write rolls it back. Quote opens X's composer holding the post, under the applet's
+ * composer, which shows the quote.
  */
 export function RepostScreen({ screen }: { screen: CurrentScreen }) {
-  const { back, active } = useRouter();
+  const { back } = useRouter();
   const { show } = useToast();
-  const setReposted = useCommand<{ id: string; at: number | null; reposted: boolean }>("setReposted", active);
-  const quote = useCommand<{ id: string; at: number | null }>("quote", active);
+  const data = useAppData();
   const post = useMemo(() => parsePost(screen.params.post), [screen.params.post]);
 
   if (!post) return <Sheet title="Repost"><Notice title="Can't repost this post" role="alert"><p>The post details are missing.</p></Notice></Sheet>;
+  const target = { id: post.postId, handle: post.handle };
 
   const repost = async () => {
     back();
     const next = !post.reposted;
-    const result = await setReposted({ id: post.postId, at: post.at, reposted: next });
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "repost" : "undo the repost"}. Try again.` });
-    else if (result.outcome === "unknown") show({ text: "X didn't confirm the repost. It shows again once the post reloads." });
+    const outcome = await data.actions.set(target, "repost", next);
+    if (outcome === "failed") show({ text: `Couldn't ${next ? "repost" : "undo the repost"}. Try again.` });
+    else if (outcome === "unknown") show({ text: "X didn't confirm the repost. Check X once the post reloads." });
   };
   const openQuote = async () => {
     back();
-    const result = await quote({ id: post.postId, at: post.at });
-    if (result.outcome !== "observed" && result.outcome !== "cancelled") show({ text: "Couldn't open the quote. Try again." });
+    if (!await data.actions.quote(target)) show({ text: "Couldn't open the quote. Try again." });
   };
 
   return <Sheet title="Repost">

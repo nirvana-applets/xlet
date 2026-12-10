@@ -1,155 +1,120 @@
-import { useEffect, useRef, useState } from "react";
-import { useRouter, useScreenData, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
-import { actions, libraryMessage, useAccount, useLibrary } from "../store";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useGenesis, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import { actions, libraryMessage, useLibrary } from "../store";
 import { useToast } from "../ui/feedback";
-import { ORIGIN, rememberOwnAvatar, type FeedItem } from "../model";
-import { FeedList, lastKey, NO_ROWS, ShowMore } from "../components/lists";
-import { heldRows } from "../feed-hold";
+import type { FeedItem } from "../model";
+import { FeedList } from "../components/lists";
 import { BookmarkSegments } from "../components/bookmarks";
-import { EmptyNotice, InlineError, SignInNotice } from "../components/states";
-import { Avatar, PageScroller, RefreshButton, TopBar, useOpenUrl } from "../ui/frame";
-import { Icon } from "../ui/icons";
-import { rememberOpener } from "../ui/sheet";
+import { EmptyNotice, SignInNotice } from "../components/states";
+import { PageScroller, RefreshButton, TopBar } from "../ui/frame";
 import { FeedSkeleton, NotificationsSkeleton } from "../ui/skeletons";
-import { LoadError, useSawLoading } from "../ui/states";
-import { busyOf, keptAfterError, readFrom, screenWatch, useRoute, useScreenWatch } from "../screen";
+import { LateError, LoadError, useLate, useRefreshFailed, useSawLoading } from "../ui/states";
+import { useRoute } from "../screen";
+import type { Store } from "../data/index.ts";
+import type { NotificationsSnapshot } from "../data/notifications.ts";
+import type { SavedSnapshot } from "../data/saved.ts";
+import { COPY, useAppData } from "../view/renderer.ts";
+import { ORIGIN } from "../shared/links.ts";
+import { bridgeRows, watchOf } from "../view/rows.ts";
+import { ListEnd } from "./post";
 
-type Kind = "home" | "notifications" | "bookmarks" | "likes" | "other-likes";
+type Kind = "notifications" | "bookmarks" | "likes" | "other-likes";
+type ListKind = Exclude<Kind, "other-likes">;
 
-const TITLES: Record<Kind, string> = { home: "Home", notifications: "Notifications", bookmarks: "Bookmarks", likes: "Bookmarks", "other-likes": "Likes" };
+const TITLES: Record<Kind, string> = { notifications: "Notifications", bookmarks: "Bookmarks", likes: "Bookmarks", "other-likes": "Likes" };
 const SIGN_IN: Record<Kind, string> = {
-  home: "Sign in to see your timeline.",
   notifications: "Sign in to see your notifications.",
   bookmarks: "Sign in to see your bookmarks.",
   likes: "Sign in to see your likes.",
   "other-likes": "Sign in to see these likes.",
 };
-const EMPTY: Record<Kind, string> = {
-  home: "Follow people to fill your timeline.",
+const EMPTY: Record<ListKind, string> = {
   notifications: "Likes, replies and follows show up here.",
   bookmarks: "Bookmark posts to find them here later.",
   likes: "Posts you like show up here.",
-  "other-likes": "This account hasn't liked anything yet.",
 };
 
-/**
- * Which list a timeline URL shows. Someone else's likes use this screen without the Bookmarks
- * segments; while the account is unknown, a likes page shows as plain "Likes" rather than guess.
- */
+/** Which list a URL shows. Another account's likes use this screen without the Bookmarks segments. */
 function kindOf(path: string, account: string | null): { kind: Kind; handle: string | null } {
-  if (path === "/home" || path === "/") return { kind: "home", handle: null };
-  if (path === "/notifications") return { kind: "notifications", handle: null };
+  if (path === "/notifications" || path.startsWith("/notifications/")) return { kind: "notifications", handle: null };
   if (path === "/i/history/likes") return { kind: "likes", handle: null };
   const likes = /^\/([A-Za-z0-9_]{1,15})\/likes$/.exec(path)?.[1] ?? null;
-  if (likes) return account && likes.toLowerCase() === account.toLowerCase() ? { kind: "likes", handle: null } : { kind: "other-likes", handle: account ? likes : null };
+  if (likes) return account && likes.toLowerCase() === account.toLowerCase() ? { kind: "likes", handle: null } : { kind: "other-likes", handle: likes };
   return { kind: "bookmarks", handle: null };
 }
 
-const WATCHES = {
-  home: {
-    timeline: screenWatch("home", "timeline", { entity: { kind: "item" }, persist: true }),
-    empty: screenWatch("home", "empty", { required: false, persist: true }),
-  },
-  notifications: {
-    timeline: screenWatch("notifications", "timeline", { entity: { kind: "item" } }),
-    empty: screenWatch("notifications", "empty", { required: false }),
-  },
-  saved: {
-    timeline: screenWatch("saved", "timeline", { entity: { kind: "item" } }),
-    empty: screenWatch("saved", "empty", { required: false }),
-  },
-} as const;
+type ListSnap = NotificationsSnapshot | SavedSnapshot;
 
-/** Home, Notifications, and X's own Bookmarks or Likes under the Bookmarks tab. */
-export function TimelineScreen({ screen: current }: { screen: CurrentScreen }) {
+/**
+ * Notifications, and X's own Bookmarks or Likes under the Bookmarks tab, from the data layer. The
+ * kept copy paints at once and X's fresh copy replaces it. Notifications fills only while this
+ * screen shows X's page there: visiting it marks notifications seen, so it is never opened ahead.
+ */
+export function TimelineScreen(_: { screen: CurrentScreen }) {
   const router = useRouter();
   const route = useRoute();
+  const data = useAppData();
+  const session = useStore(data.session.state);
+  const path = route.url ? new URL(route.url).pathname : "/i/history";
+  const { kind, handle } = kindOf(path, session.viewer?.handle ?? null);
   // Notifications opens from Home's bell; Back returns to Home even when nothing is behind it.
   const backHome = () => router.state.contexts.primary?.canGoBack ? router.back() : router.navigate({ url: `${ORIGIN}/home`, context: "primary" });
-  const screenId = current.id as keyof typeof WATCHES;
-  // Home is the first screen: Genesis keeps it on the phone, so a start shows the last timeline at once.
-  const persist = screenId === "home";
-  const empty = useScreenWatch<string | null>(screenId, "empty", { persist });
-  const account = useAccount().account?.handle ?? null;
-  const path = route.url ? new URL(route.url).pathname : "/home";
-  const { kind, handle } = kindOf(path, account);
-  // Home and Notifications share X's page, so each keeps its list by its tab while X loads the other.
-  const list = kind === "home" ? "/home" : kind === "notifications" ? "/notifications" : path;
-  const screen = useScreenData({
-    watches: WATCHES[screenId] ?? WATCHES.home,
-    // This page's rows, kept or read now; a list the reader saw before draws its held rows meanwhile.
-    select: ({ timeline }) => {
-      const items = readFrom(timeline, route.url) && timeline.order.length > 0 ? timeline as WatchValue<unknown, FeedItem | null> : null;
-      return items || heldRows("feed:" + list) > 0 ? { items } : undefined;
-    },
-    // Nothing here only when X says so with its own empty state.
-    emptyWhen: ({ timeline, empty }) => timeline.order.length === 0 && empty.value != null,
-  });
-  const { phase, data } = screen;
-  const busy = busyOf(screen, route);
-  const fadeIn = useSawLoading(phase === "loading");
-  const fresh = phase === "fresh";
-  const kept = keptAfterError(screen, route);
-  const items = data?.items ?? null;
   const saved = kind === "bookmarks" || kind === "likes";
-  const title = kind === "other-likes" && handle ? `@${handle}'s likes` : TITLES[kind];
+  const title = kind === "other-likes" ? `@${handle}'s likes` : TITLES[kind];
+  const signedOut = router.status("primary").signedIn === false || session.signedIn === false;
 
   return <>
-    {kind === "home"
-      ? <TopBar actions={<><NotificationsButton />{phase !== "auth" && <RefreshButton busy={busy} />}</>}><HomeTitle /></TopBar>
-      : <TopBar title={title} large={saved} back={kind === "other-likes" || kind === "notifications"} onBack={kind === "notifications" ? backHome : undefined}
-        actions={phase !== "auth" && <RefreshButton busy={busy} />} />}
+    <TopBar title={title} large={saved} back={kind === "other-likes" || kind === "notifications"} onBack={kind === "notifications" ? backHome : undefined}
+      actions={!signedOut && kind !== "other-likes" && <Refresh kind={kind} />} />
     {saved && <BookmarkSegments active={kind === "likes" ? "likes" : "x"} />}
-    {phase === "auth" ? <SignInNotice reason={SIGN_IN[kind]} />
-      : phase === "error" && !data ? <LoadError error={screen.error} site="X" />
-      : phase === "empty" ? <PageScroller busy={busy}>
-        <EmptyNotice title={empty.value ?? "Nothing here yet"}><p>{EMPTY[kind]}</p></EmptyNotice>
+    {signedOut ? <SignInNotice reason={SIGN_IN[kind]} />
+      : kind === "other-likes" ? <PageScroller busy={false}>
+        <EmptyNotice title="Likes are private"><p>Only the account itself can see what it liked.</p></EmptyNotice>
       </PageScroller>
-      : !data ? (kind === "notifications" ? <NotificationsSkeleton /> : <FeedSkeleton label={`Loading ${title}`} />)
-      : <PageScroller busy={busy}>
-        {kept && <InlineError>{route.status === "error" ? "Couldn't refresh. Showing the last copy." : "Some posts couldn't be read."}</InlineError>}
-        {kind === "bookmarks" && fresh && items && <AddLoaded items={items} />}
-        <div className={fadeIn ? "reveal" : undefined}>
-          <FeedList items={items ?? NO_ROWS} actionable={fresh && route.signedIn === true} list={list}
-            persist={persist} pill={kind === "home" || kind === "notifications"} exact={kind !== "home" && kind !== "notifications"} kind={kind === "home" || kind === "notifications" ? "timeline" : "saved"} />
-          {fresh && <ShowMore busy={busy} after={lastKey(fresh, items?.order)} />}
-        </div>
-      </PageScroller>}
-    {kind === "home" && phase !== "auth" && <ComposeButton />}
+      : <List key={kind} kind={kind} />}
   </>;
 }
 
-/**
- * Home's header as X's app draws it: the account's picture, which opens the side menu, and the X
- * mark in the middle. X's tabs above the feed (For you, Following) are not drawn yet.
- */
-function HomeTitle() {
-  const { navigate } = useRouter();
-  const avatar = useScreenWatch<string | null>("home", "selfAvatar", { persist: true });
-  // Only a fresh read is remembered: a kept copy may be from before an account change.
-  rememberOwnAvatar(avatar.stale ? null : avatar.value ?? null);
-  return <div className="home-title">
-    <button type="button" className="home-avatar" aria-label="Menu" aria-haspopup="dialog"
-      onClick={() => { rememberOpener(); navigate({ screen: "menu" }); }}>
-      <Avatar src={avatar.value ?? null} size={32} name="" />
-    </button>
-    <h1 className="home-mark display">Home</h1>
-  </div>;
+function useList(kind: ListKind): { store: Store<ListSnap>; load(): void; refresh(): void } {
+  const data = useAppData();
+  return kind === "notifications"
+    ? { store: data.notifications.list, load: data.notifications.loadMore, refresh: data.notifications.refresh }
+    : { store: data.saved.list(kind), load: () => data.saved.loadMore(kind), refresh: data.saved.refresh };
 }
 
-/** The bell in Home's header: Notifications left the tab bar for it. */
-function NotificationsButton() {
-  const { navigate } = useRouter();
-  return <button type="button" className="icon-button" aria-label="Notifications"
-    onClick={() => navigate({ url: `${ORIGIN}/notifications`, context: "primary" })}><Icon name="bell" /></button>;
+function Refresh({ kind }: { kind: ListKind }) {
+  const { store, refresh } = useList(kind);
+  const snap = useStore(store);
+  return <RefreshButton busy={snap.refreshing} onRefresh={refresh} />;
 }
 
-/** X's floating Post button. The composer is the applet's own, over X's hidden composer page. */
-function ComposeButton() {
-  const open = useOpenUrl();
-  return <button type="button" className="fab" aria-label="New post" onClick={() => open(`${ORIGIN}/compose/post`)}>
-    <Icon name="feather" />
-  </button>;
+function List({ kind }: { kind: ListKind }) {
+  const genesis = useGenesis();
+  const { store, load, refresh } = useList(kind);
+  bridgeRows(genesis, store);
+  const snap = useStore(store);
+  const items = useMemo(() => watchOf(snap), [snap.items, snap.status, snap.complete, snap.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fadeIn = useSawLoading(snap.items.length === 0);
+  const notifications = kind === "notifications";
+  const empty = snap.status === "ready" && snap.complete && snap.items.length === 0;
+  const late = useLate(snap.status !== "error" && snap.items.length === 0 && !empty, kind);
+  useRefreshFailed(snap.refreshFailed, COPY.refreshFailed);
+
+  if (snap.status === "error" && snap.items.length === 0) return <LoadError error={null} site="X" />;
+  if (late.late) return <LateError onRetry={late.retry} />;
+  if (snap.status === "ready" && snap.complete && snap.items.length === 0) return <PageScroller busy={snap.refreshing} onRefresh={refresh}>
+    <EmptyNotice title="Nothing here yet"><p>{EMPTY[kind]}</p></EmptyNotice>
+  </PageScroller>;
+  if (snap.items.length === 0) return notifications ? <NotificationsSkeleton /> : <FeedSkeleton label={`Loading ${TITLES[kind]}`} />;
+  return <PageScroller busy={snap.refreshing} onRefresh={refresh}>
+    {kind === "bookmarks" && snap.status === "ready" && <AddLoaded items={items} />}
+    <div className={fadeIn ? "reveal" : undefined}>
+      <FeedList items={items} actionable={snap.status === "ready"} list={notifications ? "/notifications" : kind === "likes" ? "/i/history/likes" : "/i/history"}
+        persist pill={notifications} exact={!notifications} />
+      <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} failed={snap.moreFailed} count={snap.items.length}
+        load={load} label="Loading more" end={COPY.end} />
+    </div>
+  </PageScroller>;
 }
 
 /**
