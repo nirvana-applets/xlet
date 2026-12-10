@@ -41,6 +41,8 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
   const hashtag = url.pathname.startsWith("/hashtag/") ? decodeURIComponent(url.pathname.slice("/hashtag/".length)) : null;
   const query = url.pathname === "/search" ? url.searchParams.get("q") ?? "" : hashtag ? `#${hashtag}` : "";
   const tab = url.searchParams.get("f") ?? "";
+  /** The shown results have rows: X's page has the search in hand. */
+  const showing = useRef(false);
   const [draft, setDraft] = useState(query);
   const field = useRef<HTMLInputElement>(null);
   // A search opened elsewhere, or Back to another one, shows its words unless the person is typing.
@@ -56,11 +58,13 @@ export function ExploreScreen(_: { screen: CurrentScreen }) {
   return <>
     {/* The page key changes with the query, so each search starts at the top. */}
     {!query ? <Trends key="trends" header={topBar} />
-      : <Results key={`${url.pathname}?${url.searchParams.get("q") ?? ""}&${tab}`} url={url.href} query={query} hashtag={hashtag} tab={tab}
+      : <Results key={`${url.pathname}?${url.searchParams.get("q") ?? ""}&${tab}`} url={url.href} query={query} hashtag={hashtag} tab={tab} showing={showing}
         header={bar => <>
           {topBar(bar)}
           <Segments label="Result type" active={tab} options={SEARCH_TABS.map(option => ({
-            ...option, go: () => navigate({ url: searchUrl(query, option.id || undefined), mode: "replace" }),
+            // While X's page still loads the search, a move inside its document can be lost with that
+            // document: until results show, the tab loads its URL, so a tap during the skeleton counts.
+            ...option, go: () => navigate({ url: searchUrl(query, option.id || undefined), mode: "replace", ...(route.status === "ready" && showing.current ? {} : { sameDocument: false }) }),
           }))} />
         </>} />}
   </>;
@@ -106,7 +110,9 @@ function Trends({ header }: { header: HeaderOf }) {
 }
 
 /** Top, Latest, People or Media for a search or a hashtag. */
-function Results({ url, query, hashtag, tab, header }: { url: string; query: string; hashtag: string | null; tab: string; header: HeaderOf }) {
+function Results({ url, query, hashtag, tab, header, showing }: {
+  url: string; query: string; hashtag: string | null; tab: string; header: HeaderOf; showing: { current: boolean };
+}) {
   const data = useAppData();
   const genesis = useGenesis();
   const product = hashtag ? "Top" : productOf(tab || null);
@@ -117,6 +123,7 @@ function Results({ url, query, hashtag, tab, header }: { url: string; query: str
   if (!people) bridgePosts(genesis, store as Store<SearchSnapshot<Row>>);
   const snap = useStore(store);
   const route = useRoute();
+  showing.current = snap.items.length > 0;
   useLoadFallback(feed, key, url, snap.status !== "loading" || snap.items.length > 0);
 
   const refresh = data.search.refresh;
