@@ -73,7 +73,37 @@ export function createAppData(genesis: Genesis) {
   const failure = createFailures(name => feed<never, unknown>(name));
   const deps: Deps = { genesis, context, scheduler, posts, more, display, feed, failure };
   const session = createSession(deps);
+
+  // The account the data belongs to: the kept session's viewer at first, then X's. When X shows
+  // another account than the one known, without a sign-out between (X's account switcher), every
+  // context forgets what it kept, the persisted lists included, and reads its page again, and the
+  // post table and its overlays go, so no row of the first account shows under the second. A
+  // sign-out is handled by the shell (`useForgetOnSignOut`), which forgets the same.
+  let account: string | null = null;
+  const accountListeners = new Set<() => void>();
+  session.state.subscribe(() => {
+    const { signedIn, viewer } = session.state.getSnapshot();
+    if (signedIn === false) { account = null; return; }
+    const handle = viewer?.handle?.toLowerCase() ?? null;
+    if (handle === null || handle === account) return;
+    const changed = account !== null;
+    account = handle;
+    if (!changed) return;
+    posts.clear();
+    for (const id of genesis.contextIds) {
+      const other = genesis.context(id);
+      other.forget({ current: true, keepInputs: true });
+      other.resync();
+    }
+    for (const listener of [...accountListeners]) listener();
+  });
+
   return {
+    /** Calls `listener` when X shows another account than the one the data belonged to. */
+    onAccountChange(listener: () => void) {
+      accountListeners.add(listener);
+      return () => { accountListeners.delete(listener); };
+    },
     scheduler,
     posts,
     display,

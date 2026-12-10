@@ -40,10 +40,12 @@ export interface Posts {
   settle(id: string, outcome: Outcome): void;
   overlayOf(id: string): Overlay | null;
   inFlight(id: string): boolean;
+  /** Forgets every post and overlay: another account's posts never show under this one. */
+  clear(): void;
 }
 
 export function createPosts(scheduler: Scheduler): Posts {
-  const table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
+  let table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
   const overlays = new Map<string, Entry>();
   /** The shown object per stored object and overlay, so a row keeps its post while neither changes. */
   const shown = new WeakMap<Post, { overlay: Overlay | null; post: Post }>();
@@ -118,5 +120,10 @@ export function createPosts(scheduler: Scheduler): Posts {
     },
     overlayOf: id => overlays.get(id)?.overlay ?? null,
     inFlight: id => overlays.get(id)?.inFlight ?? false,
+    clear() {
+      table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
+      overlays.clear();
+      scheduler.schedule();
+    },
   };
 }

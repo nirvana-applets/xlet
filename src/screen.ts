@@ -4,6 +4,7 @@ import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
 import { authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
 import { whenScreen } from "./routes";
+import { appDataOf } from "./view/renderer.ts";
 
 /**
  * A page module reader watched for one screen, on that screen's pages only. With `persist`,
@@ -43,6 +44,13 @@ export function useRoute(): RouteStatus {
 
 const SIGNED_OUT_KEY = "x-bookmarks.signedOut";
 
+/** The applet's own in-memory copies: held list positions, avatars and media per post, and the authors rows opened. */
+function forgetInMemory() {
+  forgetHeldLists();
+  forgetSeenMedia();
+  forgetAuthors();
+}
+
 /**
  * Forgets the pages Genesis kept, in memory and on the phone, and every entity, when X shows no
  * account and the applet last saw one (or never saw either), so a signed-out start never shows the
@@ -51,6 +59,9 @@ const SIGNED_OUT_KEY = "x-bookmarks.signedOut";
  */
 export function useForgetOnSignOut(signedIn: boolean | undefined) {
   const genesis = useGenesis();
+  // Another account without a sign-out between: the data layer forgets the contexts' copies and
+  // its post table; the applet's own in-memory copies of the first account go here.
+  useEffect(() => appDataOf(genesis).onAccountChange(forgetInMemory), [genesis]);
   useEffect(() => {
     if (signedIn === undefined) return;
     const now = signedIn ? "no" : "yes";
@@ -59,10 +70,8 @@ export function useForgetOnSignOut(signedIn: boolean | undefined) {
     if (last === now) return;
     try { localStorage.setItem(SIGNED_OUT_KEY, now); } catch { /* storage unavailable */ }
     if (signedIn) return;
-    forgetHeldLists();
-    // The applet's own in-memory copies: avatars and media per post, and the authors rows opened.
-    forgetSeenMedia();
-    forgetAuthors();
+    forgetInMemory();
+    appDataOf(genesis).posts.clear();
     // Each context forgets its watches' copies, the entities they filed, and Genesis's copies on
     // the phone (`store.forget`), among them Home's persisted first screen.
     for (const id of genesis.contextIds) genesis.context(id).forget({ current: true });
