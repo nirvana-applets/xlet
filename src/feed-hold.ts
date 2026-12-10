@@ -98,6 +98,11 @@ export function scrollToTop(scroller: HTMLElement, behavior: ScrollBehavior = "s
   scroller.scrollTo({ top: 0, behavior });
 }
 
+/** The scroller of the screen in front: the stack keeps covered screens mounted, inert. */
+export function frontScroller(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".stage:not([inert]):not([data-covered]) .screen");
+}
+
 /** True when `element` is on show: drawn, and in no covered, hidden or inert screen. */
 function shownList(element: HTMLElement | null): boolean {
   return !!element && element.isConnected && element.getClientRects().length > 0 && !element.closest("[data-covered], [hidden], [inert]");

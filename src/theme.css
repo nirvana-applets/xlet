@@ -127,13 +127,13 @@ button:disabled { cursor: default; opacity: .5; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 img { display: block; max-width: 100%; }
 
-/* App frame: one content area that holds the stages, and the tab bar under it. */
+/* App frame: one content area that holds the screen stack, and the tab bar under it. Each screen
+   of the stack is a .stage; sheets and the side menu draw over the screen under them. */
 .app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 .content { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; }
-.stage, .ghosts, .ghost { position: absolute; inset: 0; }
 .stage { display: flex; flex-direction: column; background: var(--backdrop); }
-.ghosts, .ghost { pointer-events: none; }
-.ghost, .ghost * { animation: none !important; transition: none !important; } /* a frozen picture */
+.stage[data-presentation="sheet"], .stage[data-presentation="drawer"] { background: none; }
+.stage[data-presentation="viewer"] { background: #000; }
 .screen { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .menu-corner { float: right; width: 44px; height: 44px; }      /* first row of a screen without a header */
 .top-bar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 4px var(--menu-corner) 4px 4px; }
@@ -314,9 +314,9 @@ a { color: var(--link); text-decoration: none; }
 .app.has-tabs .fab { bottom: calc(69px + env(safe-area-inset-bottom)); transition: transform var(--dur-medium) var(--ease-out), opacity var(--dur-medium); }
 /* The top bar leaves with the stage's transform, so no frame lays the list out again: the stage
    grows by the bar's height once, below the screen, and slides up over it. */
-.app.has-tabs .stage { transition: transform var(--dur-medium) var(--ease-out); }
+.app.has-tabs .stage[data-presentation="page"] { transition: transform var(--dur-medium) var(--ease-out); }
 .app.bars-away .tabs { transform: translateY(100%); }
-.app.bars-away .stage { bottom: -54px; transform: translateY(-54px); }
+.app.bars-away .stage[data-presentation="page"] { bottom: -54px; transform: translateY(-54px); }
 .app.bars-away .fab { opacity: 0; transform: scale(.6); pointer-events: none; }
 /* The last row scrolls clear of the compose button (X-7). */
 .app.has-tabs .screen:has(~ .fab) { padding-bottom: calc(149px + env(safe-area-inset-bottom)); }
@@ -520,16 +520,15 @@ a { color: var(--link); text-decoration: none; }
 .char-count.near { color: #ffd400; }
 .char-count.over { color: var(--danger); font-weight: 700; }
 
-/* Sheets: over the whole app, the screen under them kept and inert. */
-.sheet-host { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
-.sheet-host .stage { background: none; pointer-events: auto; }
-.sheet-layer { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+/* Sheets: the stack's sheet panel (SheetHost) over the screen under it, kept and inert. The stack
+   plays the rise and the sink; a drag moves the panel with its transform. */
 .sheet-backdrop { position: absolute; inset: 0; background: var(--scrim); animation: fade var(--dur-long) var(--ease-out); }
-.sheet { position: relative; display: flex; flex-direction: column; max-height: calc(100% - 48px); border-radius: 28px 28px 0 0; background: linear-gradient(var(--raised), var(--surface) 160px); box-shadow: var(--shadow), inset 0 1px 0 var(--border); outline: none; animation: rise var(--dur-long) var(--ease-out); transition: transform var(--dur-medium) var(--ease-out); }
-.sheet.dragging { transition: none; }
-.sheet.armed .sheet-grip span { background: var(--text-2); }
-.sheet-grip { display: grid; place-items: center; height: 28px; touch-action: none; cursor: grab; }
-.sheet-grip span { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 22%, transparent); transition: background-color var(--dur-short); }
+.nv-sheet-backdrop { background: var(--scrim); }
+.nv-sheet { max-height: calc(100% - 48px); padding-bottom: 0; border-radius: 28px 28px 0 0; background: linear-gradient(var(--raised), var(--surface) 160px); box-shadow: var(--shadow), inset 0 1px 0 var(--border); transition: transform var(--dur-medium) var(--ease-out); }
+.nv-sheet.nv-dragging { transition: none; }
+.nv-sheet[data-armed] .nv-sheet-grip > span { background: var(--text-2); }
+.nv-sheet-grip { height: 28px; }
+.nv-sheet-grip > span { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 22%, transparent); opacity: 1; transition: background-color var(--dur-short); }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 0 12px 4px var(--edge); }
 .sheet-head .icon-button { background: color-mix(in srgb, var(--text) 8%, transparent); width: 40px; height: 40px; }
 .sheet-head h2 { flex: 1; margin: 0; font-size: 24px; font-weight: 700; }
@@ -679,16 +678,14 @@ a { color: var(--link); text-decoration: none; }
 .reply-pill-text { flex: 1; }
 
 /* The side menu: a sheet from the start edge, over the same scrim. */
-.sheet-layer.left { flex-direction: row; justify-content: flex-start; }
-.sheet.left { width: min(320px, 84%); max-height: none; height: 100%; padding-top: env(safe-area-inset-top); border-radius: 0 28px 28px 0; background: var(--raised); touch-action: pan-y; animation: slide-in-left .25s var(--ease-out); }
-.sheet.left .sheet-head { padding-top: 8px; }
+.nv-sheet-host[data-variant="drawer"] .nv-sheet { width: min(320px, 84%); max-height: none; height: 100%; padding-top: env(safe-area-inset-top); border-radius: 0 28px 28px 0; background: var(--raised); box-shadow: var(--shadow); touch-action: pan-y; }
+.nv-sheet-host[data-variant="drawer"] .sheet-head { padding-top: 8px; }
 .menu-account { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; min-width: 0; }
 .menu-account .handle { font-size: 15px; font-weight: 400; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-account .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-rows { display: flex; flex-direction: column; padding: 8px 0; }
 .menu-rows .sheet-action { font-size: 20px; }
 .menu-rows .sheet-action .icon { width: 24px; height: 24px; color: var(--text); }
-@keyframes slide-in-left { from { transform: translateX(-100%); } }
 
 /* Settings: sections of rows and switches. */
 .settings-body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }

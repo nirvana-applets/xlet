@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
-import { useAppResume, useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { ScreenStack, useAppResume, useGenesis, useRouter, useScreen, useStore, type CurrentScreen, type ScreenPresentation, type StackChange, type StackMotion } from "@nirvanacp/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { FirstRun } from "./components/intro";
-import { scrollToTop, stopHolding } from "./feed-hold";
+import { frontScroller, scrollToTop, stopHolding } from "./feed-hold";
 import { ORIGIN, profileUrl } from "./model";
 import { appDataOf } from "./view/renderer.ts";
 import { SHEETS } from "./routes";
@@ -15,7 +15,7 @@ import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { TabRoot } from "./ui/frame";
 import { Icon, type IconName } from "./ui/icons";
 import { usePressWake } from "./ui/wake";
-import { GhostLayer, reducedMotion, Stage, usePlaceMotion, type Motion, type Place } from "./ui/motion";
+import { reducedMotion } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
 import { BookmarkScreen } from "./screens/bookmark";
 import { AskScreen } from "./screens/ask";
@@ -42,16 +42,55 @@ import { TimelineScreen } from "./screens/timeline";
 
 type ScreenProps = { screen: CurrentScreen };
 
-const SCREENS: Record<string, ComponentType<ScreenProps>> = {
+/**
+ * Whether a screen is a tab root, where the tab bar shows and a screen has no Back. The shell
+ * sets it on every render, since it knows the Profile tab's own account; `roots` keeps the answer
+ * each screen drew with, so a tab change can tell it went from one root to another.
+ */
+let isRoot: (screen: CurrentScreen) => boolean = () => false;
+const roots = new Map<string, boolean>();
+const ROOTS_MAX = 32;
+
+function rootOf(screen: CurrentScreen): boolean {
+  const root = isRoot(screen);
+  roots.delete(screen.key);
+  roots.set(screen.key, root);
+  if (roots.size > ROOTS_MAX) roots.delete(roots.keys().next().value!);
+  return root;
+}
+
+/** A screen of the stack: its own record, under its own tab-root flag. */
+function stacked(Screen: ComponentType<ScreenProps>): ComponentType {
+  return function Stacked() {
+    const screen = useScreen();
+    const root = useMemo(() => (screen ? rootOf(screen) : false), [screen]);
+    if (!screen) return null;
+    return <TabRoot.Provider value={root}><Screen screen={screen} /></TabRoot.Provider>;
+  };
+}
+
+const SCREENS: Record<string, ComponentType> = Object.fromEntries(Object.entries({
   home: HomeScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
   profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
   shelf: ShelfScreen, libsearch: LibrarySearchScreen, keep: KeepScreen,
   chat: ChatScreen, conversation: ConversationScreen, settings: SettingsScreen,
-};
-const SHEET_SCREENS: Record<string, ComponentType<ScreenProps>> = {
   folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
   export: ExportScreen, provider: ProviderScreen, ask: AskScreen, answer: AnswerScreen, chatmenu: ChatMenuScreen, keyrefused: KeyRefusedScreen,
-};
+} satisfies Record<string, ComponentType<ScreenProps>>).map(([id, Screen]) => [id, stacked(Screen)]));
+
+/** Sheets rise from the bottom, the side menu slides from the start edge, photos open full screen. */
+function presentationOf(screen: CurrentScreen): ScreenPresentation {
+  if (screen.id === "menu") return "drawer";
+  if (SHEETS.has(screen.id)) return "sheet";
+  if (screen.id === "media") return "viewer";
+  return "page";
+}
+
+/** One tab root to another fades through, as a tab change; the router's push and pop slide. */
+function motionOf({ from, to }: StackChange): StackMotion | undefined {
+  if (!from) return undefined;
+  return roots.get(from.key) && (roots.get(to.key) ?? rootOf(to)) ? "fade" : undefined;
+}
 
 type TabId = "home" | "search" | "chat" | "saved" | "profile";
 /** The start pages of the primary context: Home, Notifications (from the bell in Home's header) and Bookmarks. */
@@ -113,19 +152,12 @@ function Shell() {
   // primary page is live: before that, Genesis would take the hold's end for the first screen done.
   usePressWake(genesis, active, primaryLive);
   useAppResume(() => { void resumeCutOff().catch(() => undefined); });
-  const baseLayer = useRef<HTMLDivElement>(null);
-  const sheetLayer = useRef<HTMLDivElement>(null);
-
   // A sheet keeps the last screen under it, under that screen's own key, without motion.
   const sheet = screen && SHEETS.has(screen.id) ? screen : null;
   const lastBase = useRef<CurrentScreen | null>(null);
   if (screen && !sheet) lastBase.current = screen;
   const base = sheet ? lastBase.current : screen;
 
-  // Context screen keys end in the history index; overlay screens keep the last index seen.
-  const index = useRef(0);
-  const match = base && !base.overlay ? /:(\d+)$/.exec(base.key) : null;
-  if (match) index.current = Number(match[1]);
   const depth = state.overlay.filter(entry => !SHEETS.has(entry.id)).length;
 
   // The page the primary context shows, an open navigation's target included, so the tab bar and
@@ -151,12 +183,12 @@ function Shell() {
   // Only the viewer's own profile is adopted, never the screen still showing while the tab's
   // navigation runs.
   else if (profileKey.current === "account" && baseHandle && (ownHandle === null || baseHandle === ownHandle)) profileKey.current = baseHandle;
-  const onProfile = !!profileKey.current && (base?.id === "account" || (baseHandle !== null && baseHandle === profileKey.current));
+  const ownProfile = (screen: CurrentScreen | null) => !!profileKey.current && (screen?.id === "account"
+    || (screen?.id === "profile" && (screen.params.handle ?? "").toLowerCase() === profileKey.current));
+  const onProfile = ownProfile(base);
+  isRoot = screen => isTabRoot(screen, state.contexts) || ownProfile(screen);
 
   const root = isTabRoot(base, state.contexts) || onProfile;
-  const place: Place = { id: base?.key ?? "website", index: index.current, depth, tab: root, drawer: false };
-  const baseMotion = usePlaceMotion(place);
-  const sheetMotion = useSheetMotion(sheet);
 
   const page = primary ?? lastPrimary.current;
   const current: TabId | null = base?.id === "chat" ? "chat" : base?.id === "library" || base?.id === "shelf" || base?.id === "libsearch" || base?.id === "keep" ? "saved"
@@ -164,7 +196,7 @@ function Shell() {
   const answerReady = usePill()?.state === "ready";
 
   const toTop = () => {
-    const scroller = document.querySelector<HTMLElement>(".stage .screen");
+    const scroller = frontScroller();
     if (scroller) scrollToTop(scroller, reducedMotion() ? "auto" : "smooth");
   };
   const choose = (tab: TabId) => {
@@ -194,11 +226,9 @@ function Shell() {
     navigate({ url: `${ORIGIN}${PATHS[tab]}`, context: "primary" });
   };
 
-  const Base = base ? SCREENS[base.id] : undefined;
-  const Sheet = sheet ? SHEET_SCREENS[sheet.id] : undefined;
   // The tab bar is hidden while a sheet is open, so nothing behind the sheet takes taps.
   const tabs = root && !sheet;
-  const barsAway = useBarsAway(place.id) && tabs;
+  const barsAway = useBarsAway(base?.key ?? "website") && tabs;
   // The bar rises when it comes back over a screen, but is simply there in the first frame: rising
   // then showed a cold start without it (X-2).
   const tabsRise = useRef<boolean | null>(null);
@@ -207,10 +237,7 @@ function Shell() {
   useEffect(() => { shellPainted = true; }, []);
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
     <main className="content">
-      <Stage id={place.id} motion={sheet ? "none" : baseMotion} layer={baseLayer} zIndex={10} inert={!!sheet}>
-        {Base && base && <TabRoot.Provider value={root}><Base key={base.key} screen={base} /></TabRoot.Provider>}
-      </Stage>
-      <GhostLayer layer={baseLayer} />
+      <ScreenStack screens={SCREENS} presentations={presentationOf} motion={motionOf} screenClassName="stage" />
     </main>
     {tabs && <nav className={tabsRise.current ? "tabs rise" : "tabs"} aria-label="Sections">
       {TABS.map(tab => {
@@ -220,12 +247,6 @@ function Shell() {
         </button>;
       })}
     </nav>}
-    <div className="sheet-host">
-      <Stage id={sheet?.key ?? null} motion={sheetMotion} layer={sheetLayer} zIndex={30}>
-        {Sheet && sheet && <Sheet key={sheet.key} screen={sheet} />}
-      </Stage>
-      <GhostLayer layer={sheetLayer} />
-    </div>
     <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
     <FirstRun />
@@ -286,19 +307,4 @@ function useBarsAway(placeId: string): boolean {
     };
   }, [placeId]);
   return away;
-}
-
-/** Sheets drawn from the start edge, which leave the way they came. */
-const SIDE_SHEETS = new Set(["menu"]);
-
-/** A sheet rises with CSS on mount, sinks when it closes, and swaps when another replaces it. */
-function useSheetMotion(sheet: CurrentScreen | null): Motion {
-  const key = sheet?.key ?? null;
-  const last = useRef<{ key: string | null; id: string | null; motion: Motion }>({ key: null, id: null, motion: "none" });
-  if (last.current.key !== key) {
-    const from = last.current;
-    const close: Motion = from.id && SIDE_SHEETS.has(from.id) ? "sheet-close-left" : "sheet-close";
-    last.current = { key, id: sheet?.id ?? null, motion: from.key === null ? "none" : key === null ? close : "sheet-swap" };
-  }
-  return last.current.motion;
 }

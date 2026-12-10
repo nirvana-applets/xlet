@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { useEntity, useGenesis, useRouter, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useEffect, useRef } from "react";
+import { useEntity, useGenesis, useRouter, useScreen, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
 import { authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
@@ -36,10 +36,20 @@ export function useKnownAuthor(handle: string): ProfileHeader | undefined {
   return { handle: post.handle, name: post.name, verified: post.verified, avatar: post.avatar, banner: null, description: "", details: "", links: [], own: false };
 }
 
-/** The route status of the active page, without a late flag: the router fails a page past its budget. */
+/**
+ * The route status of the screen's own page, without a late flag: the router fails a page past
+ * its budget. The stack keeps a screen mounted under the ones opened from it, and its context's
+ * page then shows another route; such a screen keeps the status it last had as the shown entry.
+ */
 export function useRoute(): RouteStatus {
-  const { status } = useRouter();
-  return status();
+  const { status, screen: front } = useRouter();
+  const screen = useScreen();
+  const own = useRef<RouteStatus | null>(null);
+  const contextId = screen && !screen.overlay ? screen.context : undefined;
+  const live = status(contextId);
+  const shown = !screen || front?.key === screen.key;
+  if (shown || !own.current) own.current = shown ? live : { ...live, params: screen!.params };
+  return own.current;
 }
 
 const SIGNED_OUT_KEY = "x-bookmarks.signedOut";

@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { ORIGIN, rememberOwnAvatar } from "../model";
 import { FeedList } from "../components/lists";
-import { scrollToTop } from "../feed-hold";
+import { frontScroller, scrollToTop } from "../feed-hold";
 import { EmptyNotice, SignInNotice } from "../components/states";
 import { Avatar, PageScroller, RefreshButton, Segments, TopBar, useOpenUrl } from "../ui/frame";
 import { Icon } from "../ui/icons";
@@ -35,7 +35,7 @@ export function HomeScreen(_: { screen: CurrentScreen }) {
 
   const showNew = () => {
     data.home.showNew(tab);
-    const scroller = document.querySelector<HTMLElement>(".stage .screen");
+    const scroller = frontScroller();
     if (scroller) scrollToTop(scroller, "smooth");
   };
 
