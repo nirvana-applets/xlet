@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useEntity, useGenesis, useRouter, useScreen, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
-import { authorPersonOf, authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
+import { authorPersonOf, authorPostOf, forgetAuthors, forgetVideos, type FeedItem, type PostView, type ProfileHeader } from "./model";
 import { whenScreen } from "./routes";
 import { appDataOf } from "./view/renderer.ts";
 
@@ -63,11 +63,12 @@ export function useRoute(): RouteStatus {
 
 const SIGNED_OUT_KEY = "x-bookmarks.signedOut";
 
-/** The applet's own in-memory copies: held list positions, avatars and media per post, and the authors rows opened. */
+/** The applet's own in-memory copies: held list positions, avatars and media per post, the authors rows opened, and the videos opened. */
 function forgetInMemory() {
   forgetHeldLists();
   forgetSeenMedia();
   forgetAuthors();
+  forgetVideos();
 }
 
 /**

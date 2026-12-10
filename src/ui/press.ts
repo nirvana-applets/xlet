@@ -3,6 +3,8 @@ import { endWake, wakeOnPress } from "./wake";
 
 const HOLD_MS = 450;
 const SLOP_PX = 10;
+/** When a long press last fired: a lift after it, still within the tap limit, opens nothing (X11). */
+let heldAt = -Infinity;
 
 /** Scrolls seen anywhere in the document, counted by one listener that every press shares. */
 let scrolls = 0;
@@ -54,6 +56,7 @@ export function useLongPress(onLongPress: (target: HTMLElement) => void, enabled
         // Any scroll while the finger is down means the person is moving the list, not holding.
         if (scrolledSince(mark)) return;
         fired.current = true;
+        heldAt = performance.now();
         latest.current(target);
       }, HOLD_MS);
       start.current = { x: event.clientX, y: event.clientY, timer };
@@ -173,7 +176,7 @@ export function tap(open: () => void, prepare?: () => void) {
       showPressed(null);
       guardStrayClick();
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
-      const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS;
+      const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS && heldAt < start.at;
       handled = { target: event.currentTarget, at: performance.now(), opened };
       // The open starts the route, which holds the page itself while it loads; a still press that
       // opened nothing keeps its hold until `WAKE_MS`.

@@ -205,7 +205,8 @@ img { display: block; max-width: 100%; }
 /* When the refresh ends the disc fades and shrinks out instead of vanishing in one frame. */
 .pull-indicator.leaving { transition: transform .15s var(--ease-out), opacity .15s var(--ease-out); }
 /* The spin starts at the angle the pull left the arrow at (`--turn`), so the arrow never jumps back to upright. */
-.pull-indicator.active span { animation: pull-spin .8s linear infinite; }
+/* It keeps spinning while it fades out: the same animation carries on, so the arrow never jumps back to `--turn` (X10). */
+.pull-indicator.active span, .pull-indicator.leaving span { animation: pull-spin .8s linear infinite; }
 @keyframes pull-spin { from { transform: rotate(var(--turn, 0deg)); } to { transform: rotate(calc(var(--turn, 0deg) + 360deg)); } }
 .pull-indicator svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 

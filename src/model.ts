@@ -270,6 +270,8 @@ export const authorPersonOf = (handle: string) => {
 
 /** Forgets the remembered authors when the account signs out, so no other account's visit uses them. */
 export const forgetAuthors = () => { authors.clear(); };
+/** Forgets the videos opened and the positions the player reached, for the next account (X9). */
+export const forgetVideos = () => { openedVideos.clear(); reached.clear(); };
 
 /** The account's picture as Home last showed it, for the reply bar on pages where X's header has none. */
 let ownAvatar: string | null = null;
