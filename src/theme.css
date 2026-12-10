@@ -310,7 +310,9 @@ a { color: var(--link); text-decoration: none; }
 .app.has-tabs .stage { transition: transform var(--dur-medium) var(--ease-out); }
 .app.bars-away .tabs { transform: translateY(100%); }
 .app.bars-away .stage { bottom: -54px; transform: translateY(-54px); }
-.app.bars-away .fab { opacity: .5; }
+.app.bars-away .fab { opacity: 0; transform: scale(.6); pointer-events: none; }
+/* The last row scrolls clear of the compose button (X-7). */
+.app.has-tabs .screen:has(~ .fab) { padding-bottom: calc(149px + env(safe-area-inset-bottom)); }
 
 /* Posts */
 .feed > * + * { border-top: 1px solid var(--border); }
