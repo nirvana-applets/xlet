@@ -102,17 +102,30 @@ export function Avatar(props: { src: string | null; size?: number; name?: string
 }
 
 function AvatarImage({ src, size = 40, name }: { src: string | null; size?: number; name?: string }) {
-  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "loaded" | "failed">(() => (src && shown.has(src) ? "loaded" : "loading"));
   const initial = name?.trim().charAt(0).toUpperCase() ?? "";
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * .42 }} aria-hidden="true">
     {(!src || state === "failed") && initial}
     {src && state !== "failed" && <img src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer"
-      className={state === "loaded" ? "loaded" : undefined} ref={img => { if (img && cached(img) && state === "loading") setState("loaded"); }} onLoad={() => setState("loaded")} onError={() => setState("failed")} />}
+      className={state === "loaded" ? "loaded" : undefined} ref={img => { if (img && cached(img) && state === "loading") setState("loaded"); }} onLoad={() => { remember(src); setState("loaded"); }} onError={() => setState("failed")} />}
   </span>;
 }
 
 /** An image the browser already holds decoded: it shows at once, with no fade from its placeholder. */
 const cached = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
+
+/**
+ * The images this session already showed, at most `SHOWN_MAX`. A row drawn again, as Home's after
+ * Explore, shows them at once: a lazy image is not `complete` until it is decoded again, so
+ * `cached` alone would fade it in from its placeholder each time.
+ */
+const shown = new Set<string>();
+const SHOWN_MAX = 4000;
+function remember(src: string) {
+  shown.delete(src);
+  shown.add(src);
+  if (shown.size > SHOWN_MAX) shown.delete(shown.values().next().value!);
+}
 
 /**
  * An image that fades in once loaded. `width` and `height` give its shape before it loads, such as
@@ -123,7 +136,7 @@ export function FadeImage(props: { src: string; alt?: string; width?: number; he
 }
 
 function FadeImageOnce({ src, alt = "", width, height }: { src: string; alt?: string; width?: number; height?: number }) {
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => shown.has(src));
   return <img src={src} alt={alt} width={width} height={height} loading="lazy" referrerPolicy="no-referrer" className={loaded ? "fade-image loaded" : "fade-image"}
-    ref={img => { if (img && cached(img) && !loaded) setLoaded(true); }} onLoad={() => setLoaded(true)} />;
+    ref={img => { if (img && cached(img) && !loaded) setLoaded(true); }} onLoad={() => { remember(src); setLoaded(true); }} />;
 }
