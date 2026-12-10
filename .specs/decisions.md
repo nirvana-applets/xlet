@@ -604,3 +604,45 @@
 - Choice and rationale: a profile header without Follow read as broken. The act page has no follow write with a proof of target, and a new write path is a product change, so the pill shows the state X's profile response carries and opens the profile on X, where X's own button acts. It carries the website cue like Edit profile.
 - Limits: when X's response leaves the state out, no pill shows.
 - Evidence: [profile screen](../src/screens/profile.tsx), [normalize](../src/page/normalize.ts).
+
+## decision-0087: A write control needs its label, its place and its pre-state
+
+- Date and origin: 2026-12-10; engineering review. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `act` found a control by its position in the action bar alone when its label did not match. X's newer page reorders and relabels the bar, so a position alone could click the wrong control. A control is now found only when its label and its place in the proven article agree; the click selector also requires the state the write turns away from, so a control X already toggled is not clicked back; the mark attribute the click uses is removed in a `finally`.
+- Limits: a label X renames is not found until the label table learns it; the Self-test Locate dry run names the miss.
+- Evidence: [act](../src/page/act.ts), [tests](../test/act.test.mjs).
+
+## decision-0088: A response without a post id answers only a sole pending write
+
+- Date and origin: 2026-12-10; engineering review. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: some of X's write responses name no post. Crediting one to the oldest pending write of its kind could mark the wrong post done when two were pending. It now answers a write only when that write is the sole one pending of its kind; otherwise the writes wait for their own responses or time out as unknown.
+- Limits: two quick writes of one kind on different posts can both end as unknown.
+- Evidence: [mutations](../src/page/mutations.ts), [tests](../test/mutations.test.mjs).
+
+## decision-0089: An account change forgets every kept list and post
+
+- Date and origin: 2026-12-10; engineering review. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: only sign-out forgot the kept copies, so a switch from one account to another showed the first account's lists until X's fresh copies came. When the session reports a different handle, the data layer forgets the lists, the post table and Genesis's kept copies, as on sign-out.
+- Limits: the first screen after a switch draws skeletons, not a kept copy.
+- Evidence: [data layer](../src/data/index.ts), [posts](../src/data/posts.ts).
+
+## decision-0090: X's disjoint Home copy waits above the rows being read
+
+- Date and origin: 2026-12-10; phone pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: when X's page reloads the timeline (on a return from Explore, for example) its copy shares no row with the list shown, and replacing the list moved the reader to the top and flashed every image. Home's list now puts such a copy above the held rows and marks the held rows as carried; the New posts pill counts the copy, later merges keep the carried block in place, and X's continuation goes after it. Every list also shows each post id once, and an image shown this session draws at once with no fade.
+- Limits: the held rows stay until a refresh or a restart; a very long session can carry up to the 400-row cap.
+- Evidence: [accumulate](../src/data/accumulate.ts), [home](../src/data/home.ts), [frame](../src/ui/frame.tsx), [tests](../test/accumulate.test.mjs).
+
+## decision-0091: A search result tab loads its URL while no results show
+
+- Date and origin: 2026-12-10; phone pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: a Latest tap during a slow search was lost, because an in-page navigation is dropped while X's document still loads. Until results show, a tab tap asks for a full load (`sameDocument: false`); once results show it navigates in the page as before.
+- Limits: the full load costs X's whole page; the slow first search itself is X's page and Genesis's fallback load, not the applet.
+- Evidence: [explore](../src/screens/explore.tsx).
+
+## decision-0092: The player gets a bounded wait and a way out
+
+- Date and origin: 2026-12-10; phone pass. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `playVideo` threw when X had not drawn the post's player yet, which Genesis reports as `INVALID_STEPS`. It now scrolls to the post when needed and waits up to 4 s for the player; on failure a toast offers Retry and Open on X. The full-screen video draws its own close button below the status bar, which calls the same leave as Back, and the photo viewer's bar keeps clear of the status bar and the menu corner.
+- Limits: a player X never draws still fails after the wait.
+- Evidence: [video adapter](../src/adapter/video.ts), [post](../src/components/post.tsx), [feedback](../src/ui/feedback.tsx).
