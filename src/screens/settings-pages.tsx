@@ -223,7 +223,12 @@ function LocateCheck() {
       setCheck(check => ({ ...check, state: "bad", text: REACH_FAILED }));
     }
   };
-  return <Row icon="search" label={check.label} sub={check.text} value={check.state === "ok" ? "Passed" : check.state === "bad" ? "Failed" : "Run"} onClick={() => void run()} />;
+  // Drawn as the other checks, with their mark, and run by a tap.
+  return <button type="button" className="setting check-row" onClick={() => void run()}>
+    <span className={`check-mark ${check.state}`} aria-hidden="true"><Icon name={check.state === "ok" ? "check" : check.state === "bad" ? "close" : "search"} /></span>
+    <span className="setting-text"><strong>{check.label}</strong><span>{check.text}</span></span>
+    <span className="setting-value">{check.state === "ok" ? "Passed" : check.state === "bad" ? "Failed" : "Run"}</span>
+  </button>;
 }
 
 /** The checks that reach a service: the bookmark store, and the default provider with its own key. */
