@@ -212,6 +212,7 @@ img { display: block; max-width: 100%; }
 a { color: var(--link); text-decoration: none; }
 .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon.filled { fill: currentColor; }
+.icon.bold { stroke-width: 2.6; }
 .icon-button .icon { width: 22px; height: 22px; }
 .icon-button.accent { color: var(--accent); }
 .verified { width: 18px; height: 18px; flex: none; fill: var(--accent); }
@@ -282,6 +283,7 @@ a { color: var(--link); text-decoration: none; }
 .tab-icon { position: relative; display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; transition: transform var(--dur-short) var(--ease-out); }
 .tab-dot { position: absolute; top: 2px; right: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--ground); animation: pop .32s var(--ease-spring); }
 .tab .icon { position: relative; width: 26px; height: 26px; stroke-width: 1.8; }
+.tab .icon.bold { stroke-width: 2.6; }
 .tab:active .tab-icon { transform: scale(.92); }
 
 /* Floating Post button: lifts above a toast so the toast never covers it. */

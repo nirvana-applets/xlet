@@ -47,8 +47,12 @@ const PATHS = {
 };
 export type IconName = keyof typeof PATHS;
 
+/** Icons whose filled shape reads as something else (a filled lens is a dot): selected, they draw bolder. */
+const BOLD = new Set<IconName>(["search"]);
+
 export function Icon({ name, filled = false, className }: { name: IconName; filled?: boolean; className?: string }) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${filled ? " filled" : ""}${className ? ` ${className}` : ""}`}>
+  const state = filled ? BOLD.has(name) ? " bold" : " filled" : "";
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`icon${state}${className ? ` ${className}` : ""}`}>
     <path d={PATHS[name]} fillRule={name === "ask" ? "evenodd" : undefined} />
   </svg>;
 }
