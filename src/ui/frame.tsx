@@ -89,10 +89,10 @@ export function Segments({ label, options, active }: {
 }) {
   // Placed by index in CSS, not measured: a measurement taken while the screen was hidden would stay.
   const index = options.findIndex(option => option.id === active);
-  return <nav className="segments" aria-label={label}>
-    {options.map(option => <button type="button" key={option.id} className="segment" aria-current={option.id === active ? "page" : undefined}
+  return <nav className="segments" aria-label={label} style={{ "--count": options.length, "--index": Math.max(0, index) } as CSSProperties}>
+    {options.map((option, i) => <button type="button" key={option.id} className="segment" style={{ "--i": i } as CSSProperties} aria-current={option.id === active ? "page" : undefined}
       onClick={() => option.id !== active && option.go()}><span>{option.label}</span></button>)}
-    {index >= 0 && <i className="segment-thumb" style={{ "--count": options.length, transform: `translateX(${index * 100}%)` } as CSSProperties} aria-hidden="true" />}
+    {index >= 0 && <i className="segment-thumb" style={{ transform: `translateX(${index * 100}%)` }} aria-hidden="true" />}
   </nav>;
 }
 

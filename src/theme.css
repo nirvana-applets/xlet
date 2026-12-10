@@ -153,7 +153,6 @@ img { display: block; max-width: 100%; }
 
 /* Tabs */
 .tabs { display: flex; flex: none; padding: 2px 8px env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: linear-gradient(var(--glass), var(--glass)), var(--ground); }
-.tabs.rise { animation: rise var(--dur-medium) var(--ease-out); }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; font-size: 12px; color: var(--text-2); }
 .tab[aria-current="page"] { color: var(--text); font-weight: 600; }
 
@@ -202,8 +201,13 @@ img { display: block; max-width: 100%; }
 /* Under a sticky tab strip the indicator comes out from below it, not over its labels (X-9). */
 .screen:has(> .segments) > .pull-indicator { top: 8px; }
 .pull-indicator.active { transition: transform .25s var(--ease-out); }
-.pull-indicator.active span { animation: spin .8s linear infinite; }
-.pull-indicator svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.pull-indicator span { display: block; width: 22px; height: 22px; transform-origin: 50% 50%; transform: rotate(var(--turn, 0deg)); will-change: transform; }
+/* When the refresh ends the disc fades and shrinks out instead of vanishing in one frame. */
+.pull-indicator.leaving { transition: transform .15s var(--ease-out), opacity .15s var(--ease-out); }
+/* The spin starts at the angle the pull left the arrow at (`--turn`), so the arrow never jumps back to upright. */
+.pull-indicator.active span { animation: pull-spin .8s linear infinite; }
+@keyframes pull-spin { from { transform: rotate(var(--turn, 0deg)); } to { transform: rotate(calc(var(--turn, 0deg) + 360deg)); } }
+.pull-indicator svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 
 /* ===== X ====================================================================================== */
 
@@ -260,22 +264,23 @@ a { color: var(--link); text-decoration: none; }
 .home-avatar .avatar { box-shadow: 0 0 0 2px var(--surface); }
 
 /* Segmented content tabs: X's underline tabs with a sliding thumb. */
-.segments { --strip-end: 0px; position: relative; flex: none; display: flex; padding-right: var(--strip-end); border-bottom: 1px solid var(--border); transition: padding-right var(--dur-medium) var(--ease-out); }
+.segments { --strip-end: 0px; position: relative; flex: none; display: flex; border-bottom: 1px solid var(--border); }
 .screen .segments { position: sticky; top: 0; z-index: 2; background: var(--ground); }
 /* Full bleed over the backdrop's glow at rest; the ground fills in once rows scroll under it. */
 @supports (animation-timeline: scroll()) {
   .screen .segments { animation: strip-fill linear both; animation-timeline: scroll(nearest); animation-range: 0 24px; }
   @keyframes strip-fill { from { background-color: transparent; } to { background-color: var(--ground); } }
 }
-/* With the header gone after a scroll down, the strip sits at the top: it keeps clear of the shell's menu corner (X-3). */
+/* With the header gone after a scroll down, the strip sits at the top: its labels and bar slide clear of the shell's menu
+   corner (X-3). They move by transform, each by its slot's share of the corner, so no layout runs while it animates. */
 .app.bars-away .screen .segments { --strip-end: var(--menu-corner); }
 .segment { flex: 1; display: grid; place-items: center; min-height: 52px; color: var(--text-2); font-weight: 500; transition: background-color var(--dur-short); }
 .segment:active { background: var(--press); }
-.segment span { padding: 0 2px; }
+.segment span { padding: 0 2px; transform: translateX(calc((var(--i) + .5) * var(--strip-end) / var(--count) * -1)); transition: transform var(--dur-medium) var(--ease-out); }
 .segment[aria-current="page"] { color: var(--text); font-weight: 700; }
 /* The thumb spans the chosen segment's slot; the bar inside it is centered under the label. */
-.segment-thumb { position: absolute; left: 0; bottom: -1px; height: 3px; width: calc((100% - var(--strip-end)) / var(--count, 2)); display: flex; justify-content: center; pointer-events: none; transition: transform var(--dur-medium) var(--ease-out); }
-.segment-thumb::after { content: ""; width: min(56px, calc(100% - 16px)); border-radius: 2px; background: var(--accent); }
+.segment-thumb { position: absolute; left: 0; bottom: -1px; height: 3px; width: calc(100% / var(--count, 2)); display: flex; justify-content: center; pointer-events: none; transition: transform var(--dur-medium) var(--ease-out); }
+.segment-thumb::after { content: ""; width: min(56px, calc(100% - 16px)); border-radius: 2px; background: var(--accent); transform: translateX(calc((var(--index) + .5) * var(--strip-end) / var(--count) * -1)); transition: transform var(--dur-medium) var(--ease-out); }
 
 /* Tabs: icons only, as in X; the chosen icon fills and its pill grows behind it. */
 .tab { position: relative; min-height: 56px; color: var(--text-2); }
@@ -309,7 +314,9 @@ a { color: var(--link); text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .newer-pill, .go-up { animation: none; } }
 
 /* Bars move away while scrolling down a tab's screen, as in X's app; the tab bar floats over the list. */
-.app.has-tabs .tabs { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; transition: transform var(--dur-medium) var(--ease-out); }
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; transition: transform var(--dur-medium) var(--ease-out), visibility 0s; }
+/* Off a tab root the bar slides down out of view, then stops taking taps and leaves the accessibility tree. */
+.app:not(.has-tabs) .tabs { transform: translateY(100%); visibility: hidden; transition: transform var(--dur-medium) var(--ease-out), visibility 0s var(--dur-medium); }
 .app.has-tabs .screen { padding-bottom: calc(77px + env(safe-area-inset-bottom)); }
 .app.has-tabs .fab { bottom: calc(69px + env(safe-area-inset-bottom)); transition: transform var(--dur-medium) var(--ease-out), opacity var(--dur-medium); }
 /* The top bar leaves with the stage's transform, so no frame lays the list out again: the stage
@@ -675,7 +682,7 @@ a { color: var(--link); text-decoration: none; }
 .sk-box { width: 22px; height: 22px; border-radius: 6px; }
 
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
-@keyframes burst { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.9); opacity: 0; border-width: 0; } }
+@keyframes burst { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
 @keyframes count-pop { from { transform: translateY(6px); opacity: 0; } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(.94); } }
 
@@ -1007,8 +1014,9 @@ button.ask-post:active { transform: scale(.98); }
 /* ---- The media viewer: a count chip, dots and a labelled action bar ---- */
 .media-chip { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: 14px; font-variant-numeric: tabular-nums; }
 .media-dots { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; }
-.media-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .4); transition: width var(--dur-short) var(--ease-out); }
-.media-dot.on { width: 18px; border-radius: 3px; background: #fff; }
+/* The chosen dot widens by transform, so no layout runs: the dots are spaced for the wide one. */
+.media-dot { width: 6px; height: 6px; margin: 0 2px; border-radius: 3px; background: rgba(255, 255, 255, .4); transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short); }
+.media-dot.on { transform: scaleX(3); background: #fff; }
 .media-nav { align-items: center; gap: 8px; }
 .media-action { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; justify-content: center; border-radius: 16px; color: #fff; font-size: 13px; font-weight: 600; }
 .media-action:active:not(:disabled) { background: rgba(255, 255, 255, .15); }

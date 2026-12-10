@@ -128,7 +128,6 @@ export function App() {
 }
 
 /** True once the shell's first frame is committed; the tab bar rises only after it. */
-let shellPainted = false;
 
 function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
@@ -230,24 +229,20 @@ function Shell() {
   // The tab bar is hidden while a sheet is open, so nothing behind the sheet takes taps.
   const tabs = root && !sheet;
   const barsAway = useBarsAway(base?.key ?? "website") && tabs;
-  // The bar rises when it comes back over a screen, but is simply there in the first frame: rising
-  // then showed a cold start without it (X-2).
-  const tabsRise = useRef<boolean | null>(null);
-  if (!tabs) tabsRise.current = null;
-  else if (tabsRise.current === null) tabsRise.current = shellPainted;
-  useEffect(() => { shellPainted = true; }, []);
   return <div className={`app${tabs ? " has-tabs" : ""}${barsAway ? " bars-away" : ""}`}>
     <main className="content">
       <ScreenStack screens={SCREENS} presentations={presentationOf} motion={motionOf} screenClassName="stage" />
     </main>
-    {tabs && <nav className={tabsRise.current ? "tabs rise" : "tabs"} aria-label="Sections">
+    {/* Always mounted, as the stack keeps the tab roots mounted: off a tab root it slides away with its
+        transform and comes back the same way, and on a cold start it is simply there in the first frame (X-2). */}
+    <nav className="tabs" aria-label="Sections" inert={!tabs} aria-hidden={!tabs || undefined}>
       {TABS.map(tab => {
         const here = tab.id === current;
         return <button type="button" key={tab.id} className="tab" aria-current={here ? "page" : undefined} aria-label={tab.id === "chat" && answerReady ? "Chat, answer ready" : tab.label} onClick={() => choose(tab.id)}>
           <span className="tab-icon"><Icon name={tab.icon} filled={here} />{tab.id === "chat" && answerReady && <span className="tab-dot" />}</span>
         </button>;
       })}
-    </nav>}
+    </nav>
     <AskPill hidden={!!sheet || base?.id === "compose" || base?.id === "conversation"} />
     <ToastRegion />
     <FirstRun />
