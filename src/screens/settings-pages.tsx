@@ -309,7 +309,7 @@ export function CheckRow({ check }: { check: Check }) {
 }
 
 /** The build's version; keep it with `package.json`. */
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 /** About: the build, where each kind of data goes, and what the app cannot do yet. */
 export function AboutPage() {
