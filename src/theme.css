@@ -383,8 +383,9 @@ a { color: var(--link); text-decoration: none; }
 .quote-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
 /* Actions: X's row of quiet icons; each lights in its own color. */
-.action-bar { display: flex; justify-content: space-between; max-width: 425px; margin: 4px 0 0 -8px; }
-.action-bar.focus { max-width: none; margin: 0; padding: 4px 0; border-bottom: 0; }
+.action-bar { display: grid; grid-template-columns: repeat(4, 1fr) auto; max-width: 425px; margin: 4px 0 0 -8px; font-variant-numeric: tabular-nums; }
+.action-bar > .action { justify-self: start; }
+.action-bar.focus { max-width: none; margin: 0 0 0 -8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
 .action { display: inline-flex; align-items: center; gap: 2px; min-width: 44px; min-height: 40px; padding: 0 8px; border-radius: 999px; color: var(--text-2); font-size: 13px; transition: color var(--dur-short), background-color var(--dur-short), transform var(--dur-short) var(--ease-out); }
 .action .icon { width: 19px; height: 19px; }
 .action .website-cue { width: 11px; height: 11px; opacity: .7; }
@@ -609,8 +610,8 @@ a { color: var(--link); text-decoration: none; }
 /* A person row has a wider gap and no rule between rows. */
 .sk-person { gap: 12px; border-bottom: 0; }
 .sk-post-body { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
-.sk-actions { display: flex; justify-content: space-between; max-width: 300px; padding-top: 4px; }
-.sk-actions.wide { max-width: none; padding: 12px 0; border-top: 1px solid var(--border); }
+.sk-actions { display: grid; grid-template-columns: repeat(4, 1fr) auto; max-width: 425px; padding: 15px 0 7px; }
+.sk-actions.wide { max-width: none; padding: 15px 0; border-top: 1px solid var(--border); }
 .sk-dot { width: 18px; height: 18px; border-radius: 50%; }
 .sk-glyph { flex: none; width: 28px; height: 28px; margin-left: 12px; border-radius: 8px; }
 .sk-avatars { display: flex; gap: 4px; }

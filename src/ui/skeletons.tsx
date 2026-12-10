@@ -19,7 +19,7 @@ function PostRowSkeleton({ index, media = index % 3 === 1 }: { index: number; me
       {line("94%")}
       {line(index % 3 === 2 ? "52%" : "78%")}
       {media && <span className="sk sk-media" />}
-      <div className="sk-actions">{[0, 1, 2, 3].map(slot => <span key={slot} className="sk sk-dot" />)}</div>
+      <div className="sk-actions">{[0, 1, 2, 3, 4].map(slot => <span key={slot} className="sk sk-dot" />)}</div>
     </div>
   </div>;
 }
