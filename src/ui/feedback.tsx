@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-export interface Toast { id: number; text: string; action?: { label: string; run(): unknown } }
+interface ToastAction { label: string; run(): unknown }
+/** `also` is a second action after `action`, such as "Open on X" beside "Retry". */
+export interface Toast { id: number; text: string; action?: ToastAction; also?: ToastAction }
 interface Toasts { show(toast: Omit<Toast, "id">): void; clear(): void }
 /** The toast functions, the same object for the whole session, so a row that only shows toasts never redraws for one. */
 const ToastContext = createContext<Toasts | null>(null);
@@ -40,7 +42,7 @@ export function ToastRegion() {
     const timer = window.setTimeout(() => setShown(current => current?.leaving ? null : current), 180);
     return () => window.clearTimeout(timer);
   }, [toast]);
-  const run = (action: NonNullable<Toast["action"]>) => {
+  const run = (action: ToastAction) => {
     clear();
     const fail = () => show({ text: `Couldn't ${action.label.toLowerCase()}. Try again.` });
     try { Promise.resolve(action.run()).catch(fail); } catch { fail(); }
@@ -50,6 +52,7 @@ export function ToastRegion() {
     {current && <div className={`toast${shown.leaving ? " leaving" : ""}`} key={current.id}>
       <span>{current.text}</span>
       {current.action && <button type="button" disabled={shown.leaving} onClick={() => run(current.action!)}>{current.action.label}</button>}
+      {current.action && current.also && <button type="button" disabled={shown.leaving} onClick={() => run(current.also!)}>{current.also.label}</button>}
     </div>}
   </div>;
 }

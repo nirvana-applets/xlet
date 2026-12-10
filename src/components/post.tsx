@@ -19,15 +19,18 @@ let starting = false;
 
 /**
  * Plays a post's video full screen in X's own player, over the applet, with no page change: the
- * tap grants fullscreen to the hidden page, then `playVideo` taps X's player there. When that
- * fails in a list, as when X's page has moved far from the post, `fallback` opens the post's
- * screen, which holds the player; without one, a toast offers the post on X instead.
+ * tap grants fullscreen to the hidden page, then `playVideo` taps X's player there, once X has
+ * drawn it. When that fails in a list, as when X's page has moved far from the post, `fallback`
+ * opens the post's screen, which holds the player; without one, a toast offers Retry, and the
+ * post on X beside it.
  */
 function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void) {
   const grant = useGrant(useScreen()?.context);
   const play = useCommand<{ id: string; at: number | null; index: number }>("playVideo");
   const { show } = useToast();
-  return async (index = 0) => {
+  const failed = (text: string, index: number) =>
+    show({ text, action: { label: "Retry", run: () => start(index) }, also: { label: "Open on X", run: playOnX } });
+  const start = async (index = 0) => {
     // One video starts at a time: a second tap would take the first one's overlay away.
     if (starting) return;
     starting = true;
@@ -35,15 +38,16 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
       await grant.allow("fullscreen");
     } catch (error) {
       starting = false;
-      show({ text: actionMessage(error, "Couldn't play the video."), action: { label: "Play on X", run: playOnX } });
+      failed(actionMessage(error, "Couldn't play the video."), index);
       return;
     }
     const result = await play({ id: post.postId, at: post.at, index });
     starting = false;
     if (result.outcome === "observed" || result.outcome === "cancelled") return;
     if (fallback) fallback();
-    else show({ text: "Couldn't play the video.", action: { label: "Play on X", run: playOnX } });
+    else failed("Couldn't play the video.", index);
   };
+  return start;
 }
 
 /**

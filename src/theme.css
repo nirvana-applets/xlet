@@ -183,6 +183,8 @@ img { display: block; max-width: 100%; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 4px; width: 100%; max-width: 520px; min-height: 52px; padding: 4px 4px 4px 18px; border-radius: 999px; background: var(--toast); color: var(--on-toast); box-shadow: var(--shadow), inset 0 0 0 1px var(--border); animation: toast-in var(--dur-medium) var(--ease-out); }
 .toast > span { flex: 1; }
 .toast button { min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+/* A second action beside the first, as Open on X beside Retry, is outlined. */
+.toast button + button { background: transparent; color: var(--on-toast); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-toast) 35%, transparent); }
 .toast.leaving { animation: toast-out .18s var(--ease-in) forwards; }
 
 /* Notices and errors */

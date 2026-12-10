@@ -31,14 +31,14 @@ let armed: (() => void) | null = null;
  */
 export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; index?: unknown } | undefined): CommandSteps {
   const index = typeof args?.index === "number" && Number.isInteger(args.index) && args.index >= 0 ? args.index : 0;
-  const { article, steps, wait } = reachPost(doc, args?.id, args?.at);
+  if (!validId(args?.id)) throw new Error("Not a post");
   const id = args!.id as string;
-  if (article && !ownPlayers(article)[index]) throw new Error("X shows no video for this post here");
+  const { steps, wait } = reachPost(doc, id, args?.at, index);
   arm(doc, id, index);
   return {
     steps: [
       ...steps,
-      // After a scroll, X draws the post a moment later.
+      // X draws a post, and its player, a moment after a scroll or while its page still loads.
       ...(wait ? [{ op: "wait" as const, for: { target: { css: `:is(${postSelector(id)}) video` }, state: "attached" as const }, timeoutMs: wait }] : []),
       { op: "click", target: { css: `#${OVERLAY_ID}` }, input: "trusted" },
     ],
@@ -49,16 +49,17 @@ export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; ind
 }
 
 /**
- * The post `id` in `doc`, or, when X's list dropped its cell, the scroll back to `at` (where the
- * list placed it, when known), after which the command's tap waits for X to draw it. A post that
- * is neither drawn nor placed is not on the page, and the caller opens it instead.
+ * The steps that bring the post `id`'s player `index` onto the page. A drawn post with its player
+ * needs none. A drawn post without its player yet, or a post X has not drawn, is waited for, at
+ * most `REACH_MS`; when X's list dropped the post's cell, the page first scrolls back to `at`
+ * (where the list placed it, when known). The command never refuses a post X may still draw: a
+ * wait that runs out fails the command, and the applet offers Retry and the post on X.
  */
-function reachPost(doc: Document, id: unknown, at: unknown): { article: Element | null; steps: Step[]; wait?: number } {
-  if (!validId(id)) throw new Error("Not a post");
-  const article = articleOf(doc, id as string);
-  if (article) return { article, steps: [] };
-  if (typeof at !== "number" || !Number.isFinite(at) || at < 0) throw new Error("This post isn't on the page");
-  return { article: null, steps: [{ op: "scroll", to: { y: at } }], wait: REACH_MS };
+function reachPost(doc: Document, id: string, at: unknown, index: number): { steps: Step[]; wait?: number } {
+  const article = articleOf(doc, id);
+  if (article && ownPlayers(article)[index]) return { steps: [] };
+  const placed = !article && typeof at === "number" && Number.isFinite(at) && at >= 0;
+  return { steps: placed ? [{ op: "scroll", to: { y: at } }] : [], wait: REACH_MS };
 }
 
 /**
