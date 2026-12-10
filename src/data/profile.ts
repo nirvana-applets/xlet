@@ -1,15 +1,17 @@
 /**
  * A profile: its header (value `profile`) and its Posts, Replies and Media lists, keyed by the
- * lower-case handle. Whether the profile is the viewer's own comes from `session`. The last few
+ * lower-case handle. Whether the profile is the viewer's own comes from the session's last known
+ * viewer, and is unknown (null) until a viewer is known. The last few
  * profiles stay open, so a repeat visit paints at once from memory while X's page reads them again;
  * older ones are closed.
  */
 import { derived, feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS, profileKey, watchId } from "../shared/feeds.ts";
 import { tilesOf, type Tile } from "../shared/media.ts";
-import type { Profile as Header, Row, Session } from "../shared/types.ts";
+import type { Profile as Header, Row } from "../shared/types.ts";
 import { createAccumulator, postKey, rowRefresher } from "./accumulate.ts";
 import { withFailure } from "./failures.ts";
+import type { Session } from "./session.ts";
 import type { Deps, ListSnapshot, Status } from "./types.ts";
 
 export type ProfileTab = "posts" | "replies" | "media";
@@ -17,8 +19,8 @@ export type ProfileTab = "posts" | "replies" | "media";
 export interface ProfileSnapshot {
   status: Status;
   profile: Header | null;
-  /** The signed-in viewer's own profile. */
-  own: boolean;
+  /** The signed-in viewer's own profile; null while no viewer is known. */
+  own: boolean | null;
   updatedAt: number | null;
 }
 
@@ -38,9 +40,8 @@ interface Entry {
   lists: Record<ProfileTab, Store<ProfileListSnapshot>>;
 }
 
-export function createProfile(deps: Deps) {
+export function createProfile(deps: Deps, session: Session) {
   const { context, scheduler, posts, more } = deps;
-  const session = deps.feed<never, Session>(FEEDS.session, { persist: true });
   const open = new Map<string, Entry>();
 
   const list = (key: string, tab: ProfileTab, feed: FeedStore<Row>): Store<ProfileListSnapshot> => {
@@ -80,11 +81,11 @@ export function createProfile(deps: Deps) {
     const media = keyed<Row>(FEEDS.profileMedia);
     const header = derived<ProfileSnapshot>(scheduler, () => {
       const snap = value.getSnapshot();
-      const viewer = session.getSnapshot().value?.viewer?.handle;
+      const viewer = session.handle();
       return {
         status: withFailure(deps.failure(FEEDS.profile, key), snap.status, snap.updatedAt, snap.value ? 1 : 0).status,
         profile: snap.value,
-        own: !!viewer && profileKey(viewer) === key,
+        own: viewer === null ? null : profileKey(viewer) === key,
         updatedAt: snap.updatedAt,
       };
     }, (a, b) => a.status === b.status && a.profile === b.profile && a.own === b.own && a.updatedAt === b.updatedAt);

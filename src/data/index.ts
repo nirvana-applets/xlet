@@ -112,7 +112,7 @@ export function createAppData(genesis: Genesis) {
     marks: createMarks(genesis),
     home: createHome(deps),
     thread: createThread(deps),
-    profile: createProfile(deps),
+    profile: createProfile(deps, session),
     search: createSearch(deps),
     explore: createExplore(deps),
     notifications: createNotifications(deps),

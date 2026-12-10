@@ -44,14 +44,15 @@ interface Shown {
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function shownOf(profile: Profile, own: boolean): Shown {
+/** `own` is null while the viewer is unknown: neither Edit profile nor Follow shows then. */
+function shownOf(profile: Profile, own: boolean | null): Shown {
   const joined = profile.joinedAt ? new Date(profile.joinedAt) : null;
   const site = profile.url ? profile.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 40) : "";
   const details = [profile.location, site, joined ? `Joined ${MONTHS[joined.getMonth()]} ${joined.getFullYear()}` : ""].filter(Boolean).join(" · ");
   const base = profileUrl(profile.handle);
   return {
     handle: profile.handle, name: profile.name, verified: profile.verified, avatar: profile.avatar, banner: profile.banner,
-    bio: profile.bio, details, own, follows: own ? null : profile.follows ?? null,
+    bio: profile.bio, details, own: own === true, follows: own === false ? profile.follows ?? null : null,
     links: [
       { label: `${countLabel(profile.following) || "0"} Following`, url: `${base}/following` },
       { label: `${countLabel(profile.followers) || "0"} Followers`, url: `${base}/verified_followers` },
