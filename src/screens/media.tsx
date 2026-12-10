@@ -58,6 +58,8 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   const silent = useHeld(!photos, id, NOTHING_MS);
   const failed = !photos && (thread.missing || thread.status === "error" || silent);
   const hasNext = photos ? position < photos.length : false;
+  // One photo has nowhere to step to, so it shows no arrows.
+  const several = photos !== null && photos.length > 1;
   const download = image ? photoDownload(image, handle, id, position) : null;
   const userActions = genesis.limits.userActions === true;
   const swipe = useRef<number | null>(null);
@@ -112,7 +114,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
       {photos.map((_, i) => <span key={i} className={`media-dot${i + 1 === position ? " on" : ""}`} />)}
     </span>}
     <nav className="media-nav" aria-label="Photo actions">
-      <button type="button" className="icon-button" aria-label="Previous photo" disabled={position <= 1} onClick={() => go(position - 1)}><Icon name="left" /></button>
+      {several && <button type="button" className="icon-button" aria-label="Previous photo" disabled={position <= 1} onClick={() => go(position - 1)}><Icon name="left" /></button>}
       <button type="button" className="media-action" aria-label={userActions ? "Save photo" : "Save photo on X, opens website"} disabled={!download}
         onClick={() => void save()}>
         <Icon name="download" /><span aria-hidden="true">Save</span>
@@ -120,7 +122,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
       <button type="button" className="media-action" aria-label={userActions ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
         <Icon name="share" /><span aria-hidden="true">Share</span>
       </button>
-      <button type="button" className="icon-button" aria-label="Next photo" disabled={!hasNext} onClick={() => go(position + 1)}><Icon name="right" /></button>
+      {several && <button type="button" className="icon-button" aria-label="Next photo" disabled={!hasNext} onClick={() => go(position + 1)}><Icon name="right" /></button>}
     </nav>
   </div>;
 }
