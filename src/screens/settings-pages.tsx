@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { useCommand, useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
 import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
 import { validChat, type StoredChat } from "../ai/asks";
 import { ORIGIN } from "../model";
-import { useSettings, type Settings } from "../settings";
+import { postUrlOf } from "../shared/links";
+import type { Settings } from "../settings";
 import { libraryMessage, useAccount, useLibrary } from "../store";
 import { Group, Row, SwitchRow } from "../ui/list";
 import { Icon } from "../ui/icons";
@@ -163,12 +164,13 @@ export function SelfTestPage({ defaultId }: { defaultId: string }) {
   const { defaultProvider, loading } = useProviders(defaultId);
   const [ran, setRan] = useState(false);
   return <>
-    <Group label="Checks" note="The app reads X's own page and patches nothing on X. These checks look at this phone only.">
+    <Group label="Checks" note="The app reads X's own page and the responses X sends it, and patches nothing on X. These checks look at this phone only.">
       <CheckRow check={{ label: "X page", state: status(active).signedIn === false ? "bad" : "ok",
         text: status(active).signedIn === false ? "Signed out of X" : "Readable" }} />
       <CheckRow check={{ label: "File saves", state: genesis.limits.userActions === true ? "ok" : "bad",
         text: genesis.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
       <CheckRow check={{ label: "Writing check", state: "off", text: DETECTION_BLOCKED }} />
+      <LocateCheck />
       {ran ? <RanChecks providerId={defaultProvider?.id ?? ""} />
         : <CheckRow check={{ label: "Library and AI", state: "off", text: loading ? "…" : "Tap Run self-test to check them" }} />}
     </Group>
@@ -176,6 +178,57 @@ export function SelfTestPage({ defaultId }: { defaultId: string }) {
       <button type="button" className="button primary" onClick={() => setRan(true)} disabled={ran}>{ran ? "Checked" : "Run self-test"}</button>
     </div>
   </>;
+}
+
+type Report = { status: string; state: string; control: string | null; proven: number; candidates: number };
+type Located = { path: string; ids: string[]; posts: Record<string, Report>[] };
+
+const located = (report: Report) => report.status === "would-click" || report.status === "satisfied";
+const summary = (posts: Located["posts"]) => posts.map(post => Object.fromEntries(Object.entries(post).map(([action, report]) =>
+  [action, `${report.status}:${report.state}:${report.control}:${report.proven}/${report.candidates}`])));
+
+/**
+ * Finds, on the first five posts of Home and on the first one's own page (opened in the `act`
+ * page, as a write would), the controls Like, Repost, Bookmark and Quote would click, and clicks
+ * none of them: the check that the app still reads X's page right.
+ */
+function LocateCheck() {
+  const genesis = useGenesis();
+  const [check, setCheck] = useState<Check>({ label: "Locate actions on the first 5 Home posts", state: "off", text: "Tap to check" });
+  const run = async () => {
+    setCheck(check => ({ ...check, state: "off", text: "Checking…" }));
+    try {
+      const home = (await genesis.context("primary").invoke("locateFirst", { limit: 5 }, { deadlineMs: 5000 })).value as Located | undefined;
+      const posts = home?.posts ?? [];
+      genesis.debug("act.locate", { path: home?.path ?? "", posts: summary(posts) });
+      let page: Located | undefined;
+      const first = home?.ids[0];
+      if (first) {
+        const ctx = genesis.context("act");
+        await ctx.navigate(postUrlOf(first, null)).catch(() => undefined);
+        // The post's page draws the post a moment after it loads, and while it loads can show it
+        // twice; a write polls past both the same way (`ELSEWHERE` in the actions).
+        for (let tries = 0; tries < 10; tries++) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          page = (await ctx.invoke("locateFirst", { id: first }, { deadlineMs: 5000 }).catch(() => undefined))?.value as Located | undefined;
+          if (page?.posts[0] && located(page.posts[0].like)) break;
+        }
+        genesis.debug("act.locate", { path: page?.path.replace(/^\/[^/]+\//, "/H/").replace(/\d+/g, "N") ?? "", posts: summary(page?.posts ?? []) });
+      }
+      const all = [...posts, ...page?.posts ?? []].flatMap(post => Object.values(post));
+      const found = all.filter(located).length;
+      setCheck(check => ({ ...check, state: posts.length && found === all.length ? "ok" : "bad",
+        text: posts.length ? `${found} of ${all.length} controls found` : "No posts on Home yet" }));
+    } catch {
+      setCheck(check => ({ ...check, state: "bad", text: REACH_FAILED }));
+    }
+  };
+  // Drawn as the other checks, with their mark, and run by a tap.
+  return <button type="button" className="setting check-row" onClick={() => void run()}>
+    <span className={`check-mark ${check.state}`} aria-hidden="true"><Icon name={check.state === "ok" ? "check" : check.state === "bad" ? "close" : "search"} /></span>
+    <span className="setting-text"><strong>{check.label}</strong><span>{check.text}</span></span>
+    <span className="setting-value">{check.state === "ok" ? "Passed" : check.state === "bad" ? "Failed" : "Run"}</span>
+  </button>;
 }
 
 /** The checks that reach a service: the bookmark store, and the default provider with its own key. */
@@ -198,9 +251,53 @@ export function RanChecks({ providerId }: { providerId: string }) {
   const store: Check = { label: "Bookmark store", state: library.status === "ready" ? "ok" : library.status === "error" ? "bad" : "off",
     text: library.status === "ready" ? "Working" : library.status === "error" ? libraryMessage(library.error) : library.signedOut ? "Signed out of X" : "Starting…" };
   return <>
+    <TapChecks />
     <CheckRow check={store} />
     {ai && <CheckRow check={ai} />}
   </>;
+}
+
+/** The operation names in X's responses the applet read, most read first, from the page's counts. */
+function operationsOf(counts: unknown): { name: string; count: number }[] {
+  if (!counts || typeof counts !== "object") return [];
+  return Object.entries(counts as Record<string, unknown>)
+    .flatMap(([key, count]) => key.startsWith("op.") && typeof count === "number" && count > 0 ? [{ name: key.slice(3), count }] : [])
+    .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * The checks of how the applet reads X: whether X's page hands its own responses to the applet,
+ * and which of X's operations it has read since the page opened. A page that answers has its tap;
+ * one that read no operation yet says so, since only X's own requests fill it.
+ */
+function TapChecks() {
+  const tapCounts = useCommand<undefined, Record<string, number>>("tapCounts", "primary");
+  const [checks, setChecks] = useState<Check[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    tapCounts().then(result => {
+      if (!live) return;
+      if (result.outcome === "failed" || !result.value || typeof result.value !== "object") {
+        return setChecks([{ label: "Reading X's responses", state: "bad", text: "X's page didn't answer. Open Home, then run again." }]);
+      }
+      const operations = operationsOf(result.value);
+      const counted = result.value as Record<string, unknown>;
+      const tally = (name: string) => typeof counted[name] === "number" ? counted[name] as number : 0;
+      const seen = tally("tap.seen"), fromX = tally("tap.x");
+      setChecks(operations.length === 0
+        ? [seen === 0
+          ? { label: "Reading X's responses", state: "bad", text: "No X responses seen: X's page delivered none to the app. Open Home, then run again." }
+          : fromX === 0
+            ? { label: "Reading X's responses", state: "bad", text: `No X responses seen: ${seen} other responses reached the app, none from X's API address.` }
+            : { label: "Reading X's responses", state: "bad", text: `X answered ${fromX} times, with no operation the app reads.` }]
+        : [
+          { label: "Reading X's responses", state: "ok", text: "Supported" },
+          { label: "Operations seen", state: "ok", text: `${operations.length}: ${operations.slice(0, 4).map(op => op.name).join(", ")}${operations.length > 4 ? ", …" : ""}` },
+        ]);
+    });
+    return () => { live = false; };
+  }, [tapCounts]);
+  return <>{(checks ?? [{ label: "Reading X's responses", state: "off", text: "Checking…" }]).map(check => <CheckRow key={check.label} check={check} />)}</>;
 }
 
 export function CheckRow({ check }: { check: Check }) {
@@ -212,7 +309,7 @@ export function CheckRow({ check }: { check: Check }) {
 }
 
 /** The build's version; keep it with `package.json`. */
-export const VERSION = "0.3.0";
+export const VERSION = "0.5.0";
 
 /** About: the build, where each kind of data goes, and what the app cannot do yet. */
 export function AboutPage() {

@@ -1,5 +1,6 @@
 import { GenesisError } from "@nirvanacp/sdk";
 import { imageUrl, videoUrl } from "./model";
+import type { Post } from "./shared/types.ts";
 
 /** The message for a failed user action: a tap that came too late asks for another tap. */
 export function actionMessage(error: unknown, fallback: string): string {
@@ -30,3 +31,29 @@ export function gifDownload(file: string, handle: string, id: string, position: 
   const url = videoUrl(file);
   return url ? { url, filename: `x-${handle}-${id}-${position}.mp4` } : null;
 }
+
+/** One file of a post that can be saved: a photo, or a GIF's MP4. `thumb` is the image to show for it. */
+export interface MediaFile { kind: "photo" | "gif"; download: Download; thumb: string | null }
+
+/**
+ * The files of a post read from X's own responses, in X's order and numbered from 1 in their
+ * names: each photo at its original size, and each GIF's MP4. A video X streams to its own player
+ * has no file the applet can save (see `streamsVideo`).
+ */
+export function mediaFiles(post: Pick<Post, "id" | "author" | "media">): MediaFile[] {
+  const files: MediaFile[] = [];
+  for (const media of post.media) {
+    const position = files.length + 1;
+    if (media.type === "photo") {
+      const download = photoDownload(media.url, post.author.handle, post.id, position);
+      if (download) files.push({ kind: "photo", download, thumb: media.url });
+    } else if (media.type === "gif" && media.video?.mp4) {
+      const download = gifDownload(media.video.mp4, post.author.handle, post.id, position);
+      if (download) files.push({ kind: "gif", download, thumb: imageUrl(media.url) });
+    }
+  }
+  return files;
+}
+
+/** True when the post has a video X streams to its own player, which an applet cannot save yet. */
+export const streamsVideo = (post: Pick<Post, "media">) => post.media.some(media => media.type === "video");

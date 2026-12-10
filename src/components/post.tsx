@@ -1,86 +1,36 @@
-import { memo, useState, type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import type { LinkHint } from "@nirvanacp/sdk";
-import { useCommand, useGenesis, useGrant, useRouter, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
+import { useCommand, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
-import { ORIGIN, profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
+import { profileUrl, rememberAuthor, rememberPhotos, rememberVideo, type PostView } from "../model";
+import { useAppData } from "../view/renderer.ts";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
-import { currentSettings } from "../settings";
-import { actions, libraryMessage, useIsSaved } from "../store";
-import { tap, useLongPress } from "../ui/press";
-import { usePendingCall } from "../pending";
-import { rememberOpener } from "../ui/sheet";
-import { WebsiteCue } from "../ui/states";
-import { shortTime } from "./bookmarks";
+import { tap } from "../ui/press";
+import { longTime, shortTime } from "./bookmarks";
+import { ActionBar } from "./actions";
 import { RichText } from "./text";
 import { InlineVideo } from "./video";
 
-type ToggleArgs = { id: string } & Record<string, unknown>;
-
-/**
- * A like: the requested state shows at once from the pending input, then X's. The command clicks
- * X's own control in the context whose page shows the post. Every outcome other than observed says
- * so in a toast. Bookmarks go to the shared library instead (see `src/store.ts`).
- */
-function useToggle(post: PostView, value: boolean) {
-  const name = "setLiked", field = "liked";
-  const { shown, busy } = usePendingToggle(post, name, field, value);
-  const act = useCommand<ToggleArgs>(name);
-  const { show } = useToast();
-  const [popped, pop] = usePops(post.postId);
-
-  const send = async (next: boolean) => {
-    if (next) pop();
-    const result = await act({ id: post.postId, at: post.at, [field]: next });
-    if (result.outcome === "failed") show({ text: result.code === "RATE_LIMITED" ? "Too many actions at once. Try again." : `Couldn't ${next ? "add" : "remove"} the like. Try again.` });
-    else if (result.outcome === "unknown") show({ text: "X didn't confirm the like. It shows again once the post reloads." });
-  };
-  return { shown, busy, popped, toggle: () => void send(!shown) };
-}
-
-/**
- * How many times the person turned a control on for post `id` here, so its icon pops and a like
- * bursts only after their own tap. Kept per post: a list that recycles rows hands this row's
- * component to another post, which starts again at 0.
- */
-function usePops(id: string): [number, () => void] {
-  const [pops, setPops] = useState({ id, count: 0 });
-  const count = pops.id === id ? pops.count : 0;
-  return [count, () => setPops(last => ({ id, count: (last.id === id ? last.count : 0) + 1 }))];
-}
-
-/** The state a toggle shows: the last pending `name` command's for this post, else X's. */
-function usePendingToggle(post: PostView, name: string, field: string, value: boolean) {
-  const call = usePendingCall<ToggleArgs>(name, post.postId);
-  return { shown: call ? call[field] === true : value, busy: call !== undefined };
-}
-
-/** Opens the repost sheet, which offers Repost or Undo repost, and Quote. */
-function useRepost(post: PostView) {
-  const { navigate } = useRouterActions();
-  const state = usePendingToggle(post, "setReposted", "reposted", post.reposted);
-  const open = () => {
-    rememberOpener();
-    navigate({ screen: "repost", params: { post: JSON.stringify({ postId: post.postId, at: post.at, reposted: state.shown }) } });
-  };
-  return { ...state, open };
-}
+export { useBookmark, useOpenFolders } from "./actions";
 
 /** A video is starting full screen. */
 let starting = false;
 
 /**
- * Plays a post's video full screen in X's own player, over the applet, with no page change: the
- * tap grants fullscreen to the hidden page, then `playVideo` taps X's player there. When that
- * fails in a list, as when X's page has moved far from the post, `fallback` opens the post's
- * screen, which holds the player; without one, a toast offers the post on X instead.
+ * Plays a video X's response gave no file for (a live broadcast, some ads) full screen in X's own
+ * player, from the post's screen only: the tap grants fullscreen to the hidden page, then
+ * `playVideo` taps X's player there, once X has drawn it. On failure a toast offers Retry, and the
+ * post on X beside it. A row never waits on this: it opens the post.
  */
-function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void) {
+function usePlayVideo(post: PostView, playOnX: () => void) {
   const grant = useGrant(useScreen()?.context);
-  const play = useCommand<{ id: string; at: number | null; index: number }>("playVideo");
+  const play = useCommand<{ id: string; at: number | null; index: number; open: boolean }>("playVideo");
   const { show } = useToast();
-  return async (index = 0) => {
+  const failed = (text: string, index: number) =>
+    show({ text, action: { label: "Retry", run: () => start(index) }, also: { label: "Open on X", run: playOnX } });
+  const start = async (index = 0) => {
     // One video starts at a time: a second tap would take the first one's overlay away.
     if (starting) return;
     starting = true;
@@ -88,83 +38,15 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
       await grant.allow("fullscreen");
     } catch (error) {
       starting = false;
-      show({ text: actionMessage(error, "Couldn't play the video."), action: { label: "Play on X", run: playOnX } });
+      failed(actionMessage(error, "Couldn't play the video."), index);
       return;
     }
-    const result = await play({ id: post.postId, at: post.at, index });
+    const result = await play({ id: post.postId, at: post.at, index, open: false });
     starting = false;
     if (result.outcome === "observed" || result.outcome === "cancelled") return;
-    if (fallback) fallback();
-    else show({ text: "Couldn't play the video.", action: { label: "Play on X", run: playOnX } });
+    failed("Couldn't play the video.", index);
   };
-}
-
-/** Opens the folder picker for one post, as a sheet over the current screen. */
-export function useOpenFolders() {
-  const { navigate } = useRouterActions();
-  return (postId: string) => {
-    rememberOpener();
-    navigate({ screen: "folders", params: { postId } });
-  };
-}
-
-/** Posts with a library write under way; a second tap waits for the first to finish. */
-const writing = new Set<string>();
-
-/**
- * The bookmark control. The library decides whether it is filled, and a tap changes it in the
- * same frame. With "Also bookmark on X" on, the same tap also clicks X's own bookmark control once
- * the library's change has succeeded, best effort: its failure never undoes the library's change,
- * and a failed library change leaves X alone. A long press, and the private row's File (`file`),
- * save when needed, then open the folder picker. Undo of a removal restores the library only.
- */
-export function useBookmark(post: PostView, actionable: boolean) {
-  const saved = useIsSaved(post.postId);
-  const genesis = useGenesis();
-  const mirror = useCommand<ToggleArgs>("setBookmarked");
-  const openFolders = useOpenFolders();
-  const { show } = useToast();
-  const [popped, pop] = usePops(post.postId);
-
-  /** X's own bookmark, when the setting is on and X shows the control in the other state; true when sent. */
-  const mirrorToX = (next: boolean): boolean => {
-    if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || post.bookmarked === next) return false;
-    mirror({ id: post.postId, at: post.at, bookmarked: next }).then(result => {
-      if (result.outcome !== "observed") genesis.debug("bookmark.mirror", { outcome: result.outcome, code: result.code ?? null });
-    }, (error: unknown) => genesis.debug("bookmark.mirror", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" }));
-    return true;
-  };
-
-  const run = async (work: () => Promise<void>) => {
-    if (writing.has(post.postId)) return;
-    writing.add(post.postId);
-    try { await work(); } catch (error) { show({ text: libraryMessage(error) }); } finally { writing.delete(post.postId); }
-  };
-
-  const save = (thenOpen: boolean) => run(async () => {
-    pop();
-    // The icon fills at once; X and the folder sheet follow only a save that landed.
-    await actions.save(post);
-    mirrorToX(true);
-    if (thenOpen) openFolders(post.postId);
-    else show({ text: "Saved", action: { label: "Add to folder", run: () => openFolders(post.postId) } });
-  });
-
-  const remove = () => run(async () => {
-    const removed = await actions.remove(post.postId);
-    const onX = mirrorToX(false);
-    if (!removed) return;
-    // Undo puts the post back in the library only; X changes only on a tap of its own.
-    show({
-      text: onX ? "Removed from Bookmarks and X" : "Removed from Bookmarks",
-      action: { label: onX ? "Undo here" : "Undo", run: async () => { await actions.restore(removed); } },
-    });
-  });
-
-  const toggle = () => void (saved ? remove() : save(false));
-  const file = () => { if (saved) openFolders(post.postId); else void save(true); };
-  const hold = useLongPress(file, true, post.postId);
-  return { saved, popped, toggle, hold, file };
+  return start;
 }
 
 /**
@@ -183,19 +65,30 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
   onOpen?: () => void;
 }) {
   const open = useOpenUrl();
-  const { viewWebsite } = useRouterActions();
+  const { viewWebsite, navigate } = useRouterActions();
   const onPage = listed ?? true;
   // A row on X's page holds the post's time link there; a row X's page dropped does not.
   const linkHint: LinkHint | undefined = listed === undefined ? undefined : listed ? "present" : "absent";
   const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url, linkHint); };
   // Without files from X's player, the video plays on X's own post page, shown as the website until Done.
   const playOnX = () => { if (!focus) open(post.url, linkHint); viewWebsite(); };
-  const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
-  const playVideo = onPage ? play : async () => openPost();
+  const play = usePlayVideo(post, playOnX);
+  // A video without a file: the post's screen starts X's player; a row opens the post at once.
+  const playVideo = focus && onPage ? () => void play() : openPost;
+  // The full-screen player, from where the row's video stood.
+  const openPlayer = (at: number) => {
+    const video = post.video;
+    const file = video?.best ?? video?.file;
+    if (!video || !file) return;
+    rememberVideo(post.postId, { file, poster: post.poster, aspect: video.aspect, gif: video.gif, url: post.url, at });
+    navigate({ screen: "video", params: { postId: post.postId } });
+  };
   const profile = profileUrl(post.handle);
   // The profile draws its header at once from this post's author.
   const toProfile = tap(() => open(profile), () => rememberAuthor(post));
-  return <article className={`post${focus ? " focus" : ""}${threaded ? " threaded" : ""}`} aria-label={`Post by ${post.name}`}>
+  // The whole row opens the post: its links, buttons, photos, video and quote keep their own action.
+  return <article className={`post${focus ? " focus" : " tappable"}${threaded ? " threaded" : ""}`} aria-label={`Post by ${post.name}`}
+    {...(focus ? undefined : tap(openPost))}>
     {post.context && <p className="post-context">
       <Icon name={/pinned/i.test(post.context.text) ? "pin" : "repost"} />
       {post.context.url
@@ -213,16 +106,16 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           </a>
           <span className="post-meta">
             <span className="post-handle">@{post.handle}</span>
-            {!focus && post.time && <> · <a className="post-time" href={post.url} onClick={event => { event.preventDefault(); openPost(); }}>
+            {!focus && post.time && <> · <a className="post-time" href={post.url} {...tap(openPost)}>
               {/* X's short time from the post's date: a record the detail page filed has its long time text. */}
               <time dateTime={post.dateTime ?? undefined}>{(post.dateTime && shortTime(post.dateTime)) || post.time}</time>
             </a></>}
           </span>
         </header>
-        {/* The text opens the post; it is not a button, so links inside stay links. */}
-        <div className={focus ? "post-content" : "post-content tappable"} {...tap(openPost)}>
-          {post.parts.length > 0 && <RichText parts={post.parts} className={focus ? "post-text large" : "post-text"} />}
-          {post.textState === "excerpt" && !focus && <button type="button" className="show-more" onClick={event => { event.stopPropagation(); openPost(); }}>Show more</button>}
+        {/* The text opens the post with the row; it is not a button, so links inside stay links. */}
+        <div className="post-content">
+          {post.parts.length > 0 && <RichText parts={post.parts} className={focus ? "post-text large" : longText(post.parts) ? "post-text clamp-long" : "post-text"} />}
+          {(post.textState === "excerpt" || (!focus && longText(post.parts))) && !focus && <button type="button" className="show-more" {...tap(openPost)}>Show more</button>}
           {post.textState === "unavailable" && post.photos.length === 0 && post.videos === 0 && !post.quote
             && <p className="post-meta">X didn't show this post's text.</p>}
         </div>
@@ -232,16 +125,18 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
             <FadeImage src={src} />
           </button>)}
         </div>}
-        {/* Keyed by post: a recycled row must not carry one post's player state to the next. */}
-        {post.video ? <InlineVideo key={post.postId} video={post.video} poster={post.poster} label={`video from ${post.name}`}
-          onOpen={post.video.gif ? openPost : () => void playVideo()} />
-          : post.videos > 0 && <button type="button" className="video-tile" onClick={() => void playVideo()}>
+        {/* Keyed by post: a recycled row must not carry one post's player state to the next. The key
+            differs from the post's own id, which `below` may carry in the same children. */}
+        {post.video ? <InlineVideo key={`video:${post.postId}`} video={post.video} poster={post.poster} label={`video from ${post.name}`}
+          postId={post.postId} onOpen={post.video.gif ? openPost : playVideo} onFull={openPlayer} />
+          : post.videos > 0 && <button type="button" className="video-tile" {...tap(playVideo)}>
           <span className="video-play"><Icon name="play" filled /></span>
           <span>{post.videos > 1 ? `Play the first of ${post.videos} videos` : "Play video"}</span>
         </button>}
-        {post.quote && <QuoteButton post={post} quote={post.quote} onPage={onPage} focus={focus} />}
+        {post.quote && <QuoteButton quote={post.quote} postId={post.postId} />}
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
-          {post.time && <time dateTime={post.dateTime ?? undefined}>{post.time}</time>}
+          {/* The clock time and date, as X shows an opened post, not the feed's relative time (X-10). */}
+          {post.time && <time dateTime={post.dateTime ?? undefined}>{(post.dateTime && longTime(post.dateTime)) || post.time}</time>}
           {post.time && post.views && " · "}
           {post.views && <><strong>{post.views}</strong> Views</>}
         </p>}
@@ -254,90 +149,38 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
 });
 
 /**
- * A quoted post. With the quoted post's address it opens that; X's quote box without media has
- * none, so on a row read from X's page `openQuote` clicks X's box and X opens the quoted post in
- * page. When X's page no longer holds the row's cell, the row opens its own post instead, where
- * the quote box opens. A row not on X's page without the address, such as a saved post, stays disabled.
+ * A quoted post. It opens the quoted post's address, which X's response always gives; a saved post
+ * kept without it stays disabled. The press puts the quoted post in the post table, so its screen
+ * draws it at once.
  */
-function QuoteButton({ post, quote, onPage, focus }: { post: PostView; quote: NonNullable<PostView["quote"]>; onPage: boolean; focus: boolean }) {
+function QuoteButton({ quote, postId }: { quote: NonNullable<PostView["quote"]>; postId: string }) {
   const open = useOpenUrl();
-  const context = useScreen()?.context;
-  const { status } = useRouter();
-  const openQuote = useCommand<{ id: string; at: number | null }>("openQuote");
-  const { show } = useToast();
+  const { posts } = useAppData();
   const url = quote.url;
-  const clickable = url !== null || (onPage && status(context).signedIn === true);
-  const press = async () => {
-    if (url) return open(url);
-    const result = await openQuote({ id: post.postId, at: post.at });
-    if (result.outcome === "observed" || result.outcome === "cancelled") return;
-    if (focus) show({ text: "Couldn't open the quoted post" });
-    else open(post.url);
+  const clickable = url !== null;
+  const prepare = () => {
+    const quoted = posts.get(postId)?.quoted;
+    if (quoted?.id) posts.remember(quoted);
   };
-  return <button type="button" className="quote" disabled={!clickable} onClick={() => void press()}>
+  return <button type="button" className="quote" disabled={!clickable} {...tap(() => { if (url) open(url); }, prepare)}>
     <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
     {quote.text && <span className="quote-text" dir="auto">{quote.text}</span>}
+    {quote.poster && <span className="quote-poster" aria-label="Video">
+      <FadeImage src={quote.poster} />
+      <span className="video-play-badge"><Icon name="play" filled /></span>
+    </span>}
   </button>;
 }
 
-/**
- * Shares the post's address through Android's share sheet: `share` is the first await of the tap.
- * Without user actions in this Genesis, X's own Share button works on the post's page.
- */
-function useShare(post: PostView, focus: boolean) {
-  const genesis = useGenesis();
-  const { viewWebsite } = useRouterActions();
-  const open = useOpenUrl();
-  const { show } = useToast();
-  return async () => {
-    if (genesis.limits.userActions !== true) {
-      if (!focus) open(post.url);
-      viewWebsite();
-      return;
-    }
-    try {
-      await genesis.share({ url: post.url });
-    } catch (error) {
-      show({ text: actionMessage(error, "Couldn't share this post.") });
-    }
-  };
-}
-
-function Count({ value }: { value: string }) {
-  // X hides zero counts; an unknown count stays hidden, never 0. Keyed so a change pops.
-  return value ? <span key={value} className="count">{value}</span> : null;
-}
-
-function ActionBar({ post, actionable, focus }: { post: PostView; actionable: boolean; focus: boolean }) {
-  const open = useOpenUrl();
-  const genesis = useGenesis();
-  const share = useShare(post, focus);
-  const repost = useRepost(post);
-  const like = useToggle(post, post.liked);
-  const bookmark = useBookmark(post, actionable);
-  return <div className={focus ? "action-bar focus" : "action-bar"}>
-    {/* Replies use X's own composer, which shows the post being answered: the website, so it has the cue. */}
-    <button type="button" className="action reply" aria-label={`Reply on X${post.replies ? `, ${post.replies} replies` : ""}, opens website`}
-      onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${post.postId}`)}>
-      <Icon name="reply" /><Count value={post.replies} /><WebsiteCue />
-    </button>
-    <button type="button" className={repost.shown ? "action repost on" : "action repost"} aria-pressed={repost.shown}
-      disabled={!actionable || !post.canRepost || repost.busy} aria-label={`Repost${post.reposts ? `, ${post.reposts} reposts` : ""}`} onClick={repost.open}>
-      <Icon name="repost" /><Count value={post.reposts} />
-    </button>
-    <button type="button" className={like.shown ? "action like on" : "action like"} aria-pressed={like.shown}
-      disabled={!actionable || !post.canLike || like.busy} aria-label={`Like${post.likes ? `, ${post.likes} likes` : ""}`} onClick={like.toggle}>
-      <Icon name="heart" filled={like.shown} key={like.shown ? `on${like.popped}` : "off"} className={like.shown ? "pop" : undefined} />
-      {/* X's burst: a pink ring that opens around the heart, only when the person likes it here. */}
-      {like.shown && like.popped > 0 && <span key={`burst${like.popped}`} className="burst" aria-hidden="true" />}
-      <Count value={post.likes} />
-    </button>
-    <button type="button" className={bookmark.saved ? "action mark on" : "action mark"} aria-pressed={bookmark.saved}
-      aria-label={bookmark.saved ? "Remove bookmark" : "Bookmark"} aria-description="Hold to add to a folder" onClick={bookmark.toggle} {...bookmark.hold}>
-      <Icon name="bookmark" filled={bookmark.saved} key={bookmark.saved ? `on${bookmark.popped}` : "off"} className={bookmark.saved ? "pop" : undefined} />
-    </button>
-    <button type="button" className="action" aria-label={genesis.limits.userActions === true ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
-      <Icon name="share" />
-    </button>
-  </div>;
+/** Lines a row's text takes at about 42 characters a line: past ten, the row clamps it with Show more (X-24). */
+const LONG_LINES = 10;
+const longTextCache = new WeakMap<object, boolean>();
+function longText(parts: PostView["parts"]): boolean {
+  const known = longTextCache.get(parts);
+  if (known !== undefined) return known;
+  let lines = 0;
+  for (const paragraph of parts.map(part => part.text).join("").split("\n")) lines += Math.max(1, Math.ceil(paragraph.length / 42));
+  const long = lines > LONG_LINES;
+  longTextCache.set(parts, long);
+  return long;
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WatchValue } from "@nirvanacp/sdk/react";
+import { holdOrder } from "./hold-order.ts";
 import { scrollBusy, whenIdle } from "./ui/scroll-idle";
 
-/** The most rows a held list keeps; the oldest rows at its end go first. */
-const MAX_ROWS = 800;
+export { holdOrder };
+
 /** Held lists kept in memory, so a tab switch or Back finds the list as it was. */
 const MAX_LISTS = 16;
 /** A list waits this long after the last scroll or touch before it changes under the reader. */
@@ -13,8 +14,6 @@ const TOP_PX = 8;
 /** Frames the anchor is corrected for after a change, while rows above it are measured. */
 const ANCHOR_FRAMES = 12;
 const ANCHOR_KEY = "x-bookmarks.anchor";
-/** Keys made from a row's text rather than a post id (see `itemKey`). */
-const TEXT_KEY = /^[np]:/;
 
 /** The row being read: the first row at least half on screen, and its top below the scroller's top. */
 export interface Anchor { key: string; offset: number }
@@ -35,45 +34,6 @@ function keepList(id: string, held: Held) {
   while (lists.size > MAX_LISTS) lists.delete(lists.keys().next().value!);
 }
 
-/**
- * Merges the order X's page shows now into the order the reader has. Rows are never removed, and
- * the reader's order wins for rows both have. Rows before the first shared row join at the front;
- * rows between two shared rows follow the row they follow on X; rows after the last shared row
- * join at the end, because after a reload X ranks its feed again and would otherwise push its own
- * continuation between the rows being read. With no shared row, X's page started again (a reload,
- * a resume or a tab switch), so all of its rows are newer and join at the front, and held rows
- * keyed by their text go: their text changes ("Ana and 3 others"), so X lists them under new keys.
- * An `exact` list drops the held rows X no longer lists between two rows it does, such as an
- * unbookmarked post; rows past X's last shared row stay, since X has not loaded that far yet.
- */
-export function holdOrder(held: readonly string[], next: readonly string[], exact = false): { order: string[]; added: string[] } {
-  if (held.length === 0) return { order: next.slice(0, MAX_ROWS), added: [] };
-  const listed = new Set(next);
-  const shared = held.filter(key => listed.has(key));
-  if (shared.length === 0) held = held.filter(key => !TEXT_KEY.test(key));
-  else if (exact) {
-    const first = held.indexOf(shared[0]!);
-    const last = held.indexOf(shared[shared.length - 1]!);
-    held = held.filter((key, index) => listed.has(key) || index < first || index > last);
-  }
-  const known = new Set(held);
-  let lastShared = -1;
-  next.forEach((key, index) => { if (known.has(key)) lastShared = index; });
-  const front: string[] = [];
-  const after = new Map<string, string[]>();
-  const tail: string[] = [];
-  let previous: string | null = null;
-  next.forEach((key, index) => {
-    if (known.has(key)) { previous = key; return; }
-    known.add(key);
-    if (previous === null) front.push(key);
-    else if (index > lastShared) tail.push(key);
-    else (after.get(previous) ?? after.set(previous, []).get(previous)!).push(key);
-  });
-  const order = [...front, ...held.flatMap(key => [key, ...(after.get(key) ?? [])]), ...tail].slice(0, MAX_ROWS);
-  return { order, added: front };
-}
-
 /** The saved anchor of a list kept on the phone, so a restart opens at the same post. */
 function savedAnchor(id: string): Anchor | null {
   try {
@@ -87,11 +47,6 @@ function saveAnchor(id: string, anchor: Anchor | null) {
     if (anchor) localStorage.setItem(ANCHOR_KEY, JSON.stringify({ id, anchor }));
     else localStorage.removeItem(ANCHOR_KEY);
   } catch { /* storage unavailable: the position lasts only while the applet runs */ }
-}
-
-/** How many rows the list `id` holds in memory, so a screen can draw it while X loads its page. */
-export function heldRows(id: string): number {
-  return lists.get(id)?.order.length ?? 0;
 }
 
 /** Forgets every held list and the saved anchor, as the sign-out rule forgets kept pages. */
@@ -141,6 +96,11 @@ export function settleAtTop(scroller: HTMLElement) {
 export function scrollToTop(scroller: HTMLElement, behavior: ScrollBehavior = "smooth") {
   settleAtTop(scroller);
   scroller.scrollTo({ top: 0, behavior });
+}
+
+/** The scroller of the screen in front: the stack keeps covered screens mounted, inert. */
+export function frontScroller(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".stage:not([inert]):not([data-covered]) .screen");
 }
 
 /** True when `element` is on show: drawn, and in no covered, hidden or inert screen. */
@@ -210,13 +170,14 @@ export interface HeldFeed {
  * being read at the same height on screen. Changes
  * wait while a finger is down or the list moves. At the top, new rows show at once; below it, they
  * join above the screen and `newer` counts them. `persist` keeps the anchor on the phone.
+ * `ordered` is for a list in time order (see `holdOrder`).
  */
-export function useHeldFeed(id: string | undefined, watch: WatchValue, persist = false, exact = false): HeldFeed {
+export function useHeldFeed(id: string | undefined, watch: WatchValue, persist = false, exact = false, ordered = false): HeldFeed {
   const host = useRef<HTMLDivElement>(null);
   const [held, setHeld] = useState<Held>(() => {
     const kept = id ? heldList(id) : undefined;
     const fresh: Held = kept ?? { order: [], anchor: id && persist ? savedAnchor(id) : null, above: new Set() };
-    const first = merged(fresh, watch, exact);
+    const first = merged(fresh, watch, exact, ordered);
     if (id) keepList(id, first);
     return first;
   });
@@ -350,7 +311,7 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
       const current = state.current;
       const first = mountOrder.current !== null && latest.current.order !== mountOrder.current;
       if (first) mountOrder.current = null;
-      const next = merged(current, latest.current, exact);
+      const next = merged(current, latest.current, exact, ordered);
       if (next === current) return;
       const scroller = scrollerOf(host.current);
       const atTop = !scroller || scroller.scrollTop <= TOP_PX;
@@ -363,7 +324,7 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
     };
     apply();
     return () => window.clearTimeout(timer);
-  }, [watch.order, keep, exact]);
+  }, [watch.order, keep, exact, ordered]);
 
   // Puts the anchor back where it was: at once, then for a few frames while the rows above it are
   // measured, and no longer once the row is in place and the list's height has held for two frames.
@@ -419,8 +380,8 @@ export function useHeldFeed(id: string | undefined, watch: WatchValue, persist =
 }
 
 /** `held` with the watch's order merged in, or `held` itself when nothing changed. */
-function merged(held: Held, watch: WatchValue, exact: boolean): Held {
-  const { order, added } = holdOrder(held.order, watch.order, exact);
+function merged(held: Held, watch: WatchValue, exact: boolean, ordered: boolean): Held {
+  const { order, added } = holdOrder(held.order, watch.order, exact, ordered);
   const sameOrder = order.length === held.order.length && order.every((key, index) => key === held.order[index]);
   if (sameOrder) return held;
   const waiting = added.length > 0 && held.order.length > 0 ? [...held.above, ...added] : [...held.above];

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import type { CurrentScreen } from "@nirvanacp/sdk/react";
+import { mediaFiles, streamsVideo } from "../actions";
 import { postFiles, useSaveFile } from "../components/private-row";
 import { imageUrl, validHandle, validId } from "../model";
+import { useAppData } from "../view/renderer.ts";
 import { FadeImage } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { Row } from "../ui/list";
@@ -21,15 +23,19 @@ function parsePhotos(value: string | undefined): string[] {
  * Save media, as a sheet over the opened post when it has more than one file or a video: a grid
  * of photo and GIF tiles, each saved by its own tap, since each save needs its own tap. A saved
  * row shows a check and can be saved again. A video X streams to its player shows as a row that
- * says it can't be saved yet (decision-0035).
+ * says it can't be saved yet (decision-0035). The files come from the post as X's own response
+ * carried it, when the applet holds it; the files the opener passed are the fallback.
  */
 export function DownloadScreen({ screen }: { screen: CurrentScreen }) {
   const { postId = "", handle = "", photos, gif = "", poster = "", video } = screen.params;
-  const files = useMemo(() => validId(postId) && validHandle(handle)
-    ? postFiles({ postId, handle, photos: parsePhotos(photos), poster: imageUrl(poster),
-      video: gif ? { file: gif, gif: true, aspect: 1, length: null } : null })
-    : [], [postId, handle, photos, gif, poster]);
-  const streamed = video === "1";
+  const { posts } = useAppData();
+  const post = validId(postId) ? posts.get(postId) : null;
+  const files = useMemo(() => post ? mediaFiles(post)
+    : validId(postId) && validHandle(handle)
+      ? postFiles({ postId, handle, photos: parsePhotos(photos), poster: imageUrl(poster),
+        video: gif ? { file: gif, best: gif, gif: true, aspect: 1, length: null } : null })
+      : [], [post, postId, handle, photos, gif, poster]);
+  const streamed = post ? streamsVideo(post) : video === "1";
   const saveFile = useSaveFile();
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
 

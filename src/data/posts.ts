@@ -1,0 +1,145 @@
+/**
+ * The post table: one object per post id, shared by every list, thread and profile that shows the
+ * post, with the optimistic overlay of a write the person made.
+ *
+ * Overlay rule: a write sets `liked`, `reposted` or `bookmarked` at once. The shown count is the
+ * stored count moved by one relative to the stored state, never below 0. A failed write removes
+ * the overlay (the stored post never changed). A copy of the post that arrives while no write is in
+ * flight and either agrees with the overlay or differs from the copy the overlay was set over is
+ * X's truth: it replaces the stored post and drops the overlay. A copy that arrives while the write
+ * is in flight updates the stored post and keeps the overlay.
+ */
+import { createEntities, type Scheduler } from "@nirvanacp/sdk/data";
+import type { Post, Row } from "../shared/types.ts";
+
+export type Flag = "liked" | "reposted" | "bookmarked";
+export type Overlay = Partial<Record<Flag, boolean>>;
+/** How a write ended, as the `act` command reports it. */
+export type Outcome = "ok" | "satisfied" | "failed" | "unknown";
+
+const COUNT: Record<Flag, "like" | "repost" | "bookmark"> = { liked: "like", reposted: "repost", bookmarked: "bookmark" };
+const POSTS_MAX = 3000;
+
+interface Entry {
+  overlay: Overlay;
+  /** The stored copy's JSON when the overlay was set. */
+  over: string;
+  inFlight: boolean;
+}
+
+export interface Posts {
+  /** Stores a copy of a post read from X and returns the post as shown (overlay applied). */
+  put(post: Post): Post;
+  /**
+   * Stores a post a row holds only part of, such as a quoted post, so its screen draws it at once;
+   * a copy already stored is kept, since X's own read of the post is fuller.
+   */
+  remember(post: Post): void;
+  /** The post as shown, or null when the applet has not seen it. */
+  get(id: string): Post | null;
+  /** The rows with each post stored and shown; the array keeps its identity while its posts do. */
+  rows(items: readonly Row[], previous?: readonly Row[]): readonly Row[];
+  /** A write starts: shows `overlay` on every row of the post at once. */
+  overlay(id: string, overlay: Overlay): void;
+  /** The write ended. */
+  settle(id: string, outcome: Outcome): void;
+  overlayOf(id: string): Overlay | null;
+  inFlight(id: string): boolean;
+  /** Forgets every post and overlay: another account's posts never show under this one. */
+  clear(): void;
+}
+
+/**
+ * `onVideos` hears, per copy read, how many of its videos (GIFs aside) X sent and how many of them
+ * came with an MP4 file, for the debug log.
+ */
+export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, withFile: number) => void): Posts {
+  let table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
+  const overlays = new Map<string, Entry>();
+  /** The shown object per stored object and overlay, so a row keeps its post while neither changes. */
+  const shown = new WeakMap<Post, { overlay: Overlay | null; post: Post }>();
+  /** The stored object per copy read, so a list read again costs no JSON per row. */
+  const stored = new WeakMap<Post, Post>();
+  const rowsOf = new WeakMap<Row, Row>();
+
+  const show = (base: Post): Post => {
+    const entry = overlays.get(base.id) ?? null;
+    const hit = shown.get(base);
+    if (hit && hit.overlay === (entry?.overlay ?? null)) return hit.post;
+    let post = base;
+    if (entry) {
+      const counts = { ...base.counts };
+      const next: Post = { ...base, counts };
+      for (const flag of Object.keys(entry.overlay) as Flag[]) {
+        const on = entry.overlay[flag]!;
+        next[flag] = on;
+        if (on !== base[flag]) counts[COUNT[flag]] = Math.max(0, counts[COUNT[flag]] + (on ? 1 : -1));
+      }
+      post = next;
+    }
+    shown.set(base, { overlay: entry?.overlay ?? null, post });
+    return post;
+  };
+
+  const store = (copy: Post): Post => {
+    const known = stored.get(copy);
+    if (known) return known;
+    if (onVideos) {
+      const videos = copy.media.filter(media => media.type === "video");
+      if (videos.length) onVideos(videos.length, videos.filter(media => (media.video?.files?.length ?? 0) > 0).length);
+    }
+    const base = table.intern(copy);
+    stored.set(copy, base);
+    const entry = overlays.get(base.id);
+    if (entry && !entry.inFlight && base === copy) {
+      const agrees = (Object.keys(entry.overlay) as Flag[]).every(flag => copy[flag] === entry.overlay[flag]);
+      if (agrees || JSON.stringify(copy) !== entry.over) overlays.delete(base.id);
+    }
+    return base;
+  };
+
+  return {
+    put: post => show(store(post)),
+    remember(post) {
+      if (!table.get(post.id)) table.intern(post);
+    },
+    get(id) {
+      const base = table.get(id);
+      return base ? show(base) : null;
+    },
+    rows(items, previous) {
+      let same = previous !== undefined && previous.length === items.length;
+      const out = items.map((row, index) => {
+        const post = show(store(row.post));
+        let next = rowsOf.get(row);
+        if (!next || next.post !== post) {
+          next = post === row.post ? row : { ...row, post };
+          rowsOf.set(row, next);
+        }
+        if (same && previous![index] !== next) same = false;
+        return next;
+      });
+      return same ? previous! : out;
+    },
+    overlay(id, overlay) {
+      const base = table.get(id);
+      const entry = overlays.get(id);
+      overlays.set(id, { overlay: { ...entry?.overlay, ...overlay }, over: base ? JSON.stringify(base) : "", inFlight: true });
+      scheduler.schedule();
+    },
+    settle(id, outcome) {
+      const entry = overlays.get(id);
+      if (!entry) return;
+      if (outcome === "failed" || outcome === "satisfied") overlays.delete(id);
+      else overlays.set(id, { ...entry, inFlight: false });
+      scheduler.schedule();
+    },
+    overlayOf: id => overlays.get(id)?.overlay ?? null,
+    inFlight: id => overlays.get(id)?.inFlight ?? false,
+    clear() {
+      table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
+      overlays.clear();
+      scheduler.schedule();
+    },
+  };
+}

@@ -31,7 +31,7 @@ export function AnswerScreen({ screen }: { screen: CurrentScreen }) {
   const { navigate } = useRouter();
   const id = screen.params.id ?? "";
   const { chat, loading } = useChat(id || null);
-  const node = useCallback(() => document.querySelector<HTMLElement>(".sheet-host .sheet-body"), []);
+  const node = useCallback(() => document.querySelector<HTMLElement>(".stage:not([inert]) .sheet-body"), []);
   return <Sheet title={chat?.title ?? "Answer"}>
     {loading ? <span className="spinner sheet-spinner" role="status" aria-label="Loading the chat" />
       : chat ? <>

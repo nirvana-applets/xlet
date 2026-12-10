@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useGenesis, useRecords } from "@nirvanacp/sdk/react";
 import { isObject } from "./model";
-import { applyTheme, DEFAULT_LIGHT_THEME, DEFAULT_THEME, isThemeId, watchSystemScheme, type ThemeId } from "./ui/themes";
+import { applyTheme, DEFAULT_LIGHT_THEME, DEFAULT_THEME, storedThemeChoice, watchSystemScheme, type ThemeId } from "./ui/themes";
 
 export interface Settings {
   /** Saving a post also bookmarks it on X. */
@@ -22,6 +22,15 @@ export interface Settings {
   darkTheme: ThemeId;
   /** The first run was finished or skipped, so it does not show again. */
   introDone: boolean;
+  /** The theme was set on the Theme page; until then the applet follows the system. */
+  themeChosen: boolean;
+  /** Notifications are on: turned on from Settings, where Genesis said they are allowed (decision-0097). */
+  notify: boolean;
+  /** The kinds that notify: mentions and replies, likes and reposts, new followers, direct messages. */
+  notifyMentions: boolean;
+  notifyActivity: boolean;
+  notifyFollows: boolean;
+  notifyMessages: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,10 +42,16 @@ export const DEFAULT_SETTINGS: Settings = {
   privateRowHintLeft: 3,
   askStay: false,
   theme: DEFAULT_THEME,
-  followSystem: false,
+  followSystem: true,
   lightTheme: DEFAULT_LIGHT_THEME,
   darkTheme: DEFAULT_THEME,
   introDone: false,
+  themeChosen: false,
+  notify: false,
+  notifyMentions: true,
+  notifyActivity: true,
+  notifyFollows: true,
+  notifyMessages: true,
 };
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
@@ -45,6 +60,10 @@ function merge(stored: unknown): Settings {
   const pick = <K extends keyof Settings>(key: K, check: (field: unknown) => boolean): Settings[K] =>
     check(value[key]) ? value[key] as Settings[K] : DEFAULT_SETTINGS[key];
   const bool = (field: unknown) => typeof field === "boolean";
+  // Every write stores the whole document, so an untouched one carries the old default (Dusk, or Mist
+  // and Dusk following the system): only a theme set on the Theme page, or a theme other than the old
+  // or new default, counts as a choice. Without one the applet is Solarized Auto (decision-0096).
+  const theme = storedThemeChoice(value);
   return {
     mirrorToX: pick("mirrorToX", bool),
     autoplayGifs: pick("autoplayGifs", bool),
@@ -53,11 +72,17 @@ function merge(stored: unknown): Settings {
     recentFolderIds: pick("recentFolderIds", field => Array.isArray(field) && field.every(id => typeof id === "string")).slice(0, 5),
     privateRowHintLeft: pick("privateRowHintLeft", field => Number.isSafeInteger(field) && (field as number) >= 0),
     askStay: pick("askStay", bool),
-    theme: pick("theme", isThemeId),
-    followSystem: pick("followSystem", bool),
-    lightTheme: pick("lightTheme", isThemeId),
-    darkTheme: pick("darkTheme", isThemeId),
+    theme: theme.theme,
+    followSystem: theme.followSystem,
+    lightTheme: theme.lightTheme,
+    darkTheme: theme.darkTheme,
     introDone: pick("introDone", bool),
+    themeChosen: theme.themeChosen,
+    notify: pick("notify", bool),
+    notifyMentions: pick("notifyMentions", bool),
+    notifyActivity: pick("notifyActivity", bool),
+    notifyFollows: pick("notifyFollows", bool),
+    notifyMessages: pick("notifyMessages", bool),
   };
 }
 
@@ -89,12 +114,13 @@ export function useAppliedTheme() {
   const followSystem = useSetting("followSystem");
   const lightTheme = useSetting("lightTheme");
   const darkTheme = useSetting("darkTheme");
+  const themeChosen = useSetting("themeChosen");
   useEffect(() => {
     if (!ready) return;
-    const choice = { theme, followSystem, lightTheme, darkTheme };
+    const choice = { theme, followSystem, lightTheme, darkTheme, themeChosen };
     applyTheme(choice);
     return followSystem ? watchSystemScheme(() => applyTheme(choice)) : undefined;
-  }, [ready, theme, followSystem, lightTheme, darkTheme]);
+  }, [ready, theme, followSystem, lightTheme, darkTheme, themeChosen]);
 }
 
 /**

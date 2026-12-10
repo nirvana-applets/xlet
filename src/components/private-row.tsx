@@ -3,8 +3,10 @@ import { GenesisError } from "@nirvanacp/sdk";
 import { useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
 import { setAskDraft, validChat, type StoredChat } from "../ai/asks";
 import { DETECTION_BLOCKED } from "../ai/providers";
-import { actionMessage, gifDownload, photoDownload, type Download } from "../actions";
+import { actionMessage, gifDownload, mediaFiles, photoDownload, streamsVideo, type Download } from "../actions";
 import type { PostView } from "../model";
+import type { Post } from "../shared/types.ts";
+import { isPost, viewOf } from "../snapshot";
 import { currentSettings, useSettings } from "../settings";
 import { useToast } from "../ui/feedback";
 import { Icon, type IconName } from "../ui/icons";
@@ -64,7 +66,10 @@ function useChatCount(postId: string): number {
  * the post and the thread this screen loaded (`earlier`, `replies`) to the Ask sheet. Check stays
  * off: Pangram refuses requests from an app page (decision-0037).
  */
-export function PrivateRow({ post, actionable, earlier, replies }: { post: PostView; actionable: boolean; earlier: PostView[]; replies: PostView[] }) {
+export function PrivateRow({ post: source, actionable, earlier, replies }: {
+  post: Post | PostView; actionable: boolean; earlier: readonly (Post | PostView)[]; replies: readonly (Post | PostView)[];
+}) {
+  const post = viewOf(source);
   const { navigate } = useRouter();
   const { show } = useToast();
   const chats = useChatCount(post.postId);
@@ -81,8 +86,9 @@ export function PrivateRow({ post, actionable, earlier, replies }: { post: PostV
     if (left > 0) update({ privateRowHintLeft: left - 1 }).catch(() => undefined);
   }, [hint, update]);
 
-  const files = postFiles(post);
-  const video = hasStreamedVideo(post);
+  // A post read from X's responses names its files itself: each photo and each GIF's MP4.
+  const files = isPost(source) ? mediaFiles(source) : postFiles(post);
+  const video = isPost(source) ? streamsVideo(source) : hasStreamedVideo(post);
   const download = () => {
     const only = files.length === 1 && !video ? files[0] : undefined;
     if (only) return saveFile(only.download);

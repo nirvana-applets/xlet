@@ -9,7 +9,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Genesis, StorageBatch, StoredDocument } from "@nirvanacp/sdk";
 import type { ChatDoc, ChatMessage, PostRef } from "../export";
-import { isObject } from "../model";
+import { isObject, type PostView } from "../model";
+import type { Post } from "../shared/types.ts";
+import { viewOf } from "../snapshot";
 import { firstTurn } from "./prompt";
 import { clientFor, isAbort, ProviderError, setProviderDebug, validProvider, type ChatTurn, type Provider, type Usage } from "./providers";
 
@@ -569,12 +571,16 @@ export function useChatMessages(chatId: string | null): { messages: StoredMessag
 
 /** What the Ask sheet needs of the opened post screen, which a route's string params can't carry. */
 export interface AskDraft {
-  post: import("../model").PostView;
-  earlier: import("../model").PostView[];
-  replies: import("../model").PostView[];
+  post: PostView;
+  earlier: PostView[];
+  replies: PostView[];
 }
+type AnyPost = Post | PostView;
 let draft: AskDraft | null = null;
-export const setAskDraft = (next: AskDraft) => { draft = next; };
+/** Hands the post and its thread to the Ask sheet; posts read from X's responses or from its page. */
+export const setAskDraft = (next: { post: AnyPost; earlier: readonly AnyPost[]; replies: readonly AnyPost[] }) => {
+  draft = { post: viewOf(next.post), earlier: next.earlier.map(viewOf), replies: next.replies.map(viewOf) };
+};
 export const askDraft = (postId: string) => draft?.post.postId === postId ? draft : null;
 
 /** One chat, read when the screen opens and again after each stored change to it; null once it is gone. */
