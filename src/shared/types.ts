@@ -39,6 +39,12 @@ export interface Profile extends Person {
   follows?: boolean | null;
 }
 
+/** One MP4 file of a video; `bitrate` in bits per second, 0 when X does not say. */
+export interface VideoFile {
+  url: string;
+  bitrate: number;
+}
+
 export interface Media {
   type: "photo" | "video" | "gif";
   /** The photo, or the video's poster image. */
@@ -46,8 +52,12 @@ export interface Media {
   w: number;
   h: number;
   alt?: string;
-  /** Videos and GIFs. `mp4` is filled for GIFs only: other videos play in X's own player. */
-  video?: { mp4: string | null; durationMs: number | null; aspect: number };
+  /**
+   * Videos and GIFs. `mp4` is a GIF's file. `files` are the MP4 files X's response names, highest
+   * bitrate first; empty for a video X streams only, such as a live broadcast, which plays in X's
+   * own player. Copies kept from before `files` existed lack it.
+   */
+  video?: { mp4: string | null; files?: VideoFile[]; durationMs: number | null; aspect: number };
 }
 
 export interface Counts {

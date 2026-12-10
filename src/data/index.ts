@@ -39,11 +39,34 @@ export type { Display } from "./display.ts";
 /** The longest a `more` may run before the list takes another. */
 const MORE_DEADLINE_MS = 12_000;
 
+/** How long video counts gather before `media.files` logs them. */
+const VIDEO_LOG_MS = 5_000;
+
+/**
+ * Logs `media.files` with how many videos the posts read carried and how many of those came with
+ * an MP4 file the applet can play, counted since the last event. Counts only, no post data.
+ */
+function countVideos(genesis: Genesis) {
+  let videos = 0;
+  let withFile = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return (more: number, files: number) => {
+    videos += more;
+    withFile += files;
+    timer ??= setTimeout(() => {
+      timer = null;
+      genesis.debug("media.files", { videos, withFile });
+      videos = 0;
+      withFile = 0;
+    }, VIDEO_LOG_MS);
+  };
+}
+
 export function createAppData(genesis: Genesis) {
   const context = genesis.context("primary");
   const scheduler = createScheduler();
   context.subscribe(() => scheduler.schedule());
-  const posts = createPosts(scheduler);
+  const posts = createPosts(scheduler, countVideos(genesis));
 
   const stores = new Map<string, FeedStore<unknown, unknown>>();
   const feed = <R = unknown, V = unknown>(name: string, options: { key?: string; persist?: boolean } = {}): FeedStore<R, V> => {

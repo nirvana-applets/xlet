@@ -33,7 +33,7 @@ export function DownloadScreen({ screen }: { screen: CurrentScreen }) {
   const files = useMemo(() => post ? mediaFiles(post)
     : validId(postId) && validHandle(handle)
       ? postFiles({ postId, handle, photos: parsePhotos(photos), poster: imageUrl(poster),
-        video: gif ? { file: gif, gif: true, aspect: 1, length: null } : null })
+        video: gif ? { file: gif, best: gif, gif: true, aspect: 1, length: null } : null })
       : [], [post, postId, handle, photos, gif, poster]);
   const streamed = post ? streamsVideo(post) : video === "1";
   const saveFile = useSaveFile();

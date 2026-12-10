@@ -16,6 +16,8 @@ export const TEXT_MAX = 1000;
 export const FOCAL_TEXT_MAX = 6000;
 export const QUOTE_TEXT_MAX = 300;
 const MEDIA_MAX = 4;
+/** MP4 files kept per video: X lists about four sizes. */
+const VARIANTS_MAX = 8;
 /** X's epoch for post ids: an id's top bits are milliseconds since it. */
 const SNOWFLAKE_EPOCH = 1288834974657n;
 /** Entries that are never posts the reader asked for: ads, prompts, suggestions. */
@@ -464,12 +466,11 @@ function mediaOf(legacy: Json): Media[] {
     if (type !== "photo") {
       const info = obj(m.video_info);
       const ratio = arr(info?.aspect_ratio).map(num);
-      const mp4 = type === "gif"
-        ? arr(info?.variants).map(obj).find(v => str(v?.content_type) === "video/mp4")?.url
-        : null;
+      const files = filesOf(info?.variants);
       const duration = num(info?.duration_millis);
       item.video = {
-        mp4: videoFileUrl(mp4),
+        mp4: type === "gif" ? files[0]?.url ?? null : null,
+        files,
         durationMs: duration > 0 ? duration : null,
         aspect: ratio[0] && ratio[1] ? ratio[0] / ratio[1] : w / h,
       };
@@ -477,6 +478,18 @@ function mediaOf(legacy: Json): Media[] {
     media.push(item);
   }
   return media;
+}
+
+/** The MP4 files of a video or GIF on X's video host, highest bitrate first; streams (HLS) are left out. */
+function filesOf(variants: unknown): { url: string; bitrate: number }[] {
+  const files: { url: string; bitrate: number }[] = [];
+  for (const value of arr(variants).slice(0, VARIANTS_MAX)) {
+    const v = obj(value);
+    if (str(v?.content_type) !== "video/mp4") continue;
+    const url = videoFileUrl(v?.url);
+    if (url) files.push({ url, bitrate: num(v?.bitrate) });
+  }
+  return files.sort((a, b) => b.bitrate - a.bitrate);
 }
 
 // ---- Text --------------------------------------------------------------------------------------

@@ -44,7 +44,11 @@ export interface Posts {
   clear(): void;
 }
 
-export function createPosts(scheduler: Scheduler): Posts {
+/**
+ * `onVideos` hears, per copy read, how many of its videos (GIFs aside) X sent and how many of them
+ * came with an MP4 file, for the debug log.
+ */
+export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, withFile: number) => void): Posts {
   let table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
   const overlays = new Map<string, Entry>();
   /** The shown object per stored object and overlay, so a row keeps its post while neither changes. */
@@ -75,6 +79,10 @@ export function createPosts(scheduler: Scheduler): Posts {
   const store = (copy: Post): Post => {
     const known = stored.get(copy);
     if (known) return known;
+    if (onVideos) {
+      const videos = copy.media.filter(media => media.type === "video");
+      if (videos.length) onVideos(videos.length, videos.filter(media => (media.video?.files?.length ?? 0) > 0).length);
+    }
     const base = table.intern(copy);
     stored.set(copy, base);
     const entry = overlays.get(base.id);

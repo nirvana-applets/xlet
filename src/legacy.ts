@@ -4,7 +4,7 @@
  * a row a shipped screen read from X's page into a `Post`. Removed once every screen reads `Post`.
  */
 import { shortTime } from "./components/bookmarks";
-import type { PostView } from "./model";
+import type { PostView, VideoView } from "./model";
 import { postUrlOf, profileUrlOf } from "./shared/links.ts";
 import type { Media, Post, Row } from "./shared/types.ts";
 
@@ -31,6 +31,24 @@ const length = (ms: number | null) => {
   const seconds = Math.round(ms / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
+
+/** The row plays the largest file at or under this bitrate (bits per second), so a feed stays light. */
+const INLINE_BITRATE = 2_200_000;
+
+/**
+ * A video's view: a GIF plays its file; a video plays the largest file at or under the inline
+ * bitrate in its row (the smallest when all are larger) and the largest in the full-screen player.
+ * Files come highest bitrate first.
+ */
+function videoViewOf(media: Media): VideoView {
+  const video = media.video!;
+  const aspect = video.aspect || media.w / Math.max(1, media.h);
+  const gif = media.type === "gif";
+  if (gif) return { file: video.mp4, best: video.mp4, aspect, length: length(video.durationMs), gif };
+  const files = video.files ?? [];
+  const inline = files.find(file => file.bitrate > 0 && file.bitrate <= INLINE_BITRATE) ?? files[files.length - 1];
+  return { file: inline?.url ?? null, best: files[0]?.url ?? null, aspect, length: length(video.durationMs), gif };
+}
 
 const views = new WeakMap<Row | Post, PostView>();
 
@@ -60,7 +78,7 @@ export function toView(item: Row | Post): PostView {
     photos,
     videos: moving.length,
     poster: first?.url ?? null,
-    video: first?.video ? { file: first.video.mp4, aspect: first.video.aspect || first.w / Math.max(1, first.h), length: length(first.video.durationMs), gif: first.type === "gif" } : null,
+    video: first?.video ? videoViewOf(first) : null,
     replies: countLabel(post.counts.reply),
     reposts: countLabel(post.counts.repost + post.counts.quote),
     likes: countLabel(post.counts.like),
@@ -95,7 +113,11 @@ export function fromView(view: PostView): Post {
   if (view.videos > 0 && view.poster) {
     media.push({
       type: view.video?.gif ? "gif" : "video", url: view.poster, w: 0, h: 0,
-      video: { mp4: view.video?.file ?? null, durationMs: null, aspect: view.video?.aspect ?? 16 / 9 },
+      video: {
+        mp4: view.video?.gif ? view.video.file : null,
+        files: view.video && !view.video.gif ? [view.video.best, view.video.file].filter((url, i, all): url is string => !!url && all.indexOf(url) === i).map(url => ({ url, bitrate: 0 })) : [],
+        durationMs: null, aspect: view.video?.aspect ?? 16 / 9,
+      },
     });
   }
   return {

@@ -49,12 +49,15 @@ export interface PostView {
 }
 
 /**
- * A video as X's player shows it. `file` is a direct MP4 on `video.twimg.com`, which X names only
- * for GIFs; other videos stream from `blob:` sources and play in X's own player. `aspect` is width
- * over height; `length` is X's label, such as "0:42".
+ * A video or GIF. `file` is the MP4 on `video.twimg.com` the row plays: a GIF's file, or the
+ * largest file of a video at or under the inline bitrate. `best` is the largest file, for the
+ * full-screen player. Both are null for a video X only streams (a live broadcast, some ads), which
+ * plays in X's own player from the post. `aspect` is width over height; `length` is X's label,
+ * such as "0:42".
  */
 export interface VideoView {
   file: string | null;
+  best: string | null;
   aspect: number;
   length: string | null;
   gif: boolean;
