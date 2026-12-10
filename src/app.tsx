@@ -90,8 +90,14 @@ function presentationOf(screen: CurrentScreen): ScreenPresentation {
 /** One tab root to another fades through, as a tab change; the router's push and pop slide. */
 function motionOf({ from, to }: StackChange): StackMotion | undefined {
   if (!from) return undefined;
+  // The Bookmarks segments share their header: a switch changes only what is under it, at once,
+  // rather than fading two copies of the header through each other.
+  if (segment(from) && segment(to)) return "none";
   return roots.get(from.key) && (roots.get(to.key) ?? rootOf(to)) ? "fade" : undefined;
 }
+
+/** One of the Bookmarks tab's segments: the Library, or the viewer's own bookmarks or likes on X. */
+const segment = (screen: CurrentScreen) => screen.id === "library" || (screen.id === "saved" && !screen.params.handle);
 
 type TabId = "home" | "search" | "chat" | "saved" | "profile";
 /** The start pages of the primary context: Home, Notifications (from the bell in Home's header) and Bookmarks. */
@@ -274,7 +280,9 @@ function isTabRoot(screen: CurrentScreen | null, contexts: Record<string, { url?
   if (screen.id === "library" || screen.id === "chat") return true;
   switch (screen.id) {
     case "home": case "notifications": return true;
-    case "saved": return primaryTab(contexts.primary?.url ?? null) === "saved";
+    // Bookmarks and the viewer's likes; another account's likes carry its handle. Read from the screen,
+    // not the committed page, so the tab bar stays while a segment's navigation runs.
+    case "saved": return !screen.params.handle;
     case "explore": return !screen.params.q && !screen.params.tag;
     default: return false;
   }
