@@ -106,11 +106,13 @@ function AvatarImage({ src, size = 40, name }: { src: string | null; size?: numb
   return <span className="avatar" style={{ width: size, height: size, fontSize: size * .42 }} aria-hidden="true">
     {(!src || state === "failed") && initial}
     {src && state !== "failed" && <img src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer"
-      className={state === "loaded" ? "loaded" : undefined} onLoad={() => setState("loaded")} onError={() => setState("failed")} />}
+      className={state === "loaded" ? "loaded" : undefined} ref={img => { if (img && cached(img) && state === "loading") setState("loaded"); }} onLoad={() => setState("loaded")} onError={() => setState("failed")} />}
   </span>;
 }
 
-/** An image in a box that already has its size: fades in on load, stays a neutral tile on failure. */
+/** An image the browser already holds decoded: it shows at once, with no fade from its placeholder. */
+const cached = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0;
+
 /**
  * An image that fades in once loaded. `width` and `height` give its shape before it loads, such as
  * 1 by 1 for a square tile, so the row around it keeps its height.
@@ -122,5 +124,5 @@ export function FadeImage(props: { src: string; alt?: string; width?: number; he
 function FadeImageOnce({ src, alt = "", width, height }: { src: string; alt?: string; width?: number; height?: number }) {
   const [loaded, setLoaded] = useState(false);
   return <img src={src} alt={alt} width={width} height={height} loading="lazy" referrerPolicy="no-referrer" className={loaded ? "fade-image loaded" : "fade-image"}
-    onLoad={() => setLoaded(true)} />;
+    ref={img => { if (img && cached(img) && !loaded) setLoaded(true); }} onLoad={() => setLoaded(true)} />;
 }

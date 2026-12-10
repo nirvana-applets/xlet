@@ -152,7 +152,8 @@ img { display: block; max-width: 100%; }
 .icon-button svg { width: 24px; height: 24px; }
 
 /* Tabs */
-.tabs { display: flex; flex: none; padding: 2px 8px env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: linear-gradient(var(--glass), var(--glass)), var(--ground); animation: rise var(--dur-medium) var(--ease-out); }
+.tabs { display: flex; flex: none; padding: 2px 8px env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: linear-gradient(var(--glass), var(--glass)), var(--ground); }
+.tabs.rise { animation: rise var(--dur-medium) var(--ease-out); }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; font-size: 12px; color: var(--text-2); }
 .tab[aria-current="page"] { color: var(--text); font-weight: 600; }
 
@@ -358,7 +359,7 @@ a { color: var(--link); text-decoration: none; }
 .video-play { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 
 /* Inline video: at its own shape; a GIF plays silent here, other videos open X's own player. */
-.inline-video { position: relative; width: 100%; max-height: 510px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: #000; }
+.inline-video { position: relative; width: 100%; max-height: 510px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: var(--skeleton); }
 .inline-video video, .inline-video .fade-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .inline-video .fade-image { z-index: 1; }
 .video-open { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; width: 100%; }
