@@ -329,7 +329,7 @@ a { color: var(--link); text-decoration: none; }
 .show-more { padding: 4px 0; color: var(--accent); font-weight: 500; }
 .post.focus .post-grid { flex-wrap: wrap; }
 .post.focus .post-main { display: contents; }
-.post.focus .post-head { flex-direction: column; align-items: flex-start; gap: 0; align-self: center; flex: 1; }
+.post.focus .post-main > .post-head { flex-direction: column; align-items: flex-start; gap: 0; align-self: center; flex: 1; }
 .post.focus .post-content, .post.focus .photos, .post.focus .video-tile, .post.focus .quote, .post.focus .focus-time, .post.focus .action-bar { flex-basis: 100%; }
 .focus-time { margin: 12px 0 0; padding-bottom: 12px; border-bottom: 1px solid var(--border); color: var(--text-2); }
 .focus-time strong { color: var(--text); }
