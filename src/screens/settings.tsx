@@ -75,7 +75,6 @@ function SettingsHome({ settings }: { settings: Settings }) {
     </Group>
     <Group label="Your services">
       <Row icon="ask" label="AI providers" value={loading ? "" : defaultProvider?.label ?? "None yet"} chevron onClick={() => open("assistant")} />
-      <Row icon="check" label="Writing check" value="Not yet" chevron onClick={() => open("about")} />
       <Row icon="bookmark" label="Bookmark store" value="This phone" chevron onClick={() => open("store")} />
       <Row icon="folder" label="Library" sub="Bookmark on X, export, clear" chevron onClick={() => open("library")} />
     </Group>

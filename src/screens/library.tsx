@@ -81,7 +81,7 @@ function ShelfTile({ name, color, posts, onOpen, onHold }: {
 
 /**
  * One folder, All saved or Unfiled (design 12): a hero in the folder's gradient with its name and
- * counts, Export, and the saved posts with their notes. Ask this folder is not built yet.
+ * counts, Export, and the saved posts with their notes. Ask this folder is not built, so it does not show.
  */
 export function ShelfScreen({ screen: here }: { screen: CurrentScreen }) {
   const { navigate, back } = useRouter();
@@ -113,10 +113,9 @@ export function ShelfScreen({ screen: here }: { screen: CurrentScreen }) {
   return <SavedList here={here} filter={filter} q="" listId={`shelf:${filter}`} onGone={() => back()}
     top={null} before={<>
       {hero}
-      <div className="shelf-actions">
-        <button type="button" className="button primary grow" disabled aria-description="Not built yet"><Icon name="sparkle" />Ask this folder · not yet</button>
-        {exportSource && <button type="button" className="button secondary" onClick={toExport}>Export</button>}
-      </div>
+      {exportSource && <div className="shelf-actions">
+        <button type="button" className="button secondary" onClick={toExport}>Export</button>
+      </div>}
     </>}
     empty={filter === "all" ? { title: "Nothing saved yet", text: "Tap the bookmark on any post." }
       : filter === "unfiled" ? { title: "Nothing unfiled", text: "Every saved post is in a folder." }
