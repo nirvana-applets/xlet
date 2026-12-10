@@ -376,7 +376,8 @@ a { color: var(--link); text-decoration: none; }
 .video-play { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 
 /* Inline video: at its own shape; a GIF plays silent here, other videos open X's own player. */
-.inline-video { position: relative; width: 100%; max-height: 510px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: var(--skeleton); }
+/* Its own stacking context: the play button and badge stay under the sticky header and tabs, and their taps. */
+.inline-video { position: relative; isolation: isolate; width: 100%; max-height: 510px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: var(--skeleton); }
 .inline-video video, .inline-video .fade-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .inline-video .fade-image { z-index: 1; }
 .video-open { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; width: 100%; }
