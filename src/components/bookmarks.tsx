@@ -73,6 +73,14 @@ export function shortTime(dateTime: string, now = Date.now()): string {
   return new Date(at).getFullYear() === new Date(now).getFullYear() ? MONTH.format(at) : DATE.format(at);
 }
 
+const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** X's full time for an opened post: "2:40 PM · Dec 7, 2026". */
+export function longTime(dateTime: string): string {
+  const at = Date.parse(dateTime);
+  return Number.isFinite(at) ? `${CLOCK.format(at)} · ${DATE.format(at)}` : "";
+}
+
 /**
  * A saved post drawn as a feed row from its snapshot, so it shows when the post is gone from X or
  * the phone is offline. A snapshot this applet cannot read shows its link only.

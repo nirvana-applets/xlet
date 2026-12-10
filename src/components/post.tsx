@@ -7,7 +7,7 @@ import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
 import { tap } from "../ui/press";
-import { shortTime } from "./bookmarks";
+import { longTime, shortTime } from "./bookmarks";
 import { ActionBar } from "./actions";
 import { RichText } from "./text";
 import { InlineVideo } from "./video";
@@ -121,7 +121,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         </button>}
         {post.quote && <QuoteButton quote={post.quote} />}
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
-          {post.time && <time dateTime={post.dateTime ?? undefined}>{post.time}</time>}
+          {/* The clock time and date, as X shows an opened post, not the feed's relative time (X-10). */}
+          {post.time && <time dateTime={post.dateTime ?? undefined}>{(post.dateTime && longTime(post.dateTime)) || post.time}</time>}
           {post.time && post.views && " · "}
           {post.views && <><strong>{post.views}</strong> Views</>}
         </p>}
