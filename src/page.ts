@@ -108,6 +108,7 @@ export default definePageModule({
       const op = api.op;
       const targets = byOperation.get(op);
       if (!targets) { count("tap.unread"); return; }
+      if (!targets.some(surface => surface.accepts?.(op) ?? true)) { count("tap.skipped"); return; }
       count(`op.${op}`);
       let json: unknown = null;
       if (response.status === 200 && response.body) {
@@ -116,6 +117,7 @@ export default definePageModule({
       failing = json === null && response.method !== "OPTIONS" ? { op, status: response.status, filed: false } : null;
       if (failing) count(`failed.${response.status}`);
       for (const surface of targets) {
+        if (surface.accepts && !surface.accepts(op)) continue;
         try {
           surface.receive(op, response, json, ctx);
         } catch (error) {

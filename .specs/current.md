@@ -19,7 +19,8 @@ Spirit animal: 🦉 Owl
 - Service: `library`, the shared `bookmarks` servelet from the repository `nirvana-applets/bookmark-servelet`, which runs on the phone (decision-0033). Every request goes under the namespace `x:<handle in lower case>` (decision-0034). The applet has no servelet code and no `servelets/` directory. The database is in Genesis's private storage for this applet; the old `bookmarks` service's database is not read or imported.
 - Published release: 0.0.7 in `published/`, built with earlier tools. Version 0.4.0 is not published: `genesis-applet publish` needs SDK and tools 0.4.0 installed from npm. Raise the version and publish again before the pull request for the revamp.
 - Installed for development with `dev install`; it is not bundled into the APK.
-- Storage collections: `settings`, `providers`, `chats` and `messages` (see Data). The earlier `preferences` and `operations` are no longer written; their documents are left alone.
+- Storage collections: `settings`, `providers`, `chats`, `messages` and `notify` (see Data).
+- Capabilities include `notifications`: the applet posts Android notifications for new X activity it sees in responses the page already loads (decision-0097). The earlier `preferences` and `operations` are no longer written; their documents are left alone.
 - The [manifest](../applet.json) is the authority for origins and contexts, and [src/routes.ts](../src/routes.ts) for routes.
 
 | Compatibility | Value |
@@ -28,7 +29,7 @@ Spirit animal: 🦉 Owl
 | Bundle format | 3 |
 | Protocol | 2 (a bundle built before it shows "Needs update" until rebuilt) |
 | Page control API (`adapterApi`) | 1 |
-| Applet version | 0.4.0 |
+| Applet version | 0.5.0 |
 | SDK and tools | 0.4.0 |
 | Kit | 0.4.0 (see `let/kit.json`) |
 
@@ -48,7 +49,7 @@ The UI was first written as a separate applet, X2, to compare it with the earlie
 - **Download:** photos at their original size and a GIF's MP4, one save per tap, named `x-<handle>-<postId>-<n>.<ext>`. Videos cannot be saved (decision-0035).
 - **Export:** format cards for links as text, Markdown or CSV, Data as JSON, PNG image cards (with likes and views as saved, behind a switch) and a Markdown document, by Share or Save to Downloads in parts (decisions 0036, 0047). Chats export as Markdown or JSON.
 - **Ask:** questions about a post or general chats to Anthropic, OpenAI, xAI, OpenRouter, any OpenAI-compatible `https` address or the Demo provider, with the user's own key; answers stream in the background behind a pill and are kept in Chat (decisions 0038, 0039). A stored provider opens on its detail (key, last test on this run, models, uses, Remove key). A refused key opens a sheet with Fix the key and another provider for this time (decision-0047).
-- **Settings:** This build (Quiet, Appearance, Downloads, Mute), Your services (AI providers, Writing check, Bookmark store, Library), You (Your stats, Backup and restore) and About (Self-test, About). Pages without data or capability say Not yet (decision-0046).
+- **Settings:** This build (Quiet, Appearance, Downloads, Mute), Your services (AI providers, Writing check, Bookmark store, Library), You (Your stats, Backup and restore) and About (Self-test, About). Pages without data or capability say Not yet (decision-0046). Notifications sits in its own group: one switch that asks Android, and Mentions and replies, Likes and reposts, New followers and Messages (decision-0097).
 - **First run:** welcome, Connect your AI and a self-test, shown once and skippable; stored as `introDone` (decision-0046).
 - **Composer:** new posts with up to four photos, and quotes.
 
@@ -121,6 +122,8 @@ Every route keeps its applet screen while its page is late or failed (decision-0
 ## Page module
 
 [src/page.ts](../src/page.ts) builds the page module from X's own responses (decisions 0076, 0078):
+
+- **Activity** (`src/page/activity.ts`, decision-0097): a passive surface that reads X's unread counts (`badge_count` and its GraphQL forms) and DM inbox updates (`dm/user_updates`, `dm/inbox_initial_state`) into the `activity` feed: two counts and up to 20 recent messages, each cut to 200 characters. Not persisted. Messages (sender and text) are read and published only while the applet asks with the `activityMessages` command, which it does only while message notifications are on; otherwise the inbox answers are not even parsed, and a new document publishes `listening: false` so the applet asks again. The detector takes its message baseline from the first value that carries an inbox answer (`inbox`), never from a badge answer, drops messages sent more than two minutes before it started, takes a message as the account's own by X's user id (an unknown sender counts as own) and never notifies a notice without a time. The tap reads only `dm/user_updates` and `dm/inbox_initial_state`. The response shapes are probes not yet seen on a device.
 
 - **Surfaces** (`src/page/surfaces.ts`): each surface declares its feeds, the X operations its tap receives, its commands and its values. One network tap reads X's `/i/api/graphql` responses and hands each to the surfaces that name its operation; `src/page/normalize.ts` turns a timeline response into rows. Home, thread, profile, search, explore, notifications, saved and session publish feeds; `homeTab`, `more`, `act`, `actResult` and `tapCounts` are the surfaces' commands. The page itself never sends a request to X: it navigates, and X's page asks.
 - **What still reads X's page**, each because there is nothing in X's responses for it:
@@ -200,6 +203,7 @@ Rules the page module and data layer keep (decisions 0079 to 0083):
 | `library` service, `/v1/namespaces/x:<handle>/folders/{id}` | Shared `bookmarks` servelet, local | Random UUID | Store's | Name unique in the namespace, colour, position, count; at most 200; deleting keeps the posts |
 | Local storage `x:saved-ids:v1:<namespace>` | Applet | Namespace | 1 | Every saved post id, for the feeds' bookmark icons, so the servelet does not start at launch (decision-0034) |
 | `settings` | Applet document storage | `app` | 1 | `mirrorToX`, `autoplayGifs`, `hideVideoOnly`, `defaultProviderId`, `recentFolderIds`, `privateRowHintLeft`, `askStay`; stored values merge over the defaults |
+| `notify` | Applet document storage | `marks` | 1 | High-water marks only: `{ account, notice, message, ids }`, the newest notice time, the newest message id and up to 200 seen ids; no content. Cleared on an account change (decision-0097) |
 | `providers` | Applet document storage | Provider id (UUID) | 1 | `{ id, kind, label, baseUrl, model, apiKey, systemPrompt, createdAtMs }`; the key is never shown, logged or exported (decision-0038) |
 | `chats` | Applet document storage | Chat id (UUID) | 1 | `{ id, title, providerId, model, post, messageCount, pinned, createdAtMs, updatedAtMs, lastAnswer }`; at most 200, the oldest unpinned goes first |
 | `messages` | Applet document storage | `<chatId>:<seq, five digits>` | 1 | `{ chatId, seq, role, text, state, error, model, atMs, usage }`, the first user message with `context`; an answer is cut at 24 000 characters and 26 000 bytes (decision-0039) |
@@ -231,6 +235,8 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 
 ## Current work and verification
 
+- Notification fixes, 2026-12-11 (branch `feat/applet-notifications`): no backlog notification when a badge answer arrives before the inbox; no direct message text leaves X's page while message notifications are off; own messages told by user id. `check`, `build`, typecheck and `npm test` (54 tests) pass. Not checked on the phone.
+- Notifications, 2026-12-10 (decision-0097, branch `feat/applet-notifications`): version 0.5.0; Settings › Notifications with an on/off switch that asks Android from the tap and a switch per kind; new mentions and replies, likes and reposts, followers and messages, detected only from responses the page already loads, never on the first copy, for the user's own actions or for the screen in view, deduplicated by id and collapsed to at most one post per minute and twelve per hour per channel. `check`, `build`, typecheck and `npm test` (49 tests, 14 new) pass. Not checked on the phone.
 - Reload and account change fixes, 2026-12-10 (branch `feat/native-feel-architecture`), one commit per fix: during a full-screen video, X's Reload control and the applet's own Reload click reach X instead of toggling play; an account change also resets every list's held rows and Home's New posts anchors. `check`, `build`, `typecheck` and `npm test` (30 tests) pass. Not checked on the phone.
 - Version 0.4.0, 2026-12-10 (branch `feat/native-feel-architecture`): the applet moves to 0.4.0 with Genesis and the Let SDK and tools 0.4.0, the release of the feed architecture it was rebuilt on; the About page shows 0.4.0, and the kit copy in `let/` is exported from the 0.4.0 tools. `build`, `check` (no warnings) and `npm test` (29 tests) pass with the local 0.4.0 framework linked. Not published and not run on a device.
 - Performance and stability pass, 2026-12-10 (decisions 0093 and 0094, branch `feat/native-feel-architecture`): Following stays in time order when new posts or a reload meet rows held from a load more; the replies area says when replies take longer, with Try again; another account's profile draws a late first answer without a change. `check`, `build` and `npm test` (29 tests) pass and revision 128 is installed on the phone. With Genesis's own changes of the same pass, the applet idle on Home costs 25 to 36 ms of CPU a second (about 1.2 cores before), and cached rows log 1.7 s after the applet opens. Still open: the list can show a blank area for about a second on the first upward fling after a long scroll down; a load more takes 1 to 10 s because X's hidden page is busy while it loads; For you stops without an end note at about 800 held rows; a tap on a list video usually opens the post, where the player is.

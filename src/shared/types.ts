@@ -136,6 +136,38 @@ export interface Session {
   viewer: { handle: string; name: string | null; avatar: string | null; id: string | null } | null;
 }
 
+/** One direct message X's page received, as the `activity` value carries it (decision-0097). */
+export interface DirectMessage {
+  /** X's event id, a numeric string that grows with time. */
+  id: string;
+  /** Epoch milliseconds, or 0 when X left it out. */
+  at: number;
+  /** X's numeric user id of the sender, or null when the answer left it out. */
+  senderId: string | null;
+  /** The sender's handle in lower case and display name, when X's response names them. */
+  senderHandle: string | null;
+  senderName: string | null;
+  /** At most 200 characters. */
+  text: string;
+}
+
+/**
+ * What X's page already loaded about new activity (`activity`, a value, never persisted): the
+ * unread counts X shows on its bell and its Messages icon, and the direct messages its inbox
+ * updates carried. null fields are not known yet. Messages are read only while the applet asks
+ * for them (`activityMessages`); otherwise `messages` stays empty.
+ */
+export interface Activity {
+  ntab: number | null;
+  dm: number | null;
+  /** The newest last, at most 20. */
+  messages: DirectMessage[];
+  /** An inbox answer was read since messages were asked for: `messages` is X's unseen state, a baseline. */
+  inbox: boolean;
+  /** Whether the page reads messages now, as the applet asked in this document. */
+  listening: boolean;
+}
+
 export type MutationAction = "like" | "repost" | "bookmark" | "post" | "delete";
 
 /**

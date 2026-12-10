@@ -18,9 +18,9 @@ import { AboutPage, BackupPage, DownloadsPage, MutePage, SelfTestPage, StatsPage
 /** The word the person types to clear the library. */
 const CLEAR_WORD = "clear";
 
-type Page = "" | "quiet" | "theme" | "assistant" | "library" | "about" | "downloads" | "mute" | "stats" | "store" | "backup" | "selftest";
+type Page = "" | "notify" | "quiet" | "theme" | "assistant" | "library" | "about" | "downloads" | "mute" | "stats" | "store" | "backup" | "selftest";
 const TITLES: Record<Page, string> = {
-  "": "Settings", quiet: "Quiet", theme: "Appearance", assistant: "AI providers", library: "Library", about: "About",
+  "": "Settings", notify: "Notifications", quiet: "Quiet", theme: "Appearance", assistant: "AI providers", library: "Library", about: "About",
   downloads: "Downloads", mute: "Mute", stats: "Your stats", store: "Bookmark store", backup: "Backup and restore", selftest: "Self-test",
 };
 /** Older section names still open their page: `media` is Quiet, `detection` is About. */
@@ -46,6 +46,7 @@ export function SettingsScreen({ screen }: { screen: CurrentScreen }) {
     <TopBar title={TITLES[page]} back large={page === ""} />
     <ScrollMemory className="screen settings-body">
       {page === "" ? <SettingsHome settings={settings} />
+        : page === "notify" ? <NotifyPage settings={settings} save={save} toggle={toggle} />
         : page === "quiet" ? <QuietPage settings={settings} toggle={toggle} />
         : page === "theme" ? <ThemePage settings={settings} save={save} />
         : page === "assistant" ? <AssistantSection defaultId={settings.defaultProviderId} askStay={settings.askStay} onAskStay={toggle("askStay")} />
@@ -73,6 +74,9 @@ function SettingsHome({ settings }: { settings: Settings }) {
       <Row icon="download" label="Downloads" value="Original" chevron onClick={() => open("downloads")} />
       <Row icon="filter" label="Mute" value={activeRules(settings) === 0 ? "No rules" : activeRules(settings) === 1 ? "1 rule" : `${activeRules(settings)} rules`} chevron onClick={() => open("mute")} />
     </Group>
+    <Group label="Notifications">
+      <Row icon="bell" label="Notifications" value={settings.notify ? "On" : "Off"} chevron onClick={() => open("notify")} />
+    </Group>
     <Group label="Your services">
       <Row icon="ask" label="AI providers" value={loading ? "" : defaultProvider?.label ?? "None yet"} chevron onClick={() => open("assistant")} />
       <Row icon="bookmark" label="Bookmark store" value="This phone" chevron onClick={() => open("store")} />
@@ -85,6 +89,42 @@ function SettingsHome({ settings }: { settings: Settings }) {
     <Group label="About" note="Chats, keys and settings are kept on this phone.">
       <Row icon="shield" label="Self-test" chevron onClick={() => open("selftest")} />
       <Row icon="info" label="About" value={VERSION} chevron onClick={() => open("about")} />
+    </Group>
+  </>;
+}
+
+/**
+ * Notifications (decision-0097): the switch turns them on through Genesis, straight from its tap,
+ * which asks Android when needed; each kind has its own switch. They come only while the applet
+ * runs, from what X's page loads anyway.
+ */
+function NotifyPage({ settings, save, toggle }: { settings: Settings; save(change: Partial<Settings>): void; toggle(key: keyof Settings): (on: boolean) => void }) {
+  const genesis = useGenesis();
+  const { show } = useToast();
+  const [asking, setAsking] = useState(false);
+  const can = genesis.limits.userActions === true;
+  const turn = (on: boolean) => {
+    if (!on) return save({ notify: false });
+    if (!can) return show({ text: "Notifications aren't available on this phone." });
+    if (asking) return;
+    setAsking(true);
+    // Called in the tap itself: Genesis refuses it later (USER_ACTION_REQUIRED).
+    genesis.notifications.enable()
+      .then(enabled => {
+        save({ notify: enabled });
+        if (!enabled) show({ text: "Android didn't allow notifications. Allow them in Applet info." });
+      }, error => show({ text: actionMessage(error, "Couldn't turn notifications on.") }))
+      .finally(() => setAsking(false));
+  };
+  return <>
+    <Group note="They come while X is open on this phone, in front or in the background, from what X has loaded. Android and the applet's Applet info must allow them; Applet info has them off until you turn them on.">
+      <SwitchRow icon="bell" label="Notifications" sub={settings.notify ? "On" : can ? "Off" : "Not available on this phone"} on={settings.notify} onChange={turn} />
+    </Group>
+    <Group label="Notify me about" note="X's unread count does not say what kind arrived: while Notifications isn't open, any of the first three kinds being on lets it notify.">
+      <SwitchRow icon="reply" label="Mentions and replies" on={settings.notifyMentions} onChange={toggle("notifyMentions")} />
+      <SwitchRow icon="heart" label="Likes and reposts" on={settings.notifyActivity} onChange={toggle("notifyActivity")} />
+      <SwitchRow icon="person" label="New followers" on={settings.notifyFollows} onChange={toggle("notifyFollows")} />
+      <SwitchRow icon="send" label="Direct messages" on={settings.notifyMessages} onChange={toggle("notifyMessages")} />
     </Group>
   </>;
 }

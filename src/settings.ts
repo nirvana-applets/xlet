@@ -24,6 +24,13 @@ export interface Settings {
   introDone: boolean;
   /** The theme was set on the Theme page; until then the applet follows the system. */
   themeChosen: boolean;
+  /** Notifications are on: turned on from Settings, where Genesis said they are allowed (decision-0097). */
+  notify: boolean;
+  /** The kinds that notify: mentions and replies, likes and reposts, new followers, direct messages. */
+  notifyMentions: boolean;
+  notifyActivity: boolean;
+  notifyFollows: boolean;
+  notifyMessages: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +47,11 @@ export const DEFAULT_SETTINGS: Settings = {
   darkTheme: DEFAULT_THEME,
   introDone: false,
   themeChosen: false,
+  notify: false,
+  notifyMentions: true,
+  notifyActivity: true,
+  notifyFollows: true,
+  notifyMessages: true,
 };
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
@@ -66,6 +78,11 @@ function merge(stored: unknown): Settings {
     darkTheme: theme.darkTheme,
     introDone: pick("introDone", bool),
     themeChosen: theme.themeChosen,
+    notify: pick("notify", bool),
+    notifyMentions: pick("notifyMentions", bool),
+    notifyActivity: pick("notifyActivity", bool),
+    notifyFollows: pick("notifyFollows", bool),
+    notifyMessages: pick("notifyMessages", bool),
   };
 }
 

@@ -8,7 +8,7 @@ import { ORIGIN, profileUrl } from "./model";
 import { appDataOf } from "./view/renderer.ts";
 import { SHEETS } from "./routes";
 import { useForgetOnSignOut } from "./screen";
-import { useAppliedTheme, useSettings } from "./settings";
+import { useAppliedTheme, useSettings, useSettingsLoaded } from "./settings";
 import { rulesFor } from "./customize";
 import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
@@ -160,6 +160,12 @@ function Shell() {
   display.set("profile", rulesFor("profile", settings));
   attachAsks(genesis);
   const viewer = useStore(appDataOf(genesis).session.state).viewer;
+  // The notifications follow the stored settings once they are read (decision-0097).
+  const settingsLoaded = useSettingsLoaded();
+  const { notify, notifyMentions, notifyActivity, notifyFollows, notifyMessages } = settings;
+  useEffect(() => {
+    appDataOf(genesis).alerts.configure({ on: settingsLoaded && notify, mentions: notifyMentions, activity: notifyActivity, follows: notifyFollows, messages: notifyMessages });
+  }, [genesis, settingsLoaded, notify, notifyMentions, notifyActivity, notifyFollows, notifyMessages]);
   // A press wakes the page of the context an open from the shown screen navigates, once the
   // primary page is live: before that, Genesis would take the hold's end for the first screen done.
   usePressWake(genesis, active, primaryLive);
