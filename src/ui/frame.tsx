@@ -29,7 +29,8 @@ export const useTabRoot = () => useContext(TabRoot);
 
 /**
  * A screen's header. A pushed screen gets Back; a tab root gets none. The right side stays clear
- * for the shell's menu button (the kit's `--menu-corner` padding).
+ * for the shell's menu button (the kit's `--menu-corner` padding). Only a tab root sets its title
+ * large: every pushed screen shares one title size and baseline, whatever it asks.
  */
 export function TopBar({ title, sub, back = false, large = false, onBack, actions, children }: {
   title?: ReactNode; sub?: ReactNode; back?: boolean; large?: boolean; onBack?(): void; actions?: ReactNode; children?: ReactNode;
@@ -42,7 +43,7 @@ export function TopBar({ title, sub, back = false, large = false, onBack, action
     if (state.overlay.length === 0 && !state.leaveGuard && !state.contexts[state.active]?.canGoBack) router.select(state.active);
     else router.back();
   };
-  return <header className={large ? "top-bar large" : "top-bar"}>
+  return <header className={large && !back ? "top-bar large" : "top-bar"}>
     {back ? <button type="button" className="round-button" aria-label="Back" onClick={goBack}><Icon name="back" /></button>
       : <span className="top-bar-start" aria-hidden="true" />}
     {children ?? <div className="top-bar-title">
