@@ -583,3 +583,10 @@
 - Choice and rationale: Genesis has no idle timeout for a started context; it discards one only when the phone trims memory, and only for a client that reports its active context, as the SDK does. The `act` context therefore stays started until memory pressure, and the applet cannot release it: the SDK has no call to release or unload a started context. The gap is named for the SDK: a `context.release` call, or a discard the applet can ask for.
 - Limits: until the SDK has the call, `act` holds its page until Genesis trims memory.
 - Evidence: [actions](../src/data/actions.ts).
+
+## decision-0084: X's page is found by role, label, structure and address, not by test ids alone
+
+- Date and origin: 2026-12-10; device fix round. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: X's newer page dropped the `data-testid` attributes the applet located its controls by. Every lookup in the page agent now also reads what X keeps for accessibility and navigation, and a test id stays only as one alternative in a selector list where X's older page still serves it: ARIA roles and labels (the like, repost, bookmark and share buttons, the composer dialog and its Post button, the search tabs), the structure around them (a post is the `article` whose status link matches the post id; the player is the element that holds its `video`), and addresses (`/status/<id>`, `/compose/post`). A control found this way is clicked through a mark attribute the agent sets on it, so the trusted click lands on that element and no other. The Self-test's Locate check runs every write as a dry run, which finds the control and reports it without clicking, so a change on X's side shows as a named missing control instead of a failed write.
+- Limits: a label is in X's interface language; the matchers cover English. A dry run proves the control is found, not that X accepts the click.
+- Evidence: [act](../src/page/act.ts), [video](../src/adapter/video.ts), [compose](../src/adapter/compose.ts), [account](../src/page/account.ts).
