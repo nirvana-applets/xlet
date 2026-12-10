@@ -57,7 +57,7 @@ export interface ActReport {
   candidates: number;
   /** The article selector the clicks are scoped to. */
   selector: string | null;
-  /** How the control was told apart (`like:label`, `like:place`, `like:testid:like`) and how many matched. */
+  /** How the control was told apart (`like:label`, `like:testid:like`) and how many labels matched. */
   control: string | null;
   controls: number;
   /** What the post shows now. */
@@ -84,7 +84,9 @@ const MARK = "data-genesis-act";
  * test ids: each control is a button whose label ends with the action ("12 Likes. Like",
  * "Liked", "Remove bookmark") and whose `aria-pressed` holds the state. The earlier app's test
  * ids (`like` shown while off, `unlike` while on) are still read. `index` is the control's place
- * among the article's pressable buttons (Repost, Like, Bookmark), the fallback in another language.
+ * among the article's pressable buttons (Repost, Like, Bookmark). The label and the place must both
+ * name the control: a label that is not recognised, as in another interface language, or a bar in
+ * another order finds no control, so the write answers `no-control` and clicks nothing.
  */
 interface Control { index: number; label: RegExp; on: string; off: string }
 const CONTROLS: Record<Exclude<ActAction, "quote">, Control> = {
@@ -171,8 +173,12 @@ const actionOf = (element: Element) => (element.getAttribute("aria-label") ?? ""
 
 interface Found { element: Element | null; state: ActState; how: string; count: number }
 
-/** The article's own control for `action`, and the state it shows. */
-function controlOf(article: Element, action: Exclude<ActAction, "quote">): Found {
+/**
+ * The article's own control for `action`, and the state it shows. Exported for the tests.
+ * `element` is null unless one control is proven: one test id of the earlier app, or one
+ * pressable button whose label names the action and which sits at the action's place.
+ */
+export function controlOf(article: Element, action: Exclude<ActAction, "quote">): Found {
   const spec = CONTROLS[action];
   // The earlier app: a test id per state.
   const shownOff = owned(article, `[data-testid="${spec.on}"]`);
@@ -183,21 +189,14 @@ function controlOf(article: Element, action: Exclude<ActAction, "quote">): Found
     return { element: all.length === 1 ? all[0] : null, state, how: `testid:${state === "on" ? spec.off : spec.on}`, count: all.length };
   }
   // The newer app: a pressable button, by its label, at its place among the pressable buttons.
+  // Both must agree; a place alone says nothing about what the button does.
   const pressable = owned(article, "button[aria-pressed], [role=\"button\"][aria-pressed]");
   const labelled = pressable.filter(element => spec.label.test(actionOf(element)));
   const placed = pressable.length === PRESSABLE ? pressable[spec.index] : null;
-  let element: Element | null = null;
-  let how = "label";
-  if (labelled.length === 1) {
-    // A label and a place that disagree prove nothing.
-    element = placed === null || placed === labelled[0] ? labelled[0] : null;
-  } else if (labelled.length === 0 && placed) {
-    element = placed;
-    how = "place";
-  }
+  const element = labelled.length === 1 && placed === labelled[0] ? labelled[0] : null;
   const pressed = element?.getAttribute("aria-pressed");
   const state: ActState = pressed === "true" ? "on" : pressed === "false" ? "off" : "unknown";
-  return { element, state, how, count: labelled.length || (placed ? 1 : 0) };
+  return { element, state, how: "label", count: labelled.length };
 }
 
 interface Located {
