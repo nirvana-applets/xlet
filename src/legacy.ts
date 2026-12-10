@@ -40,7 +40,7 @@ const INLINE_BITRATE = 2_200_000;
  * bitrate in its row (the smallest when all are larger) and the largest in the full-screen player.
  * Files come highest bitrate first.
  */
-function videoViewOf(media: Media): VideoView {
+export function videoViewOf(media: Media): VideoView {
   const video = media.video!;
   const aspect = video.aspect || media.w / Math.max(1, media.h);
   const gif = media.type === "gif";
@@ -95,6 +95,7 @@ export function toView(item: Row | Post): PostView {
       name: post.quoted.author.name || post.quoted.author.handle,
       text: post.quoted.tombstone ?? post.quoted.parts.map(part => part.text).join(""),
       url: post.quoted.id ? postUrlOf(post.quoted.id, post.quoted.author.handle || null) : null,
+      poster: post.quoted.media.find(media => media.type !== "photo")?.url || null,
     } : null,
     context: row.repostBy ? { text: `${row.repostBy.name || row.repostBy.handle} reposted`, url: profileUrlOf(row.repostBy.handle) }
       : row.pinned ? { text: "Pinned", url: null } : null,

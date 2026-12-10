@@ -382,7 +382,7 @@ a { color: var(--link); text-decoration: none; }
 .video-tile:active { background: var(--press); }
 .video-play { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 
-/* Inline video: at its own shape; a GIF plays silent here, other videos open X's own player. */
+/* Inline video: at its own shape. A GIF plays silent here; a video plays from its play button, and the rest of it opens the player. */
 /* Its own stacking context: the play button and badge stay under the sticky header and tabs, and their taps. */
 .inline-video { position: relative; isolation: isolate; width: 100%; max-height: 510px; margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; background: var(--skeleton); }
 .inline-video video, .inline-video .fade-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -391,8 +391,28 @@ a { color: var(--link); text-decoration: none; }
 .video-open:active { background: rgba(0, 0, 0, .12); }
 .video-play-badge { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, .92); color: #15151f; box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
 .video-play-badge .icon { width: 26px; height: 26px; margin-left: 3px; }
+.video-start { position: absolute; left: 50%; top: 50%; z-index: 3; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; transform: translate(-50%, -50%); }
+.video-sound { position: absolute; right: 2px; bottom: 2px; z-index: 3; display: grid; place-items: center; width: 48px; height: 48px; color: #fff; }
+.video-sound .icon { width: 32px; height: 32px; padding: 6px; border-radius: 50%; background: rgba(0, 0, 0, .6); }
 .video-badge { position: absolute; left: 8px; bottom: 8px; z-index: 3; padding: 1px 6px; border-radius: 4px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
 .post.focus .inline-video { flex-basis: 100%; }
+/* A quoted post's video: its poster with a small play badge; the card opens the quoted post. */
+.quote-poster { position: relative; display: block; margin-top: 8px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--skeleton); }
+.quote-poster .fade-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.quote-poster .video-play-badge { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; transform: translate(-50%, -50%); }
+.quote-poster .video-play-badge .icon { width: 20px; height: 20px; margin-left: 2px; }
+
+/* The full-screen video player: black, the video fitted, its controls over it. */
+.video-player { position: absolute; inset: 0; display: flex; flex-direction: column; background: #000; color: #fff; }
+.video-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
+.video-stage video, .video-stage .video-poster { grid-area: 1 / 1; max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
+.video-stage .video-tap { position: absolute; inset: 0; width: 100%; }
+.video-stage .video-play-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.video-stage .spinner { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-width: 3px; color: #fff; pointer-events: none; }
+.video-controls { display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); font-size: 13px; font-variant-numeric: tabular-nums; }
+.video-controls input[type="range"] { flex: 1; min-width: 0; height: 32px; accent-color: #fff; }
+.video-controls .icon-button { color: #fff; }
+.video-open-post { margin-left: auto; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; font-weight: 600; }
 .quote { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); text-align: start; transition: background-color var(--dur-short); }
 .quote:active:not(:disabled) { background: var(--press); }
 .quote:disabled { opacity: 1; }

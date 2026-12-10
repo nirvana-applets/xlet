@@ -2,7 +2,7 @@ import { memo, type ReactNode } from "react";
 import type { LinkHint } from "@nirvanacp/sdk";
 import { useCommand, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
-import { profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
+import { profileUrl, rememberAuthor, rememberPhotos, rememberVideo, type PostView } from "../model";
 import { useAppData } from "../view/renderer.ts";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
@@ -19,13 +19,12 @@ export { useBookmark, useOpenFolders } from "./actions";
 let starting = false;
 
 /**
- * Plays a post's video full screen in X's own player, over the applet, with no page change: the
- * tap grants fullscreen to the hidden page, then `playVideo` taps X's player there, once X has
- * drawn it. When that fails in a list, as when X's page has moved far from the post, `fallback`
- * opens the post's screen, which holds the player; without one, a toast offers Retry, and the
- * post on X beside it.
+ * Plays a video X's response gave no file for (a live broadcast, some ads) full screen in X's own
+ * player, from the post's screen only: the tap grants fullscreen to the hidden page, then
+ * `playVideo` taps X's player there, once X has drawn it. On failure a toast offers Retry, and the
+ * post on X beside it. A row never waits on this: it opens the post.
  */
-function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void) {
+function usePlayVideo(post: PostView, playOnX: () => void) {
   const grant = useGrant(useScreen()?.context);
   const play = useCommand<{ id: string; at: number | null; index: number; open: boolean }>("playVideo");
   const { show } = useToast();
@@ -42,11 +41,10 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
       failed(actionMessage(error, "Couldn't play the video."), index);
       return;
     }
-    const result = await play({ id: post.postId, at: post.at, index, open: !!fallback });
+    const result = await play({ id: post.postId, at: post.at, index, open: false });
     starting = false;
     if (result.outcome === "observed" || result.outcome === "cancelled") return;
-    if (fallback) fallback();
-    else failed("Couldn't play the video.", index);
+    failed("Couldn't play the video.", index);
   };
   return start;
 }
@@ -67,15 +65,24 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
   onOpen?: () => void;
 }) {
   const open = useOpenUrl();
-  const { viewWebsite } = useRouterActions();
+  const { viewWebsite, navigate } = useRouterActions();
   const onPage = listed ?? true;
   // A row on X's page holds the post's time link there; a row X's page dropped does not.
   const linkHint: LinkHint | undefined = listed === undefined ? undefined : listed ? "present" : "absent";
   const openPost = () => { if (focus) return; if (onOpen) onOpen(); else open(post.url, linkHint); };
   // Without files from X's player, the video plays on X's own post page, shown as the website until Done.
   const playOnX = () => { if (!focus) open(post.url, linkHint); viewWebsite(); };
-  const play = usePlayVideo(post, playOnX, focus ? undefined : openPost);
-  const playVideo = onPage ? play : async () => openPost();
+  const play = usePlayVideo(post, playOnX);
+  // A video without a file: the post's screen starts X's player; a row opens the post at once.
+  const playVideo = focus && onPage ? () => void play() : openPost;
+  // The full-screen player, from where the row's video stood.
+  const openPlayer = (at: number) => {
+    const video = post.video;
+    const file = video?.best ?? video?.file;
+    if (!video || !file) return;
+    rememberVideo(post.postId, { file, poster: post.poster, aspect: video.aspect, gif: video.gif, url: post.url, at });
+    navigate({ screen: "video", params: { postId: post.postId } });
+  };
   const profile = profileUrl(post.handle);
   // The profile draws its header at once from this post's author.
   const toProfile = tap(() => open(profile), () => rememberAuthor(post));
@@ -121,8 +128,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         {/* Keyed by post: a recycled row must not carry one post's player state to the next. The key
             differs from the post's own id, which `below` may carry in the same children. */}
         {post.video ? <InlineVideo key={`video:${post.postId}`} video={post.video} poster={post.poster} label={`video from ${post.name}`}
-          onOpen={post.video.gif ? openPost : () => void playVideo()} />
-          : post.videos > 0 && <button type="button" className="video-tile" {...tap(() => void playVideo())}>
+          postId={post.postId} onOpen={post.video.gif ? openPost : playVideo} onFull={openPlayer} />
+          : post.videos > 0 && <button type="button" className="video-tile" {...tap(playVideo)}>
           <span className="video-play"><Icon name="play" filled /></span>
           <span>{post.videos > 1 ? `Play the first of ${post.videos} videos` : "Play video"}</span>
         </button>}
@@ -158,6 +165,10 @@ function QuoteButton({ quote, postId }: { quote: NonNullable<PostView["quote"]>;
   return <button type="button" className="quote" disabled={!clickable} {...tap(() => { if (url) open(url); }, prepare)}>
     <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
     {quote.text && <span className="quote-text" dir="auto">{quote.text}</span>}
+    {quote.poster && <span className="quote-poster" aria-label="Video">
+      <FadeImage src={quote.poster} />
+      <span className="video-play-badge"><Icon name="play" filled /></span>
+    </span>}
   </button>;
 }
 

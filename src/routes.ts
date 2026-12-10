@@ -82,11 +82,12 @@ export function decide(context: RouterContextState, route: TableRoute | null): P
  * Applet-only screens. The Library is the Bookmarks tab, which pushes a folder (`shelf`), its search
  * (`libsearch`) and a saved post (`keep`), and Chat is the Chat tab, which pushes a conversation; Settings opens over any screen. Ask, an answer, a provider, a chat's options and
  * a refused key are sheets too. The folder pickers, the row and folder sheets, Repost, the side menu and
- * Download draw as sheets over the screen that opened them.
+ * Download draw as sheets over the screen that opened them. The video player (`video`) shows a row's
+ * video full screen from the file X's response named, so X's page does not move.
  */
 export const OVERLAY_SCREENS = [
   "library", "shelf", "libsearch", "keep", "chat", "conversation", "settings", "folders", "folder", "bookmark", "repost", "menu", "download", "export",
-  "provider", "ask", "answer", "chatmenu", "keyrefused",
+  "provider", "ask", "answer", "chatmenu", "keyrefused", "video",
 ];
 export const SHEETS = new Set(["folders", "folder", "bookmark", "repost", "menu", "download", "export", "provider", "ask", "answer", "chatmenu", "keyrefused"]);
 

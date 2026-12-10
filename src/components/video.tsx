@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { VideoView } from "../model";
+import { useRevealed, useScreenActive } from "@nirvanacp/sdk/react";
+import { takeVideoPosition, type VideoView } from "../model";
 import { useSetting } from "../settings";
 import { FadeImage } from "../ui/frame";
 import { Icon } from "../ui/icons";
@@ -7,81 +8,188 @@ import { reducedMotion } from "../ui/motion";
 import { tap } from "../ui/press";
 
 /**
- * GIFs play as X's app plays them: inline, silent, looping, once at least half of one is on
- * screen, and only the one most on screen. One observer watches every inline GIF; the leader
- * plays and every other one pauses. Nothing plays while the applet is hidden or with reduced
- * motion on.
+ * The applet's inline players, in one registry. GIFs play as X's app plays them: silent and
+ * looping, once at least half of one is on screen, and only the one most on screen. A video plays
+ * only when the person starts it (`choose`), and one at a time: starting one stops any other and
+ * holds the GIFs. A chosen video stops when less than half of it is on screen or the applet is
+ * hidden; its row stops it when its screen is covered or the website shows. Nothing plays while
+ * the applet is hidden; GIFs also not with reduced motion on.
  */
 const shown = new Map<HTMLVideoElement, number>();
+/** The GIFs that play by themselves. */
+const automatic = new Set<HTMLVideoElement>();
 let observer: IntersectionObserver | null = null;
+let chosen: { node: HTMLVideoElement; stopped(): void } | null = null;
 
 function lead() {
+  const visible = document.visibilityState === "visible";
+  if (chosen && (!visible || (shown.get(chosen.node) ?? 0) < .5)) stop();
   let best: HTMLVideoElement | null = null;
   let ratio = .5;
-  if (document.visibilityState === "visible" && !reducedMotion()) {
-    for (const [video, seen] of shown) if (seen >= ratio) { best = video; ratio = seen; }
+  if (!chosen && visible && !reducedMotion()) {
+    for (const [video, seen] of shown) if (automatic.has(video) && seen >= ratio) { best = video; ratio = seen; }
   }
   for (const video of shown.keys()) {
+    if (video === chosen?.node) continue;
     if (video === best) { if (video.paused) void video.play().catch(() => undefined); }
     else if (!video.paused) video.pause();
   }
 }
 
-function watch(video: HTMLVideoElement) {
+/** Stops the chosen video; given `node`, only when that one is chosen. */
+function stop(node?: HTMLVideoElement) {
+  const was = chosen;
+  if (!was || (node && was.node !== node)) return;
+  chosen = null;
+  was.node.pause();
+  was.stopped();
+  lead();
+}
+
+/** Plays `node` as the one video the person chose; `stopped` runs when anything stops it. */
+function choose(node: HTMLVideoElement, stopped: () => void) {
+  if (chosen?.node !== node) stop();
+  chosen = { node, stopped };
+  lead();
+  void node.play().catch(() => stop(node));
+}
+
+function watch(video: HTMLVideoElement, auto: boolean) {
   observer ??= new IntersectionObserver(entries => {
     for (const entry of entries) shown.set(entry.target as HTMLVideoElement, entry.isIntersecting ? entry.intersectionRatio : 0);
     lead();
   }, { threshold: [0, .25, .5, .75, 1] });
   shown.set(video, 0);
+  if (auto) automatic.add(video);
   observer.observe(video);
-  return () => { observer?.unobserve(video); shown.delete(video); video.pause(); lead(); };
+  return () => {
+    observer?.unobserve(video);
+    shown.delete(video);
+    automatic.delete(video);
+    stop(video);
+    video.pause();
+    lead();
+  };
 }
 
 document.addEventListener("visibilitychange", lead);
 
+/** Sound for inline videos: off until the person turns it on, then on for the next ones while the applet runs. */
+let inlineSound = false;
+
+/** Seconds as X writes a length: `m:ss`, or `h:mm:ss`. */
+export function clock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const s = String(whole % 60).padStart(2, "0");
+  const m = Math.floor(whole / 60) % 60;
+  const h = Math.floor(whole / 3600);
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
 /**
- * A feed video at its own shape. A GIF plays here; any other video shows its poster with X's play
- * button and length, and a tap opens it in X's own full-screen player with sound. With "Autoplay
- * GIFs" off, a GIF shows its still with the GIF label and plays in place on a tap, as a video's
- * poster does; another tap stops it.
+ * A feed video at its own shape. A GIF plays here by itself; with "Autoplay GIFs" off it shows its
+ * still with the GIF label and plays in place on a tap; another tap stops it. Any other tap on a
+ * GIF opens the post (`onOpen`).
+ *
+ * A video with a file has three targets: the play button (56 px, centre) plays it in the row,
+ * muted, with a sound button (48 px, bottom right) and the time left (bottom left); anywhere else
+ * on it opens the full-screen player at the row's position (`onFull`), and the row's video stops.
+ * Back from the player leaves the row's video paused where the player left it. A video without a
+ * file (a live broadcast, some ads) shows its poster and `onOpen` decides: a row opens the post,
+ * the post starts X's own player.
  */
-export function InlineVideo({ video, poster, label, onOpen }: { video: VideoView; poster: string | null; label: string; onOpen(): void }) {
+export function InlineVideo({ video, poster, label, postId, onOpen, onFull }: {
+  video: VideoView; poster: string | null; label: string; postId: string; onOpen(): void; onFull(at: number): void;
+}) {
   const element = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const autoplay = useSetting("autoplayGifs");
-  const still = video.gif && !autoplay && !!video.file;
+  const [drawn, setDrawn] = useState(false);
   const [started, setStarted] = useState(false);
+  const [sound, setSound] = useState(inlineSound);
+  const [left, setLeft] = useState<string | null>(null);
+  const autoplay = useSetting("autoplayGifs");
+  const active = useScreenActive();
+  const revealed = useRevealed() !== null;
+  const loops = video.gif && autoplay;
+  const playable = !video.gif && !!video.file;
+
+  useEffect(() => {
+    const node = element.current;
+    return node ? watch(node, loops) : undefined;
+  }, [loops]);
+
+  // A covered screen or the website shown stops the row's video; coming back, it stands where the player left it.
   useEffect(() => {
     const node = element.current;
     if (!node) return;
-    if (!still) return watch(node);
-    // Turning autoplay off while one plays leaves it on its still.
-    node.pause();
-    setStarted(false);
-    return undefined;
-  }, [still]);
+    if (!active || revealed) { stop(node); return; }
+    const at = playable ? takeVideoPosition(postId) : null;
+    if (at === null) return;
+    node.currentTime = at;
+    setDrawn(true);
+    if (Number.isFinite(node.duration)) setLeft(clock(node.duration - at));
+  }, [active, revealed, postId, playable]);
 
-  const toggle = () => {
+  const play = () => {
     const node = element.current;
     if (!node) return;
-    if (started) { node.pause(); setStarted(false); return; }
+    node.muted = video.gif || !sound;
     setStarted(true);
-    void node.play().catch(() => setStarted(false));
+    choose(node, () => setStarted(false));
+  };
+  const toggleGif = () => {
+    if (started) stop(element.current ?? undefined);
+    else play();
+  };
+  const full = () => {
+    const node = element.current;
+    const at = node && Number.isFinite(node.currentTime) ? node.currentTime : 0;
+    if (node) stop(node);
+    onFull(at);
+  };
+  const toggleSound = () => {
+    const next = !sound;
+    inlineSound = next;
+    setSound(next);
+    if (element.current) element.current.muted = !next;
   };
 
   // Tall videos stop at a 4:5 frame, as X's feed crops them.
   const shape = Math.max(video.aspect, .8);
-  return <div className="inline-video" style={{ aspectRatio: String(shape) }}>
-    {poster && !playing && <FadeImage src={poster} width={Math.round(shape * 100)} height={100} />}
-    {video.file && <video ref={element} src={video.file} muted playsInline loop preload="metadata" disableRemotePlayback
-      aria-hidden="true" onPlaying={() => setPlaying(true)} />}
-    {still
-      ? <button type="button" className="video-open" aria-label={started ? `Stop ${label}, GIF` : `Play ${label}, GIF`} aria-pressed={started} {...tap(toggle)}>
+  const length = video.length ? `, ${video.length}` : "";
+  let targets;
+  if (video.gif) {
+    targets = !loops && video.file
+      ? <button type="button" className="video-open" aria-label={started ? `Stop ${label}, GIF` : `Play ${label}, GIF`} aria-pressed={started} {...tap(toggleGif)}>
         {!started && <span className="video-play-badge"><Icon name="play" filled /></span>}
       </button>
-      : <button type="button" className="video-open" aria-label={video.gif ? `${label}, GIF` : `Play ${label}${video.length ? `, ${video.length}` : ""}, opens X's player`} {...tap(onOpen)}>
-        {!video.gif && <span className="video-play-badge"><Icon name="play" filled /></span>}
+      : <button type="button" className="video-open" aria-label={`${label}, GIF`} {...tap(onOpen)} />;
+  } else if (playable) {
+    targets = <>
+      <button type="button" className="video-open" aria-label={`Open ${label} full screen`} {...tap(full)} />
+      {!started && <button type="button" className="video-start" aria-label={`Play ${label}${length}`} {...tap(play)}>
+        <span className="video-play-badge"><Icon name="play" filled /></span>
       </button>}
-    {video.gif ? <span className="video-badge">GIF</span> : video.length && <span className="video-badge">{video.length}</span>}
+      <button type="button" className="video-sound" aria-label={sound ? "Turn sound off" : "Turn sound on"} aria-pressed={sound} {...tap(toggleSound)}>
+        <Icon name={sound ? "sound" : "muted"} />
+      </button>
+    </>;
+  } else {
+    targets = <button type="button" className="video-open" aria-label={`Play ${label}${length}, opens the post`} {...tap(onOpen)}>
+      <span className="video-play-badge"><Icon name="play" filled /></span>
+    </button>;
+  }
+  const badge = video.gif ? "GIF" : left ?? video.length;
+  return <div className="inline-video" style={{ aspectRatio: String(shape) }}>
+    {poster && !drawn && <FadeImage src={poster} width={Math.round(shape * 100)} height={100} />}
+    {video.file && <video ref={element} src={video.file} muted={video.gif || !sound} playsInline loop={video.gif}
+      preload={video.gif ? "metadata" : "none"} disableRemotePlayback aria-hidden="true"
+      onPlaying={() => setDrawn(true)}
+      onTimeUpdate={playable ? event => {
+        const node = event.currentTarget;
+        if (Number.isFinite(node.duration)) setLeft(clock(node.duration - node.currentTime));
+      } : undefined}
+      onEnded={playable ? () => stop(element.current ?? undefined) : undefined} />}
+    {targets}
+    {badge && <span className="video-badge">{badge}</span>}
   </div>;
 }

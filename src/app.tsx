@@ -31,6 +31,7 @@ import { KeepScreen } from "./screens/keep";
 import { KeyRefusedScreen } from "./screens/keyrefused";
 import { LibraryScreen, LibrarySearchScreen, ShelfScreen } from "./screens/library";
 import { MediaScreen } from "./screens/media";
+import { PlayerScreen } from "./screens/player";
 import { MenuScreen } from "./screens/menu";
 import { PostScreen } from "./screens/post";
 import { ProviderScreen } from "./screens/provider";
@@ -71,7 +72,7 @@ function stacked(Screen: ComponentType<ScreenProps>): ComponentType {
 
 const SCREENS: Record<string, ComponentType> = Object.fromEntries(Object.entries({
   home: HomeScreen, notifications: TimelineScreen, saved: TimelineScreen, explore: ExploreScreen, post: PostScreen,
-  profile: ProfileScreen, media: MediaScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
+  profile: ProfileScreen, media: MediaScreen, video: PlayerScreen, account: AccountScreen, compose: ComposeScreen, library: LibraryScreen,
   shelf: ShelfScreen, libsearch: LibrarySearchScreen, keep: KeepScreen,
   chat: ChatScreen, conversation: ConversationScreen, settings: SettingsScreen,
   folders: FoldersScreen, folder: FolderScreen, bookmark: BookmarkScreen, repost: RepostScreen, menu: MenuScreen, download: DownloadScreen,
@@ -82,7 +83,7 @@ const SCREENS: Record<string, ComponentType> = Object.fromEntries(Object.entries
 function presentationOf(screen: CurrentScreen): ScreenPresentation {
   if (screen.id === "menu") return "drawer";
   if (SHEETS.has(screen.id)) return "sheet";
-  if (screen.id === "media") return "viewer";
+  if (screen.id === "media" || screen.id === "video") return "viewer";
   return "page";
 }
 

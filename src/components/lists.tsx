@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useEntity, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
-import { ORIGIN, profileUrl, rememberAuthor, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
+import { useEntity, useRouterActions, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
+import { videoViewOf } from "../legacy";
+import { ORIGIN, profileUrl, rememberAuthor, rememberVideo, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
@@ -383,7 +384,7 @@ const TILE_PX = 130;
 
 /**
  * X's media grid, as search Media and profile Media show it: a photo opens the photo viewer, a
- * video opens its post, where it plays on X. Only the rows near the screen are drawn.
+ * video the video player (its post when X gave no file for it). Only the rows near the screen are drawn.
  */
 export function TileGrid({ items }: { items: WatchValue<unknown, MediaTile | null> }) {
   const { records } = items;
@@ -401,9 +402,21 @@ export function MediaCells({ id, keys, renderItem }: { id: string; keys: readonl
 
 const Tile = memo(function Tile({ tile }: { tile: MediaTile }) {
   const open = useOpenUrl();
+  const { navigate } = useRouterActions();
+  const { posts } = useAppData();
   const post = `${ORIGIN}/${tile.handle}/status/${tile.postId}`;
+  const choose = () => {
+    if (tile.kind === "photo") return open(`${post}/photo/${tile.index}`);
+    // A video with a file opens the player; one X streams only opens its post.
+    const media = posts.get(tile.postId)?.media[tile.index - 1];
+    const view = media?.video ? videoViewOf(media) : null;
+    const file = view?.best ?? view?.file;
+    if (!media || !view || !file) return open(post);
+    rememberVideo(tile.postId, { file, poster: media.url || null, aspect: view.aspect, gif: view.gif, url: post, at: 0 });
+    navigate({ screen: "video", params: { postId: tile.postId } });
+  };
   return <button type="button" className="media-tile" aria-label={`${tile.kind === "photo" ? "Photo" : "Video"} by @${tile.handle}`}
-    {...tap(() => open(tile.kind === "photo" ? `${post}/photo/${tile.index}` : post))}>
+    {...tap(choose)}>
     {tile.image ? <FadeImage src={tile.image} width={1} height={1} /> : <span className="media-tile-video"><Icon name="play" filled /></span>}
     {tile.kind === "video" && tile.image && <span className="media-tile-play" aria-hidden="true"><Icon name="play" filled /></span>}
   </button>;

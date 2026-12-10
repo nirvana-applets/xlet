@@ -99,7 +99,7 @@ export function postOf(bookmark: Bookmark): PostView {
     video: moving && snap?.poster ? { file: null, best: null, aspect: 16 / 9, length: null, gif: snap.media === "gif" } : null,
     replies: "", reposts: "", likes: "", views: "", liked: false, reposted: false, bookmarked: false,
     canLike: false, canBookmark: false, canRepost: false, at: null,
-    quote: snap?.quote ? { handle: snap.quote.handle || null, name: snap.quote.name, text: snap.quote.text, url: snap.quote.url || null } : null,
+    quote: snap?.quote ? { handle: snap.quote.handle || null, name: snap.quote.name, text: snap.quote.text, url: snap.quote.url || null, poster: null } : null,
     context: null,
   };
 }

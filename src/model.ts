@@ -43,7 +43,8 @@ export interface PostView {
   canRepost: boolean;
   /** Where X's list places the post, so a command can scroll X back to it after X drops its cell. */
   at: number | null;
-  quote: { handle: string | null; name: string; text: string; url: string | null } | null;
+  /** `poster` is the quoted post's first video or GIF, drawn with a play badge; the card never plays it. */
+  quote: { handle: string | null; name: string; text: string; url: string | null; poster: string | null } | null;
   /** "Name reposted" or "Pinned", linked to its account when X links it. */
   context: { text: string; url: string | null } | null;
 }
@@ -196,6 +197,47 @@ export function rememberPhotos(postId: string, photos: string[]) {
 
 /** The photos remembered for a post, or null when it was opened another way, such as a link. */
 export const photosOf = (postId: string) => openedPhotos.get(postId) ?? null;
+
+/** A video the full-screen player shows: the file, its poster and shape, its post and where to start. */
+export interface OpenedVideo {
+  file: string;
+  poster: string | null;
+  aspect: number;
+  gif: boolean;
+  /** The post's address, for the player's Open post. */
+  url: string;
+  /** Seconds into the video, where the row's video stood. */
+  at: number;
+}
+
+/** The video each post last opened full screen, kept as `rememberPhotos` keeps photos. */
+const openedVideos = new Map<string, OpenedVideo>();
+/** Where the player left each post's video, in seconds, until the row takes it back. */
+const reached = new Map<string, number>();
+
+/** Keeps the video a row or tile opens, so the player draws it at once. */
+export function rememberVideo(postId: string, video: OpenedVideo) {
+  openedVideos.delete(postId);
+  openedVideos.set(postId, video);
+  reached.delete(postId);
+  if (openedVideos.size > 50) openedVideos.delete(openedVideos.keys().next().value!);
+}
+
+/** The video remembered for a post, or null when the player was reached another way. */
+export const videoOf = (postId: string) => openedVideos.get(postId) ?? null;
+
+/** The player's last position for a post's video. */
+export function leaveVideo(postId: string, at: number) {
+  reached.set(postId, at);
+  if (reached.size > 50) reached.delete(reached.keys().next().value!);
+}
+
+/** The position the player left a post's video at, once: the row's video moves there. */
+export function takeVideoPosition(postId: string): number | null {
+  const at = reached.get(postId);
+  reached.delete(postId);
+  return at ?? null;
+}
 
 /**
  * What a row knew of an account it opened, by lowercase handle: the id of a post of theirs (the
