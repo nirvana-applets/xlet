@@ -53,9 +53,9 @@ export function HomeScreen(_: { screen: CurrentScreen }) {
         <Segments label="Timelines" options={options} active={tab} />
         {empty ? <EmptyNotice title="Nothing here yet"><p>{COPY.emptyHome}</p></EmptyNotice> : <>
           {snap.newCount > 0 && <button type="button" className="newer-pill" onClick={showNew}><Icon name="up" /> {COPY.newPosts(snap.newCount)}</button>}
-          <FeedList key={tab} items={items} actionable={snap.status === "ready"} list={`home:${tab}`} persist />
+          <FeedList key={tab} items={items} actionable={snap.status === "ready"} list={`home:${tab}`} persist ordered={tab === "following"} />
           <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore} failed={snap.moreFailed} count={snap.items.length}
-            load={() => data.home.loadMore(tab)} label="Loading more posts" end={COPY.end} />
+            progress={snap.grown} load={() => data.home.loadMore(tab)} label="Loading more posts" end={COPY.end} />
         </>}
       </PageScroller>}
     {!signedOut && <ComposeButton />}

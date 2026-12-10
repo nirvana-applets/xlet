@@ -117,17 +117,20 @@ export function PostScreen(_: { screen: CurrentScreen }) {
  * still in view (X's page may need a second step, such as tapping its own "Show more replies").
  * After a few loads that bring nothing it waits until the list grows. `end` shows once X has no more.
  */
-export function ListEnd({ status, complete, loadingMore, failed = false, count, load, label, end }: {
-  status: string; complete: boolean; loadingMore: boolean; failed?: boolean; count: number; load(): void; label: string; end?: string;
+export function ListEnd({ status, complete, loadingMore, failed = false, count, progress = 0, load, label, end }: {
+  status: string; complete: boolean; loadingMore: boolean; failed?: boolean; count: number;
+  /** Changes when a load brought rows that did not lengthen the list, such as rows that joined above the screen. */
+  progress?: number;
+  load(): void; label: string; end?: string;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const near = useRef(false);
-  const tries = useRef({ count, tries: 0 });
-  const latest = useRef({ status, complete, loadingMore, failed, count, load });
-  latest.current = { status, complete, loadingMore, failed, count, load };
+  const tries = useRef({ count, progress, tries: 0 });
+  const latest = useRef({ status, complete, loadingMore, failed, count, progress, load });
+  latest.current = { status, complete, loadingMore, failed, count, progress, load };
   const maybe = useCallback(() => {
     const now = latest.current;
-    if (tries.current.count !== now.count) tries.current = { count: now.count, tries: 0 };
+    if (tries.current.count !== now.count || tries.current.progress !== now.progress) tries.current = { count: now.count, progress: now.progress, tries: 0 };
     // A refused load waits for Retry: loading again on its own would only be refused again.
     if (!near.current || now.status !== "ready" || now.complete || now.loadingMore || now.failed || tries.current.tries >= TRIES_MAX) return;
     if (document.visibilityState !== "visible") return;
@@ -142,12 +145,12 @@ export function ListEnd({ status, complete, loadingMore, failed = false, count, 
     seen.observe(element);
     return () => seen.disconnect();
   }, [maybe]);
-  useEffect(() => { if (!loadingMore) maybe(); }, [loadingMore, status, count, maybe]);
+  useEffect(() => { if (!loadingMore) maybe(); }, [loadingMore, status, count, progress, maybe]);
   return <div className="more" ref={node}>
     {loadingMore && <span className="spinner more-spinner" role="status" aria-label={label} />}
     {failed && !loadingMore && <div className="more-note" role="alert">
       <p>{COPY.moreFailed}</p>
-      <button type="button" className="button secondary" onClick={() => { tries.current = { count, tries: 0 }; load(); }}>Try again</button>
+      <button type="button" className="button secondary" onClick={() => { tries.current = { count, progress, tries: 0 }; load(); }}>Try again</button>
     </div>}
     {end && complete && count > 0 && !failed && <p className="more-note" role="status">{end}</p>}
   </div>;

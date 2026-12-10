@@ -34,13 +34,15 @@ interface FeedListProps {
   pill?: boolean;
   /** Drops rows X's page no longer lists, as Saved needs when a post is unbookmarked or unliked. */
   exact?: boolean;
+  /** The list is in time order, newest first, as Following is: X's continuation after a reload joins below X's rows, not at the end. */
+  ordered?: boolean;
 }
 
-function HeldList({ items: latest, actionable, list, persist = false, pill = false, exact = false }: FeedListProps) {
+function HeldList({ items: latest, actionable, list, persist = false, pill = false, exact = false, ordered = false }: FeedListProps) {
   const id = "feed:" + list;
   // X's changes reach the rows once the list is still: none while a finger is down or a fling runs.
   const items = useSettled(latest, list);
-  const feed = useHeldFeed(id, items, persist, exact);
+  const feed = useHeldFeed(id, items, persist, exact, ordered);
   // The display rules already left out the posts they hide, in the data layer.
   const keys = feed.order;
   // Each row reads its own fields from the list's rows, so `renderItem` stays the same function and

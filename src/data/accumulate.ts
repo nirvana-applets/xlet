@@ -5,8 +5,11 @@
  *
  * Each new copy of the list is merged by key: the rows held before the first row it shares with the
  * held list stay above it, the rows held after the last shared row stay below it, and the copy
- * itself replaces everything in between. A copy that shares no row starts the list again, or, for a
- * list that asks (`disjointAbove`), goes above the held rows. Over the
+ * itself replaces everything in between. The copy's own rows before its first shared row are newer
+ * than every held row, so they go on top, above the rows held from before. A copy that shares no
+ * row starts the list again, or, for a list that asks (`disjointAbove`), goes above the held rows;
+ * X's continuation of that copy then joins after the held rows, or, in a list in time order
+ * (`ordered`), right below the copy, where its posts belong. Over the
  * cap, rows below go first, then rows above. The rows carried from earlier copies are refreshed
  * through `refresh`, so a carried post shows the post table's latest state.
  */
@@ -28,11 +31,16 @@ export interface AccumulateOptions<T> {
    * Home's does when X's page reloads the timeline: the reader keeps the rows being read.
    */
   disjointAbove?: boolean;
+  /**
+   * The list is in time order, newest first (Following). After a copy went above the held rows,
+   * X's continuation of it is newer than they are, so it joins between the copy and the held rows.
+   */
+  ordered?: boolean;
 }
 
 /** Returns a function that merges each copy of one list into the rows it holds. */
 export function createAccumulator<T>(options: AccumulateOptions<T>) {
-  const { keyOf, refresh = (item: T) => item, max = DATA_ROWS_MAX, exact = false, disjointAbove = false } = options;
+  const { keyOf, refresh = (item: T) => item, max = DATA_ROWS_MAX, exact = false, disjointAbove = false, ordered = false } = options;
   let held: readonly T[] = [];
   let out: readonly T[] = [];
   /** `disjointAbove`: the rows a copy that shared none went above, held as one block. */
@@ -53,7 +61,12 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
     const room = Math.max(0, max - next.length);
     if (below.length > room) below = below.slice(0, room);
     if (above.length + below.length > room) above = above.slice(above.length - (room - below.length));
-    return [...above.map(refresh), ...next.slice(0, max), ...below.map(refresh)];
+    // The page drops rows from its top as it loads more and later puts new posts on top of what
+    // is left: those lead rows go above the dropped rows, which are older.
+    const have = new Set(rows.map(keyOf));
+    const copy = next.slice(0, max);
+    const lead = above.length === 0 ? 0 : Math.max(0, copy.findIndex(item => have.has(keyOf(item))));
+    return [...copy.slice(0, lead), ...above.map(refresh), ...copy.slice(lead), ...below.map(refresh)];
   };
 
   return (copy: readonly T[]): readonly T[] => {
@@ -75,12 +88,13 @@ export function createAccumulator<T>(options: AccumulateOptions<T>) {
       } else {
         // The copy merges with the rows around the block; the block keeps its place below the rows
         // that were above it, and X's continuation of its own rows joins after it, where the
-        // reader reaches it, not between the rows being read.
+        // reader reaches it, not between the rows being read. In a list in time order the
+        // continuation is newer than the block, so the block goes below all of it.
         const block = held.filter(item => carried.has(keyOf(item)) && !keys.has(keyOf(item)));
         const top = held.findIndex(item => carried.has(keyOf(item)) && !keys.has(keyOf(item)));
         const around = mergeInto(held.filter(item => !carried.has(keyOf(item)) || keys.has(keyOf(item))), next, keys);
         const before = new Set(held.slice(0, Math.max(0, top)).map(keyOf));
-        const split = around.reduce((at, item, index) => (before.has(keyOf(item)) ? index + 1 : at), 0);
+        const split = ordered ? around.length : around.reduce((at, item, index) => (before.has(keyOf(item)) ? index + 1 : at), 0);
         merged = block.length === 0 ? around : [...around.slice(0, split), ...block.map(refresh), ...around.slice(split)].slice(0, max);
         const kept = new Set(merged.map(keyOf));
         carried = new Set(block.map(keyOf).filter(key => kept.has(key)));

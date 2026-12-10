@@ -16,6 +16,11 @@ import type { Deps, ListSnapshot } from "./types.ts";
 export interface HomeSnapshot extends ListSnapshot {
   /** Newer rows held above the list. */
   newCount: number;
+  /**
+   * Rises each time X's page loaded further down its list. The rows may join above the screen,
+   * under the pill or above rows held from before a reload, so the list's length does not tell.
+   */
+  grown: number;
   /** A pull to refresh runs. */
   refreshing: boolean;
   /** Counts the refreshes that ended without a fresh copy: each new one is told once. */
@@ -90,11 +95,17 @@ export function createHome(deps: Deps) {
     let read: readonly Row[] = [];
     // X's page reloads the timeline on the way back from another page, often with no row in common:
     // that copy waits above the rows being read, under the pill, instead of replacing them.
-    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts), disjointAbove: true });
+    // Following is in time order, so X's continuation of such a copy joins right below it.
+    const held = createAccumulator<Row>({ keyOf: postKey, refresh: rowRefresher(posts), disjointAbove: true, ordered: which === "following" });
+    // Counts the copies whose last row changed: a load more that brought rows, wherever they joined.
+    let grown = 0;
+    let lastKey: string | undefined;
     const shown = deps.display.filter<Row>("timeline", row => row.post);
     store = derived<HomeSnapshot>(scheduler, previous => {
       const snap = feed.getSnapshot();
       read = posts.rows(snap.items, read);
+      const endKey = read[read.length - 1]?.post.id;
+      if (endKey !== lastKey) { lastKey = endKey; grown++; }
       // The pill counts and holds only the rows the display rules let the list show.
       const rows = shown(held(read));
       let items = rows;
@@ -119,11 +130,12 @@ export function createHome(deps: Deps) {
         moreFailed: failed.moreFailed,
         updatedAt: snap.updatedAt,
         newCount,
+        grown,
         refreshing,
         refreshFailed,
       };
     }, (a, b) => a.status === b.status && a.items === b.items && a.complete === b.complete && a.loadingMore === b.loadingMore
-      && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt && a.newCount === b.newCount && a.refreshing === b.refreshing
+      && a.moreFailed === b.moreFailed && a.updatedAt === b.updatedAt && a.newCount === b.newCount && a.grown === b.grown && a.refreshing === b.refreshing
       && a.refreshFailed === b.refreshFailed);
     lists.set(which, store);
     return store;
