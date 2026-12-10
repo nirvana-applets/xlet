@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activity, mergeMessages, readCounts, readMessages, resetActivity } from "../src/page/activity.ts";
-import { alertId, BODY_MAX, createDetector, EMPTY_MARKS, GAP_MS, HOUR_MAX, IDS_MAX, marksOf } from "../src/alerts/detect.ts";
+import { alertId, BODY_MAX, createDetector, EMPTY_MARKS, GAP_MS, HOUR_MAX, IDS_MAX, marksOf, ownMessage, START_SLACK_MS } from "../src/alerts/detect.ts";
 import { FEEDS } from "../src/shared/feeds.ts";
 
 const ON = { on: true, mentions: true, activity: true, follows: true, messages: true };
@@ -19,7 +19,7 @@ const notice = (id, kind, at, users = [author("ann_example")], post = null) =>
 const post = (id, handle, at, text = `Text of ${id}`, replyTo) =>
   ({ id, author: author(handle), parts: [{ text }], media: [], counts: {}, liked: false, reposted: false, bookmarked: false, at, ...(replyTo ? { replyTo } : {}) });
 const postItem = (id, handle, at, text, replyTo) => ({ kind: "post", row: { post: post(id, handle, at, text, replyTo) } });
-const message = (id, handle, text = "hello there", at = T0) => ({ id, at, senderHandle: handle, senderName: handle ? `Name of ${handle}` : null, text });
+const message = (id, handle, text = "hello there", at = T0, senderId = null) => ({ id, at, senderId, senderHandle: handle, senderName: handle ? `Name of ${handle}` : null, text });
 
 /** A detector for the viewer, with its first copy of each source already taken as the baseline. */
 function started(prefs = ON) {
@@ -53,7 +53,7 @@ test("readMessages keeps the messages X has not marked seen, oldest first, with 
   };
   const read = readMessages(json);
   assert.deepEqual(read.map(m => m.id), ["250", "300"]);
-  assert.deepEqual(read[1], { id: "300", at: 1800000000000, senderHandle: "cy_example", senderName: "Cy", text: "second message" });
+  assert.deepEqual(read[1], { id: "300", at: 1800000000000, senderId: "7", senderHandle: "cy_example", senderName: "Cy", text: "second message" });
   assert.equal(read[0].senderHandle, null);
   assert.deepEqual(readMessages({ inbox_initial_state: { entries: [{ message: { message_data: { id: "5", text: "x".repeat(400) } } }] } })[0].text.length, 200);
   assert.deepEqual(readMessages({ other: 1 }), []);
@@ -67,16 +67,47 @@ test("mergeMessages keeps one copy per id, newest last, at most 20", () => {
   assert.equal(merged.filter(m => m.id === "118").length, 1);
 });
 
-test("the activity surface publishes X's counts and messages as one value", () => {
+const DM = { user_events: { entries: [{ message: { message_data: { id: "9", sender_id: "1", text: "hi" } } }] } };
+const surfaceCtx = set => ({ feed: name => ({ set: value => set.push([name, value]) }), count() {} });
+
+test("the activity surface publishes X's counts and, only while asked, its messages as one value", () => {
   resetActivity();
   const set = [];
-  const ctx = { feed: name => ({ set: value => set.push([name, value]) }), count() {} };
+  const ctx = surfaceCtx(set);
+  activity.onDocument(null, ctx);
+  assert.deepEqual(set[0][1], { ntab: null, dm: null, messages: [], inbox: false, listening: false }, "a new document says it reads no messages");
+  activity.onDocument(null, ctx);
+  assert.equal(set.length, 1, "a same-document navigation publishes nothing");
   activity.receive("rest:2/badge_count/badge_count", {}, { ntab_unread_count: 1, dm_unread_count: 0 }, ctx);
-  activity.receive("rest:1.1/dm/user_updates", {}, { user_events: { entries: [{ message: { message_data: { id: "9", sender_id: "1", text: "hi" } } }] } }, ctx);
+  assert.equal(activity.accepts("rest:1.1/dm/user_updates"), false, "an inbox answer is not even parsed while off");
+  assert.equal(activity.accepts("rest:2/badge_count/badge_count"), true);
+  activity.receive("rest:1.1/dm/user_updates", {}, DM, ctx);
+  assert.equal(set.length, 2);
+  assert.deepEqual(set[1][1], { ntab: 1, dm: 0, messages: [], inbox: false, listening: false }, "no message text while off");
+
+  activity.commands.activityMessages({}, { on: true });
+  assert.equal(activity.accepts("rest:1.1/dm/user_updates"), true);
+  assert.deepEqual(set.at(-1)[1], { ntab: 1, dm: 0, messages: [], inbox: false, listening: true });
+  activity.receive("rest:1.1/dm/user_updates", {}, DM, ctx);
   activity.receive("rest:2/badge_count/badge_count", {}, { ntab_unread_count: 1, dm_unread_count: 0 }, ctx);
-  assert.equal(set.length, 2, "an unchanged value is not published again");
-  assert.equal(set[1][0], FEEDS.activity);
-  assert.deepEqual(set[1][1], { ntab: 1, dm: 0, messages: [{ id: "9", at: 0, senderHandle: null, senderName: null, text: "hi" }] });
+  assert.equal(set.length, 4, "an unchanged value is not published again");
+  assert.equal(set[3][0], FEEDS.activity);
+  assert.deepEqual(set[3][1], { ntab: 1, dm: 0, messages: [{ id: "9", at: 0, senderId: "1", senderHandle: null, senderName: null, text: "hi" }], inbox: true, listening: true });
+
+  activity.commands.activityMessages({}, { on: false });
+  assert.deepEqual(set.at(-1)[1], { ntab: 1, dm: 0, messages: [], inbox: false, listening: false }, "off forgets the messages");
+  resetActivity();
+});
+
+test("an empty inbox answer is still the baseline; a badge answer is not", () => {
+  resetActivity();
+  const set = [];
+  const ctx = surfaceCtx(set);
+  activity.commands.activityMessages({}, { on: true });
+  activity.receive("rest:2/badge_count/badge_count", {}, { ntab_unread_count: 0, dm_unread_count: 2 }, ctx);
+  assert.equal(set.at(-1)[1].inbox, false);
+  activity.receive("rest:1.1/dm/inbox_initial_state", {}, { inbox_initial_state: { entries: [] } }, ctx);
+  assert.equal(set.at(-1)[1].inbox, true);
   resetActivity();
 });
 
@@ -202,4 +233,40 @@ test("stored marks are checked, ids capped, and notification fields fit Genesis'
   const [alert] = long.take(T0);
   assert.ok(alert.body.length <= BODY_MAX);
   assert.equal(alert.title, "New message");
+});
+
+test("an inbox backlog is never news: messages older than the start are dropped after the baseline", () => {
+  const d = createDetector({ marks: EMPTY_MARKS, prefs: ON, start: T0 });
+  d.account(ME);
+  d.messages([], AWAY);
+  d.messages([message("200", "bo_example", "old", T0 - START_SLACK_MS - 1), message("201", "bo_example", "new", T0 + 5)], AWAY);
+  assert.deepEqual(d.take(T0 + 10).map(a => a.id), ["x-m-201"]);
+});
+
+test("messages turned off and on again take a new baseline", () => {
+  const d = started();
+  d.prefs({ ...ON, messages: false });
+  d.prefs(ON);
+  d.messages([message("300", "bo_example"), message("301", "cy_example")], AWAY);
+  assert.deepEqual(d.take(T0), []);
+  d.messages([message("302", "bo_example")], AWAY);
+  assert.deepEqual(d.take(T0).map(a => a.id), ["x-m-302"]);
+});
+
+test("own messages are told by X's user id, and an unknown sender counts as the account", () => {
+  assert.equal(ownMessage(message("1", "bo_example", "x", T0, "42"), ME, "42"), true);
+  assert.equal(ownMessage(message("1", null, "x", T0, "7"), ME, "42"), false);
+  assert.equal(ownMessage(message("1", ME, "x", T0, null), ME, null), true);
+  assert.equal(ownMessage(message("1", null, "x", T0, null), ME, null), true);
+  const d = createDetector({ marks: EMPTY_MARKS, prefs: ON });
+  d.account(ME, "42");
+  d.messages([], AWAY);
+  d.messages([message("400", null, "from me elsewhere", T0, "42"), message("401", null, "unknown", T0, null)], AWAY);
+  assert.deepEqual(d.take(T0), []);
+});
+
+test("a notice without a time never notifies, even after its id left the kept ids", () => {
+  const d = started();
+  d.notices([notice("t0", "like", 0)], AWAY);
+  assert.deepEqual(d.take(T0), []);
 });

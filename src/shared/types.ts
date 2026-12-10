@@ -142,6 +142,8 @@ export interface DirectMessage {
   id: string;
   /** Epoch milliseconds, or 0 when X left it out. */
   at: number;
+  /** X's numeric user id of the sender, or null when the answer left it out. */
+  senderId: string | null;
   /** The sender's handle in lower case and display name, when X's response names them. */
   senderHandle: string | null;
   senderName: string | null;
@@ -152,13 +154,18 @@ export interface DirectMessage {
 /**
  * What X's page already loaded about new activity (`activity`, a value, never persisted): the
  * unread counts X shows on its bell and its Messages icon, and the direct messages its inbox
- * updates carried. null fields are not known yet.
+ * updates carried. null fields are not known yet. Messages are read only while the applet asks
+ * for them (`activityMessages`); otherwise `messages` stays empty.
  */
 export interface Activity {
   ntab: number | null;
   dm: number | null;
   /** The newest last, at most 20. */
   messages: DirectMessage[];
+  /** An inbox answer was read since messages were asked for: `messages` is X's unseen state, a baseline. */
+  inbox: boolean;
+  /** Whether the page reads messages now, as the applet asked in this document. */
+  listening: boolean;
 }
 
 export type MutationAction = "like" | "repost" | "bookmark" | "post" | "delete";

@@ -7,9 +7,12 @@
  * Rules:
  * - The first copy of each source in a run only sets the baseline: nothing already there when the
  *   applet started, or when notifications were turned on, is notified (no cold-start backlog).
+ *   For direct messages the first copy is the first one read from an inbox answer, and a message
+ *   sent more than `START_SLACK_MS` before the detector started is never news.
  * - An item is new only past the high-water mark (a notification's time, a message's id) and when
  *   its id is not among the ids already seen. The marks hold ids and times only, never content.
- * - The signed-in account's own actions and messages never notify.
+ * - The signed-in account's own actions and messages never notify; a message whose sender cannot
+ *   be told from the account is taken as its own.
  * - While the person looks at the screen a source belongs to, it notifies nothing and what was
  *   waiting for it is dropped.
  * - Per channel (activity, messages), one notification at most every `GAP_MS` and `HOUR_MAX` an
@@ -59,6 +62,8 @@ export const IDS_MAX = 200;
 export const TITLE_MAX = 120;
 export const BODY_MAX = 500;
 export const SNIPPET_MAX = 200;
+/** A message sent this long before the detector started may still be news (clocks differ). */
+export const START_SLACK_MS = 120_000;
 
 export const EMPTY_MARKS: Marks = { account: null, notice: 0, message: "", ids: [] };
 
@@ -134,14 +139,24 @@ export function foundNotice(item: NotificationItem, viewer: string): Found {
   };
 }
 
+/**
+ * Whether a message was sent by the account: by X's user id when both are known, else by handle;
+ * a sender that cannot be told apart from the account counts as the account (no alert).
+ */
+export function ownMessage(message: DirectMessage, viewer: string, viewerId: string | null): boolean {
+  if (message.senderId && viewerId) return message.senderId === viewerId;
+  if (message.senderHandle && viewer) return message.senderHandle === viewer;
+  return true;
+}
+
 /** A direct message as a found item. */
-export function foundMessage(message: DirectMessage, viewer: string): Found {
+export function foundMessage(message: DirectMessage, viewer: string, viewerId: string | null = null): Found {
   const from = message.senderName || (message.senderHandle ? `@${message.senderHandle}` : "Someone");
   return {
     id: `m:${message.id}`,
     at: message.at,
     kind: "messages",
-    own: message.senderHandle === viewer,
+    own: ownMessage(message, viewer, viewerId),
     alert: { id: alertId("x-m", message.id), title: "New message", body: cut(message.text ? `${from}: ${message.text}` : from, BODY_MAX), url: `${ORIGIN}/messages` },
   };
 }
@@ -154,13 +169,16 @@ interface Pending { singles: Alert[]; seen: Set<string>; count: number }
 const emptyPending = (): Pending => ({ singles: [], seen: new Set(), count: 0 });
 
 export interface Detector {
-  /** The account X shows, lower case; another account than the marks' starts again from empty. */
-  account(handle: string): void;
+  /**
+   * The account X shows (its handle, and X's user id when known); another account than the
+   * marks' starts again from empty.
+   */
+  account(handle: string, id?: string | null): void;
   /** X's unread counts. */
   counts(counts: Counts, looking: Looking): void;
   /** A fresh copy of the notifications timeline. */
   notices(items: readonly NotificationItem[], looking: Looking): void;
-  /** The direct messages X's inbox updates carried. */
+  /** The direct messages X's inbox answers carried; the first call is the baseline. */
   messages(messages: readonly DirectMessage[], looking: Looking): void;
   /** Drops what waits for a screen the person now looks at. */
   look(looking: Looking): void;
@@ -173,7 +191,10 @@ export interface Detector {
   prefs(prefs: Prefs): void;
 }
 
-export function createDetector(options: { marks: Marks; prefs: Prefs }): Detector {
+export function createDetector(options: { marks: Marks; prefs: Prefs; start?: number }): Detector {
+  /** Messages sent before this (with the slack) are backlog; absent, none is too old. */
+  const oldest = options.start === undefined ? -Infinity : options.start - START_SLACK_MS;
+  let viewerId: string | null = null;
   let marks: Marks = { ...options.marks, ids: [...options.marks.ids] };
   let prefs = options.prefs;
   let changed = false;
@@ -237,11 +258,13 @@ export function createDetector(options: { marks: Marks; prefs: Prefs }): Detecto
   };
 
   return {
-    account(handle) {
+    account(handle, id = null) {
       const account = handle.toLowerCase();
+      if (id) viewerId = id;
       if (marks.account === account) return;
       // Stored marks of no account yet (a first run) are kept for it; another account starts again.
       if (marks.account === null) { marks.account = account; changed = true; return; }
+      viewerId = id || null;
       reset(account);
     },
     counts(next, looking) {
@@ -256,8 +279,9 @@ export function createDetector(options: { marks: Marks; prefs: Prefs }): Detecto
       based.notices = true;
       const list = items.map(item => foundNotice(item, viewer)).sort((a, b) => a.at - b.at);
       const mark = marks.notice;
+      // A notice without a time is never news: once its id leaves the kept ids it would be again.
       found("activity", list, baseline,
-        item => item.at === 0 || item.at > mark,
+        item => item.at > mark,
         item => { if (item.at > marks.notice) { marks.notice = item.at; changed = true; } },
         looking.notifications);
     },
@@ -267,9 +291,9 @@ export function createDetector(options: { marks: Marks; prefs: Prefs }): Detecto
       const baseline = !based.messages;
       based.messages = true;
       const mark = marks.message;
-      const items = [...list].sort((a, b) => compareIds(a.id, b.id)).map(message => foundMessage(message, viewer));
+      const items = [...list].sort((a, b) => compareIds(a.id, b.id)).map(message => foundMessage(message, viewer, viewerId));
       found("dm", items, baseline,
-        item => !mark || compareIds(item.id.slice(2), mark) > 0,
+        item => (!mark || compareIds(item.id.slice(2), mark) > 0) && (item.at === 0 || item.at >= oldest),
         item => { const id = item.id.slice(2); if (!marks.message || compareIds(id, marks.message) > 0) { marks.message = id; changed = true; } },
         looking.messages);
     },
@@ -308,6 +332,8 @@ export function createDetector(options: { marks: Marks; prefs: Prefs }): Detecto
       return result;
     },
     prefs(next) {
+      // Messages turned on again: the page reads them anew, and its first copy is a new baseline.
+      if (next.on && next.messages && !(prefs.on && prefs.messages)) based.messages = false;
       prefs = next;
       if (!wants("messages")) pending.dm = emptyPending();
       if (!anyActivity()) pending.activity = emptyPending();

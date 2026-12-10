@@ -58,6 +58,11 @@ export interface Surface {
    */
   receive(op: string, response: NetResponse, json: unknown, ctx: SurfaceContext): void;
   /**
+   * Whether this surface wants `op` now; false for every surface of `op` skips the response
+   * before its body is parsed. Absent: always.
+   */
+  accepts?(op: string): boolean;
+  /**
    * This surface's own `more` for one of its feeds, overriding the generic scroll to the end.
    * Returns what a command returns (`{ satisfied: true }`, a value, or steps).
    */
