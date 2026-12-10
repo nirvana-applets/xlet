@@ -135,7 +135,7 @@ function ThemePage({ settings, save }: { settings: Settings; save(change: Partia
   const follow = settings.followSystem;
   const chosen = follow ? (slot === "light" ? settings.lightTheme : settings.darkTheme) : settings.theme;
   const showing = themeOf(follow ? resolveTheme(settings) : settings.theme);
-  const pick = (id: ThemeId) => save(follow ? (slot === "light" ? { lightTheme: id } : { darkTheme: id }) : { theme: id });
+  const pick = (id: ThemeId) => save({ ...(follow ? (slot === "light" ? { lightTheme: id } : { darkTheme: id }) : { theme: id }), themeChosen: true });
   return <>
     <div className="theme-preview" data-theme={showing.id}>
       <span className="theme-preview-orb" aria-hidden="true" />
@@ -156,7 +156,7 @@ function ThemePage({ settings, save }: { settings: Settings; save(change: Partia
       </div>
     </Group>
     <Group note="On: Light and Dark each keep a theme, and the phone's setting picks between them.">
-      <SwitchRow icon="settings" label="Follow system" on={follow} onChange={on => save({ followSystem: on })} />
+      <SwitchRow icon="settings" label="Follow system" on={follow} onChange={on => save({ followSystem: on, themeChosen: true })} />
     </Group>
   </>;
 }

@@ -30,7 +30,7 @@ export const resolveTheme = (choice: ThemeChoice): ThemeId =>
   choice.followSystem ? (systemDark() ? choice.darkTheme : choice.lightTheme) : choice.theme;
 
 /** A copy of the choice in browser storage, read before the first paint; applet storage stays the record. */
-const KEY = "x.theme";
+const KEY = "x.theme.2";
 
 /** Sets the theme's tokens and `color-scheme` on the document. */
 export function applyTheme(choice: ThemeChoice) {
@@ -43,16 +43,16 @@ export function applyTheme(choice: ThemeChoice) {
 
 /** Applies the last applied choice before React mounts, so the first frame is already in the person's theme. */
 export function applyStoredTheme() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<ThemeChoice> | null;
-    if (!stored) return;
-    applyTheme({
-      theme: isThemeId(stored.theme) ? stored.theme : DEFAULT_THEME,
-      followSystem: stored.followSystem === true,
-      lightTheme: isThemeId(stored.lightTheme) ? stored.lightTheme : DEFAULT_LIGHT_THEME,
-      darkTheme: isThemeId(stored.darkTheme) ? stored.darkTheme : DEFAULT_THEME,
-    });
-  } catch { /* nothing stored: Dusk, the default in theme.css */ }
+  let stored: Partial<ThemeChoice> | null = null;
+  try { stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<ThemeChoice> | null; } catch { /* unreadable: follow the system */ }
+  const choice = stored ?? {};
+  applyTheme({
+    theme: isThemeId(choice.theme) ? choice.theme : DEFAULT_THEME,
+    // Nothing stored yet: follow the system, as the settings do by default.
+    followSystem: stored ? stored.followSystem !== false : true,
+    lightTheme: isThemeId(choice.lightTheme) ? choice.lightTheme : DEFAULT_LIGHT_THEME,
+    darkTheme: isThemeId(choice.darkTheme) ? choice.darkTheme : DEFAULT_THEME,
+  });
 }
 
 /** Calls `change` when the system switches between light and dark. */

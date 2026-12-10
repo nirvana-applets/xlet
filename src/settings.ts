@@ -22,6 +22,8 @@ export interface Settings {
   darkTheme: ThemeId;
   /** The first run was finished or skipped, so it does not show again. */
   introDone: boolean;
+  /** The theme was set on the Theme page; until then the applet follows the system. */
+  themeChosen: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,10 +35,11 @@ export const DEFAULT_SETTINGS: Settings = {
   privateRowHintLeft: 3,
   askStay: false,
   theme: DEFAULT_THEME,
-  followSystem: false,
+  followSystem: true,
   lightTheme: DEFAULT_LIGHT_THEME,
   darkTheme: DEFAULT_THEME,
   introDone: false,
+  themeChosen: false,
 };
 
 /** The stored values over the defaults, field by field, so an older or damaged document never breaks a screen. */
@@ -45,6 +48,10 @@ function merge(stored: unknown): Settings {
   const pick = <K extends keyof Settings>(key: K, check: (field: unknown) => boolean): Settings[K] =>
     check(value[key]) ? value[key] as Settings[K] : DEFAULT_SETTINGS[key];
   const bool = (field: unknown) => typeof field === "boolean";
+  // Documents written before the applet followed the system by default carry `followSystem: false`
+  // without anyone choosing it: only a theme set on the Theme page, or a theme other than the
+  // default, counts as a choice.
+  const chosen = value.themeChosen === true || (isThemeId(value.theme) && value.theme !== DEFAULT_THEME);
   return {
     mirrorToX: pick("mirrorToX", bool),
     autoplayGifs: pick("autoplayGifs", bool),
@@ -54,10 +61,11 @@ function merge(stored: unknown): Settings {
     privateRowHintLeft: pick("privateRowHintLeft", field => Number.isSafeInteger(field) && (field as number) >= 0),
     askStay: pick("askStay", bool),
     theme: pick("theme", isThemeId),
-    followSystem: pick("followSystem", bool),
+    followSystem: chosen ? pick("followSystem", bool) : true,
     lightTheme: pick("lightTheme", isThemeId),
     darkTheme: pick("darkTheme", isThemeId),
     introDone: pick("introDone", bool),
+    themeChosen: chosen,
   };
 }
 
