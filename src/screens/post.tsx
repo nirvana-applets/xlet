@@ -87,7 +87,7 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           </div>
           {replyKeys.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
             estimateHeight={200} renderItem={reply} recycle />}
-          {waiting && !waitedOut && <span className="spinner more-spinner" role="status" aria-label="Loading replies" />}
+          {waiting && !waitedOut && <div className="more"><span className="spinner more-spinner" role="status" aria-label="Loading replies" /></div>}
           {noReplies && <p className="list-end">No replies yet.</p>}
           {(replyKeys.length > 0 || snap.status === "error") && <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore}
             failed={snap.moreFailed || snap.status === "error"} count={snap.replies.length}
