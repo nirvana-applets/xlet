@@ -91,11 +91,12 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           {noReplies && <p className="list-end">No replies yet.</p>}
           {(replyKeys.length > 0 || snap.status === "error") && <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore}
             failed={snap.moreFailed || snap.status === "error"} count={snap.replies.length}
-            load={snap.status === "error" ? refresh : () => data.thread.loadMore(id)} label="Loading more replies" />}
+            load={snap.status === "error" ? refresh : () => data.thread.loadMore(id)} label="Loading more replies" end="End of conversation" />}
         </div>
       </PageScroller>}
-    {focal && actionable && <footer className="reply-bar">
-      <button type="button" className="reply-pill" onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${focal.postId}`)}>
+    {/* Mounted with the frame, so it does not come and go as the thread loads (X-12); X's composer takes the post's id. */}
+    {route.signedIn !== false && id && <footer className="reply-bar">
+      <button type="button" className="reply-pill" onClick={() => open(`${ORIGIN}/compose/post?in_reply_to=${id}`)}>
         <Avatar src={lastOwnAvatar()} size={32} name="" />
         <span className="reply-pill-text">Post your reply</span> <WebsiteCue />
       </button>
