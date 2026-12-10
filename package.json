@@ -9,6 +9,7 @@
   "scripts": {
     "check": "genesis-applet check .",
     "build": "genesis-applet build .",
+    "test": "node --test test/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@nirvanacp/applet-tools": "0.3.1",
     "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0"
+    "@types/react-dom": "19.3.0",
+    "linkedom": "0.18.15"
   }
 }
