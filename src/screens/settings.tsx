@@ -10,7 +10,7 @@ import { useBusy, useToast } from "../ui/feedback";
 import { TopBar } from "../ui/frame";
 import { Group, Row, SwitchRow } from "../ui/list";
 import { Icon } from "../ui/icons";
-import { resolveTheme, THEMES, themeOf, type ThemeId } from "../ui/themes";
+import { DEFAULT_LIGHT_THEME, DEFAULT_THEME, isSolarized, ownPair, resolveTheme, SOLARIZED_AUTO, solarizedMode, THEMES, themeOf, type ThemeId } from "../ui/themes";
 import { rememberOpener } from "../ui/sheet";
 import { WebsiteCue } from "../ui/states";
 import { AboutPage, BackupPage, DownloadsPage, MutePage, SelfTestPage, StatsPage, StorePage, VERSION } from "./settings-pages";
@@ -65,7 +65,7 @@ function SettingsHome({ settings }: { settings: Settings }) {
   const { navigate } = useRouter();
   const { defaultProvider, loading } = useProviders(settings.defaultProviderId);
   const open = (section: Page) => navigate({ screen: "settings", params: { section } });
-  const theme = settings.followSystem ? "Follows the system" : themeOf(settings.theme).name;
+  const theme = ownPair(settings) ? "Light and dark pair" : settings.followSystem ? "Solarized" : themeOf(settings.theme).name;
   return <>
     <Group label="This build">
       <Row icon="play" label="Quiet" value={settings.autoplayGifs ? "GIFs play" : "Still"} chevron onClick={() => open("quiet")} />
@@ -128,34 +128,88 @@ function QuietPage({ settings, toggle }: { settings: Settings; toggle(key: keyof
   </>;
 }
 
-/** Appearance: the eight themes as live swatches, and a light and a dark one when following the system. */
+/** The three main themes, each a card; Solarized's face shows its light and dark variants split diagonally. */
+const MAIN_CARDS = [
+  { id: "solarized", name: "Solarized", faces: [DEFAULT_THEME, DEFAULT_LIGHT_THEME] },
+  { id: "white", name: "White", faces: ["white"] },
+  { id: "black", name: "Black", faces: ["black"] },
+] as const satisfies readonly { id: string; name: string; faces: readonly ThemeId[] }[];
+
+const SOLARIZED_MODES = [{ id: "auto", label: "Auto" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" }] as const;
+
+/** A theme's live face, drawn from its own tokens. */
+const Face = ({ id }: { id: ThemeId }) =>
+  <span className="swatch-face" data-theme={id} aria-hidden="true"><span className="swatch-card" /><span className="swatch-dot" /></span>;
+
+/**
+ * Appearance: a preview, the three main themes as cards (Solarized with Auto, Light and Dark under
+ * it), the eight others under More themes, and the person's own light and dark pair at the bottom.
+ * Every tap applies at once.
+ */
 function ThemePage({ settings, save }: { settings: Settings; save(change: Partial<Settings>): void }) {
   const [slot, setSlot] = useState<"light" | "dark">(() => systemDark() ? "dark" : "light");
-  const follow = settings.followSystem;
-  const chosen = follow ? (slot === "light" ? settings.lightTheme : settings.darkTheme) : settings.theme;
-  const showing = themeOf(follow ? resolveTheme(settings) : settings.theme);
-  const pick = (id: ThemeId) => save({ ...(follow ? (slot === "light" ? { lightTheme: id } : { darkTheme: id }) : { theme: id }), themeChosen: true });
+  const pair = ownPair(settings);
+  const solarized = isSolarized(settings);
+  const showing = themeOf(resolveTheme(settings));
+  const pin = (id: ThemeId) => save({ followSystem: false, theme: id, themeChosen: true });
+  const pickMain = (id: (typeof MAIN_CARDS)[number]["id"]) => id === "solarized" ? save({ ...SOLARIZED_AUTO, themeChosen: true }) : pin(id);
+  const mainChosen = (id: (typeof MAIN_CARDS)[number]["id"]) => id === "solarized" ? solarized : !settings.followSystem && settings.theme === id;
+  const pickMode = (mode: "auto" | "light" | "dark") =>
+    mode === "auto" ? save({ ...SOLARIZED_AUTO, themeChosen: true }) : pin(mode === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_THEME);
+  // Turning the pair on starts from the current pair; when that is Solarized's, from the theme shown and its opposite.
+  const startPair = () => {
+    if (!isSolarized({ ...settings, followSystem: true })) return save({ followSystem: true, themeChosen: true });
+    const current = themeOf(settings.theme);
+    const own = current.group !== "main" || current.id === "white" || current.id === "black";
+    save({ followSystem: true, themeChosen: true,
+      lightTheme: own && current.mode === "light" ? current.id : "white",
+      darkTheme: own && current.mode === "dark" ? current.id : "black" });
+  };
+  const slotTheme = slot === "light" ? settings.lightTheme : settings.darkTheme;
   return <>
     <div className="theme-preview" data-theme={showing.id}>
       <span className="theme-preview-orb" aria-hidden="true" />
       <div className="theme-preview-text"><strong className="display">{showing.name}</strong><span>{showing.note}</span></div>
     </div>
     <Group label="Theme">
-      {follow && <div className="theme-slots">
-        {(["light", "dark"] as const).map(id => <button key={id} type="button" className="chip" aria-pressed={slot === id} onClick={() => setSlot(id)}>
-          {id === "light" ? "Light" : "Dark"}: {themeOf(id === "light" ? settings.lightTheme : settings.darkTheme).name}
+      <div className="theme-cards" role="radiogroup" aria-label="Theme">
+        {MAIN_CARDS.map(card => <button key={card.id} type="button" role="radio" aria-checked={mainChosen(card.id)}
+          className="theme-card" onClick={() => pickMain(card.id)}>
+          <span className="theme-card-face">{card.faces.map(face => <Face key={face} id={face} />)}</span>
+          <span className="swatch-name">{card.name}</span>
         </button>)}
+      </div>
+      {solarized && <div className="theme-modes" role="radiogroup" aria-label="Solarized">
+        {SOLARIZED_MODES.map(mode => <button key={mode.id} type="button" role="radio" className="theme-mode"
+          aria-checked={solarizedMode(settings) === mode.id} onClick={() => pickMode(mode.id)}>{mode.label}</button>)}
       </div>}
-      <div className="swatches" role="radiogroup" aria-label={follow ? `${slot === "light" ? "Light" : "Dark"} theme` : "Theme"}>
-        {THEMES.map(theme => <button key={theme.id} type="button" role="radio" aria-checked={chosen === theme.id}
-          className="swatch" onClick={() => pick(theme.id)}>
-          <span className="swatch-face" data-theme={theme.id} aria-hidden="true"><span className="swatch-card" /><span className="swatch-dot" /></span>
+    </Group>
+    <Group label="More themes">
+      <div className="swatches" role="radiogroup" aria-label="More themes">
+        {THEMES.filter(theme => theme.group === "more").map(theme => <button key={theme.id} type="button" role="radio"
+          aria-checked={!settings.followSystem && settings.theme === theme.id} className="swatch" onClick={() => pin(theme.id)}>
+          <Face id={theme.id} />
           <span className="swatch-name">{theme.name}</span>
         </button>)}
       </div>
     </Group>
-    <Group note="On: Light and Dark each keep a theme, and the phone's setting picks between them.">
-      <SwitchRow icon="settings" label="Follow system" on={follow} onChange={on => save({ followSystem: on, themeChosen: true })} />
+    <Group label="Own light and dark pair" note="On: Light and Dark each keep a theme, and the phone's setting picks between them.">
+      <SwitchRow icon="settings" label="Follow system" on={pair}
+        onChange={on => on ? startPair() : pin(resolveTheme(settings))} />
+      {pair && <>
+        <div className="theme-slots">
+          {(["light", "dark"] as const).map(id => <button key={id} type="button" className="chip" aria-pressed={slot === id} onClick={() => setSlot(id)}>
+            {id === "light" ? "Light" : "Dark"}: {themeOf(id === "light" ? settings.lightTheme : settings.darkTheme).name}
+          </button>)}
+        </div>
+        <div className="swatches" role="radiogroup" aria-label={`${slot === "light" ? "Light" : "Dark"} theme`}>
+          {THEMES.map(theme => <button key={theme.id} type="button" role="radio" aria-checked={slotTheme === theme.id}
+            className="swatch" onClick={() => save({ [slot === "light" ? "lightTheme" : "darkTheme"]: theme.id, themeChosen: true })}>
+            <Face id={theme.id} />
+            <span className="swatch-name">{theme.name}</span>
+          </button>)}
+        </div>
+      </>}
     </Group>
   </>;
 }

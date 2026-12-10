@@ -14,11 +14,41 @@
  *   --accent   buttons, the chosen tab, links    --accent-2 the second accent
  *   --gradient the theme's textured gradient     --glass    bars over content, laid on --ground (solid, no blur)
  *   --scrim    behind sheets and dialogs
- * and the colours derived from them below. Dusk is the default, so a first paint without a stored
- * choice is Dusk. A theme block also applies to any element with `data-theme`, which is how the
+ * and the colours derived from them below. Twelve blocks make the eleven themes: Solarized (a light
+ * and a dark block), White and Black first, then the eight of the redesign (decision-0096). Solarized
+ * is the default, so a first paint without a stored choice is Solarized Dark, or Solarized Light on
+ * a light phone. A theme block also applies to any element with `data-theme`, which is how the
  * Theme screen draws live swatches of every theme.
  */
-:root, [data-theme="dusk"] {
+:root, [data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --ground: #002b36; --surface: #073642; --raised: #0b3d4a; --text: #eee8d5; --text-2: #9fadad;
+  --accent: #5aaeea; --on-accent: #002b36; --accent-2: #2aa198; --link: #5aaeea;
+  --gradient: linear-gradient(170deg, #0a4a5c 0%, #268bd2 42%, #6c71c4 72%, #d33682 100%);
+  --glass: rgba(0, 43, 54, .94); --scrim: rgba(0, 20, 26, .6);
+}
+[data-theme="solarized-light"] {
+  color-scheme: light;
+  --ground: #fdf6e3; --surface: #eee8d5; --raised: #fffbf0; --text: #073642; --text-2: #4f666d;
+  --accent: #17679e; --on-accent: #fdf6e3; --accent-2: #2aa198; --link: #17679e;
+  --gradient: linear-gradient(170deg, #fdf6e3 0%, #eee8d5 30%, #9fcbe8 68%, #268bd2 100%);
+  --glass: rgba(253, 246, 227, .95); --scrim: rgba(0, 43, 54, .32);
+}
+[data-theme="white"] {
+  color-scheme: light;
+  --ground: #ffffff; --surface: #f4f5f7; --raised: #ffffff; --text: #0b0d12; --text-2: #565d6b;
+  --accent: #1264e3; --on-accent: #ffffff; --accent-2: #7c5cff; --link: #1264e3;
+  --gradient: linear-gradient(170deg, #eef4ff 0%, #cfe0ff 36%, #8eb5ff 70%, #2f6bff 100%);
+  --glass: rgba(255, 255, 255, .95); --scrim: rgba(11, 13, 18, .32);
+}
+[data-theme="black"] {
+  color-scheme: dark;
+  --ground: #000000; --surface: #101114; --raised: #1a1c20; --text: #f3f4f6; --text-2: #9ea3ad;
+  --accent: #5aa9ff; --on-accent: #001225; --accent-2: #7c5cff; --link: #5aa9ff;
+  --gradient: linear-gradient(170deg, #0a1020 0%, #12397a 40%, #2f6bff 72%, #6ea4ff 100%);
+  --glass: rgba(0, 0, 0, .92); --scrim: rgba(0, 0, 0, .66);
+}
+[data-theme="dusk"] {
   color-scheme: dark;
   --ground: #12142b; --surface: #1c1f3c; --raised: #262a4e; --text: #f4f1fb; --text-2: #aeadc9;
   --accent: #f6c79b; --on-accent: #1d1730; --accent-2: #c9a0d0; --link: #f6c79b;
@@ -82,7 +112,8 @@
   --tint: color-mix(in srgb, var(--accent) 16%, transparent);   /* chips, badges and chosen rows */
   --skeleton: var(--surface);                                   /* placeholder shapes: never the accent */
   --toast: var(--raised); --on-toast: var(--text);
-  --like: #f9518f; --repost: #3ccf91; --danger: #ff6b70; --on-danger: #1d0a0b; --success: #3ccf91;
+  --like: #f9518f; --repost: #3ccf91; --danger: #ff6b70; --on-danger: #1d0a0b; --success: #3ccf91; --on-success: #04231a;
+  --warn: #ffd400;                                              /* a limit coming close, as the character count */
   /* A glyph or label on the theme's gradient sits on a veil, so it reads at any point of the gradient:
      white on a dark veil (3.2:1 or more for icons over the tile's middle, 4.3:1 for the Ask label) in the
      dark themes, the theme's text on a light veil in the light ones (computed from the stops, APP2-1). */
@@ -92,10 +123,37 @@
   --backdrop: radial-gradient(130% 38% at 50% -8%, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 72%), var(--ground);
 }
 /* Light themes: every small text colour is 4.5:1 or more on --ground and --surface (--text-3 4.8:1, --like 5.2:1, --repost 4.7:1, white on --danger 5.6:1). */
-[data-theme="porcelain"], [data-theme="mist"] {
+[data-theme="porcelain"], [data-theme="mist"], [data-theme="solarized-light"], [data-theme="white"] {
   --text-3: color-mix(in srgb, var(--text-2) 95%, var(--ground));
-  --like: #c2185b; --repost: #0b7a52; --danger: #c62832; --on-danger: #fff; --success: #1f7a4c; --shadow: 0 8px 24px rgba(30, 36, 60, .14);
+  --like: #c2185b; --repost: #0b7a52; --danger: #c62832; --on-danger: #fff; --success: #1f7a4c; --on-success: #fff; --warn: #8a6100; --shadow: 0 8px 24px rgba(30, 36, 60, .14);
   --on-gradient: var(--text); --veil: rgba(255, 255, 255, .3); --veil-strong: rgba(255, 255, 255, .55); --on-gradient-shadow: none;
+}
+/* Solarized: the palette's own magenta, green, red, cyan and yellow, darkened on light and lifted on dark to read as text (decision-0096). */
+:root:not([data-theme]), [data-theme="solarized-dark"] {
+  --text-3: color-mix(in srgb, var(--text-2) 82%, var(--ground));
+  --like: #f47eb2; --repost: #a3b81a; --danger: #f5827f; --on-danger: #002b36; --success: #3cc4b8; --on-success: #002b36; --warn: #d9a400;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .34);
+}
+[data-theme="solarized-light"] {
+  --like: #b3246b; --repost: #5f7000; --danger: #c0221f; --on-danger: #fdf6e3; --success: #17706a; --on-success: #fdf6e3; --warn: #856400;
+  --shadow: 0 8px 24px rgba(0, 43, 54, .14);
+}
+[data-theme="white"] { --shadow: 0 8px 24px rgba(11, 13, 18, .10); }
+/* On true black the usual 11% hairline all but disappears: rows keep a 15% one. */
+[data-theme="black"] { --border: color-mix(in srgb, var(--text) 15%, transparent); --shadow: 0 10px 30px rgba(0, 0, 0, .6); }
+/* A document without a theme yet (no script ran) is still Solarized, in the phone's variant. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --ground: #fdf6e3; --surface: #eee8d5; --raised: #fffbf0; --text: #073642; --text-2: #4f666d;
+    --accent: #17679e; --on-accent: #fdf6e3; --accent-2: #2aa198; --link: #17679e;
+    --gradient: linear-gradient(170deg, #fdf6e3 0%, #eee8d5 30%, #9fcbe8 68%, #268bd2 100%);
+    --glass: rgba(253, 246, 227, .95); --scrim: rgba(0, 43, 54, .32);
+    --text-3: color-mix(in srgb, var(--text-2) 95%, var(--ground));
+    --like: #b3246b; --repost: #5f7000; --danger: #c0221f; --on-danger: #fdf6e3; --success: #17706a; --on-success: #fdf6e3; --warn: #856400;
+    --shadow: 0 8px 24px rgba(0, 43, 54, .14);
+    --on-gradient: var(--text); --veil: rgba(255, 255, 255, .3); --veil-strong: rgba(255, 255, 255, .55); --on-gradient-shadow: none;
+  }
 }
 :root {
   /* Type */
@@ -197,6 +255,8 @@ img { display: block; max-width: 100%; }
 
 /* Pull to refresh: a disc that follows the finger, turns with the pull and spins while loading. */
 .pull-indicator { position: absolute; top: -44px; left: 50%; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ground); color: var(--text-3); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); pointer-events: none; }
+/* On true black a shadow cannot show: the disc gets a hairline. */
+[data-theme="black"] .pull-indicator { box-shadow: 0 2px 8px rgba(0, 0, 0, .18), inset 0 0 0 1px var(--border); }
 .pull-indicator.armed, .pull-indicator.active { color: var(--accent); }
 /* Under a sticky tab strip the indicator comes out from below it, not over its labels (X-9). */
 .screen:has(> .segments) > .pull-indicator { top: 8px; }
@@ -221,7 +281,7 @@ a { color: var(--link); text-decoration: none; }
 .icon-button .icon { width: 22px; height: 22px; }
 .icon-button.accent { color: var(--accent); }
 .verified { width: 18px; height: 18px; flex: none; fill: var(--accent); }
-.verified .tick { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.verified .tick { fill: none; stroke: var(--on-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .button.small { min-height: 36px; padding: 0 16px; font-size: 14px; }
 .button.primary { background: var(--accent); color: var(--on-accent); }
 .button.danger { background: var(--danger); color: var(--on-danger); }
@@ -549,7 +609,7 @@ a { color: var(--link); text-decoration: none; }
 .compose-tools { display: flex; align-items: center; gap: 8px; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .compose-tools .post-meta { flex: 1; font-size: 13px; }
 .char-count { min-width: 32px; font-size: 13px; color: var(--text-2); text-align: end; }
-.char-count.near { color: #ffd400; }
+.char-count.near { color: var(--warn); }
 .char-count.over { color: var(--danger); font-weight: 700; }
 
 /* Sheets: the stack's sheet panel (SheetHost) over the screen under it, kept and inert. The stack
@@ -748,7 +808,7 @@ a { color: var(--link); text-decoration: none; }
 .setting .icon { color: var(--text-2); }
 .switch { position: relative; flex: none; width: 52px; height: 32px; }
 .switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.switch-track { position: absolute; inset: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 18%, transparent); transition: background-color var(--dur-short); }
+.switch-track { position: absolute; inset: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 22%, transparent); transition: background-color var(--dur-short); }
 .switch-thumb { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform var(--dur-medium) var(--ease-out); }
 .switch input:checked ~ .switch-track { background: var(--success); }
 .switch input:checked ~ .switch-thumb { transform: translateX(20px); }
@@ -757,7 +817,7 @@ a { color: var(--link); text-decoration: none; }
 .settings-confirm { padding: 0 var(--edge) 12px; }
 .settings-confirm p { margin: 4px 0 8px; }
 .settings-confirm .confirm-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
-/* Appearance: a preview in the shown theme and the eight themes as live swatches. */
+/* Appearance: a preview in the shown theme, the three main themes as cards and the others as live swatches. */
 .theme-preview { display: flex; align-items: center; gap: 14px; margin: 4px var(--edge) 20px; padding: 18px; border-radius: var(--radius-card); background: var(--backdrop); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
 .theme-preview-orb { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--gradient); }
 .theme-preview-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -775,6 +835,20 @@ a { color: var(--link); text-decoration: none; }
 .swatch[aria-checked="true"] { color: var(--text); }
 .swatch[aria-checked="true"] .swatch-face { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent); }
 .swatch-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The three main themes: larger cards in one row; Solarized's face is its dark variant with the light one over its upper left half. */
+.theme-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 12px; }
+.theme-card { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; min-height: 48px; color: var(--text-2); font-size: 14px; font-weight: 600; }
+.theme-card-face { position: relative; width: 100%; aspect-ratio: 4 / 5; border-radius: 18px; transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short); }
+.theme-card-face > .swatch-face { position: absolute; inset: 0; width: auto; aspect-ratio: auto; border-radius: inherit; transition: none; }
+.theme-card-face > .swatch-face + .swatch-face { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.theme-card:active .theme-card-face { transform: scale(.97); }
+.theme-card[aria-checked="true"] { color: var(--text); }
+.theme-card[aria-checked="true"] .theme-card-face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* Solarized's Auto, Light and Dark: one segmented control under the cards. */
+.theme-modes { display: flex; gap: 4px; margin: 0 12px 14px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.theme-mode { flex: 1; min-height: 48px; border-radius: 999px; color: var(--text-2); font-weight: 600; transition: background-color var(--dur-short), color var(--dur-short), transform var(--dur-short) var(--ease-out); }
+.theme-mode:active { transform: scale(.97); }
+.theme-mode[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
 .settings-limits { margin: 0 var(--edge) 12px; padding-left: 20px; color: var(--text-2); font-size: 14px; animation: fade var(--dur-medium) var(--ease-out); }
 .settings-limits li { margin: 4px 0; }
 .setting .website-cue { width: 18px; height: 18px; color: var(--text-2); }
@@ -950,7 +1024,7 @@ button.ask-post:active { transform: scale(.98); }
 .check-row { cursor: default; }
 .check-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tint); color: var(--text-2); }
 .check-mark .icon, .setting .check-mark .icon { width: 16px; height: 16px; color: inherit; }
-.check-mark.ok { background: var(--success); color: #fff; }
+.check-mark.ok { background: var(--success); color: var(--on-success); }
 .check-mark.bad { background: var(--danger); color: var(--on-danger); }
 .version-card { display: flex; align-items: center; gap: 14px; margin: 4px var(--edge) 20px; padding: 18px 16px; border-radius: var(--radius-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .version-card strong { font-size: 20px; }
