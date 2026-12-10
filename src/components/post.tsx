@@ -100,8 +100,8 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
         </header>
         {/* The text opens the post; it is not a button, so links inside stay links. */}
         <div className={focus ? "post-content" : "post-content tappable"} {...tap(openPost)}>
-          {post.parts.length > 0 && <RichText parts={post.parts} className={focus ? "post-text large" : "post-text"} />}
-          {post.textState === "excerpt" && !focus && <button type="button" className="show-more" onClick={event => { event.stopPropagation(); openPost(); }}>Show more</button>}
+          {post.parts.length > 0 && <RichText parts={post.parts} className={focus ? "post-text large" : longText(post.parts) ? "post-text clamp-long" : "post-text"} />}
+          {(post.textState === "excerpt" || (!focus && longText(post.parts))) && !focus && <button type="button" className="show-more" onClick={event => { event.stopPropagation(); openPost(); }}>Show more</button>}
           {post.textState === "unavailable" && post.photos.length === 0 && post.videos === 0 && !post.quote
             && <p className="post-meta">X didn't show this post's text.</p>}
         </div>
@@ -147,4 +147,17 @@ function QuoteButton({ quote }: { quote: NonNullable<PostView["quote"]> }) {
     <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
     {quote.text && <span className="quote-text" dir="auto">{quote.text}</span>}
   </button>;
+}
+
+/** Lines a row's text takes at about 42 characters a line: past ten, the row clamps it with Show more (X-24). */
+const LONG_LINES = 10;
+const longTextCache = new WeakMap<object, boolean>();
+function longText(parts: PostView["parts"]): boolean {
+  const known = longTextCache.get(parts);
+  if (known !== undefined) return known;
+  let lines = 0;
+  for (const paragraph of parts.map(part => part.text).join("").split("\n")) lines += Math.max(1, Math.ceil(paragraph.length / 42));
+  const long = lines > LONG_LINES;
+  longTextCache.set(parts, long);
+  return long;
 }

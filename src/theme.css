@@ -338,6 +338,7 @@ a { color: var(--link); text-decoration: none; }
 .post-text.large { font-size: 17px; line-height: 1.4; margin-top: 12px; }
 .post-text a { color: var(--link); }
 .post-text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.post-text.clamp-long { display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical; overflow: hidden; }
 .show-more { padding: 4px 0; color: var(--accent); font-weight: 500; }
 .post.focus .post-grid { flex-wrap: wrap; }
 .post.focus .post-main { display: contents; }
