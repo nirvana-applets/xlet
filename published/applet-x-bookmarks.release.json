@@ -2,20 +2,20 @@
   "releaseFormat": 1,
   "appletId": "x-bookmarks",
   "name": "X",
-  "version": "0.0.7",
+  "version": "0.5.0",
   "bundle": {
     "file": "applet-x-bookmarks.bundle.json",
-    "sha256": "535425636b7df0d41c25f1099c4828afe1585ec30146eb9dc55c1415d99a1ba6",
-    "size": 10322738
+    "sha256": "268667393aedf9ec8ddbc2669dd5852767a82f53357dcf086b57edb7c45d4a71",
+    "size": 10684604
   },
   "compat": {
     "manifestSchema": 6,
     "bundleFormat": 3,
     "protocol": 2,
     "adapterApi": 1,
-    "sdk": "0.0.0",
-    "tools": "0.0.0",
-    "builtAt": "2026-11-19T10:46:42Z"
+    "sdk": "0.4.0",
+    "tools": "0.4.0",
+    "builtAt": "2026-12-10T22:57:41Z"
   },
   "origins": [
     "https://x.com"
@@ -23,18 +23,17 @@
   "capabilities": {
     "storage": true,
     "services": [
-      "bookmarks"
+      "library"
     ]
   },
   "toolchain": {
-    "genesisCommit": "52293f943c51bcdb59df6c9ea664abf1035ed82e",
     "node": "24.15.0",
-    "tools": "0.0.0",
-    "sdk": "0.0.0"
+    "tools": "0.4.0",
+    "sdk": "0.4.0"
   },
   "home": {
-    "fullName": "nirvanacp/applets",
-    "path": "x-bookmarks"
+    "fullName": "nirvana-applets/xlet",
+    "path": "."
   },
-  "builtAt": "2026-11-19T10:46:42Z"
+  "builtAt": "2026-12-10T22:57:41Z"
 }
