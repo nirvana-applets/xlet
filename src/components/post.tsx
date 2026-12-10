@@ -26,7 +26,7 @@ let starting = false;
  */
 function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void) {
   const grant = useGrant(useScreen()?.context);
-  const play = useCommand<{ id: string; at: number | null; index: number }>("playVideo");
+  const play = useCommand<{ id: string; at: number | null; index: number; open: boolean }>("playVideo");
   const { show } = useToast();
   const failed = (text: string, index: number) =>
     show({ text, action: { label: "Retry", run: () => start(index) }, also: { label: "Open on X", run: playOnX } });
@@ -41,7 +41,7 @@ function usePlayVideo(post: PostView, playOnX: () => void, fallback?: () => void
       failed(actionMessage(error, "Couldn't play the video."), index);
       return;
     }
-    const result = await play({ id: post.postId, at: post.at, index });
+    const result = await play({ id: post.postId, at: post.at, index, open: !!fallback });
     starting = false;
     if (result.outcome === "observed" || result.outcome === "cancelled") return;
     if (fallback) fallback();

@@ -29,11 +29,11 @@ let armed: (() => void) | null = null;
  * own exit), the video pauses. X's streams are `blob:` sources that only its player can play, so
  * the applet cannot play them itself. The hidden page's block is lifted while the video plays.
  */
-export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; index?: unknown } | undefined): CommandSteps {
+export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; index?: unknown; open?: unknown } | undefined): CommandSteps {
   const index = typeof args?.index === "number" && Number.isInteger(args.index) && args.index >= 0 ? args.index : 0;
   if (!validId(args?.id)) throw new Error("Not a post");
   const id = args!.id as string;
-  const { steps, wait } = reachPost(doc, id, args?.at, index);
+  const { steps, wait } = reachPost(doc, id, args?.at, index, args?.open === true);
   arm(doc, id, index);
   return {
     steps: [
@@ -53,11 +53,14 @@ export function playVideo(doc: Document, args: { id?: unknown; at?: unknown; ind
  * needs none. A drawn post without its player yet, or a post X has not drawn, is waited for, at
  * most `REACH_MS`; when X's list dropped the post's cell, the page first scrolls back to `at`
  * (where the list placed it, when known). The command never refuses a post X may still draw: a
- * wait that runs out fails the command, and the applet offers Retry and the post on X.
+ * wait that runs out fails the command, and the applet offers Retry and the post on X. A list
+ * that can `open` the post instead does not wait for a drawn post's missing player: X draws a feed
+ * row's player only as it plays there, so the list opens the post at once, where the player is.
  */
-function reachPost(doc: Document, id: string, at: unknown, index: number): { steps: Step[]; wait?: number } {
+function reachPost(doc: Document, id: string, at: unknown, index: number, open: boolean): { steps: Step[]; wait?: number } {
   const article = articleOf(doc, id);
   if (article && ownPlayers(article)[index]) return { steps: [] };
+  if (article && open) throw new Error("X shows no video for this post here");
   const placed = !article && typeof at === "number" && Number.isFinite(at) && at >= 0;
   return { steps: placed ? [{ op: "scroll", to: { y: at } }] : [], wait: REACH_MS };
 }
@@ -80,13 +83,16 @@ function arm(doc: Document, id: string, index: number) {
   const overlay = doc.createElement("div");
   overlay.id = OVERLAY_ID;
   overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:transparent;touch-action:none";
+  // The tap is taken on its way down from the window, before any element: X can hold an element in
+  // the page's top layer, above any z-index, and the tap aimed at the overlay would reach it.
   const onClick = (event: MouseEvent) => {
+    if (!event.isTrusted) return;
     event.preventDefault();
     event.stopPropagation();
     disarm();
     // Timers sleep while the page rests, so a late tap is checked by the clock. A shown page wakes
     // and runs the timer, which takes the overlay away before the user can touch it.
-    if (!event.isTrusted || Date.now() > until) return;
+    if (Date.now() > until) return;
     start(doc, () => {
       const article = articleOf(doc, id);
       return article ? ownPlayers(article)[index] : undefined;
@@ -95,10 +101,11 @@ function arm(doc: Document, id: string, index: number) {
   const timer = view.setTimeout(() => disarm(), ARM_MS);
   const disarm = () => {
     view.clearTimeout(timer);
+    view.removeEventListener("click", onClick, true);
     overlay.remove();
     if (armed === disarm) armed = null;
   };
-  overlay.addEventListener("click", onClick);
+  view.addEventListener("click", onClick, true);
   doc.body.append(overlay);
   armed = disarm;
 }
@@ -128,6 +135,8 @@ function closeIcon(doc: Document): SVGElement {
   svg.append(path);
   return svg;
 }
+/** The labels of X's player controls that act on the player in place, not on the post. */
+const PLAYER_CONTROL = /mute|volume|caption|subtitle|setting|speed|seek|skip|rewind|forward/i;
 /** The user's own input, after which the player's sound and pause are theirs. */
 const INPUTS = ["pointerdown", "keydown"] as const;
 /** The video's own events, which do not bubble, caught on the way down. */
@@ -192,6 +201,23 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
     reload.click();
   };
   const input = (event: Event) => { if (event.isTrusted) own = true; };
+  // X's player sits inside the post's link box, and its play button and picture open the post's
+  // video page: a navigation under full screen, which Genesis cannot show. A tap on the player
+  // plays or pauses it here instead; X's own sound, caption and seek controls still take theirs.
+  const tap = (event: MouseEvent) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || target.closest(`#${CLOSE_ID}`)) return;
+    const control = target.closest('[role="slider"], input, button, [role="button"]');
+    if (control && player?.contains(control) && (control.matches('[role="slider"], input')
+      || PLAYER_CONTROL.test(control.getAttribute("aria-label") ?? ""))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = video();
+    if (!current || !player?.contains(target)) return;
+    own = true;
+    if (current.paused) void current.play().catch(() => undefined);
+    else current.pause();
+  };
   const unmute = () => {
     retry();
     const current = video();
@@ -229,6 +255,7 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   const stop = () => {
     doc.removeEventListener("fullscreenchange", changed);
     for (const name of INPUTS) doc.removeEventListener(name, input, true);
+    doc.removeEventListener("click", tap, true);
     for (const name of MEDIA) doc.removeEventListener(name, media, true);
     observer.disconnect();
     view.cancelAnimationFrame(frame);
@@ -275,6 +302,7 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   observer.observe(doc.body, { childList: true, subtree: true });
   doc.addEventListener("fullscreenchange", changed);
   for (const name of INPUTS) doc.addEventListener(name, input, true);
+  doc.addEventListener("click", tap, true);
   for (const name of MEDIA) doc.addEventListener(name, media, true);
   doc.documentElement.requestFullscreen().catch(stop);
 }
