@@ -9,7 +9,8 @@ import { imageUrl } from "../model.ts";
 
 const DIALOG = '[role="dialog"]';
 export const EDITOR = `[data-testid="tweetTextarea_0"], ${DIALOG} textarea`;
-export const FILE_INPUT = `input[data-testid="fileInput"], ${DIALOG} input[type="file"]`;
+/** X's media input, read by the media types it accepts, the one input of the dialog that has them. */
+export const FILE_INPUT = `input[data-testid="fileInput"], ${DIALOG} input[accept]`;
 /** X's Post button: the earlier app's by its test id, the newer one's as the dialog's button reading Post. */
 const POST_CSS = `[data-testid="tweetButton"], ${DIALOG} button`;
 const POST_TEXT = "Post";
