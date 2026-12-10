@@ -398,7 +398,7 @@ function SavedList({ here, filter, q, listId, top, before, empty, counted = fals
 
 /**
  * A saved post as a feed row without its action bar, with its note and folders under it. A tap on
- * its text, time or note opens the saved post; its photos, links and author open as in a feed. A
+ * the row opens the saved post; its photos, links and author open as in a feed. A
  * long press opens its sheet. While selecting, a tap selects instead.
  */
 const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selecting, onToggle, onHold, onOpen }: {
@@ -411,15 +411,8 @@ const LibraryRow = memo(function LibraryRow({ bookmark, folders, selected, selec
   const capture = (event: MouseEvent<HTMLElement>) => {
     hold.onClickCapture(event);
     if (event.isPropagationStopped()) return;
-    if (!selecting) {
-      // The text and the time open through `PostRow`'s own tap, on the finger's lift; the note and
-      // folders under it open here.
-      if (!(event.target as HTMLElement).closest(".saved-extra")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onOpen(id);
-      return;
-    }
+    // The row, its note and folders open through `PostRow`'s own tap, on the finger's lift.
+    if (!selecting) return;
     event.preventDefault();
     event.stopPropagation();
     onToggle(id);

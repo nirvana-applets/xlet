@@ -340,7 +340,8 @@ a { color: var(--link); text-decoration: none; }
 .post-head .post-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-meta { color: var(--text-2); font-size: 15px; }
 .post-time { color: inherit; }
-.post-content.tappable { cursor: pointer; }
+.post.tappable { cursor: pointer; transition: background-color var(--dur-short); }
+.post.tappable.pressed { background: var(--press); transition: none; }
 .post-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .post-text.large { font-size: 17px; line-height: 1.4; margin-top: 12px; }
 .post-text a { color: var(--link); }

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useEntity, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
-import { ORIGIN, profileUrl, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
+import { ORIGIN, profileUrl, rememberAuthor, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
@@ -368,7 +368,7 @@ export function NoticeRow({ notice }: { notice: NoticeView }) {
 
 export const PersonRow = memo(function PersonRow({ person }: { person: Person }) {
   const open = useOpenUrl();
-  return <button type="button" className="person row-press" {...tap(() => open(profileUrl(person.handle)))}>
+  return <button type="button" className="person row-press" {...tap(() => open(profileUrl(person.handle)), () => rememberAuthor(person))}>
     <Avatar src={person.avatar} name={person.name} />
     <span className="person-main">
       <span className="post-head"><strong>{person.name}</strong>{person.verified && <Verified />}</span>

@@ -3,6 +3,7 @@ import type { LinkHint } from "@nirvanacp/sdk";
 import { useCommand, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { profileUrl, rememberAuthor, rememberPhotos, type PostView } from "../model";
+import { useAppData } from "../view/renderer.ts";
 import { useToast } from "../ui/feedback";
 import { Avatar, FadeImage, useOpenUrl } from "../ui/frame";
 import { Icon, Verified } from "../ui/icons";
@@ -78,7 +79,9 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
   const profile = profileUrl(post.handle);
   // The profile draws its header at once from this post's author.
   const toProfile = tap(() => open(profile), () => rememberAuthor(post));
-  return <article className={`post${focus ? " focus" : ""}${threaded ? " threaded" : ""}`} aria-label={`Post by ${post.name}`}>
+  // The whole row opens the post: its links, buttons, photos, video and quote keep their own action.
+  return <article className={`post${focus ? " focus" : " tappable"}${threaded ? " threaded" : ""}`} aria-label={`Post by ${post.name}`}
+    {...(focus ? undefined : tap(openPost))}>
     {post.context && <p className="post-context">
       <Icon name={/pinned/i.test(post.context.text) ? "pin" : "repost"} />
       {post.context.url
@@ -96,16 +99,16 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
           </a>
           <span className="post-meta">
             <span className="post-handle">@{post.handle}</span>
-            {!focus && post.time && <> · <a className="post-time" href={post.url} onClick={event => { event.preventDefault(); openPost(); }}>
+            {!focus && post.time && <> · <a className="post-time" href={post.url} {...tap(openPost)}>
               {/* X's short time from the post's date: a record the detail page filed has its long time text. */}
               <time dateTime={post.dateTime ?? undefined}>{(post.dateTime && shortTime(post.dateTime)) || post.time}</time>
             </a></>}
           </span>
         </header>
-        {/* The text opens the post; it is not a button, so links inside stay links. */}
-        <div className={focus ? "post-content" : "post-content tappable"} {...tap(openPost)}>
+        {/* The text opens the post with the row; it is not a button, so links inside stay links. */}
+        <div className="post-content">
           {post.parts.length > 0 && <RichText parts={post.parts} className={focus ? "post-text large" : longText(post.parts) ? "post-text clamp-long" : "post-text"} />}
-          {(post.textState === "excerpt" || (!focus && longText(post.parts))) && !focus && <button type="button" className="show-more" onClick={event => { event.stopPropagation(); openPost(); }}>Show more</button>}
+          {(post.textState === "excerpt" || (!focus && longText(post.parts))) && !focus && <button type="button" className="show-more" {...tap(openPost)}>Show more</button>}
           {post.textState === "unavailable" && post.photos.length === 0 && post.videos === 0 && !post.quote
             && <p className="post-meta">X didn't show this post's text.</p>}
         </div>
@@ -119,11 +122,11 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
             differs from the post's own id, which `below` may carry in the same children. */}
         {post.video ? <InlineVideo key={`video:${post.postId}`} video={post.video} poster={post.poster} label={`video from ${post.name}`}
           onOpen={post.video.gif ? openPost : () => void playVideo()} />
-          : post.videos > 0 && <button type="button" className="video-tile" onClick={() => void playVideo()}>
+          : post.videos > 0 && <button type="button" className="video-tile" {...tap(() => void playVideo())}>
           <span className="video-play"><Icon name="play" filled /></span>
           <span>{post.videos > 1 ? `Play the first of ${post.videos} videos` : "Play video"}</span>
         </button>}
-        {post.quote && <QuoteButton quote={post.quote} />}
+        {post.quote && <QuoteButton quote={post.quote} postId={post.postId} />}
         {focus && (post.time || post.views) && <p className="post-meta focus-time">
           {/* The clock time and date, as X shows an opened post, not the feed's relative time (X-10). */}
           {post.time && <time dateTime={post.dateTime ?? undefined}>{(post.dateTime && longTime(post.dateTime)) || post.time}</time>}
@@ -140,14 +143,19 @@ export const PostRow = memo(function PostRow({ post, actionable, focus = false, 
 
 /**
  * A quoted post. It opens the quoted post's address, which X's response always gives; a saved post
- * kept without it stays disabled.
+ * kept without it stays disabled. The press puts the quoted post in the post table, so its screen
+ * draws it at once.
  */
-function QuoteButton({ quote }: { quote: NonNullable<PostView["quote"]> }) {
+function QuoteButton({ quote, postId }: { quote: NonNullable<PostView["quote"]>; postId: string }) {
   const open = useOpenUrl();
+  const { posts } = useAppData();
   const url = quote.url;
   const clickable = url !== null;
-  const press = () => { if (url) open(url); };
-  return <button type="button" className="quote" disabled={!clickable} onClick={() => void press()}>
+  const prepare = () => {
+    const quoted = posts.get(postId)?.quoted;
+    if (quoted?.id) posts.remember(quoted);
+  };
+  return <button type="button" className="quote" disabled={!clickable} {...tap(() => { if (url) open(url); }, prepare)}>
     <span className="post-head"><strong>{quote.name}</strong>{quote.handle && <span className="post-meta">@{quote.handle}</span>}</span>
     {quote.text && <span className="quote-text" dir="auto">{quote.text}</span>}
   </button>;

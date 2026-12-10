@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useEntity, useGenesis, useRouter, useScreen, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
-import { authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
+import { authorPersonOf, authorPostOf, forgetAuthors, type FeedItem, type PostView, type ProfileHeader } from "./model";
 import { whenScreen } from "./routes";
 import { appDataOf } from "./view/renderer.ts";
 
@@ -25,15 +25,24 @@ export function useKnownPost(id: string): PostView | undefined {
 }
 
 /**
- * What the applet already read of an account: its profile header, else the name and picture of a
- * post of theirs a row opened the profile from. Entities go with the account, so this does too.
+ * What the applet already read of an account: its profile header, else the name and picture of the
+ * person row or the post of theirs a row opened the profile from. A header read without the name or
+ * picture (X's page named only the handle) takes them from that row. Entities go with the account,
+ * so this does too.
  */
 export function useKnownAuthor(handle: string): ProfileHeader | undefined {
   const header = useEntity<ProfileHeader | null>("profile", handle || undefined);
   const post = useKnownPost(authorPostOf(handle) ?? "");
-  if (header) return header;
-  if (!post || post.handle.toLowerCase() !== handle.toLowerCase()) return undefined;
-  return { handle: post.handle, name: post.name, verified: post.verified, avatar: post.avatar, banner: null, description: "", details: "", links: [], own: false };
+  const person = authorPersonOf(handle);
+  return useMemo(() => {
+    const from = person ?? (post && post.handle.toLowerCase() === handle.toLowerCase() ? post : undefined);
+    const seed: ProfileHeader | undefined = from && { handle: from.handle, name: from.name, verified: from.verified, avatar: from.avatar,
+      banner: null, description: person?.description ?? "", details: "", links: [], own: false };
+    if (!header || !seed) return header ?? seed;
+    const named = header.name !== "" && header.name !== header.handle;
+    if (named && header.avatar) return header;
+    return { ...header, name: named ? header.name : seed.name, avatar: header.avatar ?? seed.avatar, verified: header.verified || seed.verified };
+  }, [header, post, person, handle]);
 }
 
 /**

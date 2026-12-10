@@ -4,6 +4,7 @@ import { useSetting } from "../settings";
 import { FadeImage } from "../ui/frame";
 import { Icon } from "../ui/icons";
 import { reducedMotion } from "../ui/motion";
+import { tap } from "../ui/press";
 
 /**
  * GIFs play as X's app plays them: inline, silent, looping, once at least half of one is on
@@ -75,10 +76,10 @@ export function InlineVideo({ video, poster, label, onOpen }: { video: VideoView
     {video.file && <video ref={element} src={video.file} muted playsInline loop preload="metadata" disableRemotePlayback
       aria-hidden="true" onPlaying={() => setPlaying(true)} />}
     {still
-      ? <button type="button" className="video-open" aria-label={started ? `Stop ${label}, GIF` : `Play ${label}, GIF`} aria-pressed={started} onClick={toggle}>
+      ? <button type="button" className="video-open" aria-label={started ? `Stop ${label}, GIF` : `Play ${label}, GIF`} aria-pressed={started} {...tap(toggle)}>
         {!started && <span className="video-play-badge"><Icon name="play" filled /></span>}
       </button>
-      : <button type="button" className="video-open" aria-label={video.gif ? `${label}, GIF` : `Play ${label}${video.length ? `, ${video.length}` : ""}, opens X's player`} onClick={onOpen}>
+      : <button type="button" className="video-open" aria-label={video.gif ? `${label}, GIF` : `Play ${label}${video.length ? `, ${video.length}` : ""}, opens X's player`} {...tap(onOpen)}>
         {!video.gif && <span className="video-play-badge"><Icon name="play" filled /></span>}
       </button>}
     {video.gif ? <span className="video-badge">GIF</span> : video.length && <span className="video-badge">{video.length}</span>}

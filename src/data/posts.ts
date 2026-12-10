@@ -30,6 +30,11 @@ interface Entry {
 export interface Posts {
   /** Stores a copy of a post read from X and returns the post as shown (overlay applied). */
   put(post: Post): Post;
+  /**
+   * Stores a post a row holds only part of, such as a quoted post, so its screen draws it at once;
+   * a copy already stored is kept, since X's own read of the post is fuller.
+   */
+  remember(post: Post): void;
   /** The post as shown, or null when the applet has not seen it. */
   get(id: string): Post | null;
   /** The rows with each post stored and shown; the array keeps its identity while its posts do. */
@@ -95,6 +100,9 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
 
   return {
     put: post => show(store(post)),
+    remember(post) {
+      if (!table.get(post.id)) table.intern(post);
+    },
     get(id) {
       const base = table.get(id);
       return base ? show(base) : null;
