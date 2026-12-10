@@ -30,12 +30,12 @@ export const num = (value: unknown): number => {
 };
 const bool = (value: unknown): boolean => value === true;
 
-/** The first of several dotted paths that holds a value. */
+/** The first of several dotted paths that holds a value; a number part indexes an array. */
 export function at(root: unknown, ...paths: string[]): unknown {
   for (const path of paths) {
     let node: unknown = root;
     for (const part of path.split(".")) {
-      node = obj(node)?.[part];
+      node = Array.isArray(node) && /^[0-9]+$/.test(part) ? node[Number(part)] : obj(node)?.[part];
       if (node === undefined || node === null) break;
     }
     if (node !== undefined && node !== null) return node;
