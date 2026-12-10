@@ -20,6 +20,7 @@ import type { RouteState } from "../data/route.ts";
 import type { Session } from "../data/session.ts";
 import type { Deps } from "../data/types.ts";
 import { createDetector, marksOf, type Detector, type Looking, type Prefs } from "./detect.ts";
+import { putDocument } from "./put.ts";
 
 const COLLECTION = "notify";
 const KEY = "marks";
@@ -96,7 +97,7 @@ export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler
         if (!detector) return;
         const { marks, changed } = detector.marks();
         if (!changed) return;
-        genesis.storage.commit({ puts: [{ collection: COLLECTION, key: KEY, value: marks }] })
+        putDocument(genesis.storage, COLLECTION, KEY, marks)
           .catch(() => genesis.debug("notify.save", { ok: false }));
       }, SAVE_MS);
     };
@@ -171,7 +172,7 @@ export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         // Unsaved marks are written now, so a restart does not see them again.
         const left = detector?.marks();
-        if (left?.changed) void genesis.storage.commit({ puts: [{ collection: COLLECTION, key: KEY, value: left.marks }] }).catch(() => undefined);
+        if (left?.changed) void putDocument(genesis.storage, COLLECTION, KEY, left.marks).catch(() => undefined);
         activity.close();
         // X's page stops reading messages and forgets those it held.
         askMessages(false).catch(() => undefined);
