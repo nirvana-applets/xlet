@@ -199,6 +199,22 @@ export function controlOf(article: Element, action: Exclude<ActAction, "quote">)
   return { element, state, how: "label", count: labelled.length };
 }
 
+/**
+ * What the control must still show when the click runs: the state the write turns away from. A
+ * control that changed between the proof and the click (X's own late update) is then not clicked.
+ */
+function preState(control: Element, action: Exclude<ActAction, "quote">, on: boolean): string {
+  if (control.hasAttribute("aria-pressed")) return `[aria-pressed="${on ? "false" : "true"}"]`;
+  const spec = CONTROLS[action];
+  return `[data-testid="${on ? spec.on : spec.off}"]`;
+}
+
+/** Removes the click mark from `doc`, or only the mark `mark` when given. */
+function clearMark(doc: Document, mark?: string) {
+  const selector = mark ? `[${MARK}="${mark}"]` : `[${MARK}]`;
+  for (const marked of doc.querySelectorAll(selector)) marked.removeAttribute(MARK);
+}
+
 interface Located {
   report: ActReport;
   article: Element | null;
@@ -237,7 +253,8 @@ function locate(doc: Document, postId: string, action: ActAction, on: boolean, d
     return { report: { ...report, status: "no-control", reason: found.count > 1 ? "the control is not unique to this post" : "the post shows no control for this here" }, ...none };
   }
   const menu = action === "quote" ? QUOTE_TEXT : action === "repost" ? (on ? CONFIRM.on : CONFIRM.off) : null;
-  report.wouldClick = [`[${MARK}]`, ...(menu ? [`${MENU_ITEM} "${menu}"`] : [])];
+  const wanted = action === "quote" ? "" : preState(found.element, action, on);
+  report.wouldClick = [`[${MARK}]${wanted}`, ...(menu ? [`${MENU_ITEM} "${menu}"`] : [])];
   report.actionable = true;
   report.status = "would-click";
   return { report, article, control: found.element };
@@ -283,19 +300,37 @@ export const act = defineSurface({
       }
       const { report, control } = locate(doc, postId, action, on, dryRun);
       if (dryRun || report.status !== "would-click" || !control) return report;
-      // The one proven control, and nothing else, carries the mark the click selects.
-      for (const marked of doc.querySelectorAll(`[${MARK}]`)) marked.removeAttribute(MARK);
+      // The one proven control, and nothing else, carries the mark the click selects. The click
+      // also needs the state the write turns away from, so a control X changed since is not clicked.
+      clearMark(doc);
       const mark = `act.${tokens + 1}`;
       control.setAttribute(MARK, mark);
-      const first = { css: `[${MARK}="${mark}"]`, strict: true };
+      const wanted = action === "quote" ? "" : preState(control, action, on);
+      const first = { css: `[${MARK}="${mark}"]${wanted}`, strict: true };
       const menuItem = (text: string) => ({ css: MENU_ITEM, text, exact: true, strict: true });
+      // The mark leaves X's page once the write ends, whichever way: the evidence below removes it
+      // in a `finally`, `actResult` and the next write remove it too, and a timer past the
+      // deadline removes it when the agent stopped asking.
+      const settled = (done: (now: Document) => boolean) => (now: Document) => {
+        let ended = true;
+        try {
+          ended = done(now);
+          return ended;
+        } finally {
+          if (ended) clearMark(now, mark);
+        }
+      };
+      const deadline = action === "quote" ? QUOTE_MS : WRITE_MS;
+      setTimeout(() => clearMark(doc, mark), deadline + MENU_MS);
       if (action === "quote") {
+        // The quote takes a number too, so its timer never removes a later write's mark.
+        tokens += 1;
         return {
           steps: [
             { op: "click", target: first },
             { op: "click", target: menuItem(QUOTE_TEXT), timeoutMs: MENU_MS },
           ],
-          until: (now: Document) => now.location?.pathname === COMPOSE,
+          until: settled(now => now.location?.pathname === COMPOSE),
           deadlineMs: QUOTE_MS,
         } satisfies CommandSteps;
       }
@@ -306,7 +341,7 @@ export const act = defineSurface({
           { op: "click", target: first },
           ...(action === "repost" ? [{ op: "click" as const, target: menuItem(on ? CONFIRM.on : CONFIRM.off), timeoutMs: MENU_MS }] : []),
         ],
-        until: () => resultOf(token) !== null,
+        until: settled(() => resultOf(token) !== null),
         deadlineMs: WRITE_MS,
       } satisfies CommandSteps;
     },
@@ -338,8 +373,12 @@ export const act = defineSurface({
       } satisfies CommandSteps;
     },
     /** The tapped response that answered the last write `act` started, or null. */
-    actResult(_context, _args: ActArgs) {
-      return { token: currentToken(), mutation: tokens ? resultOf(currentToken()) : null };
+    actResult(context, _args: ActArgs) {
+      try {
+        return { token: currentToken(), mutation: tokens ? resultOf(currentToken()) : null };
+      } finally {
+        clearMark(context.document);
+      }
     },
   },
 });
