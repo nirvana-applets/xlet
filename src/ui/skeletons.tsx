@@ -76,12 +76,12 @@ export function GridSkeleton() {
   return <Frame label="Loading media" className="sk-grid">{Array.from({ length: 12 }, (_, index) => <span key={index} className="sk sk-tile" aria-hidden="true" />)}</Frame>;
 }
 
-/** Explore's trends: no avatars, a context line, the trend and its count. */
+/** Explore's trends: no avatars, a context line and the trend, as tall as a trend row. */
 export function TrendsSkeleton() {
   return <Frame label="Loading trends">
     <span className="sk sk-section" aria-hidden="true" />
     {Array.from({ length: 8 }, (_, index) => <div key={index} className="sk-trend" aria-hidden="true">
-      {line("34%")}{line(index % 2 ? "52%" : "40%", "sk sk-title")}{line("22%")}
+      {line("34%")}{line(index % 2 ? "52%" : "40%", "sk sk-title")}
     </div>)}
   </Frame>;
 }

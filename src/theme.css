@@ -637,7 +637,7 @@ a { color: var(--link); text-decoration: none; }
 .sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .sk-tile { aspect-ratio: 1; border-radius: 0; }
 .sk-section { width: 46%; height: 22px; margin: 14px var(--edge); }
-.sk-trend { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--edge); }
+.sk-trend { display: flex; flex-direction: column; gap: 8px; padding: 16px var(--edge); }
 .sk-chips { display: flex; gap: 8px; padding: 12px var(--edge) 8px; }
 .sk-chip { height: 32px; border-radius: 999px; }
 .sk-saved { display: flex; flex-direction: column; gap: 8px; padding: 14px var(--edge); border-bottom: 1px solid var(--border); }
