@@ -29,6 +29,12 @@ export const saved = defineSurface({
     }
     const feed = likes ? FEEDS.likes : FEEDS.bookmarks;
     const page = readTimeline(json);
+    // Every post on these lists is bookmarked, or liked, by the account, also where X's newer
+    // responses leave the viewer's state out.
+    for (const row of page.items) {
+      if (likes) row.post.liked = true;
+      else row.post.bookmarked = true;
+    }
     ctx.count(`skipped.${feed}`, page.skipped);
     const way = ctx.lists.accept(feed, undefined, page, requestOf(response.url), rowKey);
     // A first page with nothing for an empty list: nothing saved.
