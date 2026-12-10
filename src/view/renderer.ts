@@ -31,6 +31,7 @@ export const COPY = {
   emptyHome: "Follow people to fill your timeline.",
   end: "You're all caught up for now.",
   moreFailed: "Couldn't load more posts.",
+  repliesLate: "Replies are taking longer than usual.",
   refreshFailed: "Couldn't refresh. Showing the last copy.",
   newPosts: (n: number) => (n === 1 ? "1 new post" : n > 1 ? `${n} new posts` : "New posts"),
   tabs: { foryou: "For you", following: "Following" },

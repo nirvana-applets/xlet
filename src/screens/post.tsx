@@ -64,7 +64,11 @@ export function PostScreen(_: { screen: CurrentScreen }) {
   const count = focal?.replies.trim() ?? "";
   const counted = count !== "" && count !== "0";
   const waiting = focal !== null && counted && snap.replies.length === 0 && !snap.complete && snap.status !== "error";
-  const waitedOut = useHeld(waiting, id, REPLIES_WAIT_MS);
+  // After the wait X is slow, not done: the place says so and offers a retry, which waits again.
+  // Replies that arrive late still draw, whatever the place shows.
+  const [repliesTry, setRepliesTry] = useState(0);
+  const waitedOut = useHeld(waiting, `${id}\n${repliesTry}`, REPLIES_WAIT_MS);
+  const retryReplies = () => { setRepliesTry(n => n + 1); refresh(); };
   const noReplies = useHeld(snap.read && snap.status === "ready" && !counted && snap.replies.length === 0, id, NO_REPLIES_MS);
   // X's page published a thread without the post, or says nothing about a post the applet never saw.
   const nothing = useHeld(focal === null && snap.status === "ready" && route.status === "ready", id, NOTHING_MS);
@@ -88,6 +92,10 @@ export function PostScreen(_: { screen: CurrentScreen }) {
           {replyKeys.length > 0 && <VirtualList id={`replies:${id}`} className="feed replies" keys={replyKeys}
             estimateHeight={200} renderItem={reply} recycle />}
           {waiting && !waitedOut && <div className="more"><span className="spinner more-spinner" role="status" aria-label="Loading replies" /></div>}
+          {waiting && waitedOut && <div className="more"><div className="more-note" role="status">
+            <p>{COPY.repliesLate}</p>
+            <button type="button" className="button secondary" onClick={retryReplies}>Try again</button>
+          </div></div>}
           {noReplies && <p className="list-end">No replies yet.</p>}
           {(replyKeys.length > 0 || snap.status === "error") && <ListEnd status={snap.status} complete={snap.complete} loadingMore={snap.loadingMore}
             failed={snap.moreFailed || snap.status === "error"} count={snap.replies.length}
