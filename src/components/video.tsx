@@ -51,6 +51,8 @@ function choose(node: HTMLVideoElement, stopped: () => void) {
   if (chosen?.node !== node) stop();
   chosen = { node, stopped };
   lead();
+  // A video less than half on screen, or a hidden applet, stopped it again at once: it stays stopped.
+  if (chosen?.node !== node) return;
   void node.play().catch(() => stop(node));
 }
 
@@ -73,6 +75,12 @@ function watch(video: HTMLVideoElement, auto: boolean) {
 }
 
 document.addEventListener("visibilitychange", lead);
+
+/**
+ * A clear poster: without one, Android's WebView draws its own grey poster with a large play glyph
+ * over the post's poster image until the first frame.
+ */
+export const NO_POSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 /** Sound for inline videos: off until the person turns it on, then on for the next ones while the applet runs. */
 let inlineSound = false;
@@ -116,6 +124,11 @@ export function InlineVideo({ video, poster, label, postId, onOpen, onFull }: {
     const node = element.current;
     return node ? watch(node, loops) : undefined;
   }, [loops]);
+  // A row that leaves lets its video's data go: a paused element keeps its buffer and decoder.
+  useEffect(() => {
+    const node = element.current;
+    return () => { if (node) { node.removeAttribute("src"); node.load(); } };
+  }, []);
 
   // A covered screen or the website shown stops the row's video; coming back, it stands where the player left it.
   useEffect(() => {
@@ -124,15 +137,19 @@ export function InlineVideo({ video, poster, label, postId, onOpen, onFull }: {
     if (!active || revealed) { stop(node); return; }
     const at = playable ? takeVideoPosition(postId) : null;
     if (at === null) return;
+    // The poster stays until the frame at that position is drawn (`onSeeked`): with no data loaded
+    // yet, hiding it at once showed an empty box.
     node.currentTime = at;
-    setDrawn(true);
     if (Number.isFinite(node.duration)) setLeft(clock(node.duration - at));
   }, [active, revealed, postId, playable]);
 
   const play = () => {
     const node = element.current;
     if (!node) return;
-    node.muted = video.gif || !sound;
+    // The sound choice is the one made last, in any row: this row may have mounted before it.
+    const withSound = !video.gif && inlineSound;
+    setSound(withSound);
+    node.muted = !withSound;
     setStarted(true);
     choose(node, () => setStarted(false));
   };
@@ -181,9 +198,10 @@ export function InlineVideo({ video, poster, label, postId, onOpen, onFull }: {
   const badge = video.gif ? "GIF" : left ?? video.length;
   return <div className="inline-video" style={{ aspectRatio: String(shape) }}>
     {poster && !drawn && <FadeImage src={poster} width={Math.round(shape * 100)} height={100} />}
-    {video.file && <video ref={element} src={video.file} muted={video.gif || !sound} playsInline loop={video.gif}
+    {video.file && <video ref={element} src={video.file} poster={NO_POSTER} muted={video.gif || !sound} playsInline loop={video.gif}
       preload={video.gif ? "metadata" : "none"} disableRemotePlayback aria-hidden="true"
       onPlaying={() => setDrawn(true)}
+      onSeeked={event => { if (event.currentTarget.readyState >= 2) setDrawn(true); }}
       onTimeUpdate={playable ? event => {
         const node = event.currentTarget;
         if (Number.isFinite(node.duration)) setLeft(clock(node.duration - node.currentTime));

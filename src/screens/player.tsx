@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouterActions, type CurrentScreen } from "@nirvanacp/sdk/react";
-import { clock } from "../components/video";
+import { useRevealed, useRouterActions, useScreenActive, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { clock, NO_POSTER } from "../components/video";
 import { videoViewOf } from "../legacy";
 import { leaveVideo, ORIGIN, videoOf, type OpenedVideo } from "../model";
 import { postUrlOf } from "../shared/links.ts";
@@ -42,14 +42,30 @@ export function PlayerScreen({ screen }: { screen: CurrentScreen }) {
     const node = element.current;
     if (!node || !video) return;
     if (video.at > 0) node.currentTime = video.at;
+    leaveVideo(postId, video.at);
     // Sound first; a WebView that refuses sound without a tap on this page plays it muted instead.
     node.play().catch(() => {
       node.muted = true;
       setMuted(true);
       return node.play();
     }).catch(() => setWaiting(false));
-    return () => { leaveVideo(postId, node.currentTime || 0); };
+    // The position is kept as it changes (`keep`), not here: Back shows the row before this screen
+    // unmounts, and the row reads it then. The element lets its data go.
+    return () => { node.pause(); node.removeAttribute("src"); node.load(); };
   }, [video, postId]);
+
+  // A covered player, the website shown or the applet hidden pauses the video.
+  const active = useScreenActive();
+  const revealed = useRevealed() !== null;
+  useEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    if (!active || revealed) node.pause();
+    const hidden = () => { if (document.visibilityState !== "visible") node.pause(); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [active, revealed]);
+  const keep = (node: HTMLVideoElement) => { if (Number.isFinite(node.currentTime)) leaveVideo(postId, node.currentTime); };
 
   const toggle = () => {
     const node = element.current;
@@ -79,14 +95,16 @@ export function PlayerScreen({ screen }: { screen: CurrentScreen }) {
       {video
         ? <>
           {video.poster && !drawn && <img className="video-poster" src={video.poster} alt="" referrerPolicy="no-referrer" />}
-          <video ref={element} src={video.file} playsInline loop={video.gif} preload="auto" disableRemotePlayback
+          <video ref={element} src={video.file} poster={NO_POSTER} playsInline loop={video.gif} preload="auto" disableRemotePlayback
             onPlaying={() => { setDrawn(true); setPlaying(true); setWaiting(false); }}
-            onPause={() => setPlaying(false)}
+            onPause={event => { setPlaying(false); keep(event.currentTarget); }}
+            onSeeked={event => keep(event.currentTarget)}
             onWaiting={() => setWaiting(true)}
             onCanPlay={() => setWaiting(false)}
             onLoadedMetadata={event => setTime(before => ({ ...before, length: event.currentTarget.duration || 0 }))}
             onTimeUpdate={event => {
               const node = event.currentTarget;
+              keep(node);
               setTime({ at: node.currentTime, length: Number.isFinite(node.duration) ? node.duration : 0 });
             }} />
           <button type="button" className="video-tap" aria-label={playing ? "Pause" : "Play"} onClick={toggle} />

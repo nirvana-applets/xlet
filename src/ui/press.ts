@@ -152,7 +152,9 @@ function onInner(event: PointerEvent<HTMLElement> | MouseEvent<HTMLElement>): bo
 export function tap(open: () => void, prepare?: () => void) {
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
-      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0) || onInner(event)) { press = null; showPressed(null); return; }
+      // An inner control's press is its own; it may already be the press under way.
+      if (onInner(event)) return;
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) { press = null; showPressed(null); return; }
       showPressed(event.currentTarget);
       press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), mark: scrollMark(), target: event.currentTarget };
       wakeOnPress();
@@ -165,9 +167,10 @@ export function tap(open: () => void, prepare?: () => void) {
     },
     onPointerUp(event: PointerEvent<HTMLElement>) {
       const start = press;
+      // The up bubbles from an inner control's press to the row: that press stays the inner one's.
+      if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
       press = null;
       showPressed(null);
-      if (!start || start.target !== event.currentTarget || start.pointer !== event.pointerId) return;
       guardStrayClick();
       const still = Math.hypot(event.clientX - start.x, event.clientY - start.y) <= TAP_SLOP_PX;
       const opened = still && !scrolledSince(start.mark) && performance.now() - start.at < TAP_MS;
