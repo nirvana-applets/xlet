@@ -22,6 +22,7 @@ export const FEEDS = {
   session: "session",
   mutations: "mutations",
   loadErrors: "load-errors",
+  activity: "activity",
 } as const;
 export type FeedName = (typeof FEEDS)[keyof typeof FEEDS];
 

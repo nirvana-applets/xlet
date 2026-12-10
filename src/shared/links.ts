@@ -59,6 +59,12 @@ export function locationOf(url: string): Location | null {
   return null;
 }
 
+/** Compares two numeric ids, such as X's post or event ids, without losing digits. */
+export function compareIds(a: string, b: string): number {
+  if (a.length !== b.length) return a.length - b.length;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export const postUrlOf = (id: string, handle: string | null) => `${ORIGIN}/${handle ?? "i/web"}/status/${id}`;
 export const profileUrlOf = (handle: string) => `${ORIGIN}/${handle}`;
 

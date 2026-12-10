@@ -8,6 +8,7 @@
  * replaces it as soon as X's response arrives.
  */
 import type { Genesis } from "@nirvanacp/sdk";
+import { createAlerts } from "../alerts/watch.ts";
 import { createScheduler, feedStore, type FeedStore } from "@nirvanacp/sdk/data";
 import { watchId } from "../shared/feeds.ts";
 import { createAccumulator, type AccumulateOptions, type Accumulator } from "./accumulate.ts";
@@ -104,6 +105,8 @@ export function createAppData(genesis: Genesis) {
   const deps: Deps = { genesis, context, scheduler, posts, more, display, feed, failure, accumulator };
   const session = createSession(deps);
   const home = createHome(deps);
+  const route = createRoute(deps);
+  const presentation = createPresentation(deps, session);
 
   // The account the data belongs to: the kept session's viewer at first, then X's. When X shows
   // another account than the one known, without a sign-out between (X's account switcher), every
@@ -141,8 +144,10 @@ export function createAppData(genesis: Genesis) {
     scheduler,
     posts,
     display,
-    route: createRoute(deps),
-    presentation: createPresentation(deps, session),
+    route,
+    presentation,
+    /** The applet's notifications, started and stopped by the settings (decision-0097). */
+    alerts: createAlerts(deps, session, route, presentation),
     marks: createMarks(genesis),
     home,
     thread: createThread(deps),
