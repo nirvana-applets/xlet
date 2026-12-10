@@ -577,12 +577,12 @@
 - Limits: the rows still draw through `toView`.
 - Evidence: [accumulate](../src/data/accumulate.ts).
 
-## decision-0083: Genesis frees an idle page only under memory pressure
+## decision-0083: Genesis releases the idle act page; the applet cannot release it sooner
 
-- Date and origin: 2026-12-10; fix round F1. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
-- Choice and rationale: Genesis has no idle timeout for a started context; it discards one only when the phone trims memory, and only for a client that reports its active context, as the SDK does. The `act` context therefore stays started until memory pressure, and the applet cannot release it: the SDK has no call to release or unload a started context. The gap is named for the SDK: a `context.release` call, or a discard the applet can ask for.
-- Limits: until the SDK has the call, `act` holds its page until Genesis trims memory.
-- Evidence: [actions](../src/data/actions.ts).
+- Date and origin: 2026-12-10; fix round F1, corrected in the engineering fix round. Problem ID: `applet-revamp` · Problem: Revamp every applet with the native-feel guidance.
+- Choice and rationale: `act` is a lazy context (`applet.json`). Genesis releases a started lazy context about 60 s after its last use, and discards it first under memory pressure because it is never shown, held or active; the next write restores it. The applet adds no release of its own: the SDK has no call to release or unload a started context. The first version of this decision said Genesis had no idle release, which was wrong.
+- Limits: after a write, `act` holds its page for about a minute. A `context.release` call in the SDK would let the applet free it as soon as the write ends.
+- Evidence: [actions](../src/data/actions.ts), [manifest](../applet.json).
 
 ## decision-0084: X's page is found by role, label, structure and address, not by test ids alone
 
