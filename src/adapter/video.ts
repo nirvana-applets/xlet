@@ -203,13 +203,16 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   const input = (event: Event) => { if (event.isTrusted) own = true; };
   // X's player sits inside the post's link box, and its play button and picture open the post's
   // video page: a navigation under full screen, which Genesis cannot show. A tap on the player
-  // plays or pauses it here instead; X's own sound, caption and seek controls still take theirs.
+  // plays or pauses it here instead; X's own sound, caption, seek and Reload controls still take
+  // theirs. A click the applet sends itself, such as the retry's Reload, goes to X untouched.
   const tap = (event: MouseEvent) => {
+    if (!event.isTrusted) return;
     const target = event.target instanceof Element ? event.target : null;
     if (!target || target.closest(`#${CLOSE_ID}`)) return;
     const control = target.closest('[role="slider"], input, button, [role="button"]');
     if (control && player?.contains(control) && (control.matches('[role="slider"], input')
-      || PLAYER_CONTROL.test(control.getAttribute("aria-label") ?? ""))) return;
+      || PLAYER_CONTROL.test(control.getAttribute("aria-label") ?? "")
+      || (control.textContent ?? "").trim() === RELOAD_TEXT)) return;
     event.preventDefault();
     event.stopPropagation();
     const current = video();
