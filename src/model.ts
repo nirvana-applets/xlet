@@ -77,7 +77,8 @@ export interface NoticeView {
   avatars: string[];
 }
 
-export type FeedItem = { kind: "post"; post: PostView } | { kind: "notice"; notice: NoticeView };
+/** `linked`: joined to the next row of its list as one conversation. */
+export type FeedItem = { kind: "post"; post: PostView; linked?: boolean } | { kind: "notice"; notice: NoticeView };
 
 export interface Person {
   handle: string;

@@ -65,7 +65,7 @@ function HeldList({ items: latest, actionable, list, persist = false, pill = fal
 export type ListText = Pick<PostView, "parts" | "textState" | "time">;
 
 /** The fields of a post that belong to the list that read it: its note, its place on that page and its text. */
-interface ListFields { context: { text: string; url: string | null } | null; at: number | null; text: ListText | null }
+interface ListFields { context: { text: string; url: string | null } | null; at: number | null; text: ListText | null; linked: boolean }
 
 /**
  * Each post's text as any list last read it, by post id, at most `STEADY_POSTS` posts. A row whose
@@ -95,7 +95,7 @@ function listFields(item: FeedItem | null | undefined, before: ListFields | unde
   const read = listText(item.post);
   // The same text keeps its object, so the row's memo holds while other rows change.
   const same = read && before?.text && read.parts === before.text.parts && read.textState === before.text.textState && read.time === before.text.time;
-  return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null };
+  return { context: item.post.context, at: item.post.at, text: same ? before!.text : read ?? before?.text ?? null, linked: item.linked === true };
 }
 
 /** A row as its list draws it: its own fields, and whether X's page holds it and it can be acted on. */
@@ -174,7 +174,7 @@ class ListRows {
   }
 }
 
-const sameFields = (a: ListFields, b: ListFields | undefined) => b !== undefined && a.text === b.text && a.at === b.at
+const sameFields = (a: ListFields, b: ListFields | undefined) => b !== undefined && a.text === b.text && a.at === b.at && a.linked === b.linked
   && a.context?.text === b.context?.text && a.context?.url === b.context?.url;
 
 /** Each held list's rows, as long as the list's rows are held (`MAX_LISTS` in feed-hold). */
@@ -204,7 +204,7 @@ const ListRow = memo(function ListRow({ rows, rowKey }: { rows: ListRows; rowKey
   const { fields, here, actionable } = view;
   return <FeedRow id={rowKey} actionable={actionable} onPage={here}
     context={fields?.context?.text ?? null} contextUrl={fields?.context?.url ?? null} at={fields?.at ?? null}
-    text={fields?.text ?? null} />;
+    text={fields?.text ?? null} threaded={fields?.linked === true} />;
 });
 
 interface FeedRowProps {
@@ -215,6 +215,8 @@ interface FeedRowProps {
   context?: string | null; contextUrl?: string | null; at?: number | null;
   /** The list's own read of the text, so the post's page never puts its whole text in the row. */
   text?: ListText | null;
+  /** Joined to the next row of its list as one conversation: a line runs from its avatar down. */
+  threaded?: boolean;
 }
 
 /**
@@ -223,7 +225,7 @@ interface FeedRowProps {
  * it, does not draw this one again; the note, the place on X's page and the text come from the
  * row's own list, since the post's own page files its whole text under the same key.
  */
-export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context = null, contextUrl = null, at = null, text = null }: FeedRowProps) {
+export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context = null, contextUrl = null, at = null, text = null, threaded = false }: FeedRowProps) {
   const item = useSettled(useEntity<FeedItem | null>("item", id), id);
   const shared = item?.kind === "post" ? shownPost(item.post, id) : item === null ? shownPost(null, id) : null;
   // Text only from a list read: this list's, else any list's, else the record itself when a list
@@ -233,7 +235,7 @@ export const FeedRow = memo(function FeedRow({ id, actionable, onPage, context =
   const post = useMemo(() => shared && {
     ...shared, ...own, at, context: context === null ? null : { text: context, url: contextUrl },
   }, [shared, own, at, context, contextUrl]);
-  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} /> : item?.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
+  return post ? <PostRow post={post} actionable={actionable} onPage={onPage} threaded={threaded} /> : item?.kind === "notice" ? <NoticeRow notice={item.notice} /> : null;
 });
 
 /** How far down, in screens, scrolling up shows the go-up button. */

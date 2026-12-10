@@ -51,8 +51,8 @@ const views = new WeakMap<object, FeedItem>();
 export function viewOf(item: Item): FeedItem {
   let view = views.get(item);
   if (!view) {
-    view = isRow(item) ? { kind: "post", post: toView(item) }
-      : item.kind === "post" ? { kind: "post", post: toView(item.row) }
+    view = isRow(item) ? { kind: "post", post: toView(item), ...(item.linked ? { linked: true } : {}) }
+      : item.kind === "post" ? { kind: "post", post: toView(item.row), ...(item.row.linked ? { linked: true } : {}) }
       : { kind: "notice", notice: noticeView(item.notice) };
     views.set(item, view);
   }

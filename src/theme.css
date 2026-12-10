@@ -350,6 +350,10 @@ a { color: var(--link); text-decoration: none; }
 .thread .post.threaded::before { content: ""; position: absolute; left: calc(var(--edge) + 19px); top: 56px; bottom: -12px; width: 2px; background: var(--border); }
 .feed.thread > .post.threaded + * { border-top: 0; }
 .replies { border-top: 1px solid var(--border); }
+/* A list's conversation runs on in one piece: the line from the avatar down, no rule between. */
+.feed.virtual .post.threaded { position: relative; }
+.feed.virtual .post.threaded::before { content: ""; position: absolute; left: calc(var(--edge) + 19px); top: 56px; bottom: -1px; width: 2px; background: var(--border); }
+.feed.virtual > [data-key]:has(.post.threaded) { border-bottom: 0; }
 .list-end { margin: 0; padding: 32px var(--edge); color: var(--text-2); text-align: center; }
 
 /* Photos: X's grid of up to four, each tile a fixed shape so nothing jumps while it loads. */
