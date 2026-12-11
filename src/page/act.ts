@@ -77,7 +77,7 @@ export const WRITE_MS = 8000;
 const QUOTE_MS = 6000;
 const COMPOSE = "/compose/post";
 /** Set on the one control a write clicks, so the click reaches the element that was proven. */
-const MARK = "data-genesis-act";
+const MARK = "data-hacklet-act";
 
 /**
  * How a control is told apart, in X's newer web app and its earlier one. The newer app has no

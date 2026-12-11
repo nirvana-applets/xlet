@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Genesis } from "@nirvanacp/sdk";
-import { useEntity, useGenesis, useRouter, useStore, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import type { Hacklet } from "@nirvanacp/sdk";
+import { useEntity, useHacklet, useRouter, useStore, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { searchUrl, type MediaTile, type Person as PersonView, type PostView } from "../model";
 import { toView } from "../legacy";
 import { PersonRow, shownPost, TileGrid } from "../components/lists";
@@ -108,13 +108,13 @@ function Trends({ header }: { header: HeaderOf }) {
 /** Top, Latest, People or Media for a search or a hashtag. */
 function Results({ url, query, hashtag, tab, header }: { url: string; query: string; hashtag: string | null; tab: string; header: HeaderOf }) {
   const data = useAppData();
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const product = hashtag ? "Top" : productOf(tab || null);
   const people = product === "People";
   const feed: SearchFeed = people ? FEEDS.searchPeople : FEEDS.search;
   const key = people ? normQuery(query) : hashtag ? searchKey({ hashtag }) : searchKey({ query, product });
   const store = (people ? data.search.people(key) : data.search.results(key)) as Store<SearchSnapshot<Row | Person>>;
-  if (!people) bridgePosts(genesis, store as Store<SearchSnapshot<Row>>);
+  if (!people) bridgePosts(hacklet, store as Store<SearchSnapshot<Row>>);
   const snap = useStore(store);
   const route = useRoute();
   useLoadFallback(feed, key, url, snap.status !== "loading" || snap.items.length > 0);
@@ -152,7 +152,7 @@ function Results({ url, query, hashtag, tab, header }: { url: string; query: str
  */
 function useLoadFallback(feed: SearchFeed, key: string, url: string, arrived: boolean) {
   const data = useAppData();
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { navigate } = useRouter();
   useEffect(() => {
     if (arrived) return;
@@ -160,7 +160,7 @@ function useLoadFallback(feed: SearchFeed, key: string, url: string, arrived: bo
       if (!data.search.takeFallback(feed, key)) return;
       // X's own result tab first, inside the document; the URL is loaded only when that fails.
       const load = () => navigate({ url, context: "primary", mode: "replace", sameDocument: false });
-      genesis.context("primary").invoke("searchTab", { url }, { deadlineMs: TAB_MS })
+      hacklet.context("primary").invoke("searchTab", { url }, { deadlineMs: TAB_MS })
         .then(result => { if (result.outcome !== "observed" || (result.value as { clicked?: boolean } | undefined)?.clicked === false) load(); }, load);
     }, FALLBACK_MS);
     return () => clearTimeout(timer);
@@ -255,7 +255,7 @@ const ResultRow = memo(function ResultRow({ id, actionable }: { id: string; acti
  * React draws it. One subscription per store, for the life of the applet.
  */
 const bridged = new WeakSet<object>();
-function bridgePosts(genesis: Genesis, store: Store<SearchSnapshot<Row>>) {
+function bridgePosts(hacklet: Hacklet, store: Store<SearchSnapshot<Row>>) {
   if (bridged.has(store)) return;
   bridged.add(store);
   const put = new Map<string, unknown>();
@@ -264,7 +264,7 @@ function bridgePosts(genesis: Genesis, store: Store<SearchSnapshot<Row>>) {
       const view = toView(row);
       if (put.get(row.post.id) === view) continue;
       put.set(row.post.id, view);
-      genesis.entities.put("post", row.post.id, view, Date.now());
+      hacklet.entities.put("post", row.post.id, view, Date.now());
     }
   };
   sync();

@@ -3,7 +3,7 @@
  * `item` entity a `FeedRow` reads, and a list snapshot becomes the watch value `FeedList` takes.
  * Home, a profile, Notifications and Saved all draw through here.
  */
-import type { Genesis } from "@nirvanacp/sdk";
+import type { Hacklet } from "@nirvanacp/sdk";
 import type { WatchValue } from "@nirvanacp/sdk/react";
 import type { ListSnapshot, Store } from "../data/index.ts";
 import { toView } from "../legacy";
@@ -81,7 +81,7 @@ const bridged = new WeakSet<object>();
  * Files each shown item as the `item` entity the shipped rows read, after every flush and before
  * React draws it. One subscription per store, for the life of the store.
  */
-export function bridgeRows(genesis: Genesis, store: Store<ListSnapshot<Item>>) {
+export function bridgeRows(hacklet: Hacklet, store: Store<ListSnapshot<Item>>) {
   if (bridged.has(store)) return;
   bridged.add(store);
   const put = new Map<string, FeedItem>();
@@ -91,7 +91,7 @@ export function bridgeRows(genesis: Genesis, store: Store<ListSnapshot<Item>>) {
       const view = viewOf(item);
       if (put.get(key) === view) continue;
       put.set(key, view);
-      genesis.entities.put("item", key, view, Date.now());
+      hacklet.entities.put("item", key, view, Date.now());
     }
   };
   sync();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { ORIGIN, rememberOwnAvatar } from "../model";
 import { FeedList, NewerPill } from "../components/lists";
 import { frontScroller, scrollToTop } from "../feed-hold";
@@ -21,11 +21,11 @@ import type { HomeTab } from "../shared/types.ts";
  */
 export function HomeScreen(_: { screen: CurrentScreen }) {
   const data = useAppData();
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { status } = useRouter();
   const tab = useStore(data.home.tab);
   const store = data.home.list(tab);
-  bridgeRows(genesis, store);
+  bridgeRows(hacklet, store);
   const snap = useStore(store);
   const signedOut = status("primary").signedIn === false;
   const refresh = data.home.refresh;

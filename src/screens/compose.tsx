@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { css, type ActionResult } from "@nirvanacp/sdk";
-import { useCommand, useFilePicker, useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useCommand, useFilePicker, useHacklet, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { EDITOR, FILE_INPUT, POST_BUTTON, type QuotedPost } from "../adapter/compose";
 import { SignInNotice } from "../components/states";
@@ -33,9 +33,9 @@ const flat = (value: string) => value.replace(/\s+/g, " ").trim();
  * check. Leaving with a draft asks first, in the applet's own dialog.
  */
 export function ComposeScreen(_: { screen: CurrentScreen }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { back, active, setLeaveGuard, onConfirmLeave, viewWebsite } = useRouter();
-  const site = genesis.context(active);
+  const site = hacklet.context(active);
   const page = useRoute();
   const me = useAccount().account;
   // The account's picture from X's own responses, as Home's header shows it; the initial without one (X-21).
@@ -50,7 +50,7 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
   const discardOnX = useCommand("discardComposer", active);
   const attachStarted = useRef(false);
   const photosChanged = useRef(false);
-  const canAttach = genesis.limits.userActions === true;
+  const canAttach = hacklet.limits.userActions === true;
   const busy = status === "posting";
   const ready = page.routeId === "compose" && page.status === "ready" && !page.stale;
   // The router fails a composer page that does not open within its budget.
@@ -100,7 +100,7 @@ export function ComposeScreen(_: { screen: CurrentScreen }) {
   async function write(): Promise<ActionResult> {
     const until = { read: { reader: "composer.text", args: { text } } };
     const typed = await site.type(css(EDITOR), text, { timeoutMs: 5_000, until });
-    if (typed.outcome === "failed" && typed.reason === "editor-needs-trusted-input" && genesis.limits.trustedInput) {
+    if (typed.outcome === "failed" && typed.reason === "editor-needs-trusted-input" && hacklet.limits.trustedInput) {
       return site.type(css(EDITOR), text, { input: "trusted", timeoutMs: 5_000, until });
     }
     return typed;

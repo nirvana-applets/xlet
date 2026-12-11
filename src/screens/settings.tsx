@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ScrollMemory, useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { ScrollMemory, useHacklet, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
 import { actionMessage } from "../actions";
 import { activeRules } from "../customize";
 import { ORIGIN } from "../model";
@@ -94,22 +94,22 @@ function SettingsHome({ settings }: { settings: Settings }) {
 }
 
 /**
- * Notifications (decision-0097): the switch turns them on through Genesis, straight from its tap,
+ * Notifications (decision-0097): the switch turns them on through Hacklet, straight from its tap,
  * which asks Android when needed; each kind has its own switch. They come only while the applet
  * runs, from what X's page loads anyway.
  */
 function NotifyPage({ settings, save, toggle }: { settings: Settings; save(change: Partial<Settings>): void; toggle(key: keyof Settings): (on: boolean) => void }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { show } = useToast();
   const [asking, setAsking] = useState(false);
-  const can = genesis.limits.userActions === true;
+  const can = hacklet.limits.userActions === true;
   const turn = (on: boolean) => {
     if (!on) return save({ notify: false });
     if (!can) return show({ text: "Notifications aren't available on this phone." });
     if (asking) return;
     setAsking(true);
-    // Called in the tap itself: Genesis refuses it later (USER_ACTION_REQUIRED).
-    genesis.notifications.enable()
+    // Called in the tap itself: Hacklet refuses it later (USER_ACTION_REQUIRED).
+    hacklet.notifications.enable()
       .then(enabled => {
         save({ notify: enabled });
         if (!enabled) show({ text: "Android didn't allow notifications. Allow them in Applet info." });
@@ -339,16 +339,16 @@ function base64(text: string): string {
 
 /** Export settings: a direct save, the first call of its tap. */
 function useExportSettings(settings: Settings) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { active } = useRouter();
   const { show } = useToast();
 
   // Saving a file must start in the tap, with nothing awaited before it.
   return () => {
-    if (genesis.limits.userActions !== true) return show({ text: "Saving files isn't available on this phone." });
+    if (hacklet.limits.userActions !== true) return show({ text: "Saving files isn't available on this phone." });
     const json = JSON.stringify({ app: "x", kind: "settings", version: 1, settings }, null, 2);
     const url = `data:application/json;base64,${base64(json)}`;
-    genesis.downloads.save({ context: active, url, filename: "x-settings.json" })
+    hacklet.downloads.save({ context: active, url, filename: "x-settings.json" })
       .then(() => show({ text: "Saved to Downloads" }), error => show({ text: actionMessage(error, "Couldn't save the settings.") }));
   };
 }

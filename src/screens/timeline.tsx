@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useGenesis, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
 import { actions, libraryMessage, useLibrary } from "../store";
 import { useToast } from "../ui/feedback";
 import type { FeedItem } from "../model";
@@ -89,9 +89,9 @@ function Refresh({ kind }: { kind: ListKind }) {
 }
 
 function List({ kind }: { kind: ListKind }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { store, load, refresh } = useList(kind);
-  bridgeRows(genesis, store);
+  bridgeRows(hacklet, store);
   const snap = useStore(store);
   const items = useMemo(() => watchOf(snap), [snap.items, snap.status, snap.complete, snap.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const fadeIn = useSawLoading(snap.items.length === 0);

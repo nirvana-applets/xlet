@@ -10,7 +10,7 @@ import { Icon } from "./icons";
  * Website links go through the route table, which picks a screen or shows X's own page. The
  * router decides how the page gets there: X is a single-page website, so most routes move inside
  * the current document, and a search loads its URL (`navigation` in `routes.ts` and `main.tsx`).
- * `linkHint` says whether X's page shows a link to `url`, when the caller knows: Genesis then skips
+ * `linkHint` says whether X's page shows a link to `url`, when the caller knows: Hacklet then skips
  * looking for it (`"absent"`) or knows to follow it (`"present"`). Omitted when unknown.
  */
 export function useOpenUrl() {

@@ -7,7 +7,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { serviceMessage } from "@nirvanacp/sdk";
-import { useAppResume, useGenesis, useRouter, useWatch, type Genesis } from "@nirvanacp/sdk/react";
+import { useAppResume, useHacklet, useRouter, useWatch, type Hacklet } from "@nirvanacp/sdk/react";
 import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
 import type { Post } from "./shared/types.ts";
 import { toSnapshot } from "./snapshot";
@@ -237,7 +237,7 @@ const changedElsewhere = () => new LibraryError("CHANGED", MESSAGES.CHANGED);
 // ---- Requests -------------------------------------------------------------------------------
 
 const SERVICE = "library";
-let session: Genesis | null = null;
+let session: Hacklet | null = null;
 
 /** Sends one request to the servelet and returns its body, or throws its error as a `LibraryError`. */
 async function call(path: string, method = "GET", body?: unknown): Promise<unknown> {
@@ -312,7 +312,7 @@ type Seen = string | false | null;
  * live value for it: a read of the loaded page, not a kept copy.
  */
 export function useAccountWatch(): boolean {
-  session = useGenesis();
+  session = useHacklet();
   const router = useRouter();
   const status = router.status("primary");
   // The shown context's page also says when X has no account, as on a sign-in page reached from
@@ -324,7 +324,7 @@ export function useAccountWatch(): boolean {
   const fresh = watch.status === "ready" && !watch.stale && !watch.idle;
   const seen = fresh && watch.value !== null ? watch.value : null;
   // Time away may have changed the account: it is unknown again, with writes waiting, until the
-  // primary page's next read. Genesis reads the open watches again on resume, but from the page
+  // primary page's next read. Hacklet reads the open watches again on resume, but from the page
   // X already holds, so a session that ended while away shows only once the page loads again or
   // X sends it to sign-in (decision-0075).
   const [resumed, setResumed] = useState(0);

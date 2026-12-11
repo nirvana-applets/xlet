@@ -1,7 +1,7 @@
 /**
  * The applet's notifications while it runs, in front or kept in the background (decision-0097).
  * While they are on, this reads what X's page already loaded (the `activity` value and the
- * `notifications` list), lets `detect.ts` decide, posts through `genesis.notifications` and keeps
+ * `notifications` list), lets `detect.ts` decide, posts through `hacklet.notifications` and keeps
  * the marks (ids and times only) in applet storage, collection `notify`, document `marks`.
  * Framework-free: the shell calls `configure` with the settings.
  *
@@ -10,7 +10,7 @@
  * forgot it, and tells it to stop and forget them when they go off.
  *
  * Nothing here asks X for anything. There is no background check: without a servelet that holds
- * X's session, notifications come only while Genesis runs the applet and X's page is not resting.
+ * X's session, notifications come only while Hacklet runs the applet and X's page is not resting.
  */
 import { feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
@@ -42,8 +42,8 @@ const isMessagesUrl = (url: string | null | undefined) => {
   }
 };
 
-export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler" | "feed">, session: Session, route: Store<RouteState>, presentation: Store<PresentationState>) {
-  const { genesis, context, scheduler } = deps;
+export function createAlerts(deps: Pick<Deps, "hacklet" | "context" | "scheduler" | "feed">, session: Session, route: Store<RouteState>, presentation: Store<PresentationState>) {
+  const { hacklet, context, scheduler } = deps;
   let prefs: Prefs = PREFS_OFF;
   let run: { stop(): void; prefs(next: Prefs, before: Prefs): void } | null = null;
   const wantsMessages = (value: Prefs) => value.on && value.messages;
@@ -54,7 +54,7 @@ export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler
     const visible = typeof document === "undefined" || document.visibilityState === "visible";
     if (!visible) return { notifications: false, messages: false };
     const shown = presentation.getSnapshot().website;
-    const url = shown ? genesis.context(shown).state.url : null;
+    const url = shown ? hacklet.context(shown).state.url : null;
     return {
       notifications: route.getSnapshot().location?.kind === "notifications",
       messages: isMessagesUrl(url),
@@ -97,15 +97,15 @@ export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler
         if (!detector) return;
         const { marks, changed } = detector.marks();
         if (!changed) return;
-        putDocument(genesis.storage, COLLECTION, KEY, marks)
-          .catch(() => genesis.debug("notify.save", { ok: false }));
+        putDocument(hacklet.storage, COLLECTION, KEY, marks)
+          .catch(() => hacklet.debug("notify.save", { ok: false }));
       }, SAVE_MS);
     };
 
     const flush = () => {
       if (!detector || stopped) return;
       for (const alert of detector.take(Date.now())) {
-        genesis.notifications.post(alert).catch(error => genesis.debug("notify.post", { ok: false, code: (error as { code?: string })?.code ?? null }));
+        hacklet.notifications.post(alert).catch(error => hacklet.debug("notify.post", { ok: false, code: (error as { code?: string })?.code ?? null }));
       }
       if (timer) { clearTimeout(timer); timer = null; }
       const next = detector.nextAt();
@@ -147,7 +147,7 @@ export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler
     const onVisibility = () => observe();
     document.addEventListener("visibilitychange", onVisibility);
 
-    genesis.storage.get(COLLECTION, KEY)
+    hacklet.storage.get(COLLECTION, KEY)
       .then(({ document: stored }) => stored?.value, () => undefined)
       .then(value => {
         if (stopped) return;
@@ -172,7 +172,7 @@ export function createAlerts(deps: Pick<Deps, "genesis" | "context" | "scheduler
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         // Unsaved marks are written now, so a restart does not see them again.
         const left = detector?.marks();
-        if (left?.changed) void putDocument(genesis.storage, COLLECTION, KEY, left.marks).catch(() => undefined);
+        if (left?.changed) void putDocument(hacklet.storage, COLLECTION, KEY, left.marks).catch(() => undefined);
         activity.close();
         // X's page stops reading messages and forgets those it held.
         askMessages(false).catch(() => undefined);

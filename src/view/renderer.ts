@@ -1,28 +1,28 @@
 /**
  * The renderer seam: the one place a UI reaches the data layer. The React UI calls `useAppData()`
  * and reads stores with `useStore`; a renderer in another framework would create the same
- * `AppData` with `createAppData(genesis)` and subscribe to the same stores.
+ * `AppData` with `createAppData(hacklet)` and subscribe to the same stores.
  */
-import { useGenesis } from "@nirvanacp/sdk/react";
-import type { Genesis } from "@nirvanacp/sdk";
+import { useHacklet } from "@nirvanacp/sdk/react";
+import type { Hacklet } from "@nirvanacp/sdk";
 import { createAppData, type AppData } from "../data/index.ts";
 
 export type { AppData } from "../data/index.ts";
 
-const created = new WeakMap<Genesis, AppData>();
+const created = new WeakMap<Hacklet, AppData>();
 
-/** The data layer of this Genesis, created on first use and shared by every screen. */
-export function appDataOf(genesis: Genesis): AppData {
-  let data = created.get(genesis);
+/** The data layer of this Hacklet, created on first use and shared by every screen. */
+export function appDataOf(hacklet: Hacklet): AppData {
+  let data = created.get(hacklet);
   if (!data) {
-    data = createAppData(genesis);
-    created.set(genesis, data);
+    data = createAppData(hacklet);
+    created.set(hacklet, data);
   }
   return data;
 }
 
 export function useAppData(): AppData {
-  return appDataOf(useGenesis());
+  return appDataOf(useHacklet());
 }
 
 /** The notice and empty-state copy every renderer shows. */

@@ -3,7 +3,7 @@
  * a renderer subscribes to a store and reads `getSnapshot()`, which keeps its identity while
  * nothing it shows changed.
  */
-import type { ContextHandle, Genesis } from "@nirvanacp/sdk";
+import type { ContextHandle, Hacklet } from "@nirvanacp/sdk";
 import type { FeedStatus, FeedStore, Scheduler, Store } from "@nirvanacp/sdk/data";
 import type { LoadFailure, Row } from "../shared/types.ts";
 import type { AccumulateOptions, Accumulator } from "./accumulate.ts";
@@ -33,7 +33,7 @@ export interface More {
 }
 
 export interface Deps {
-  genesis: Genesis;
+  hacklet: Hacklet;
   /** The `primary` context, whose page publishes every feed the UI reads. */
   context: ContextHandle;
   scheduler: Scheduler;

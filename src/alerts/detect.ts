@@ -51,7 +51,7 @@ export interface Counts { ntab: number | null; dm: number | null }
 /** Whether the person is looking at the screen each channel belongs to. */
 export interface Looking { notifications: boolean; messages: boolean }
 
-/** A notification for `genesis.notifications.post`. */
+/** A notification for `hacklet.notifications.post`. */
 export interface Alert { id: string; title: string; body?: string; url: string }
 
 export const ORIGIN = "https://x.com";
@@ -83,7 +83,7 @@ const cut = (text: string, max: number) => (text.length <= max ? text : `${text.
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const postText = (post: Post) => oneLine(post.parts.map(part => part.text).join(""));
 
-/** A notification id Genesis accepts: 1 to 64 letters, digits, `.`, `_` or `-`. */
+/** A notification id Hacklet accepts: 1 to 64 letters, digits, `.`, `_` or `-`. */
 export const alertId = (prefix: string, id: string) => `${prefix}-${id.replace(/[^A-Za-z0-9._-]/g, "_")}`.slice(0, 64);
 
 /** An https URL on x.com, the applet's origin, or null. */

@@ -14,7 +14,7 @@ import { defineSurface, type SurfaceContext } from "./registry.ts";
 import type { CommandSteps } from "@nirvanacp/sdk/page";
 
 /** Set on the result tab `searchTab` clicks. */
-const TAB_MARK = "data-genesis-search-tab";
+const TAB_MARK = "data-hacklet-search-tab";
 const TAB_MS = 3000;
 
 const PRODUCTS = new Set<string>(["Top", "Latest", "Media", "People"]);

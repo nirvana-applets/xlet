@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { GenesisError } from "@nirvanacp/sdk";
-import { useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { HackletError } from "@nirvanacp/sdk";
+import { useHacklet, useRecords, useRouter } from "@nirvanacp/sdk/react";
 import { setAskDraft, validChat, type StoredChat } from "../ai/asks";
 import { DETECTION_BLOCKED } from "../ai/providers";
 import { actionMessage, gifDownload, mediaFiles, photoDownload, streamsVideo, type Download } from "../actions";
@@ -38,18 +38,18 @@ export const hasStreamedVideo = (post: Pick<PostView, "video" | "videos">) => po
  * a failure says so and the control stays ready for another tap.
  */
 export function useSaveFile() {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { active } = useRouter();
   const { show } = useToast();
   return (file: Download, done?: () => void) => {
-    if (genesis.limits.userActions !== true) {
-      show({ text: "This version of Genesis can't save files." });
+    if (hacklet.limits.userActions !== true) {
+      show({ text: "This version of Hacklet can't save files." });
       return;
     }
-    genesis.downloads.save({ context: active, url: file.url, filename: file.filename }).then(() => {
+    hacklet.downloads.save({ context: active, url: file.url, filename: file.filename }).then(() => {
       show({ text: file.url.startsWith("data:") ? "Saved to Downloads" : "Saving to Downloads" });
       done?.();
-    }, (error: unknown) => show({ text: actionMessage(error, error instanceof GenesisError && error.message
+    }, (error: unknown) => show({ text: actionMessage(error, error instanceof HackletError && error.message
       ? `Couldn't save this file: ${error.message}` : "Couldn't save this file. Tap to try again.") }));
   };
 }

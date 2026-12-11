@@ -5,7 +5,7 @@ import { validId } from "../shared/links.ts";
 
 /** How long the player waits for X to draw the post after a scroll to its place. */
 const REACH_MS = 4_000;
-const OVERLAY_ID = "genesis-play-video";
+const OVERLAY_ID = "hacklet-play-video";
 /** How long the overlay waits for the trusted tap that starts the player. */
 const ARM_MS = 10_000;
 /** How long the player has to go full screen after the tap. */
@@ -13,7 +13,7 @@ const FULLSCREEN_MS = 8_000;
 /** How long a player X dropped during full screen has to come back before full screen ends. */
 const LOST_MS = 1_500;
 /** Set on the root while the marked player plays full screen, so the command can tell it held. */
-const PLAYING = "data-genesis-video-playing";
+const PLAYING = "data-hacklet-video-playing";
 
 /** Removes the overlay waiting for the tap, so a second command replaces the first. */
 let armed: (() => void) | null = null;
@@ -25,7 +25,7 @@ let armed: (() => void) | null = null;
  * the tap gives the page a user activation without reaching X: X opens no video page, and a
  * layout change between finding the player and the tap cannot send the tap to another post. The
  * overlay's handler finds the player by post id, starts its `<video>` and asks for fullscreen,
- * which the grant lets Genesis show over the applet. When fullscreen ends (Back, or the player's
+ * which the grant lets Hacklet show over the applet. When fullscreen ends (Back, or the player's
  * own exit), the video pauses. X's streams are `blob:` sources that only its player can play, so
  * the applet cannot play them itself. The hidden page's block is lifted while the video plays.
  */
@@ -113,12 +113,12 @@ function arm(doc: Document, id: string, index: number) {
 /** The text of X's own retry button in a player that failed to load. */
 const RELOAD_TEXT = "Reload";
 /** Marks the player shown full screen, so the stylesheet can find it. */
-const MARK = "data-genesis-video";
-const STYLE_ID = "genesis-video-style";
-const CLOSE_ID = "genesis-video-close";
+const MARK = "data-hacklet-video";
+const STYLE_ID = "hacklet-video-style";
+const CLOSE_ID = "hacklet-video-close";
 /**
  * The close button over the full-screen player, outside X's body so the stylesheet leaves it
- * shown: a dark disc at the top start, below the status bar, away from Genesis's menu corner.
+ * shown: a dark disc at the top start, below the status bar, away from Hacklet's menu corner.
  */
 const CLOSE_STYLE = "position:fixed;z-index:2147483647;top:max(calc(env(safe-area-inset-top, 0px) + 12px), 36px);left:12px;"
   + "display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:50%;"
@@ -202,7 +202,7 @@ function start(doc: Document, find: () => HTMLElement | undefined) {
   };
   const input = (event: Event) => { if (event.isTrusted) own = true; };
   // X's player sits inside the post's link box, and its play button and picture open the post's
-  // video page: a navigation under full screen, which Genesis cannot show. A tap on the player
+  // video page: a navigation under full screen, which Hacklet cannot show. A tap on the player
   // plays or pauses it here instead; X's own sound, caption, seek and Reload controls still take
   // theirs. A click the applet sends itself, such as the retry's Reload, goes to X untouched.
   const tap = (event: MouseEvent) => {

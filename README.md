@@ -4,13 +4,13 @@ The `x-bookmarks` applet: a native X app with five icon tabs (Home, Explore, Cha
 
 ## Build
 
-From this directory, after installing the dependencies. Until the Let packages are on npm, install them from a Let checkout instead of the registry: in a workspace, `node ../let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
+From this directory, after installing the dependencies. Until the Hacklet packages are on npm, install them from a Hacklet checkout instead of the registry: in a workspace, `node ../let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
 
 ```sh
 npm run check
 npm run typecheck
 npm run build
-npx genesis-applet dev install . --device <serial>
+npx hacklet applet dev install . --device <serial>
 ```
 
 `dev install` sends the last build; run `build` first. This applet is installed for development and is not bundled into the APK.
@@ -23,7 +23,7 @@ Bookmarks, folders and notes live in the `library` service: the shared `bookmark
 - The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
 - CI is not ready for it yet: the servelet repository is private and has no default branch. The workflows name it at a pinned full commit in a commented `with:` block; uncomment it once the repository is public or CI has a token with read access.
 
-Its data stays in Genesis's private storage on the phone and is deleted when the applet is removed or its data is cleared. Bookmarks kept by the earlier `x-bookmarks` servelet are not imported. Settings, AI providers with their keys, and chats are kept in the applet's own storage on the phone. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
+Its data stays in Hacklet's private storage on the phone and is deleted when the applet is removed or its data is cleared. Bookmarks kept by the earlier `x-bookmarks` servelet are not imported. Settings, AI providers with their keys, and chats are kept in the applet's own storage on the phone. There is no port, token or tunnel. The earlier Node backend is under [legacy/](legacy/README.md), kept for history only.
 
 ## Limits
 

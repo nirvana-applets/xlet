@@ -1,14 +1,14 @@
-import { GenesisError } from "@nirvanacp/sdk";
+import { HackletError } from "@nirvanacp/sdk";
 import { imageUrl, videoUrl } from "./model";
 import type { Post } from "./shared/types.ts";
 
 /** The message for a failed user action: a tap that came too late asks for another tap. */
 export function actionMessage(error: unknown, fallback: string): string {
-  if (error instanceof GenesisError && error.code === "USER_ACTION_REQUIRED") return "Tap again to continue.";
+  if (error instanceof HackletError && error.code === "USER_ACTION_REQUIRED") return "Tap again to continue.";
   return fallback;
 }
 
-/** A file to save to Downloads: the URL Genesis fetches and the name it gets. */
+/** A file to save to Downloads: the URL Hacklet fetches and the name it gets. */
 export interface Download { url: string; filename: string }
 
 /**

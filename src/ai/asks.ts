@@ -7,7 +7,7 @@
  * again) or, on `useAppResume`, to retry once an answer that a background stop cut off.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Genesis, StorageBatch, StoredDocument } from "@nirvanacp/sdk";
+import type { Hacklet, StorageBatch, StoredDocument } from "@nirvanacp/sdk";
 import type { ChatDoc, ChatMessage, PostRef } from "../export";
 import { isObject, type PostView } from "../model";
 import type { Post } from "../shared/types.ts";
@@ -79,19 +79,19 @@ export function validMessage(value: unknown): value is StoredMessage {
     && typeof value.error === "string" && typeof value.model === "string" && typeof value.atMs === "number";
 }
 
-// ---- The Genesis client ---------------------------------------------------------------------
+// ---- The Hacklet client ---------------------------------------------------------------------
 
-let genesis: Genesis | null = null;
+let hacklet: Hacklet | null = null;
 
 /** Called once by the shell: keeps the client for storage and debug lines. It starts nothing. */
-export function attachAsks(client: Genesis) {
-  genesis = client;
+export function attachAsks(client: Hacklet) {
+  hacklet = client;
   setProviderDebug((ev, d) => client.debug(ev, d));
 }
 
-function client(): Genesis {
-  if (!genesis) throw new Error("The ask manager is not attached");
-  return genesis;
+function client(): Hacklet {
+  if (!hacklet) throw new Error("The ask manager is not attached");
+  return hacklet;
 }
 
 const commit = (batch: StorageBatch) => client().storage.commit(batch);
@@ -490,7 +490,7 @@ export function stop(chatId: string): Promise<void> {
  * chats changed in the last half hour are looked at, so nothing runs for old chats.
  */
 export async function resumeCutOff(): Promise<void> {
-  if (!genesis) return;
+  if (!hacklet) return;
   const since = Date.now() - RESUME_WINDOW_MS;
   const chats = (await listChats()).filter(chat => chat.value.updatedAtMs >= since && !live.has(chat.key));
   for (const chat of chats) {
@@ -541,7 +541,7 @@ export const pinChat = (chatId: string, pinned: boolean) => changeChat(chatId, c
 export function useChatMessages(chatId: string | null): { messages: StoredMessage[]; loading: boolean; error: boolean } {
   const [state, setState] = useState<{ chatId: string | null; messages: StoredMessage[]; loading: boolean; error: boolean }>({ chatId, messages: [], loading: true, error: false });
   useEffect(() => {
-    if (!chatId || !genesis) return;
+    if (!chatId || !hacklet) return;
     let current = true;
     let reading = false;
     let again = false;
@@ -559,7 +559,7 @@ export function useChatMessages(chatId: string | null): { messages: StoredMessag
     };
     read();
     const prefix = `${chatId}:`;
-    const off = genesis.storage.onChanged(change => {
+    const off = hacklet.storage.onChanged(change => {
       if (change.changes.some(entry => entry.collection === "messages" && entry.key.startsWith(prefix))) read();
     });
     return () => { current = false; off(); };
@@ -587,7 +587,7 @@ export const askDraft = (postId: string) => draft?.post.postId === postId ? draf
 export function useChat(chatId: string | null): { chat: StoredChat | null; loading: boolean } {
   const [state, setState] = useState<{ chatId: string | null; chat: StoredChat | null; loading: boolean }>({ chatId, chat: null, loading: true });
   useEffect(() => {
-    if (!chatId || !genesis) return;
+    if (!chatId || !hacklet) return;
     let current = true;
     const read = () => getChat(chatId).then(found => {
       if (current) setState({ chatId, chat: found?.value ?? null, loading: false });
@@ -595,7 +595,7 @@ export function useChat(chatId: string | null): { chat: StoredChat | null; loadi
       if (current) setState(previous => ({ ...previous, chatId, loading: false }));
     });
     void read();
-    const off = genesis.storage.onChanged(change => {
+    const off = hacklet.storage.onChanged(change => {
       if (change.changes.some(entry => entry.collection === "chats" && entry.key === chatId)) void read();
     });
     return () => { current = false; off(); };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useEntity, useGenesis, useRouter, useScreen, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useEntity, useHacklet, useRouter, useScreen, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
 import { authorPersonOf, authorPostOf, forgetAuthors, forgetVideos, type FeedItem, type PostView, type ProfileHeader } from "./model";
@@ -8,7 +8,7 @@ import { appDataOf } from "./view/renderer.ts";
 
 /**
  * A page module reader watched for one screen, on that screen's pages only. With `persist`,
- * Genesis keeps its last value on the phone to show on the next start.
+ * Hacklet keeps its last value on the phone to show on the next start.
  */
 export function useScreenWatch<V = unknown, R = unknown>(screen: string, reader: string, options: { persist?: boolean } = {}) {
   return useWatch<V, R>(`${screen}:${reader}`, { reader }, { when: whenScreen(screen), ...options });
@@ -72,16 +72,16 @@ function forgetInMemory() {
 }
 
 /**
- * Forgets the pages Genesis kept, in memory and on the phone, and every entity, when X shows no
+ * Forgets the pages Hacklet kept, in memory and on the phone, and every entity, when X shows no
  * account and the applet last saw one (or never saw either), so a signed-out start never shows the
  * last account's timeline, Home's saved first screen included. Only the sign-in state is
  * remembered here, never website data.
  */
 export function useForgetOnSignOut(signedIn: boolean | undefined) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   // Another account without a sign-out between: the data layer forgets the contexts' copies and
   // its post table; the applet's own in-memory copies of the first account go here.
-  useEffect(() => appDataOf(genesis).onAccountChange(forgetInMemory), [genesis]);
+  useEffect(() => appDataOf(hacklet).onAccountChange(forgetInMemory), [hacklet]);
   useEffect(() => {
     if (signedIn === undefined) return;
     const now = signedIn ? "no" : "yes";
@@ -91,9 +91,9 @@ export function useForgetOnSignOut(signedIn: boolean | undefined) {
     try { localStorage.setItem(SIGNED_OUT_KEY, now); } catch { /* storage unavailable */ }
     if (signedIn) return;
     forgetInMemory();
-    appDataOf(genesis).posts.clear();
-    // Each context forgets its watches' copies, the entities they filed, and Genesis's copies on
+    appDataOf(hacklet).posts.clear();
+    // Each context forgets its watches' copies, the entities they filed, and Hacklet's copies on
     // the phone (`store.forget`), among them Home's persisted first screen.
-    for (const id of genesis.contextIds) genesis.context(id).forget({ current: true });
-  }, [genesis, signedIn]);
+    for (const id of hacklet.contextIds) hacklet.context(id).forget({ current: true });
+  }, [hacklet, signedIn]);
 }

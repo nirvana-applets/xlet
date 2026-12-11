@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { ScreenStack, useAppResume, useGenesis, useRouter, useScreen, useStore, type CurrentScreen, type ScreenPresentation, type StackChange, type StackMotion } from "@nirvanacp/sdk/react";
+import { ScreenStack, useAppResume, useHacklet, useRouter, useScreen, useStore, type CurrentScreen, type ScreenPresentation, type StackChange, type StackMotion } from "@nirvanacp/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { FirstRun } from "./components/intro";
@@ -151,24 +151,24 @@ function Shell() {
   useAppliedTheme();
   // The ask manager keeps the client for its storage; attaching starts nothing. On resume it asks
   // again, once, for an answer that going to the background cut off.
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   // The display rules the settings turn on reach the data layer, which filters the lists' rows.
   // Set while drawing, before any list reads its rows, so a hidden post never paints; setting the
   // same rules again changes nothing.
-  const { display } = appDataOf(genesis);
+  const { display } = appDataOf(hacklet);
   display.set("timeline", rulesFor("timeline", settings));
   display.set("profile", rulesFor("profile", settings));
-  attachAsks(genesis);
-  const viewer = useStore(appDataOf(genesis).session.state).viewer;
+  attachAsks(hacklet);
+  const viewer = useStore(appDataOf(hacklet).session.state).viewer;
   // The notifications follow the stored settings once they are read (decision-0097).
   const settingsLoaded = useSettingsLoaded();
   const { notify, notifyMentions, notifyActivity, notifyFollows, notifyMessages } = settings;
   useEffect(() => {
-    appDataOf(genesis).alerts.configure({ on: settingsLoaded && notify, mentions: notifyMentions, activity: notifyActivity, follows: notifyFollows, messages: notifyMessages });
-  }, [genesis, settingsLoaded, notify, notifyMentions, notifyActivity, notifyFollows, notifyMessages]);
+    appDataOf(hacklet).alerts.configure({ on: settingsLoaded && notify, mentions: notifyMentions, activity: notifyActivity, follows: notifyFollows, messages: notifyMessages });
+  }, [hacklet, settingsLoaded, notify, notifyMentions, notifyActivity, notifyFollows, notifyMessages]);
   // A press wakes the page of the context an open from the shown screen navigates, once the
-  // primary page is live: before that, Genesis would take the hold's end for the first screen done.
-  usePressWake(genesis, active, primaryLive);
+  // primary page is live: before that, Hacklet would take the hold's end for the first screen done.
+  usePressWake(hacklet, active, primaryLive);
   useAppResume(() => { void resumeCutOff().catch(() => undefined); });
   // A sheet keeps the last screen under it, under that screen's own key, without motion.
   const sheet = screen && SHEETS.has(screen.id) ? screen : null;
@@ -252,13 +252,13 @@ function Shell() {
   backRef.current = () => {
     if (!screen || sheet || state.leaveGuard || !root) return false;
     if (current === "home" && primary === "home" && active === "primary" && depth === 0) {
-      genesis.leave();
+      hacklet.leave();
       return true;
     }
     choose("home");
     return true;
   };
-  useEffect(() => genesis.onBack(() => backRef.current()), [genesis]);
+  useEffect(() => hacklet.onBack(() => backRef.current()), [hacklet]);
 
   // The tab bar is hidden while a sheet is open, so nothing behind the sheet takes taps.
   const tabs = root && !sheet;

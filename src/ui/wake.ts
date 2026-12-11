@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { Genesis } from "@nirvanacp/sdk";
+import type { Hacklet } from "@nirvanacp/sdk";
 import { scrolling } from "./scroll-idle";
 
 /** How long a press keeps X's page awake when it opens nothing. */
@@ -8,11 +8,11 @@ export const WAKE_MS = 2500;
 const AFTER_SCROLL_MS = 1000;
 
 /** Takes an "awake" hold on the context a press would open in; set by `usePressWake`. */
-let holder: { genesis: Genesis; context: string } | null = null;
+let holder: { hacklet: Hacklet; context: string } | null = null;
 /** The one hold presses share: a press while it is live restarts its timer instead of taking another. */
 let live: { context: string; release: () => void; timer: number } | null = null;
 /**
- * Set once the primary page sent its first live value. Until then a press takes no hold: Genesis
+ * Set once the primary page sent its first live value. Until then a press takes no hold: Hacklet
  * reads the release of an "awake" hold on the first page as the sign that the first screen is done,
  * and would start the other contexts while Home still loads.
  */
@@ -30,7 +30,7 @@ export function wakeOnPress() {
   if (!by || !armed || scrolling(AFTER_SCROLL_MS)) return;
   if (live && live.context !== by.context) endWake();
   if (live) window.clearTimeout(live.timer);
-  else live = { context: by.context, release: by.genesis.context(by.context).hold("awake"), timer: 0 };
+  else live = { context: by.context, release: by.hacklet.context(by.context).hold("awake"), timer: 0 };
   live.timer = window.setTimeout(endWake, WAKE_MS);
 }
 
@@ -48,10 +48,10 @@ export function endWake() {
  * navigates, once `primaryLive` has been true: the primary page sent its first live value. Call
  * once, in the shell.
  */
-export function usePressWake(genesis: Genesis, context: string, primaryLive: boolean) {
+export function usePressWake(hacklet: Hacklet, context: string, primaryLive: boolean) {
   useEffect(() => {
-    holder = { genesis, context };
+    holder = { hacklet, context };
     return () => { holder = null; endWake(); };
-  }, [genesis, context]);
+  }, [hacklet, context]);
   useEffect(() => { if (primaryLive) armed = true; }, [primaryLive]);
 }

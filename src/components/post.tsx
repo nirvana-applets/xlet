@@ -54,7 +54,7 @@ function usePlayVideo(post: PostView, playOnX: () => void) {
  * cannot act on it (signed out, or a kept copy while it refreshes); opening things stays enabled.
  * `onPage` is false for a row the list keeps after X's page dropped it: its video plays on the
  * post's own screen, since X's page no longer has a player for it. Given by a list that knows, it
- * also tells Genesis whether X's page holds the post's link when the row opens the post; omitted,
+ * also tells Hacklet whether X's page holds the post's link when the row opens the post; omitted,
  * the row counts as on the page and the open gives no hint. A saved post in the library
  * shows without the action bar (`bar` false) and with its note and folders as `footer`. `below`
  * goes above the action bar: the focused post's private row, as the redesign puts it. `onOpen`
