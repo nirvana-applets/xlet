@@ -4,7 +4,7 @@
  * its rows with `filter`, once per change of its rows or of the rules, never per row drawn. A saved
  * list is never filtered, so it has no rules here.
  */
-import type { Scheduler } from "@nirvanacp/sdk/data";
+import type { Scheduler } from "hacklet/sdk/data";
 import { hidesPost, type DisplayRule, type ListKind } from "../customize.ts";
 import type { Post } from "../shared/types.ts";
 

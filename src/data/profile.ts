@@ -5,7 +5,7 @@
  * profiles stay open, so a repeat visit paints at once from memory while X's page reads them again;
  * older ones are closed.
  */
-import { derived, feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/data";
+import { derived, feedStore, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS, profileKey, watchId } from "../shared/feeds.ts";
 import { tilesOf, type Tile } from "../shared/media.ts";
 import type { Profile as Header, Row } from "../shared/types.ts";

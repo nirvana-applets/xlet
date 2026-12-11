@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useRouter } from "@nirvanacp/sdk/react";
+import { useRouter } from "hacklet/sdk/react";
 import { ORIGIN, postUrl, type PostView } from "../model";
 import { libraryMessage, reasonOf, type Bookmark, type Folder, type LibraryView } from "../store";
 import { RetryButton } from "../ui/feedback";

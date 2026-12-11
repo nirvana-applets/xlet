@@ -2,7 +2,7 @@
  * Explore's trends (feed `trends`, kept across starts, always complete) and refresh. The kept copy
  * paints at once; X's page fetches fresh trends whenever it shows `/explore`.
  */
-import { derived } from "@nirvanacp/sdk/data";
+import { derived } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import { withFailure } from "./failures.ts";
 import type { Trend } from "../shared/types.ts";

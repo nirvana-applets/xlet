@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { validHandle, validId } from "../shared/links.ts";
 import { useToast } from "../ui/feedback";
 import { Icon } from "../ui/icons";

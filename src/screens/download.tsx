@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { CurrentScreen } from "@nirvanacp/sdk/react";
+import type { CurrentScreen } from "hacklet/sdk/react";
 import { mediaFiles, streamsVideo } from "../actions";
 import { postFiles, useSaveFile } from "../components/private-row";
 import { imageUrl, validHandle, validId } from "../model";

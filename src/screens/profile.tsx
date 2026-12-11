@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useGenesis, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen, type WatchValue } from "hacklet/sdk/react";
 import type { ProfileListSnapshot, ProfileTab } from "../data/profile.ts";
 import { countLabel } from "../legacy";
 import { ORIGIN, profileUrl, type MediaTile, type ProfileHeader } from "../model";
@@ -71,7 +71,7 @@ function shownOfKnown(header: ProfileHeader): Shown {
  */
 export function ProfileScreen(_: { screen: CurrentScreen }) {
   const data = useAppData();
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { navigate } = useRouter();
   const route = useRoute();
   const handle = route.params.handle ?? "";
@@ -80,7 +80,7 @@ export function ProfileScreen(_: { screen: CurrentScreen }) {
   const media = section.tab === "media";
   const head = useStore(data.profile.header(handle));
   const store = data.profile.list(handle, section.tab);
-  bridgeRows(genesis, store);
+  bridgeRows(hacklet, store);
   const list = useStore(store);
   const known = useKnownAuthor(handle);
   const profile = useMemo(() => head.profile ? shownOf(head.profile, head.own) : known ? shownOfKnown(known) : null,

@@ -33,7 +33,7 @@ export interface ExportInput {
 
 /**
  * The longest `data:` URL one save can carry. The contract allows 2 MiB, but the save travels in
- * one bridge message and the host refuses a message over `messageMaxBytes` (256 KiB in Genesis),
+ * one bridge message and the host refuses a message over `messageMaxBytes` (256 KiB in Hacklet),
  * so the lower of the two wins, less room for the request around the URL.
  */
 export function saveUrlMax(messageMaxBytes: number | undefined): number {

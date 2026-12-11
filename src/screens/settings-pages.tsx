@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useCommand, useGenesis, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { useCommand, useHacklet, useRecords, useRouter } from "hacklet/sdk/react";
 import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
 import { validChat, type StoredChat } from "../ai/asks";
 import { ORIGIN } from "../model";
@@ -18,8 +18,8 @@ import { WebsiteCue } from "../ui/states";
 
 /** Downloads: how a save works today. The save itself stays the first call of its own tap. */
 export function DownloadsPage() {
-  const genesis = useGenesis();
-  const can = genesis.limits.userActions === true;
+  const hacklet = useHacklet();
+  const can = hacklet.limits.userActions === true;
   return <>
     <Group label="Quality" note="Each photo saves as the original file X keeps, at its full size.">
       <Row icon="photo" label="Photos" value="Original" />
@@ -159,7 +159,7 @@ type Check = { label: string; state: "ok" | "bad" | "off"; text: string };
  * provider only when the person taps Run, so nothing starts on its own.
  */
 export function SelfTestPage({ defaultId }: { defaultId: string }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { status, active } = useRouter();
   const { defaultProvider, loading } = useProviders(defaultId);
   const [ran, setRan] = useState(false);
@@ -167,8 +167,8 @@ export function SelfTestPage({ defaultId }: { defaultId: string }) {
     <Group label="Checks" note="The app reads X's own page and the responses X sends it, and patches nothing on X. These checks look at this phone only.">
       <CheckRow check={{ label: "X page", state: status(active).signedIn === false ? "bad" : "ok",
         text: status(active).signedIn === false ? "Signed out of X" : "Readable" }} />
-      <CheckRow check={{ label: "File saves", state: genesis.limits.userActions === true ? "ok" : "bad",
-        text: genesis.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
+      <CheckRow check={{ label: "File saves", state: hacklet.limits.userActions === true ? "ok" : "bad",
+        text: hacklet.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
       <CheckRow check={{ label: "Writing check", state: "off", text: DETECTION_BLOCKED }} />
       <LocateCheck />
       {ran ? <RanChecks providerId={defaultProvider?.id ?? ""} />
@@ -193,18 +193,18 @@ const summary = (posts: Located["posts"]) => posts.map(post => Object.fromEntrie
  * none of them: the check that the app still reads X's page right.
  */
 function LocateCheck() {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const [check, setCheck] = useState<Check>({ label: "Locate actions on the first 5 Home posts", state: "off", text: "Tap to check" });
   const run = async () => {
     setCheck(check => ({ ...check, state: "off", text: "Checking…" }));
     try {
-      const home = (await genesis.context("primary").invoke("locateFirst", { limit: 5 }, { deadlineMs: 5000 })).value as Located | undefined;
+      const home = (await hacklet.context("primary").invoke("locateFirst", { limit: 5 }, { deadlineMs: 5000 })).value as Located | undefined;
       const posts = home?.posts ?? [];
-      genesis.debug("act.locate", { path: home?.path ?? "", posts: summary(posts) });
+      hacklet.debug("act.locate", { path: home?.path ?? "", posts: summary(posts) });
       let page: Located | undefined;
       const first = home?.ids[0];
       if (first) {
-        const ctx = genesis.context("act");
+        const ctx = hacklet.context("act");
         await ctx.navigate(postUrlOf(first, null)).catch(() => undefined);
         // The post's page draws the post a moment after it loads, and while it loads can show it
         // twice; a write polls past both the same way (`ELSEWHERE` in the actions).
@@ -213,7 +213,7 @@ function LocateCheck() {
           page = (await ctx.invoke("locateFirst", { id: first }, { deadlineMs: 5000 }).catch(() => undefined))?.value as Located | undefined;
           if (page?.posts[0] && located(page.posts[0].like)) break;
         }
-        genesis.debug("act.locate", { path: page?.path.replace(/^\/[^/]+\//, "/H/").replace(/\d+/g, "N") ?? "", posts: summary(page?.posts ?? []) });
+        hacklet.debug("act.locate", { path: page?.path.replace(/^\/[^/]+\//, "/H/").replace(/\d+/g, "N") ?? "", posts: summary(page?.posts ?? []) });
       }
       const all = [...posts, ...page?.posts ?? []].flatMap(post => Object.values(post));
       const found = all.filter(located).length;

@@ -1,4 +1,4 @@
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { regenerate, useChat, useChatMessages } from "../ai/asks";
 import { useProviders } from "../ai/providers";
 import { currentSettings } from "../settings";

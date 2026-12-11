@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRevealed, useRouterActions, useScreenActive, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRevealed, useRouterActions, useScreenActive, type CurrentScreen } from "hacklet/sdk/react";
 import { clock, NO_POSTER } from "../components/video";
 import { videoViewOf } from "../legacy";
 import { leaveVideo, ORIGIN, videoOf, type OpenedVideo } from "../model";

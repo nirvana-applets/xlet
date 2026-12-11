@@ -4,7 +4,7 @@
  * from "still loading". A surface files a failure for its list with `ctx.failed`; the module files
  * any other one without a list. A page merged into a list removes that list's failure.
  */
-import type { FeedHandle } from "@nirvanacp/sdk/page";
+import type { FeedHandle } from "hacklet/sdk/page";
 import { FEEDS, LOAD_ERRORS_MAX } from "../shared/feeds.ts";
 import type { LoadFailure } from "../shared/types.ts";
 import { defineSurface } from "./registry.ts";

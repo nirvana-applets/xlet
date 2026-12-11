@@ -6,7 +6,7 @@
  * that shares no row with the list is accepted whole. The anchor is taken only from live data,
  * never from the kept copy a start replays, and a start, a reload and a refresh reset it.
  */
-import { derived, sameItems, type Store } from "@nirvanacp/sdk/data";
+import { derived, sameItems, type Store } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { HomeTab, Row } from "../shared/types.ts";
 import { postKey, rowRefresher } from "./accumulate.ts";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useGenesis, useRouter } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
 import {
   cutOff, followUp, isBusy, regenerate, stop, useChatMessages, useLiveAnswer, type StoredChat, type StoredMessage,
 } from "../ai/asks";
@@ -15,7 +15,7 @@ import { InlineError } from "./states";
 
 /** Opens a link from an answer: an x.com address through the route table, any other https address in another app. */
 export function useAnswerLink() {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { navigate } = useRouter();
   const { show } = useToast();
   return useCallback((url: string) => {
@@ -25,8 +25,8 @@ export function useAnswerLink() {
       try { navigate({ url: `${ORIGIN}${new URL(url).pathname}${new URL(url).search}` }); } catch { show({ text: "Couldn't open this link." }); }
       return;
     }
-    genesis.links.openExternal(url).catch(() => show({ text: "Couldn't open this link." }));
-  }, [genesis, navigate, show]);
+    hacklet.links.openExternal(url).catch(() => show({ text: "Couldn't open this link." }));
+  }, [hacklet, navigate, show]);
 }
 
 /** The post a chat is about, as a card that opens it. */
@@ -49,7 +49,7 @@ const tokensLabel = (message: StoredMessage) => message.usage ? `${(message.usag
  */
 /** `sheet`: shown in the answer sheet, so another sheet replaces it instead of stacking. */
 export function Conversation({ chatId, chat, scroller, sheet = false }: { chatId: string; chat: StoredChat; scroller: () => HTMLElement | null; sheet?: boolean }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { navigate } = useRouter();
   const { show } = useToast();
   const { messages, loading, error } = useChatMessages(chatId);
@@ -102,7 +102,7 @@ export function Conversation({ chatId, chat, scroller, sheet = false }: { chatId
     clipboard.writeText(answer).then(() => show({ text: "Copied" }), () => show({ text: "Couldn't copy. Use Share." }));
   };
   const share = (answer: string) => {
-    genesis.share({ title: chat.title, text: answer }).catch(() => show({ text: "Couldn't share this answer." }));
+    hacklet.share({ title: chat.title, text: answer }).catch(() => show({ text: "Couldn't share this answer." }));
   };
 
   const last = messages[messages.length - 1];

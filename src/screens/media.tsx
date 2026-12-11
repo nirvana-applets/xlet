@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useGenesis, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage, photoDownload } from "../actions";
 import { ORIGIN, photosOf } from "../model";
 import { useToast } from "../ui/feedback";
@@ -38,7 +38,7 @@ const photosOfPost = (post: Post | null | undefined) => {
  * Save and Share are first awaits of their taps, as Android's user actions need.
  */
 export function MediaScreen(_: { screen: CurrentScreen }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const data = useAppData();
   const { back, viewWebsite, active } = useRouter();
   const { show } = useToast();
@@ -61,7 +61,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   // One photo has nowhere to step to, so it shows no arrows.
   const several = photos !== null && photos.length > 1;
   const download = image ? photoDownload(image, handle, id, position) : null;
-  const userActions = genesis.limits.userActions === true;
+  const userActions = hacklet.limits.userActions === true;
   const swipe = useRef<number | null>(null);
 
   const go = (to: number) => setShown(to);
@@ -69,7 +69,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
     if (!download) return;
     if (!userActions) return viewWebsite();
     try {
-      await genesis.downloads.save({ context: active, url: download.url, filename: download.filename });
+      await hacklet.downloads.save({ context: active, url: download.url, filename: download.filename });
       show({ text: "Saving to Downloads" });
     } catch (error) {
       show({ text: actionMessage(error, "Couldn't save this photo.") });
@@ -79,7 +79,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
     const url = `${ORIGIN}/${handle}/status/${id}`;
     if (!userActions) return viewWebsite();
     try {
-      await genesis.share({ url });
+      await hacklet.share({ url });
     } catch (error) {
       show({ text: actionMessage(error, "Couldn't share this post.") });
     }

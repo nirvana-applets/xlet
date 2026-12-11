@@ -6,7 +6,7 @@
  * 4 s later, the screen loads the URL once (`takeFallback`): X answers a new query reliably to a
  * loaded page.
  */
-import { derived, type Store } from "@nirvanacp/sdk/data";
+import { derived, type Store } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Person, Row } from "../shared/types.ts";
 import { postKey, rowRefresher } from "./accumulate.ts";

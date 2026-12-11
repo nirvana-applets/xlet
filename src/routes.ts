@@ -1,6 +1,6 @@
-import type { UrlGuard } from "@nirvanacp/sdk/page";
-import type { RouterRoute } from "@nirvanacp/sdk/react";
-import type { Presentation, RouterContextState, TableRoute } from "@nirvanacp/sdk/router";
+import type { UrlGuard } from "hacklet/sdk/page";
+import type { RouterRoute } from "hacklet/sdk/react";
+import type { Presentation, RouterContextState, TableRoute } from "hacklet/sdk/router";
 import { locationOf } from "./shared/links.ts";
 
 /**

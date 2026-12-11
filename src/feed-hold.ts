@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { WatchValue } from "@nirvanacp/sdk/react";
+import type { WatchValue } from "hacklet/sdk/react";
 import { holdOrder } from "./hold-order.ts";
 import { scrollBusy, whenIdle } from "./ui/scroll-idle";
 

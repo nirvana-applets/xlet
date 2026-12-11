@@ -1,6 +1,6 @@
 /** The applet's settings, one document `app` in the `settings` collection of applet storage. */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useGenesis, useRecords } from "@nirvanacp/sdk/react";
+import { useHacklet, useRecords } from "hacklet/sdk/react";
 import { isObject } from "./model";
 import { applyTheme, DEFAULT_LIGHT_THEME, DEFAULT_THEME, storedThemeChoice, watchSystemScheme, type ThemeId } from "./ui/themes";
 
@@ -24,7 +24,7 @@ export interface Settings {
   introDone: boolean;
   /** The theme was set on the Theme page; until then the applet follows the system. */
   themeChosen: boolean;
-  /** Notifications are on: turned on from Settings, where Genesis said they are allowed (decision-0097). */
+  /** Notifications are on: turned on from Settings, where Hacklet said they are allowed (decision-0097). */
   notify: boolean;
   /** The kinds that notify: mentions and replies, likes and reposts, new followers, direct messages. */
   notifyMentions: boolean;
@@ -157,7 +157,7 @@ export function useSettings(): [Settings, (change: Partial<Settings>) => Promise
   if (!records.loading) { latestSettings = settings; loaded = true; }
   // Told after the render, so the rows that read one setting redraw outside it.
   useEffect(() => { if (!records.loading) notify(); }, [settings, records.loading]);
-  const { storage } = useGenesis();
+  const { storage } = useHacklet();
   const update = useCallback((change: Partial<Settings>) => {
     // Over the shell's copy, which is loaded, so a hook still loading never writes the defaults back.
     pending = { ...pending, ...change };
@@ -178,7 +178,7 @@ let writing: Promise<void> = Promise.resolve();
  * just mounted holds none yet, and its write would fail with `CONFLICT` against the stored
  * document. A failed write takes its change back, so the screen shows what is stored.
  */
-function write(storage: ReturnType<typeof useGenesis>["storage"], change: Partial<Settings>): Promise<void> {
+function write(storage: ReturnType<typeof useHacklet>["storage"], change: Partial<Settings>): Promise<void> {
   let stored: Settings | null = null;
   const run = writing.then(async () => {
     const { document } = await storage.get<Settings>("settings", "app");

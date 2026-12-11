@@ -4,12 +4,12 @@
  * and one `more` runner. A renderer reaches it through `src/view/renderer.ts`. Nothing here
  * imports a UI framework.
  *
- * Persisted feeds paint at once from the copy Genesis kept, marked stale; the page's fresh copy
+ * Persisted feeds paint at once from the copy Hacklet kept, marked stale; the page's fresh copy
  * replaces it as soon as X's response arrives.
  */
-import type { Genesis } from "@nirvanacp/sdk";
+import type { Hacklet } from "hacklet/sdk";
 import { createAlerts } from "../alerts/watch.ts";
-import { createScheduler, feedStore, type FeedStore } from "@nirvanacp/sdk/data";
+import { createScheduler, feedStore, type FeedStore } from "hacklet/sdk/data";
 import { watchId } from "../shared/feeds.ts";
 import { createAccumulator, type AccumulateOptions, type Accumulator } from "./accumulate.ts";
 import { createActions } from "./actions.ts";
@@ -47,7 +47,7 @@ const VIDEO_LOG_MS = 5_000;
  * Logs `media.files` with how many videos the posts read carried and how many of those came with
  * an MP4 file the applet can play, counted since the last event. Counts only, no post data.
  */
-function countVideos(genesis: Genesis) {
+function countVideos(hacklet: Hacklet) {
   let videos = 0;
   let withFile = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -56,18 +56,18 @@ function countVideos(genesis: Genesis) {
     withFile += files;
     timer ??= setTimeout(() => {
       timer = null;
-      genesis.debug("media.files", { videos, withFile });
+      hacklet.debug("media.files", { videos, withFile });
       videos = 0;
       withFile = 0;
     }, VIDEO_LOG_MS);
   };
 }
 
-export function createAppData(genesis: Genesis) {
-  const context = genesis.context("primary");
+export function createAppData(hacklet: Hacklet) {
+  const context = hacklet.context("primary");
   const scheduler = createScheduler();
   context.subscribe(() => scheduler.schedule());
-  const posts = createPosts(scheduler, countVideos(genesis));
+  const posts = createPosts(scheduler, countVideos(hacklet));
 
   const stores = new Map<string, FeedStore<unknown, unknown>>();
   const feed = <R = unknown, V = unknown>(name: string, options: { key?: string; persist?: boolean } = {}): FeedStore<R, V> => {
@@ -102,7 +102,7 @@ export function createAppData(genesis: Genesis) {
     accumulators.add(held);
     return held;
   };
-  const deps: Deps = { genesis, context, scheduler, posts, more, display, feed, failure, accumulator };
+  const deps: Deps = { hacklet, context, scheduler, posts, more, display, feed, failure, accumulator };
   const session = createSession(deps);
   const home = createHome(deps);
   const route = createRoute(deps);
@@ -127,8 +127,8 @@ export function createAppData(genesis: Genesis) {
     posts.clear();
     for (const held of accumulators) held.reset();
     home.forgetNew();
-    for (const id of genesis.contextIds) {
-      const other = genesis.context(id);
+    for (const id of hacklet.contextIds) {
+      const other = hacklet.context(id);
       other.forget({ current: true, keepInputs: true });
       other.resync();
     }
@@ -148,7 +148,7 @@ export function createAppData(genesis: Genesis) {
     presentation,
     /** The applet's notifications, started and stopped by the settings (decision-0097). */
     alerts: createAlerts(deps, session, route, presentation),
-    marks: createMarks(genesis),
+    marks: createMarks(hacklet),
     home,
     thread: createThread(deps),
     profile: createProfile(deps, session),
