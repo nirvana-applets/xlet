@@ -4,7 +4,7 @@ The `x-bookmarks` applet: a native X app with five icon tabs (Home, Explore, Cha
 
 ## Build
 
-From this directory, after installing the dependencies. Until the `hacklet` package is on npm, install it from a Hacklet checkout instead of the registry: in a workspace, `node let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
+From this directory, after installing the dependencies. Until the `hacklet` package is on npm, install it from a Hacklet checkout instead of the registry: in a workspace, `node hacklet/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
 
 ```sh
 npm run check
