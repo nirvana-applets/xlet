@@ -5,7 +5,7 @@
  * line carries the provider kind, the status and the duration only.
  */
 import { useMemo } from "react";
-import { useRecords } from "@nirvanacp/sdk/react";
+import { useRecords } from "hacklet/sdk/react";
 import { isObject } from "../model";
 
 export type ProviderKind = "anthropic" | "openai" | "demo";

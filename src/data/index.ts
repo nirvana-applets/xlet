@@ -7,9 +7,9 @@
  * Persisted feeds paint at once from the copy Hacklet kept, marked stale; the page's fresh copy
  * replaces it as soon as X's response arrives.
  */
-import type { Hacklet } from "@nirvanacp/sdk";
+import type { Hacklet } from "hacklet/sdk";
 import { createAlerts } from "../alerts/watch.ts";
-import { createScheduler, feedStore, type FeedStore } from "@nirvanacp/sdk/data";
+import { createScheduler, feedStore, type FeedStore } from "hacklet/sdk/data";
 import { watchId } from "../shared/feeds.ts";
 import { createAccumulator, type AccumulateOptions, type Accumulator } from "./accumulate.ts";
 import { createActions } from "./actions.ts";

@@ -9,7 +9,7 @@
  *
  * This store says which of these holds, for a screen that words its own state by it.
  */
-import { derived, type Store } from "@nirvanacp/sdk/data";
+import { derived, type Store } from "hacklet/sdk/data";
 import { isSignInUrl } from "../shared/links.ts";
 import type { Session } from "./session.ts";
 import type { Deps } from "./types.ts";

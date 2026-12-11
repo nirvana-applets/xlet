@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HackletError } from "@nirvanacp/sdk";
-import { useHacklet, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { HackletError } from "hacklet/sdk";
+import { useHacklet, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import { CARD_LIMIT, drawCard, type Card, type CardTheme } from "../cards";
 import { LibraryGate } from "../components/bookmarks";

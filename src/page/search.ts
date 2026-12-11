@@ -11,7 +11,7 @@ import { locationOf } from "../shared/links.ts";
 import type { Person, Row, SearchProduct } from "../shared/types.ts";
 import { at, obj, readInstructions, readPerson, readTimeline, requestOf, str, type Json, type Page } from "./normalize.ts";
 import { defineSurface, type SurfaceContext } from "./registry.ts";
-import type { CommandSteps } from "@nirvanacp/sdk/page";
+import type { CommandSteps } from "hacklet/sdk/page";
 
 /** Set on the result tab `searchTab` clicks. */
 const TAB_MARK = "data-hacklet-search-tab";

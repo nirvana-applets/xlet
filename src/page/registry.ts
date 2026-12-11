@@ -5,7 +5,7 @@
  * the module from the list: the feeds, one tap, the commands and the readers. A surface edits
  * only its own file.
  */
-import type { Command, CommandContext, FeedHandle, NetResponse, PageRuntime, ValueReader } from "@nirvanacp/sdk/page";
+import type { Command, CommandContext, FeedHandle, NetResponse, PageRuntime, ValueReader } from "hacklet/sdk/page";
 import type { Lists } from "./lists.ts";
 
 /** A feed a surface publishes, as `feed()` declares it. */

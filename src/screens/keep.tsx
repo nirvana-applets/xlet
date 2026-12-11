@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { setAskDraft } from "../ai/asks";
 import { FolderDot, LibraryGate, postOf } from "../components/bookmarks";
 import { PostRow } from "../components/post";

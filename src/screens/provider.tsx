@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { InlineError } from "../components/states";
 import { DEFAULT_SYSTEM_PROMPT } from "../ai/prompt";
 import {

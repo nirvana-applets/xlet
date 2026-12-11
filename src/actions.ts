@@ -1,4 +1,4 @@
-import { HackletError } from "@nirvanacp/sdk";
+import { HackletError } from "hacklet/sdk";
 import { imageUrl, videoUrl } from "./model";
 import type { Post } from "./shared/types.ts";
 

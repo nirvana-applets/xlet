@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ScrollMemory, useHacklet, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { ScrollMemory, useHacklet, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import { activeRules } from "../customize";
 import { ORIGIN } from "../model";

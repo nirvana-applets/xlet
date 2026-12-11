@@ -11,7 +11,7 @@
  * context `act`, navigated to the post's page in the same document. Quote always runs in
  * `primary`, which goes to the post first when it does not show it.
  */
-import type { ContextHandle } from "@nirvanacp/sdk";
+import type { ContextHandle } from "hacklet/sdk";
 import { FEEDS } from "../shared/feeds.ts";
 import { postUrlOf } from "../shared/links.ts";
 import type { Mutation } from "../shared/types.ts";

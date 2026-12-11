@@ -1,4 +1,4 @@
-import { definePageModule, feed, value, type Command, type FeedHandle, type NetResponse, type Reader } from "@nirvanacp/sdk/page";
+import { definePageModule, feed, value, type Command, type FeedHandle, type NetResponse, type Reader } from "hacklet/sdk/page";
 import { playVideo } from "./adapter/video.ts";
 import { composerReady, composerState, discardComposer, holdsMedia, holdsText } from "./adapter/compose.ts";
 import { PAGE_ROWS_MAX } from "./shared/feeds.ts";

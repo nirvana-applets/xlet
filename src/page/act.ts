@@ -16,7 +16,7 @@
  * `dryRun: true` locates the control and reports what it would click and the state it shows, and
  * clicks nothing. Its report holds ids, selectors, counts and states, never page text.
  */
-import type { CommandSteps } from "@nirvanacp/sdk/page";
+import type { CommandSteps } from "hacklet/sdk/page";
 import { validId } from "../shared/links.ts";
 import type { MutationAction } from "../shared/types.ts";
 import { expect, resultOf } from "./mutations.ts";

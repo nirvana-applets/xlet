@@ -7,7 +7,7 @@
  * again) or, on `useAppResume`, to retry once an answer that a background stop cut off.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Hacklet, StorageBatch, StoredDocument } from "@nirvanacp/sdk";
+import type { Hacklet, StorageBatch, StoredDocument } from "hacklet/sdk";
 import type { ChatDoc, ChatMessage, PostRef } from "../export";
 import { isObject, type PostView } from "../model";
 import type { Post } from "../shared/types.ts";

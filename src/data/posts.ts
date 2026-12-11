@@ -9,7 +9,7 @@
  * X's truth: it replaces the stored post and drops the overlay. A copy that arrives while the write
  * is in flight updates the stored post and keeps the overlay.
  */
-import { createEntities, type Scheduler } from "@nirvanacp/sdk/data";
+import { createEntities, type Scheduler } from "hacklet/sdk/data";
 import type { Post, Row } from "../shared/types.ts";
 
 export type Flag = "liked" | "reposted" | "bookmarked";

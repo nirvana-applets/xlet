@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { HackletError } from "@nirvanacp/sdk";
-import { useHacklet, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { HackletError } from "hacklet/sdk";
+import { useHacklet, useRecords, useRouter } from "hacklet/sdk/react";
 import { setAskDraft, validChat, type StoredChat } from "../ai/asks";
 import { DETECTION_BLOCKED } from "../ai/providers";
 import { actionMessage, gifDownload, mediaFiles, photoDownload, streamsVideo, type Download } from "../actions";

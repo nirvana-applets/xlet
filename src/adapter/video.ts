@@ -1,4 +1,4 @@
-import type { CommandSteps, Step } from "@nirvanacp/sdk/page";
+import type { CommandSteps, Step } from "hacklet/sdk/page";
 import { articleOf, ownOf, postSelector } from "../page/act.ts";
 import { allowVideo } from "../page/block.ts";
 import { validId } from "../shared/links.ts";

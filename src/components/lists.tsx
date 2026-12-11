@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useEntity, useRouterActions, VirtualList, type WatchValue } from "@nirvanacp/sdk/react";
+import { useEntity, useRouterActions, VirtualList, type WatchValue } from "hacklet/sdk/react";
 import { videoViewOf } from "../legacy";
 import { ORIGIN, profileUrl, rememberAuthor, rememberVideo, type FeedItem, type MediaTile, type NoticeView, type Person, type PostView } from "../model";
 import { useHeldFeed } from "../feed-hold";

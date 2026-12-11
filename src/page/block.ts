@@ -8,7 +8,7 @@
  * X's own player is the one exception: it plays a video full screen over the applet without the
  * website being shown, so the rule is lifted for that video and put back when it ends.
  */
-import type { BlockRule, PageRuntime } from "@nirvanacp/sdk/page";
+import type { BlockRule, PageRuntime } from "hacklet/sdk/page";
 
 const HIDDEN: BlockRule = { types: ["image", "media", "font"], urls: ["https://video.twimg.com/*"] };
 const NONE: BlockRule = {};

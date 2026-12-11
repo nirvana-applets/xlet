@@ -3,7 +3,7 @@
  * The feed fills only while X's page shows `/notifications`: visiting it marks notifications
  * seen, so nothing opens it ahead of the screen and nothing polls it.
  */
-import { derived } from "@nirvanacp/sdk/data";
+import { derived } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { NotificationItem, Row } from "../shared/types.ts";
 import { createRefresh } from "./saved.ts";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useHacklet, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage, photoDownload } from "../actions";
 import { ORIGIN, photosOf } from "../model";
 import { useToast } from "../ui/feedback";

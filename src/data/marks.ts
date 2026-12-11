@@ -5,7 +5,7 @@
  *   x.home.stale  the first paint with Home rows from the kept copy
  *   x.home.fresh  the first paint with Home rows the page just read, with their count
  */
-import type { Hacklet } from "@nirvanacp/sdk";
+import type { Hacklet } from "hacklet/sdk";
 import type { Status } from "./types.ts";
 
 export interface Marks {

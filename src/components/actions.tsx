@@ -5,7 +5,7 @@
  * table's overlay, a failed write rolls it back with a toast, and an unconfirmed one says so.
  */
 import { useState, useSyncExternalStore } from "react";
-import { useHacklet, useRouterActions } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouterActions } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import type { Flag } from "../data/posts.ts";
 import type { DryRunResult } from "../data/actions.ts";

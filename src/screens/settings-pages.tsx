@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useCommand, useHacklet, useRecords, useRouter } from "@nirvanacp/sdk/react";
+import { useCommand, useHacklet, useRecords, useRouter } from "hacklet/sdk/react";
 import { clientFor, DETECTION_BLOCKED, REACH_FAILED, useProviders } from "../ai/providers";
 import { validChat, type StoredChat } from "../ai/asks";
 import { ORIGIN } from "../model";

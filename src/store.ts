@@ -6,8 +6,8 @@
  * which also searches them.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { serviceMessage } from "@nirvanacp/sdk";
-import { useAppResume, useHacklet, useRouter, useWatch, type Hacklet } from "@nirvanacp/sdk/react";
+import { serviceMessage } from "hacklet/sdk";
+import { useAppResume, useHacklet, useRouter, useWatch, type Hacklet } from "hacklet/sdk/react";
 import { forgetOwnAvatar, imageUrl, isObject, postUrl, safeLink, validHandle, validId, type AccountData, type PostView, type TextPart } from "./model";
 import type { Post } from "./shared/types.ts";
 import { toSnapshot } from "./snapshot";

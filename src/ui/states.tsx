@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "@nirvanacp/sdk/react";
-import type { ErrorBody } from "@nirvanacp/sdk";
+import { useRouter } from "hacklet/sdk/react";
+import type { ErrorBody } from "hacklet/sdk";
 import { RetryButton, useToast } from "./feedback";
 
 /** How long a screen may show only its loading state before it offers Retry. */

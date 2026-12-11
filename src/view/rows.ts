@@ -3,8 +3,8 @@
  * `item` entity a `FeedRow` reads, and a list snapshot becomes the watch value `FeedList` takes.
  * Home, a profile, Notifications and Saved all draw through here.
  */
-import type { Hacklet } from "@nirvanacp/sdk";
-import type { WatchValue } from "@nirvanacp/sdk/react";
+import type { Hacklet } from "hacklet/sdk";
+import type { WatchValue } from "hacklet/sdk/react";
 import type { ListSnapshot, Store } from "../data/index.ts";
 import { toView } from "../legacy";
 import type { FeedItem, NoticeView } from "../model";

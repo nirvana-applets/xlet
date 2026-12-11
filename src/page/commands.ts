@@ -4,7 +4,7 @@
  * its next page itself, and the command ends once that page was merged or X has nothing more.
  * `tapCounts` reports what the tap saw, for debugging. None writes to the account.
  */
-import type { CommandContext, CommandSteps } from "@nirvanacp/sdk/page";
+import type { CommandContext, CommandSteps } from "hacklet/sdk/page";
 import type { Lists } from "./lists.ts";
 import type { Surface } from "./registry.ts";
 

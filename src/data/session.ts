@@ -3,7 +3,7 @@
  * while the session is not known to be signed out, so a start that has not read X's controls yet
  * still knows the handle.
  */
-import { derived, type Store } from "@nirvanacp/sdk/data";
+import { derived, type Store } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Session as SessionValue } from "../shared/types.ts";
 import type { Deps } from "./types.ts";

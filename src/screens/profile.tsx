@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useHacklet, useRouter, useStore, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen, type WatchValue } from "hacklet/sdk/react";
 import type { ProfileListSnapshot, ProfileTab } from "../data/profile.ts";
 import { countLabel } from "../legacy";
 import { ORIGIN, profileUrl, type MediaTile, type ProfileHeader } from "../model";

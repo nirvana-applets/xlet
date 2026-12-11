@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useHacklet, useRouter } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
 import {
   cutOff, followUp, isBusy, regenerate, stop, useChatMessages, useLiveAnswer, type StoredChat, type StoredMessage,
 } from "../ai/asks";

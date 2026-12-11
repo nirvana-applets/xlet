@@ -4,7 +4,7 @@
  * appends, one for the top cursor (or a first page) goes on top, `TimelineClearCache` replaces.
  * Items are deduplicated by key (the first wins) and capped at the feed's `max`.
  */
-import type { FeedHandle } from "@nirvanacp/sdk/page";
+import type { FeedHandle } from "hacklet/sdk/page";
 import { PAGE_ROWS_MAX } from "../shared/feeds.ts";
 import type { Page } from "./normalize.ts";
 

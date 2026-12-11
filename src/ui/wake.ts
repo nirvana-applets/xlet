@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { Hacklet } from "@nirvanacp/sdk";
+import type { Hacklet } from "hacklet/sdk";
 import { scrolling } from "./scroll-idle";
 
 /** How long a press keeps X's page awake when it opens nothing. */

@@ -12,7 +12,7 @@
  * Nothing here asks X for anything. There is no background check: without a servelet that holds
  * X's session, notifications come only while Hacklet runs the applet and X's page is not resting.
  */
-import { feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/data";
+import { feedStore, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Activity, NotificationItem } from "../shared/types.ts";
 import type { PresentationState } from "../data/presentation.ts";

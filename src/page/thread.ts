@@ -8,7 +8,7 @@
  * show-more-replies cursor, X draws its own "Show more replies" control at the end of the column:
  * once that control is in the document, `more` taps it.
  */
-import type { CommandSteps, Locator } from "@nirvanacp/sdk/page";
+import type { CommandSteps, Locator } from "hacklet/sdk/page";
 import { FEEDS } from "../shared/feeds.ts";
 import { locationOf, validId } from "../shared/links.ts";
 import type { Row } from "../shared/types.ts";

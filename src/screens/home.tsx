@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useHacklet, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { ORIGIN, rememberOwnAvatar } from "../model";
 import { FeedList, NewerPill } from "../components/lists";
 import { frontScroller, scrollToTop } from "../feed-hold";

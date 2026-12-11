@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { ScreenStack, useAppResume, useHacklet, useRouter, useScreen, useStore, type CurrentScreen, type ScreenPresentation, type StackChange, type StackMotion } from "@nirvanacp/sdk/react";
+import { ScreenStack, useAppResume, useHacklet, useRouter, useScreen, useStore, type CurrentScreen, type ScreenPresentation, type StackChange, type StackMotion } from "hacklet/sdk/react";
 import { attachAsks, resumeCutOff, usePill } from "./ai/asks";
 import { AskPill } from "./components/pill";
 import { FirstRun } from "./components/intro";

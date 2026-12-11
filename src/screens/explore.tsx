@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Hacklet } from "@nirvanacp/sdk";
-import { useEntity, useHacklet, useRouter, useStore, VirtualList, type CurrentScreen, type WatchValue } from "@nirvanacp/sdk/react";
+import type { Hacklet } from "hacklet/sdk";
+import { useEntity, useHacklet, useRouter, useStore, VirtualList, type CurrentScreen, type WatchValue } from "hacklet/sdk/react";
 import { searchUrl, type MediaTile, type Person as PersonView, type PostView } from "../model";
 import { toView } from "../legacy";
 import { PersonRow, shownPost, TileGrid } from "../components/lists";

@@ -1,6 +1,6 @@
 /** The applet's settings, one document `app` in the `settings` collection of applet storage. */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useHacklet, useRecords } from "@nirvanacp/sdk/react";
+import { useHacklet, useRecords } from "hacklet/sdk/react";
 import { isObject } from "./model";
 import { applyTheme, DEFAULT_LIGHT_THEME, DEFAULT_THEME, storedThemeChoice, watchSystemScheme, type ThemeId } from "./ui/themes";
 

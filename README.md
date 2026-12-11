@@ -4,7 +4,7 @@ The `x-bookmarks` applet: a native X app with five icon tabs (Home, Explore, Cha
 
 ## Build
 
-From this directory, after installing the dependencies. Until the Hacklet packages are on npm, install them from a Hacklet checkout instead of the registry: in a workspace, `node ../let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
+From this directory, after installing the dependencies. Until the `hacklet` package is on npm, install it from a Hacklet checkout instead of the registry: in a workspace, `node let/scripts/link-framework.mjs applets/<repository>` from the workspace folder.
 
 ```sh
 npm run check
@@ -19,7 +19,7 @@ npx hacklet applet dev install . --device <serial>
 
 Bookmarks, folders and notes live in the `library` service: the shared `bookmarks` servelet from [nirvana-applets/bookmark-servelet](https://github.com/nirvana-applets/bookmark-servelet), run on the phone under one namespace per X account, `x:<handle in lower case>`. This repository has no servelet code and must have no `servelets/` directory.
 
-- `build` and `check` look for the servelet in `--servelets`, then `LET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `LET_SERVELETS_DIR` to its checkout.
+- `build` and `check` look for the servelet in `--servelets`, then `HACKLET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `HACKLET_SERVELETS_DIR` to its checkout.
 - The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
 - CI is not ready for it yet: the servelet repository is private and has no default branch. The workflows name it at a pinned full commit in a commented `with:` block; uncomment it once the repository is public or CI has a token with read access.
 

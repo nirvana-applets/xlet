@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
-import type { LinkHint } from "@nirvanacp/sdk";
-import { useCommand, useGrant, useRouterActions, useScreen } from "@nirvanacp/sdk/react";
+import type { LinkHint } from "hacklet/sdk";
+import { useCommand, useGrant, useRouterActions, useScreen } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import { profileUrl, rememberAuthor, rememberPhotos, rememberVideo, type PostView } from "../model";
 import { useAppData } from "../view/renderer.ts";

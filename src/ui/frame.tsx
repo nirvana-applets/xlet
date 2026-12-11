@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useState, type CSSProperties, type ReactNode } from "react";
-import type { LinkHint } from "@nirvanacp/sdk";
-import { ScrollMemory, useRouter, useRouterActions } from "@nirvanacp/sdk/react";
+import type { LinkHint } from "hacklet/sdk";
+import { ScrollMemory, useRouter, useRouterActions } from "hacklet/sdk/react";
 import { showNewest } from "../feed-hold";
 import { ProgressBar } from "./feedback";
 import { PullIndicator, usePullToRefresh } from "./pull";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useStore, VirtualList, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useStore, VirtualList, type CurrentScreen } from "hacklet/sdk/react";
 import { toView } from "../legacy";
 import { lastOwnAvatar, ORIGIN, type PostView } from "../model";
 import { PostRow } from "../components/post";

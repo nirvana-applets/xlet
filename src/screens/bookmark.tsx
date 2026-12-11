@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { FolderDot, LibraryGate, requestSelect } from "../components/bookmarks";
 import { InlineError } from "../components/states";
 import { getBookmark, libraryMessage, NOTE_LIMIT, useLibrary, type Bookmark } from "../store";

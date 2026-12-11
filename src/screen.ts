@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useEntity, useHacklet, useRouter, useScreen, useWatch, type RouteStatus } from "@nirvanacp/sdk/react";
+import { useEntity, useHacklet, useRouter, useScreen, useWatch, type RouteStatus } from "hacklet/sdk/react";
 import { forgetHeldLists } from "./feed-hold";
 import { forgetSeenMedia } from "./components/lists";
 import { authorPersonOf, authorPostOf, forgetAuthors, forgetVideos, type FeedItem, type PostView, type ProfileHeader } from "./model";

@@ -3,8 +3,8 @@
  * and reads stores with `useStore`; a renderer in another framework would create the same
  * `AppData` with `createAppData(hacklet)` and subscribe to the same stores.
  */
-import { useHacklet } from "@nirvanacp/sdk/react";
-import type { Hacklet } from "@nirvanacp/sdk";
+import { useHacklet } from "hacklet/sdk/react";
+import type { Hacklet } from "hacklet/sdk";
 import { createAppData, type AppData } from "../data/index.ts";
 
 export type { AppData } from "../data/index.ts";

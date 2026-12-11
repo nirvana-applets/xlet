@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { useRouterActions } from "@nirvanacp/sdk/react";
+import { useRouterActions } from "hacklet/sdk/react";
 import { Icon } from "./icons";
 
 /** The control that opened the last sheet, so closing it can return focus there. */

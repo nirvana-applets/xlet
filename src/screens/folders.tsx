@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { artTheme, LibraryGate, orderFolders } from "../components/bookmarks";
 import { InlineError } from "../components/states";
 import { recentWith, useSettings } from "../settings";

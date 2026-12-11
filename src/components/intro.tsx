@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useHacklet, useRouter } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
 import { DEFAULT_SYSTEM_PROMPT } from "../ai/prompt";
 import { PRESETS, useProviders, type Preset, type Provider } from "../ai/providers";
 import { RanChecks, CheckRow } from "../screens/settings-pages";

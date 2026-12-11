@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { css, type ActionResult } from "@nirvanacp/sdk";
-import { useCommand, useFilePicker, useHacklet, useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { css, type ActionResult } from "hacklet/sdk";
+import { useCommand, useFilePicker, useHacklet, useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import { EDITOR, FILE_INPUT, POST_BUTTON, type QuotedPost } from "../adapter/compose";
 import { SignInNotice } from "../components/states";
