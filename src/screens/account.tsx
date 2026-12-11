@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useRouter, useStore, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { profileUrl } from "../model";
 import { SignInNotice } from "../components/states";
 import { TopBar } from "../ui/frame";

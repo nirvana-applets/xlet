@@ -1,4 +1,4 @@
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { ORIGIN, lastOwnAvatar, profileUrl } from "../model";
 import { useAccount } from "../store";
 import { Avatar } from "../ui/frame";

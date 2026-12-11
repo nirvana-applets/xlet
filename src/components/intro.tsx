@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useGenesis, useRouter } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
 import { DEFAULT_SYSTEM_PROMPT } from "../ai/prompt";
 import { PRESETS, useProviders, type Preset, type Provider } from "../ai/providers";
 import { RanChecks, CheckRow } from "../screens/settings-pages";
@@ -122,7 +122,7 @@ function ConnectAi({ onNext }: { onNext(): void }) {
 
 /** Step 3: the self-test, run on a tap, then the timeline. */
 function SelfTest({ onDone }: { onDone(): void }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { status, active } = useRouter();
   const [settings] = useSettings();
   const [ran, setRan] = useState(false);
@@ -132,8 +132,8 @@ function SelfTest({ onDone }: { onDone(): void }) {
     <div className="group-card">
       <CheckRow check={{ label: "X page", state: status(active).signedIn === false ? "bad" : "ok",
         text: status(active).signedIn === false ? "Signed out of X: sign in to read your timeline" : "Readable" }} />
-      <CheckRow check={{ label: "File saves", state: genesis.limits.userActions === true ? "ok" : "bad",
-        text: genesis.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
+      <CheckRow check={{ label: "File saves", state: hacklet.limits.userActions === true ? "ok" : "bad",
+        text: hacklet.limits.userActions === true ? "Allowed, one per tap" : "Not available on this phone" }} />
       {ran ? <RanChecks providerId={settings.defaultProviderId} />
         : <CheckRow check={{ label: "Library and AI", state: "off", text: "Tap Run checks to try them" }} />}
     </div>

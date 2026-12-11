@@ -2,7 +2,7 @@
  * X's own bookmarks and the account's likes (feeds `x-bookmarks` and `x-likes`), load more and
  * refresh. Each fills while X's page shows it.
  */
-import { derived, type FeedStore, type Store } from "@nirvanacp/sdk/data";
+import { derived, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS } from "../shared/feeds.ts";
 import type { Row } from "../shared/types.ts";
 import { postKey, rowRefresher } from "./accumulate.ts";

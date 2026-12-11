@@ -16,7 +16,7 @@
  * `dryRun: true` locates the control and reports what it would click and the state it shows, and
  * clicks nothing. Its report holds ids, selectors, counts and states, never page text.
  */
-import type { CommandSteps } from "@nirvanacp/sdk/page";
+import type { CommandSteps } from "hacklet/sdk/page";
 import { validId } from "../shared/links.ts";
 import type { MutationAction } from "../shared/types.ts";
 import { expect, resultOf } from "./mutations.ts";
@@ -77,7 +77,7 @@ export const WRITE_MS = 8000;
 const QUOTE_MS = 6000;
 const COMPOSE = "/compose/post";
 /** Set on the one control a write clicks, so the click reaches the element that was proven. */
-const MARK = "data-genesis-act";
+const MARK = "data-hacklet-act";
 
 /**
  * How a control is told apart, in X's newer web app and its earlier one. The newer app has no

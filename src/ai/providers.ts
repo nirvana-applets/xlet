@@ -5,7 +5,7 @@
  * line carries the provider kind, the status and the duration only.
  */
 import { useMemo } from "react";
-import { useRecords } from "@nirvanacp/sdk/react";
+import { useRecords } from "hacklet/sdk/react";
 import { isObject } from "../model";
 
 export type ProviderKind = "anthropic" | "openai" | "demo";
@@ -119,7 +119,7 @@ export function statusMessage(status: number, body = ""): string {
 
 export const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
-/** Where a debug line goes; set by the ask manager, which holds the Genesis client. Status and duration only. */
+/** Where a debug line goes; set by the ask manager, which holds the Hacklet client. Status and duration only. */
 let debugSink: ((ev: string, d: Record<string, unknown>) => void) | null = null;
 export const setProviderDebug = (sink: typeof debugSink) => { debugSink = sink; };
 const debug = (ev: string, d: Record<string, unknown>) => debugSink?.(ev, d);

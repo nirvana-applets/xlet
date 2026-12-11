@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GenesisError } from "@nirvanacp/sdk";
-import { useGenesis, useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { HackletError } from "hacklet/sdk";
+import { useHacklet, useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import { CARD_LIMIT, drawCard, type Card, type CardTheme } from "../cards";
 import { LibraryGate } from "../components/bookmarks";
@@ -72,7 +72,7 @@ function LibraryExport({ screen }: { screen: CurrentScreen }) {
 interface Loaded { bookmarks: Bookmark[]; atMs: number }
 
 function ExportFlow({ library, source }: { library: LibraryView; source: Source }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const [format, setFormat] = useState<Format | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -126,7 +126,7 @@ function ExportFlow({ library, source }: { library: LibraryView; source: Source 
       setProgress(null);
       setFormat(null);
       setMessage(libraryMessage(error));
-      genesis.debug("export.load", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" });
+      hacklet.debug("export.load", { outcome: "failed", code: (error as { code?: string } | null)?.code ?? "UNKNOWN" });
     });
   };
 
@@ -181,11 +181,11 @@ function TextStep({ format, name, title, ns, folders, loaded, onBack }: {
   format: TextFormat; name: string; title: string; ns: string; folders: Folder[];
   loaded: Loaded; onBack(): void;
 }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { active } = useRouter();
   const { show } = useToast();
   const [saved, setSaved] = useState<ReadonlySet<number>>(new Set());
-  const limit = partBytes(saveUrlMax(genesis.limits.messageMaxBytes));
+  const limit = partBytes(saveUrlMax(hacklet.limits.messageMaxBytes));
   const built = useMemo(() => {
     const started = performance.now();
     const text = TEXT_BUILDERS[format]({ namespace: ns, title, folders, bookmarks: loaded.bookmarks, exportedAtMs: loaded.atMs });
@@ -195,27 +195,27 @@ function TextStep({ format, name, title, ns, folders, loaded, onBack }: {
   }, [format, ns, title, folders, loaded, limit]);
   const { text, parts, bytes } = built;
   const shareText = parts.length === 1 && parts[0].length <= SHARE_CHARS ? parts[0] : null;
-  const userActions = genesis.limits.userActions === true;
+  const userActions = hacklet.limits.userActions === true;
 
   useEffect(() => {
-    genesis.debug("export.ready", { format, posts: loaded.bookmarks.length, parts: built.parts.length, ms: built.ms });
-  }, [genesis, format, loaded, built]);
+    hacklet.debug("export.ready", { format, posts: loaded.bookmarks.length, parts: built.parts.length, ms: built.ms });
+  }, [hacklet, format, loaded, built]);
 
   const failed = (error: unknown, fallback: string) =>
-    show({ text: actionMessage(error, error instanceof GenesisError && error.message ? `${fallback} ${error.message}` : fallback) });
+    show({ text: actionMessage(error, error instanceof HackletError && error.message ? `${fallback} ${error.message}` : fallback) });
 
   // Share and save must start in the tap, with nothing awaited before them.
   const share = () => {
     if (!shareText) return;
     if (!userActions) return show({ text: "Sharing isn't available on this phone." });
-    genesis.share({ title: `X bookmarks: ${title}`, text: shareText }).catch((error: unknown) => failed(error, "Couldn't share this export."));
+    hacklet.share({ title: `X bookmarks: ${title}`, text: shareText }).catch((error: unknown) => failed(error, "Couldn't share this export."));
   };
 
   const save = (index: number) => {
     if (!userActions) return show({ text: "Saving files isn't available on this phone." });
     const url = dataUrl(parts[index], text.mime);
     const filename = exportFileName(name, loaded.atMs, index + 1, text.extension);
-    genesis.downloads.save({ context: active, url, filename }).then(() => {
+    hacklet.downloads.save({ context: active, url, filename }).then(() => {
       show({ text: "Saved to Downloads" });
       setSaved(all => new Set(all).add(index));
     }, (error: unknown) => failed(error, "Couldn't save this file."));
@@ -247,7 +247,7 @@ function TextStep({ format, name, title, ns, folders, loaded, onBack }: {
 
 /** One card at a time: drawn when shown, saved with its own tap, Next for the following post. */
 function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): void }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { active } = useRouter();
   const { show } = useToast();
   const posts = useMemo(() => bookmarks.slice(0, CARD_LIMIT), [bookmarks]);
@@ -267,28 +267,28 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
     let live = true;
     const started = performance.now();
     setFailed(false);
-    drawCard(bookmark, theme, saveUrlMax(genesis.limits.messageMaxBytes), stats).then(drawn => {
+    drawCard(bookmark, theme, saveUrlMax(hacklet.limits.messageMaxBytes), stats).then(drawn => {
       if (!live) return;
       setCard({ key: `${bookmark.itemId}:${theme}:${stats ? "stats" : "plain"}`, card: drawn });
-      genesis.debug("export.card", { images: drawn.images, scale: drawn.scale, format: drawn.filename.endsWith(".jpg") ? "jpg" : "png", kb: Math.round(drawn.url.length / 1024), ms: Math.round(performance.now() - started) });
+      hacklet.debug("export.card", { images: drawn.images, scale: drawn.scale, format: drawn.filename.endsWith(".jpg") ? "jpg" : "png", kb: Math.round(drawn.url.length / 1024), ms: Math.round(performance.now() - started) });
     }, () => {
       if (!live) return;
       setFailed(true);
-      genesis.debug("export.card", { images: "none", scale: 0, ms: Math.round(performance.now() - started), outcome: "failed" });
+      hacklet.debug("export.card", { images: "none", scale: 0, ms: Math.round(performance.now() - started), outcome: "failed" });
     });
     return () => { live = false; };
-  }, [genesis, bookmark, theme, stats]);
+  }, [hacklet, bookmark, theme, stats]);
 
   // Saving must start in the tap: the card is drawn before the Save button is enabled.
   const save = () => {
     if (!ready) return;
-    if (genesis.limits.userActions !== true) return show({ text: "Saving files isn't available on this phone." });
+    if (hacklet.limits.userActions !== true) return show({ text: "Saving files isn't available on this phone." });
     const done = key;
-    genesis.downloads.save({ context: active, url: ready.url, filename: ready.filename }).then(() => {
+    hacklet.downloads.save({ context: active, url: ready.url, filename: ready.filename }).then(() => {
       show({ text: "Saved to Downloads" });
       setSaved(all => new Set(all).add(done));
     }, (error: unknown) => {
-      genesis.debug("export.save", { kind: "card", outcome: "failed", code: (error as { code?: string } | null)?.code ?? "unknown" });
+      hacklet.debug("export.save", { kind: "card", outcome: "failed", code: (error as { code?: string } | null)?.code ?? "unknown" });
       show({ text: actionMessage(error, "Couldn't save this card.") });
     });
   };
@@ -329,7 +329,7 @@ function CardsStep({ bookmarks, onBack }: { bookmarks: Bookmark[]; onBack(): voi
  * chat from this phone's storage; nothing about the provider, and never its key, is in it.
  */
 function ChatExport({ chatId }: { chatId: string }) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { active } = useRouter();
   const { show } = useToast();
   const { chat, loading } = useChat(chatId || null);
@@ -337,7 +337,7 @@ function ChatExport({ chatId }: { chatId: string }) {
   const [format, setFormat] = useState<"md" | "json" | null>(null);
   const [atMs] = useState(() => Date.now());
   const [saved, setSaved] = useState<ReadonlySet<number>>(new Set());
-  const limit = partBytes(saveUrlMax(genesis.limits.messageMaxBytes));
+  const limit = partBytes(saveUrlMax(hacklet.limits.messageMaxBytes));
   const built = useMemo(() => {
     if (!chat || !format) return null;
     const text = format === "md" ? chatMarkdown(chat, messages) : chatJson(chat, messages, atMs);
@@ -347,7 +347,7 @@ function ChatExport({ chatId }: { chatId: string }) {
   if (loading || (chat && reading)) return <span className="spinner sheet-spinner" role="status" aria-label="Loading the chat" />;
   if (!chat) return <Notice title="This chat is gone"><p>It was deleted.</p></Notice>;
   if (error) return <InlineError>Couldn't read this chat.</InlineError>;
-  const userActions = genesis.limits.userActions === true;
+  const userActions = hacklet.limits.userActions === true;
 
   if (!built) return <>
     <p className="post-meta hint">{messages.length === 1 ? "1 message" : `${messages.length.toLocaleString("en-US")} messages`}. Exports never include keys.</p>
@@ -363,16 +363,16 @@ function ChatExport({ chatId }: { chatId: string }) {
   const bytes = parts.reduce((sum, part) => sum + byteLength(part), 0);
   const name = `chat-${chat.title || "chat"}`;
   const failed = (error: unknown, fallback: string) =>
-    show({ text: actionMessage(error, error instanceof GenesisError && error.message ? `${fallback} ${error.message}` : fallback) });
+    show({ text: actionMessage(error, error instanceof HackletError && error.message ? `${fallback} ${error.message}` : fallback) });
   // Share and save must start in the tap, with nothing awaited before them.
   const share = () => {
     if (!shareText) return;
     if (!userActions) return show({ text: "Sharing isn't available on this phone." });
-    genesis.share({ title: chat.title, text: shareText }).catch((error: unknown) => failed(error, "Couldn't share this chat."));
+    hacklet.share({ title: chat.title, text: shareText }).catch((error: unknown) => failed(error, "Couldn't share this chat."));
   };
   const save = (index: number) => {
     if (!userActions) return show({ text: "Saving files isn't available on this phone." });
-    genesis.downloads.save({ context: active, url: dataUrl(parts[index], text.mime), filename: exportFileName(name, atMs, index + 1, text.extension) }).then(() => {
+    hacklet.downloads.save({ context: active, url: dataUrl(parts[index], text.mime), filename: exportFileName(name, atMs, index + 1, text.extension) }).then(() => {
       show({ text: "Saved to Downloads" });
       setSaved(all => new Set(all).add(index));
     }, (error: unknown) => failed(error, "Couldn't save this file."));

@@ -1,5 +1,5 @@
 import { memo, useCallback, useDeferredValue, useId, useMemo, useState } from "react";
-import { ScrollMemory, useRecords, useRouter, VirtualList, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { ScrollMemory, useRecords, useRouter, VirtualList, type CurrentScreen } from "hacklet/sdk/react";
 import { deleteChat, pinChat, renameChat, useChat, useLiveAnswer, validChat, type StoredChat } from "../ai/asks";
 import { InlineError } from "../components/states";
 import { shortTime } from "../components/bookmarks";

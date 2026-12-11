@@ -221,7 +221,7 @@ test("another account starts from empty marks and a new baseline", () => {
   assert.equal(d.take(T0 + 3 * GAP_MS).length, 1);
 });
 
-test("stored marks are checked, ids capped, and notification fields fit Genesis's limits", () => {
+test("stored marks are checked, ids capped, and notification fields fit Hacklet's limits", () => {
   assert.deepEqual(marksOf({ account: 3, notice: -1, message: "12a", ids: ["a", 4, "b"] }), { account: null, notice: 0, message: "", ids: ["a", "b"] });
   assert.deepEqual(marksOf(null), EMPTY_MARKS);
   const d = started();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { useRouter } from "@nirvanacp/sdk/react";
+import { useRouter } from "hacklet/sdk/react";
 import { dismissPill, usePill } from "../ai/asks";
 import { KEY_REFUSED } from "../ai/providers";
 import { Icon } from "../ui/icons";

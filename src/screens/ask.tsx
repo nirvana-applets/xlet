@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { ask, askDraft } from "../ai/asks";
 import { materialOf, postRefOf, SUGGESTIONS } from "../ai/prompt";
 import { useProviders, type Provider } from "../ai/providers";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useRevealed, useScreenActive } from "@nirvanacp/sdk/react";
+import { useRevealed, useScreenActive } from "hacklet/sdk/react";
 import { takeVideoPosition, type VideoView } from "../model";
 import { useSetting } from "../settings";
 import { FadeImage } from "../ui/frame";

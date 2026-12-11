@@ -1,4 +1,4 @@
-import { definePageModule, feed, value, type Command, type FeedHandle, type NetResponse, type Reader } from "@nirvanacp/sdk/page";
+import { definePageModule, feed, value, type Command, type FeedHandle, type NetResponse, type Reader } from "hacklet/sdk/page";
 import { playVideo } from "./adapter/video.ts";
 import { composerReady, composerState, discardComposer, holdsMedia, holdsText } from "./adapter/compose.ts";
 import { PAGE_ROWS_MAX } from "./shared/feeds.ts";
@@ -26,7 +26,7 @@ import { FEEDS } from "./shared/feeds.ts";
  *
  * X's own controls carry the account's session, which never leaves the page. The hidden page
  * loads no images, media or fonts (`src/page/block.ts`): the applet draws them from the URLs in
- * X's responses, and Genesis lifts the block while it shows the website.
+ * X's responses, and Hacklet lifts the block while it shows the website.
  */
 
 const counts: Record<string, number> = {};

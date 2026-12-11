@@ -5,7 +5,7 @@
  * table's overlay, a failed write rolls it back with a toast, and an unconfirmed one says so.
  */
 import { useState, useSyncExternalStore } from "react";
-import { useGenesis, useRouterActions } from "@nirvanacp/sdk/react";
+import { useHacklet, useRouterActions } from "hacklet/sdk/react";
 import { actionMessage } from "../actions";
 import type { Flag } from "../data/posts.ts";
 import type { DryRunResult } from "../data/actions.ts";
@@ -64,10 +64,10 @@ function useLike(post: PostView) {
  * counts and states are logged.
  */
 function useDryRun(post: PostView, liked: boolean, reposted: boolean) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const data = useAppData();
   const { show } = useToast();
-  const enabled = genesis.limits.debugLog === true;
+  const enabled = hacklet.limits.debugLog === true;
   const run = async () => {
     const target = { id: post.postId, handle: post.handle };
     const results: DryRunResult[] = [];
@@ -76,7 +76,7 @@ function useDryRun(post: PostView, liked: boolean, reposted: boolean) {
     results.push(await data.actions.dryRun(target, "bookmark", !post.bookmarked));
     // The reports' document path names a handle: left out of the log.
     const logged = (report: DryRunResult["primary"]) => (report ? { ...report, path: undefined } : null);
-    for (const result of results) genesis.debug("act.dryRun", { postId: post.postId, ...result, primary: logged(result.primary), act: logged(result.act) });
+    for (const result of results) hacklet.debug("act.dryRun", { postId: post.postId, ...result, primary: logged(result.primary), act: logged(result.act) });
     const final = (result: DryRunResult) => (result.context === "act" ? result.act : result.primary);
     show({
       text: `Dry run: ${results.map(result => `${result.action} ${final(result)?.status ?? "none"}/${final(result)?.state ?? "?"} in ${result.context}`).join(", ")}`,
@@ -128,7 +128,7 @@ const writing = new Set<string>();
  */
 export function useBookmark(post: PostView, actionable: boolean) {
   const saved = useIsSaved(post.postId);
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const data = useAppData();
   const onX = useShown(post, "bookmarked", post.bookmarked);
   const openFolders = useOpenFolders();
@@ -139,8 +139,8 @@ export function useBookmark(post: PostView, actionable: boolean) {
   const mirrorToX = (next: boolean): boolean => {
     if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || onX === next) return false;
     data.actions.set({ id: post.postId, handle: post.handle }, "bookmark", next).then(outcome => {
-      if (outcome !== "ok" && outcome !== "satisfied") genesis.debug("bookmark.mirror", { outcome });
-    }, () => genesis.debug("bookmark.mirror", { outcome: "failed" }));
+      if (outcome !== "ok" && outcome !== "satisfied") hacklet.debug("bookmark.mirror", { outcome });
+    }, () => hacklet.debug("bookmark.mirror", { outcome: "failed" }));
     return true;
   };
 
@@ -178,21 +178,21 @@ export function useBookmark(post: PostView, actionable: boolean) {
 
 /**
  * Shares the post's address through Android's share sheet: `share` is the first await of the tap.
- * Without user actions in this Genesis, X's own Share button works on the post's page.
+ * Without user actions in this Hacklet, X's own Share button works on the post's page.
  */
 function useShare(post: PostView, focus: boolean) {
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const { viewWebsite } = useRouterActions();
   const open = useOpenUrl();
   const { show } = useToast();
   return async () => {
-    if (genesis.limits.userActions !== true) {
+    if (hacklet.limits.userActions !== true) {
       if (!focus) open(post.url);
       viewWebsite();
       return;
     }
     try {
-      await genesis.share({ url: post.url });
+      await hacklet.share({ url: post.url });
     } catch (error) {
       show({ text: actionMessage(error, "Couldn't share this post.") });
     }
@@ -206,7 +206,7 @@ function Count({ value }: { value: string }) {
 
 export function ActionBar({ post, actionable, focus }: { post: PostView; actionable: boolean; focus: boolean }) {
   const open = useOpenUrl();
-  const genesis = useGenesis();
+  const hacklet = useHacklet();
   const share = useShare(post, focus);
   const repost = useRepost(post);
   const like = useLike(post);
@@ -235,7 +235,7 @@ export function ActionBar({ post, actionable, focus }: { post: PostView; actiona
       aria-label={bookmark.saved ? "Remove bookmark" : "Bookmark"} aria-description="Hold to add to a folder" onClick={bookmark.toggle} {...bookmark.hold}>
       <Icon name="bookmark" filled={bookmark.saved} key={bookmark.saved ? `on${bookmark.popped}` : "off"} className={bookmark.saved ? "pop" : undefined} />
     </button>
-    <button type="button" className="action" aria-label={genesis.limits.userActions === true ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
+    <button type="button" className="action" aria-label={hacklet.limits.userActions === true ? "Share post" : "Share post on X, opens website"} onClick={() => void share()}>
       <Icon name="share" />
     </button>
   </div>;

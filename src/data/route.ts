@@ -3,7 +3,7 @@
  * the SDK router in `routes.ts`; this store is what data modules read to pick a keyed feed (a
  * thread's id, a profile's handle, a search's key) for the page X shows.
  */
-import { derived, type Store } from "@nirvanacp/sdk/data";
+import { derived, type Store } from "hacklet/sdk/data";
 import { locationOf, type Location } from "../shared/links.ts";
 import type { Deps } from "./types.ts";
 

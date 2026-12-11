@@ -1,4 +1,4 @@
-import { mount } from "@nirvanacp/sdk/react";
+import { mount } from "hacklet/sdk/react";
 import { App } from "./app";
 import { decide, OVERLAY_SCREENS, ROUTES, signInUrl } from "./routes";
 import "./theme.css";

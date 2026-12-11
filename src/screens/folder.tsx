@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { FolderDot, LibraryGate } from "../components/bookmarks";
 import { InlineError } from "../components/states";
 import { FOLDER_COLORS, FOLDER_LIMIT, libraryMessage, useLibrary, type Folder, type FolderColor } from "../store";

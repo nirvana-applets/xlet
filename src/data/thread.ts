@@ -4,7 +4,7 @@
  * already showed it; the feed's own copy replaces it as soon as X's page publishes one. The last few
  * threads stay open, so Back to a thread paints from memory; older ones are closed.
  */
-import { derived, feedStore, type FeedStore, type Store } from "@nirvanacp/sdk/data";
+import { derived, feedStore, type FeedStore, type Store } from "hacklet/sdk/data";
 import { FEEDS, watchId } from "../shared/feeds.ts";
 import type { Row } from "../shared/types.ts";
 import { withFailure } from "./failures.ts";

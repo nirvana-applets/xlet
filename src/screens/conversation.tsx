@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { useRouter, type CurrentScreen } from "@nirvanacp/sdk/react";
+import { useRouter, type CurrentScreen } from "hacklet/sdk/react";
 import { useChat } from "../ai/asks";
 import { Conversation } from "../components/conversation";
 import { TopBar } from "../ui/frame";

@@ -11,7 +11,7 @@
  * context `act`, navigated to the post's page in the same document. Quote always runs in
  * `primary`, which goes to the post first when it does not show it.
  */
-import type { ContextHandle } from "@nirvanacp/sdk";
+import type { ContextHandle } from "hacklet/sdk";
 import { FEEDS } from "../shared/feeds.ts";
 import { postUrlOf } from "../shared/links.ts";
 import type { Mutation } from "../shared/types.ts";
@@ -68,19 +68,19 @@ const shows = (url: string, id: string) => {
 };
 
 export function createActions(deps: Deps) {
-  const { genesis, context: primary, posts, scheduler } = deps;
+  const { hacklet, context: primary, posts, scheduler } = deps;
   const queue: Job[] = [];
   let running = false;
   /** Per post: writes queued or running, and the flags whose last write did not fail. */
   const open = new Map<string, { jobs: number; kept: Overlay; failed: boolean }>();
   /**
    * The `act` context starts on the first write that `primary` cannot run. It is a lazy context
-   * (`applet.json`), so Genesis releases it about 60 s after its last use, and also discards it
+   * (`applet.json`), so Hacklet releases it about 60 s after its last use, and also discards it
    * first under memory pressure, since it is never shown, held or active; the next write restores
    * it. The SDK has no call that releases a started context sooner.
    */
   let actContext: ContextHandle | null = null;
-  const actOf = () => (actContext ??= genesis.context("act"));
+  const actOf = () => (actContext ??= hacklet.context("act"));
 
   /** The response that answered the write just started in `ctx`; `otherwise` when none came. */
   async function confirmed(ctx: ContextHandle, otherwise: Outcome): Promise<Outcome> {
@@ -163,12 +163,12 @@ export function createActions(deps: Deps) {
     try {
       await reach(ctx, job.target);
     } catch (error) {
-      genesis.debug("act.reach", { code: codeOf(error) });
+      hacklet.debug("act.reach", { code: codeOf(error) });
       return "failed";
     }
     const there = await poll(ctx, args);
     if (there.kind === "done") return there.outcome;
-    genesis.debug("act.notFound", { action: job.action, status: there.report?.status ?? null, error: there.error ?? null });
+    hacklet.debug("act.notFound", { action: job.action, status: there.report?.status ?? null, error: there.error ?? null });
     return "failed";
   }
 
@@ -211,7 +211,7 @@ export function createActions(deps: Deps) {
           }
           if (state.jobs <= 0) settle(job.target.id, outcome);
         }
-        if (outcome === "failed" || outcome === "unknown") genesis.debug("act.write", { action: job.action, on: job.on, outcome });
+        if (outcome === "failed" || outcome === "unknown") hacklet.debug("act.write", { action: job.action, on: job.on, outcome });
         job.done(outcome);
         scheduler.schedule();
       }
@@ -270,7 +270,7 @@ export function createActions(deps: Deps) {
           await sleep(POLL_MS);
         }
       } catch (error) {
-        genesis.debug("act.quote", { code: codeOf(error) });
+        hacklet.debug("act.quote", { code: codeOf(error) });
         return false;
       }
     },
