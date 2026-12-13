@@ -277,3 +277,7 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
   - all native-feel scenarios;
   - posting, liking and bookmarking on a real account.
 - Known risk: the sheets hold text inputs, and the Android keyboard over a bottom sheet is unverified. The earlier UI used full screens for this reason (decision-0015).
+
+## Interaction migration, 2026-12-14
+
+The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. Physical interaction checks remain pending. The previous release record uses protocol 3 and SDK 0.0.1.

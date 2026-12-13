@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { pager } from "hacklet/sdk/gestures";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { useHacklet, useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage, photoDownload } from "../actions";
 import { ORIGIN, photosOf } from "../model";
@@ -12,7 +13,6 @@ import type { Post } from "../shared/types.ts";
 import { useAppData } from "../view/renderer.ts";
 import { useHeld } from "./post";
 
-const SWIPE = 60;
 /** How long a photo no list or thread holds is waited for before the viewer says so. */
 const NOTHING_MS = 6_000;
 
@@ -62,9 +62,15 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   const several = photos !== null && photos.length > 1;
   const download = image ? photoDownload(image, handle, id, position) : null;
   const userActions = hacklet.limits.userActions === true;
-  const swipe = useRef<number | null>(null);
-
-  const go = (to: number) => setShown(to);
+  const stage = useRef<HTMLDivElement>(null);
+  const controller = useRef<ReturnType<typeof pager> | null>(null);
+  useLayoutEffect(() => {
+    if (!stage.current || !several) return;
+    const current = pager(stage.current, Math.max(0, Math.min(opened, photos!.length) - 1), index => setShown(index + 1));
+    controller.current = current;
+    return () => { current.dispose(); controller.current = null; };
+  }, [id, opened, several, photos?.length]);
+  const go = (to: number) => controller.current?.go(to - 1);
   const save = async () => {
     if (!download) return;
     if (!userActions) return viewWebsite();
@@ -90,19 +96,10 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
       <button type="button" className="icon-button" aria-label="Close" onClick={back}><Icon name="close" /></button>
       <span className="media-count" aria-live="polite">{photos && photos.length > 1 && <span className="media-chip">{`${position} of ${photos.length}`}</span>}</span>
     </header>
-    <div className="media-stage"
-      onPointerDown={event => { swipe.current = event.clientX; }}
-      onPointerUp={event => {
-        const start = swipe.current;
-        swipe.current = null;
-        if (start === null) return;
-        const dx = event.clientX - start;
-        if (dx > SWIPE && position > 1) go(position - 1);
-        else if (dx < -SWIPE && hasNext) go(position + 1);
-      }}
-      onPointerCancel={() => { swipe.current = null; }}>
-      {image
-        ? <img key={image} src={image} alt={`Photo ${position}`} referrerPolicy="no-referrer" draggable={false} />
+    <div ref={stage} className={several ? "media-stage paged" : "media-stage"}>
+      {image && photos
+        ? photos.map((url, i) => <img key={i} src={url} alt={`Photo ${i + 1}`} loading={i + 1 === position ? "eager" : "lazy"}
+            decoding="async" referrerPolicy="no-referrer" draggable={false} />)
         : failed
           ? <div className="media-message" role="alert">
             <p>This photo couldn't be shown.</p>
