@@ -331,11 +331,23 @@ export const act = defineSurface({
             control.getAttribute(MARK) !== mark || control.getAttribute("aria-expanded") === "false") return false;
         // A portal can be replaced by another post's identical menu while the click waits.
         // Require an explicit ownership relation or a menu inside the proven trigger.
-        const owns = (control.getAttribute("aria-controls") ?? "").split(/\s+/);
-        const labels = (menu.getAttribute("aria-labelledby") ?? "").split(/\s+/);
-        return control.contains(menu) ||
-          (!!menu.id && owns.includes(menu.id) && doc.getElementById(menu.id) === menu) ||
-          (!!control.id && labels.includes(control.id) && doc.getElementById(control.id) === control);
+        if (!article.contains(control) || control.closest("article") !== article) return false;
+        const ids = (element: Element, attr: string) => (element.getAttribute(attr) ?? "").split(/\s+/).filter(Boolean);
+        const labels = ids(menu, "aria-labelledby");
+        const controls = ids(control, "aria-controls");
+        if (labels.length && (labels.length !== 1 || labels[0] !== control.id)) return false;
+        if (controls.length && (controls.length !== 1 || controls[0] !== menu.id)) return false;
+        if (menu.id) {
+          const owners = [...doc.querySelectorAll("[aria-controls]")].filter(el => ids(el, "aria-controls").includes(menu.id));
+          if (owners.some(el => el !== control)) return false;
+        }
+        if (menu.id || control.id) {
+          const named = [...doc.querySelectorAll("[id]")];
+          if (menu.id && named.filter(el => el.id === menu.id).length !== 1) return false;
+          if (control.id && named.filter(el => el.id === control.id).length !== 1) return false;
+        }
+        return control.contains(menu) || labels.length === 1 ||
+          (controls.length === 1 && control.getAttribute("aria-expanded") === "true");
       };
       const deadline = action === "quote" ? QUOTE_MS : WRITE_MS;
       setTimeout(() => clearMark(doc, mark), deadline + MENU_MS);

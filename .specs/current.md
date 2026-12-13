@@ -299,3 +299,7 @@ Reread account-specific timelines on cold start. Keep unnamed replies unconfirme
 ## Menu ownership
 
 2026-12-14. Recheck the menu’s relationship to the exact triggering control before confirming a repost or opening a quote. Unsupported menus stop without a second click.
+
+## Conflicting triggers
+
+2026-12-14. Reject menus shared by multiple controls, mismatched labels and controls moved outside their post.
