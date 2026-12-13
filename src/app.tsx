@@ -14,7 +14,6 @@ import { useAccountWatch } from "./store";
 import { ToastProvider, ToastRegion } from "./ui/feedback";
 import { TabRoot } from "./ui/frame";
 import { Icon, type IconName } from "./ui/icons";
-import { usePressWake } from "./ui/wake";
 import { reducedMotion } from "./ui/motion";
 import { AccountScreen } from "./screens/account";
 import { BookmarkScreen } from "./screens/bookmark";
@@ -145,7 +144,7 @@ function Shell() {
   const { screen, active, state, select, navigate, status } = useRouter();
   useForgetOnSignOut(status(active).signedIn);
   // The account watch sits on the primary page: its first live value is that page's.
-  const primaryLive = useAccountWatch();
+  useAccountWatch();
   // Read once here so a row's tap handler finds the settings without its own subscription.
   const [settings] = useSettings();
   useAppliedTheme();
@@ -166,9 +165,6 @@ function Shell() {
   useEffect(() => {
     appDataOf(hacklet).alerts.configure({ on: settingsLoaded && notify, mentions: notifyMentions, activity: notifyActivity, follows: notifyFollows, messages: notifyMessages });
   }, [hacklet, settingsLoaded, notify, notifyMentions, notifyActivity, notifyFollows, notifyMessages]);
-  // A press wakes the page of the context an open from the shown screen navigates, once the
-  // primary page is live: before that, Hacklet would take the hold's end for the first screen done.
-  usePressWake(hacklet, active, primaryLive);
   useAppResume(() => { void resumeCutOff().catch(() => undefined); });
   // A sheet keeps the last screen under it, under that screen's own key, without motion.
   const sheet = screen && SHEETS.has(screen.id) ? screen : null;

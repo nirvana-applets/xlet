@@ -281,3 +281,7 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 ## Interaction migration, 2026-12-14
 
 The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. Physical interaction checks remain pending. The previous release record uses protocol 3 and SDK 0.0.1.
+
+## Partial windows
+
+2026-12-14. Keep unseen rows when X moves a pinned post. Anchor on a longest increasing series of shared rows, then reinsert unseen rows near those anchors. Preserve the existing separate policy for exact lists.

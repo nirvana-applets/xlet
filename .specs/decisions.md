@@ -694,3 +694,7 @@
 ## decision-0099: Shared gesture handling
 
 2026-12-14. The owner requested smoother interactions while data arrives. Use the SDK for tap identity, press feedback, cancellation and pull thresholds. Keep the screen's own refresh operation, indicator and navigation. A second finger, nested button or cancelled drag must never activate a row. Check on a physical phone before release.
+
+## decision-0100: Partial windows
+
+2026-12-14. Keep unseen rows when X moves a pinned post. Anchor on a longest increasing series of shared rows, then reinsert unseen rows near those anchors. Preserve the existing separate policy for exact lists.
