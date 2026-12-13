@@ -39,7 +39,7 @@ export function RepostScreen({ screen }: { screen: CurrentScreen }) {
     const next = !post.reposted;
     const outcome = await data.actions.set(target, "repost", next);
     if (outcome === "failed") show({ text: `Couldn't ${next ? "repost" : "undo the repost"}. Try again.` });
-    else if (outcome === "unknown") show({ text: "X didn't confirm the repost. Check X once the post reloads." });
+    else if (outcome === "unknown") show({ text: "X didn't confirm the repost. Check X once the post reloads.", action: { label: "I checked", run: () => data.actions.acknowledge(post.postId, "repost") } });
   };
   const openQuote = async () => {
     back();

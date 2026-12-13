@@ -1,3 +1,4 @@
+import { currentAccount } from "./account.ts";
 /**
  * The write command `act({ postId, handle, action, on, dryRun? })`: like, repost, bookmark or
  * quote one post by clicking X's own control in this document, never by a request of its own. The
@@ -262,7 +263,7 @@ function locate(doc: Document, postId: string, action: ActAction, on: boolean, d
 
 let tokens = 0;
 
-interface ActArgs { postId?: unknown; handle?: unknown; action?: unknown; on?: unknown; dryRun?: unknown; token?: unknown }
+interface ActArgs { account?: unknown; postId?: unknown; handle?: unknown; action?: unknown; on?: unknown; dryRun?: unknown; token?: unknown }
 
 const ACTIONS: readonly ActAction[] = ["like", "repost", "bookmark", "quote"];
 
@@ -276,7 +277,7 @@ export const act = defineSurface({
   commands: {
     /**
      * Returns an `ActReport` (a dry run, a refusal, or `satisfied`), or the steps that click the
-     * control and wait for X's response. The steps' token is `act.<n>`; `actResult` reads it back.
+     * control and wait for X's response. The submission identifies the attempt and `actResult` reads it back.
      */
     act(context, args: ActArgs) {
       const doc = context.document;
@@ -291,6 +292,8 @@ export const act = defineSurface({
           reason: "needs a post id, an action and a boolean on",
         } satisfies ActReport;
       }
+      const sameAccount = () => typeof args.account === "string" && currentAccount(doc)?.handle === args.account;
+      if (!dryRun && !sameAccount()) throw new Error("Account is unavailable or changed");
       if (!dryRun && doc.querySelector(MENU)) {
         return {
           dryRun, status: "busy", postId, action, on, path: doc.location?.pathname ?? "", found: false, matched: false,
@@ -298,7 +301,7 @@ export const act = defineSurface({
           reason: "a menu is open",
         } satisfies ActReport;
       }
-      const { report, control } = locate(doc, postId, action, on, dryRun);
+      const { report, control, article } = locate(doc, postId, action, on, dryRun);
       if (dryRun || report.status !== "would-click" || !control) return report;
       // The one proven control, and nothing else, carries the mark the click selects. The click
       // also needs the state the write turns away from, so a control X changed since is not clicked.
@@ -320,6 +323,12 @@ export const act = defineSurface({
           if (ended) clearMark(now, mark);
         }
       };
+      const guard = (target: Element | null, completed: number) => {
+        if (!sameAccount() || !article || articleOf(doc, postId) !== article || !control.isConnected) return false;
+        if (!completed) return target === control && locate(doc, postId, action, on, true).control === control;
+        return !!target && target.matches(MENU_ITEM) && doc.querySelectorAll(MENU).length === 1 &&
+          control.getAttribute(MARK) === mark;
+      };
       const deadline = action === "quote" ? QUOTE_MS : WRITE_MS;
       setTimeout(() => clearMark(doc, mark), deadline + MENU_MS);
       if (action === "quote") {
@@ -330,18 +339,28 @@ export const act = defineSurface({
             { op: "click", target: first },
             { op: "click", target: menuItem(QUOTE_TEXT), timeoutMs: MENU_MS },
           ],
+          guard,
           until: settled(now => now.location?.pathname === COMPOSE),
           deadlineMs: QUOTE_MS,
         } satisfies CommandSteps;
       }
-      const token = `act.${++tokens}`;
-      expect({ token, postId, action: action as MutationAction, on });
+      tokens++;
+      if (typeof args.token !== "string" || !args.token) throw new Error("Missing submission");
+      const token = args.token;
       return {
         steps: [
           { op: "click", target: first },
           ...(action === "repost" ? [{ op: "click" as const, target: menuItem(on ? CONFIRM.on : CONFIRM.off), timeoutMs: MENU_MS }] : []),
         ],
-        until: settled(() => resultOf(token) !== null),
+        guard: (target, completed) => {
+          if (!guard(target, completed)) return false;
+          // An unrelated reply while waiting for a menu cannot settle its confirm.
+          if (action !== "repost" || completed === 1) {
+            expect({ token, postId, action: action as MutationAction, on });
+          }
+          return true;
+        },
+        until: settled(() => sameAccount() && resultOf(token) !== null),
         deadlineMs: WRITE_MS,
       } satisfies CommandSteps;
     },
@@ -373,14 +392,10 @@ export const act = defineSurface({
       } satisfies CommandSteps;
     },
     /** The tapped response that answered the last write `act` started, or null. */
-    actResult(context, _args: ActArgs) {
-      try {
-        return { token: currentToken(), mutation: tokens ? resultOf(currentToken()) : null };
-      } finally {
-        clearMark(context.document);
-      }
+    actResult(context, args: ActArgs) {
+      const token = typeof args.token === "string" ? args.token : "";
+      if (!token || currentAccount(context.document)?.handle !== args.account) return { mutation: null };
+      return { token, mutation: resultOf(token) };
     },
   },
 });
-
-const currentToken = () => `act.${tokens}`;

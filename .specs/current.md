@@ -285,3 +285,7 @@ The current development source uses the shared React tap and pull bindings. Exis
 ## Partial windows
 
 2026-12-14. Keep unseen rows when X moves a pinned post. Anchor on a longest increasing series of shared rows, then reinsert unseen rows near those anchors. Preserve the existing separate policy for exact lists.
+
+## Write receipts
+
+2026-12-14. Require live account evidence, a durable decision and a fresh target check before a toggle. Keep uncertain results separate from confirmed state. Local saves report the local outcome independently of the website mirror.

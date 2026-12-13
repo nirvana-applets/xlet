@@ -157,7 +157,7 @@ export function createAppData(hacklet: Hacklet) {
     notifications: createNotifications(deps),
     saved: createSaved(deps),
     session,
-    actions: createActions(deps),
+    actions: createActions(deps, session.liveHandle),
   };
 }
 

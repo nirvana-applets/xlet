@@ -132,7 +132,10 @@ export const mutations = defineSurface({
       at: now,
       ...(error === null ? {} : { error }),
     };
-    if (waiting) waiting.result = record;
+    // A transport success without operation data cannot confirm a mutation.
+    if (waiting && (error !== null || Object.keys(obj(obj(json)?.data) ?? {}).length > 0)) {
+      waiting.result = record;
+    }
     ctx.count(`mutation.${rule.action}.${record.ok ? "ok" : "failed"}`);
     ctx.feed(FEEDS.mutations).publish([{ key: `${record.at}-${record.seq}`, value: record }], { replace: false });
   },

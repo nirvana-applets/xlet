@@ -53,7 +53,7 @@ function useLike(post: PostView) {
     if (next) pop();
     const outcome = await data.actions.set({ id: post.postId, handle: post.handle }, "like", next);
     const text = writeMessage(outcome, "add the like", next, "remove the like");
-    if (text) show({ text });
+    if (text) show({ text, ...(outcome === "unknown" ? { action: { label: "I checked", run: () => data.actions.acknowledge(post.postId, "like") } } : {}) });
   };
   return { shown, popped, toggle: () => void send(!shown) };
 }
@@ -139,7 +139,10 @@ export function useBookmark(post: PostView, actionable: boolean) {
   const mirrorToX = (next: boolean): boolean => {
     if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || onX === next) return false;
     data.actions.set({ id: post.postId, handle: post.handle }, "bookmark", next).then(outcome => {
-      if (outcome !== "ok" && outcome !== "satisfied") hacklet.debug("bookmark.mirror", { outcome });
+      if (outcome !== "ok" && outcome !== "satisfied") {
+        hacklet.debug("bookmark.mirror", { outcome });
+        show({ text: "Library updated. Check the bookmark on X.", action: { label: "I checked", run: () => data.actions.acknowledge(post.postId, "bookmark") } });
+      }
     }, () => hacklet.debug("bookmark.mirror", { outcome: "failed" }));
     return true;
   };
@@ -165,7 +168,7 @@ export function useBookmark(post: PostView, actionable: boolean) {
     if (!removed) return;
     // Undo puts the post back in the library only; X changes only on a tap of its own.
     show({
-      text: mirrored ? "Removed from Bookmarks and X" : "Removed from Bookmarks",
+      text: "Removed from Bookmarks",
       action: { label: mirrored ? "Undo here" : "Undo", run: async () => { await actions.restore(removed); } },
     });
   });

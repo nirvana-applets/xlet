@@ -5,8 +5,8 @@
  * Overlay rule: a write sets `liked`, `reposted` or `bookmarked` at once. The shown count is the
  * stored count moved by one relative to the stored state, never below 0. A failed write removes
  * the overlay (the stored post never changed). A copy of the post that arrives while no write is in
- * flight and either agrees with the overlay or differs from the copy the overlay was set over is
- * X's truth: it replaces the stored post and drops the overlay. A copy that arrives while the write
+ * flight and agrees with the overlay for a field is
+ * evidence for that field only. A copy that arrives while the write
  * is in flight updates the stored post and keeps the overlay.
  */
 import { createEntities, type Scheduler } from "hacklet/sdk/data";
@@ -22,8 +22,6 @@ const POSTS_MAX = 3000;
 
 interface Entry {
   overlay: Overlay;
-  /** The stored copy's JSON when the overlay was set. */
-  over: string;
   inFlight: boolean;
 }
 
@@ -43,6 +41,7 @@ export interface Posts {
   overlay(id: string, overlay: Overlay): void;
   /** The write ended. */
   settle(id: string, outcome: Outcome): void;
+  release(id: string, flag: Flag): void;
   overlayOf(id: string): Overlay | null;
   inFlight(id: string): boolean;
   /** Forgets every post and overlay: another account's posts never show under this one. */
@@ -92,8 +91,13 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
     stored.set(copy, base);
     const entry = overlays.get(base.id);
     if (entry && !entry.inFlight && base === copy) {
-      const agrees = (Object.keys(entry.overlay) as Flag[]).every(flag => copy[flag] === entry.overlay[flag]);
-      if (agrees || JSON.stringify(copy) !== entry.over) overlays.delete(base.id);
+      // A count or unrelated flag does not resolve a pending decision.
+      const remaining = { ...entry.overlay };
+      for (const flag of Object.keys(remaining) as Flag[]) {
+        if (copy[flag] === remaining[flag]) delete remaining[flag];
+      }
+      if (Object.keys(remaining).length === 0) overlays.delete(base.id);
+      else overlays.set(base.id, { overlay: remaining, inFlight: false });
     }
     return base;
   };
@@ -122,9 +126,8 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       return same ? previous! : out;
     },
     overlay(id, overlay) {
-      const base = table.get(id);
       const entry = overlays.get(id);
-      overlays.set(id, { overlay: { ...entry?.overlay, ...overlay }, over: base ? JSON.stringify(base) : "", inFlight: true });
+      overlays.set(id, { overlay: { ...entry?.overlay, ...overlay }, inFlight: true });
       scheduler.schedule();
     },
     settle(id, outcome) {
@@ -132,6 +135,15 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       if (!entry) return;
       if (outcome === "failed" || outcome === "satisfied") overlays.delete(id);
       else overlays.set(id, { ...entry, inFlight: false });
+      scheduler.schedule();
+    },
+    release(id, flag) {
+      const entry = overlays.get(id);
+      if (!entry || entry.inFlight) return;
+      const overlay = { ...entry.overlay };
+      delete overlay[flag];
+      if (Object.keys(overlay).length) overlays.set(id, { ...entry, overlay });
+      else overlays.delete(id);
       scheduler.schedule();
     },
     overlayOf: id => overlays.get(id)?.overlay ?? null,

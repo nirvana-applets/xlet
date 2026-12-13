@@ -21,6 +21,11 @@ export function createSession(deps: Deps) {
   return {
     /** Signed in or out (null until known) and the viewer (null until known). */
     state,
+    liveHandle: () => {
+      const current = feed.getSnapshot();
+      return current.status === "ready" && current.value?.signedIn === true
+        ? current.value.viewer?.handle.toLowerCase() ?? null : null;
+    },
     /** The viewer's handle, or null until known. */
     handle: (): string | null => state.getSnapshot().viewer?.handle ?? null,
   };
