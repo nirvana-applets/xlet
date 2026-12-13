@@ -58,7 +58,7 @@ function readNotification(content: Json, entryId: string): NotificationItem | nu
 export const notifications = defineSurface({
   name: "notifications",
   feeds: [
-    { name: FEEDS.notifications, persist: true },
+    { name: FEEDS.notifications },
   ],
   operations: ["NotificationsTimeline"],
   receive(_op, response, json, ctx) {

@@ -17,15 +17,12 @@
 import { DATA_ROWS_MAX } from "../shared/feeds.ts";
 import type { Post, Row } from "../shared/types.ts";
 
-/** A copy of an exact list (Saved) at least this long is the page's trimmed window: rows past it are carried. */
-const EXACT_WINDOW_MIN = 100;
-
 export interface AccumulateOptions<T> {
   keyOf(item: T): string;
   /** The current version of a carried item; the same object when nothing changed. */
   refresh?(item: T): T;
   max?: number;
-  /** The page's copy is the whole list unless it is as long as its window (Saved: a removed row goes). */
+  /** A caller can declare exact replacements when it has complete coverage. */
   exact?: boolean;
   /**
    * A copy that shares no row goes above the held rows instead of starting the list again, as
@@ -41,7 +38,7 @@ export interface AccumulateOptions<T> {
 
 /** Merges each copy of one list into the rows it holds; `reset()` forgets them (an account change). */
 export interface Accumulator<T> {
-  (copy: readonly T[]): readonly T[];
+  (copy: readonly T[], complete?: boolean): readonly T[];
   reset(): void;
 }
 
@@ -78,12 +75,12 @@ export function createAccumulator<T>(options: AccumulateOptions<T>): Accumulator
     return result;
   };
 
-  const merge = (copy: readonly T[]): readonly T[] => {
+  const merge = (copy: readonly T[], complete = exact): readonly T[] => {
     // A post shows once in a list, at its first place, however the copy came to hold it twice.
     const next = unique(copy, keyOf);
-    const carry = !exact || next.length >= EXACT_WINDOW_MIN;
+    if (!complete && next.length === 0) return out;
     let merged: T[];
-    if (!carry || held.length === 0 || next.length === 0) {
+    if (complete || held.length === 0) {
       merged = next.slice(0, max);
       carried = new Set();
     } else {
@@ -117,6 +114,7 @@ export function createAccumulator<T>(options: AccumulateOptions<T>): Accumulator
   };
   const reset = () => {
     held = [];
+    out = [];
     carried = new Set();
   };
   return Object.assign(merge, { reset });

@@ -159,7 +159,11 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
   async function write(job: Job): Promise<Outcome> {
     if (accountOf() !== job.account) return "failed";
     const key = `post:${job.target.id}:${job.action}`;
-    const grant = await hacklet.actions.begin(job.account, key, job.on);
+    const pending = await hacklet.actions.lookup(job.account, key).catch(() => null);
+    if (!pending) return "failed";
+    if (pending.some(entry => entry.state === "unknown" || entry.state === "dispatching")) return "unknown";
+    const grant = await hacklet.actions.begin(job.account, key, job.on).catch(() => null);
+    if (!grant) return "failed";
     let outcome: Outcome = "unknown";
     try {
       outcome = accountOf() === job.account ? await dispatch(job, grant.submission) : "failed";
@@ -218,6 +222,7 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
         queue.shift();
         if (accountOf() !== job.account) {
           open.delete(job.account + ":" + job.target.id);
+          if (!accountOf()) posts.settle(job.target.id, "failed");
           job.done("unknown");
           continue;
         }

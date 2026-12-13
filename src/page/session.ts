@@ -55,7 +55,7 @@ function readViewer(doc: Document, ctx: SurfaceContext) {
 export const session = defineSurface({
   name: "session",
   feeds: [
-    { name: FEEDS.session, shape: "value", persist: true },
+    { name: FEEDS.session, shape: "value" },
   ],
   operations: ["HomeTimeline", "HomeLatestTimeline", "HomeLatestTimelineQuery", "ViewerBadgeCounts", "fetchNotificationBadgeCountsQuery", "UserByScreenName", "viewerQuery"],
   receive(op, response, json, ctx) {

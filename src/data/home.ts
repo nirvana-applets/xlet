@@ -42,10 +42,10 @@ interface Pill { anchor: string | null; release: boolean }
 export function createHome(deps: Deps) {
   const { context, scheduler, posts, more } = deps;
   const feeds = {
-    foryou: deps.feed<Row>(FEEDS.foryou, { persist: true }),
-    following: deps.feed<Row>(FEEDS.following, { persist: true }),
+    foryou: deps.feed<Row>(FEEDS.foryou),
+    following: deps.feed<Row>(FEEDS.following),
   };
-  const active = deps.feed<never, HomeTab>(FEEDS.active, { persist: true });
+  const active = deps.feed<never, HomeTab>(FEEDS.active);
   const pills: Record<HomeTab, Pill> = { foryou: { anchor: null, release: false }, following: { anchor: null, release: false } };
 
   let tab = readTab();

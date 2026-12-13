@@ -51,7 +51,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
     ?? (view?.photos.length ? view.photos.flatMap(photo => large(photo) ?? []) : null),
   [id, thread.focal, view, data.posts]);
   const [shown, setShown] = useState(opened);
-  useEffect(() => setShown(opened), [id, opened]);
+  useLayoutEffect(() => setShown(opened), [id, opened]);
   const position = photos ? Math.max(1, Math.min(shown, photos.length)) : opened;
   const image = photos ? photos[position - 1] ?? null : null;
   // X's page has nothing for the post, or no photo of it arrives: say so instead of loading forever.
@@ -66,7 +66,7 @@ export function MediaScreen(_: { screen: CurrentScreen }) {
   const controller = useRef<ReturnType<typeof pager> | null>(null);
   useLayoutEffect(() => {
     if (!stage.current || !several) return;
-    const current = pager(stage.current, Math.max(0, Math.min(opened, photos!.length) - 1), index => setShown(index + 1));
+    const current = pager(stage.current, Math.max(0, Math.min(position, photos!.length) - 1), index => setShown(index + 1));
     controller.current = current;
     return () => { current.dispose(); controller.current = null; };
   }, [id, opened, several, photos?.length]);

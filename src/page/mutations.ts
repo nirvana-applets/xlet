@@ -120,11 +120,13 @@ export const mutations = defineSurface({
     const now = Date.now();
     const named = postIdOf(rule.action, json);
     prune(now);
-    const waiting = answerOf(expected, rule.action, rule.on, named);
+    // A late unnamed response can outlive the retention window. Never
+    // manufacture its target from the remaining operations.
+    const waiting = named === null ? null : answerOf(expected, rule.action, rule.on, named);
     const error = errorOf(response.status, json);
     const record: Mutation = {
       seq: ++seq,
-      postId: named ?? waiting?.postId ?? null,
+      postId: named,
       action: rule.action,
       on: rule.on,
       op,

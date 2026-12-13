@@ -118,9 +118,8 @@ export function createAppData(hacklet: Hacklet) {
   const accountListeners = new Set<() => void>();
   session.state.subscribe(() => {
     const { signedIn, viewer } = session.state.getSnapshot();
-    if (signedIn === false) { account = null; return; }
-    const handle = viewer?.handle?.toLowerCase() ?? null;
-    if (handle === null || handle === account) return;
+    const handle = signedIn === false ? null : viewer?.handle?.toLowerCase() ?? null;
+    if ((handle === null && signedIn !== false) || handle === account) return;
     const changed = account !== null;
     account = handle;
     if (!changed) return;
@@ -129,7 +128,7 @@ export function createAppData(hacklet: Hacklet) {
     home.forgetNew();
     for (const id of hacklet.contextIds) {
       const other = hacklet.context(id);
-      other.forget({ current: true, keepInputs: true });
+      other.forget({ current: true });
       other.resync();
     }
     for (const listener of [...accountListeners]) listener();
