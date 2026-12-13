@@ -326,8 +326,16 @@ export const act = defineSurface({
       const guard = (target: Element | null, completed: number) => {
         if (!sameAccount() || !article || articleOf(doc, postId) !== article || !control.isConnected) return false;
         if (!completed) return target === control && locate(doc, postId, action, on, true).control === control;
-        return !!target && target.matches(MENU_ITEM) && doc.querySelectorAll(MENU).length === 1 &&
-          control.getAttribute(MARK) === mark;
+        const menu = target?.closest(MENU);
+        if (!menu || !target?.matches(MENU_ITEM) || doc.querySelectorAll(MENU).length !== 1 ||
+            control.getAttribute(MARK) !== mark || control.getAttribute("aria-expanded") === "false") return false;
+        // A portal can be replaced by another post's identical menu while the click waits.
+        // Require an explicit ownership relation or a menu inside the proven trigger.
+        const owns = (control.getAttribute("aria-controls") ?? "").split(/\s+/);
+        const labels = (menu.getAttribute("aria-labelledby") ?? "").split(/\s+/);
+        return control.contains(menu) ||
+          (!!menu.id && owns.includes(menu.id) && doc.getElementById(menu.id) === menu) ||
+          (!!control.id && labels.includes(control.id) && doc.getElementById(control.id) === control);
       };
       const deadline = action === "quote" ? QUOTE_MS : WRITE_MS;
       setTimeout(() => clearMark(doc, mark), deadline + MENU_MS);

@@ -706,3 +706,7 @@
 ## Account changes during actions
 
 2026-12-14. Discard timeline rows and retire active pages when the viewer changes. Require a single live profile handle for actions. Invalidate queued taps and fallback attempts even if the original account returns.
+
+## Menu ownership
+
+2026-12-14. Recheck the menu’s relationship to the exact triggering control before confirming a repost or opening a quote. Unsupported menus stop without a second click.
