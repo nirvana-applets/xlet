@@ -1,5 +1,4 @@
-import { accountEvidence } from "./account.ts";
-import { tappedSignedOut, viewerHandle } from "./session.ts";
+import { actionAccount } from "./account.ts";
 /**
  * The write command `act({ postId, handle, action, on, dryRun? })`: like, repost, bookmark or
  * quote one post by clicking X's own control in this document, never by a request of its own. The
@@ -293,7 +292,7 @@ export const act = defineSurface({
           reason: "needs a post id, an action and a boolean on",
         } satisfies ActReport;
       }
-      const sameAccount = () => typeof args.account === "string" && accountEvidence(doc, tappedSignedOut(), viewerHandle()) === args.account;
+      const sameAccount = () => typeof args.account === "string" && actionAccount(doc) === args.account;
       if (!dryRun && !sameAccount()) throw new Error("Account is unavailable or changed");
       if (!dryRun && doc.querySelector(MENU)) {
         return {
@@ -395,7 +394,7 @@ export const act = defineSurface({
     /** The tapped response that answered the last write `act` started, or null. */
     actResult(context, args: ActArgs) {
       const token = typeof args.token === "string" ? args.token : "";
-      if (!token || accountEvidence(context.document, tappedSignedOut(), viewerHandle()) !== args.account) return { mutation: null };
+      if (!token || actionAccount(context.document) !== args.account) return { mutation: null };
       return { token, mutation: resultOf(token) };
     },
   },

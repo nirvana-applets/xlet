@@ -702,3 +702,7 @@
 ## decision-0101: Write receipts
 
 2026-12-14. Require live account evidence, a durable decision and a fresh target check before a toggle. Keep uncertain results separate from confirmed state. Local saves report the local outcome independently of the website mirror.
+
+## Account changes during actions
+
+2026-12-14. Discard timeline rows and retire active pages when the viewer changes. Require a single live profile handle for actions. Invalidate queued taps and fallback attempts even if the original account returns.

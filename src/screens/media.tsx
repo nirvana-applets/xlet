@@ -1,5 +1,5 @@
 import { pager } from "hacklet/sdk/gestures";
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHacklet, useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { actionMessage, photoDownload } from "../actions";
 import { ORIGIN, photosOf } from "../model";

@@ -50,6 +50,7 @@ const ALREADY = /^(139|327) /;
 const ELSEWHERE = new Set(["not-found", "ambiguous", "unproven", "no-control"]);
 
 interface Job {
+  epoch: number;
   account: string;
   target: Target;
   action: WriteAction;
@@ -68,7 +69,8 @@ const shows = (url: string, id: string) => {
   try { return new URL(url).pathname.endsWith(`/status/${id}`); } catch { return false; }
 };
 
-export function createActions(deps: Deps, accountOf: () => string | null) {
+export function createActions(deps: Deps, accountOf: () => string | null, epochOf: () => number) {
+  const owns = (job: Job) => job.epoch === epochOf() && accountOf() === job.account;
   const { hacklet, context: primary, posts, scheduler } = deps;
   const queue: Job[] = [];
   let running = false;
@@ -100,6 +102,7 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
 
   /** Runs `act` once in `ctx`; a menu left open is closed and the write tried once more. */
   async function attempt(ctx: ContextHandle, args: Record<string, unknown>, again = false): Promise<Attempt> {
+    if (!args.dryRun && (args.account !== accountOf() || args.epoch !== epochOf())) return { kind: "done", outcome: "failed" };
     let result;
     try {
       result = await ctx.invoke<ActReport>("act", args, { deadlineMs: ACT_DEADLINE_MS });
@@ -157,16 +160,16 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
   }
 
   async function write(job: Job): Promise<Outcome> {
-    if (accountOf() !== job.account) return "failed";
+    if (!owns(job)) return "failed";
     const key = `post:${job.target.id}:${job.action}`;
     const pending = await hacklet.actions.lookup(job.account, key).catch(() => null);
-    if (!pending) return "failed";
+    if (!pending || !owns(job)) return "failed";
     if (pending.some(entry => entry.state === "unknown" || entry.state === "dispatching")) return "unknown";
     const grant = await hacklet.actions.begin(job.account, key, job.on).catch(() => null);
     if (!grant) return "failed";
     let outcome: Outcome = "unknown";
     try {
-      outcome = accountOf() === job.account ? await dispatch(job, grant.submission) : "failed";
+      outcome = owns(job) ? await dispatch(job, grant.submission) : "failed";
     } catch { /* Never repeat an ambiguous dispatch. */ }
     const verdict = outcome === "unknown" ? "unknown" : outcome === "failed" ? "reject" : "confirm";
     const receipt = await grant.finish(verdict);
@@ -175,9 +178,10 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
   }
 
   async function dispatch(job: Job, token: string): Promise<Outcome> {
-    const args = { token, account: job.account, postId: job.target.id, handle: job.target.handle, action: job.action, on: job.on };
+    const args = { token, epoch: job.epoch, account: job.account, postId: job.target.id, handle: job.target.handle, action: job.action, on: job.on };
     const here = await attempt(primary, args);
     if (here.kind === "done") return here.outcome;
+    if (!owns(job)) return "failed";
     const ctx = actOf();
     try {
       await reach(ctx, job.target);
@@ -193,7 +197,7 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
 
   /** The post's writes ended: keep the flags whose last write did not fail, roll back the others. */
   function settle(id: string, last: Outcome) {
-    const key = accountOf() + ":" + id;
+    const key = epochOf() + ":" + accountOf() + ":" + id;
     const state = open.get(key);
     if (!state) return;
     open.delete(key);
@@ -220,13 +224,13 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
         let outcome: Outcome;
         try { outcome = await write(job); } catch { outcome = "unknown"; }
         queue.shift();
-        if (accountOf() !== job.account) {
-          open.delete(job.account + ":" + job.target.id);
-          if (!accountOf()) posts.settle(job.target.id, "failed");
+        if (!owns(job)) {
+          open.delete(job.epoch + ":" + job.account + ":" + job.target.id);
+          if (job.epoch === epochOf() && !accountOf()) posts.settle(job.target.id, "failed");
           job.done("unknown");
           continue;
         }
-        const state = open.get(job.account + ":" + job.target.id);
+        const state = open.get(job.epoch + ":" + job.account + ":" + job.target.id);
         if (state) {
           state.jobs -= 1;
           const flag = FLAG[job.action];
@@ -255,11 +259,12 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
     async acknowledge(id: string, action: WriteAction) {
       const account = accountOf();
       if (!account) return;
+      const epoch = epochOf();
       const receipts = await hacklet.actions.lookup(account, `post:${id}:${action}`);
       for (const entry of receipts) {
-        if (entry.state === "unknown" && accountOf() === account) await entry.consume();
+        if (entry.state === "unknown" && epoch === epochOf() && accountOf() === account) await entry.consume();
       }
-      if (accountOf() === account) {
+      if (epoch === epochOf() && accountOf() === account) {
         posts.release(id, FLAG[action]);
         primary.resync();
       }
@@ -273,7 +278,8 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
       const account = accountOf();
       if (!account || queue.length >= 64) return Promise.resolve("failed");
       posts.overlay(target.id, { [FLAG[action]]: on });
-      const waiting = queue.find(job => job.account === account && !job.started && job.target.id === target.id && job.action === action);
+      const epoch = epochOf();
+      const waiting = queue.find(job => job.epoch === epoch && job.account === account && !job.started && job.target.id === target.id && job.action === action);
       if (waiting) {
         // A tap that has not reached X yet: the new one replaces it, so only the last state is written.
         const previous = waiting.done;
@@ -282,19 +288,21 @@ export function createActions(deps: Deps, accountOf: () => string | null) {
           waiting.done = outcome => { previous("satisfied"); resolve(outcome); };
         });
       }
-      const state = open.get(account + ":" + target.id) ?? { jobs: 0, kept: {}, failed: false };
+      const state = open.get(epoch + ":" + account + ":" + target.id) ?? { jobs: 0, kept: {}, failed: false };
       state.jobs += 1;
-      open.set(account + ":" + target.id, state);
+      open.set(epoch + ":" + account + ":" + target.id, state);
       return new Promise(resolve => {
-        queue.push({ account, target, action, on, started: false, done: resolve });
+        queue.push({ epoch, account, target, action, on, started: false, done: resolve });
         void drain();
       });
     },
     /** Opens X's quote composer for the post in `primary`; true when the composer opened. */
     async quote(target: Target): Promise<boolean> {
+      const epoch = epochOf();
       const args = { account: accountOf(), postId: target.id, handle: target.handle, action: "quote", on: true };
       /** true opened, false failed, null this page does not show the post. */
       const run = async (): Promise<boolean | null> => {
+        if (!args.account || epoch !== epochOf() || args.account !== accountOf()) return false;
         const result = await primary.invoke<ActReport>("act", args, { deadlineMs: QUOTE_DEADLINE_MS });
         if (result.outcome === "observed") return isReport(result.value) ? (ELSEWHERE.has(result.value.status) ? null : false) : true;
         return result.outcome === "cancelled" ? null : false;

@@ -291,3 +291,7 @@ The current development source uses the shared React tap and pull bindings. Exis
 2026-12-14. Require live account evidence, a durable decision and a fresh target check before a toggle. Keep uncertain results separate from confirmed state. Local saves report the local outcome independently of the website mirror.
 
 Reread account-specific timelines on cold start. Keep unnamed replies unconfirmed. Ask the user to check uncertain actions before releasing the affected control. Use actual trimming and end-of-list evidence to distinguish a partial Saved window from a complete replacement.
+
+## Account changes during actions
+
+2026-12-14. Discard timeline rows and retire active pages when the viewer changes. Require a single live profile handle for actions. Invalidate queued taps and fallback attempts even if the original account returns.
