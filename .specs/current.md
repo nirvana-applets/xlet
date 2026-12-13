@@ -303,3 +303,7 @@ Reread account-specific timelines on cold start. Keep unnamed replies unconfirme
 ## Conflicting triggers
 
 2026-12-14. Reject menus shared by multiple controls, mismatched labels and controls moved outside their post.
+
+## Ordered feeds and action recovery
+
+Share current post objects across previously seen rows. Coalesce rapid taps for 200 ms and recover each action under its account and post. Clear account feedback on switch and keep alerts in memory.

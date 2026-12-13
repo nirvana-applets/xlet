@@ -58,7 +58,7 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
   /** The shown object per stored object and overlay, so a row keeps its post while neither changes. */
   const shown = new WeakMap<Post, { overlay: Overlay | null; post: Post }>();
   /** The stored object per copy read, so a list read again costs no JSON per row. */
-  const stored = new WeakMap<Post, Post>();
+  let stored = new WeakMap<Post, Post>();
   const rowsOf = new WeakMap<Row, Row>();
 
   const show = (base: Post): Post => {
@@ -82,7 +82,7 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
 
   const store = (copy: Post): Post => {
     const known = stored.get(copy);
-    if (known) return known;
+    if (known) return table.get(copy.id) ?? known;
     if (onVideos) {
       const videos = copy.media.filter(media => media.type === "video");
       if (videos.length) onVideos(videos.length, videos.filter(media => (media.video?.files?.length ?? 0) > 0).length);
@@ -150,6 +150,7 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
     inFlight: id => overlays.get(id)?.inFlight ?? false,
     clear() {
       table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
+      stored = new WeakMap();
       overlays.clear();
       scheduler.schedule();
     },

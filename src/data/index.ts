@@ -135,6 +135,13 @@ export function createAppData(hacklet: Hacklet) {
   });
 
   return {
+    epoch: {
+      getSnapshot: () => accountEpoch,
+      subscribe(listener: () => void) {
+        accountListeners.add(listener);
+        return () => { accountListeners.delete(listener); };
+      },
+    },
     /** Calls `listener` when X shows another account than the one the data belonged to. */
     onAccountChange(listener: () => void) {
       accountListeners.add(listener);

@@ -51,9 +51,10 @@ function useLike(post: PostView) {
 
   const send = async (next: boolean) => {
     if (next) pop();
-    const outcome = await data.actions.set({ id: post.postId, handle: post.handle }, "like", next);
+    const { outcome, checked, current } = await data.actions.set({ id: post.postId, handle: post.handle }, "like", next);
+    if (!current()) return;
     const text = writeMessage(outcome, "add the like", next, "remove the like");
-    if (text) show({ text, ...(outcome === "unknown" ? { action: { label: "I checked", run: () => data.actions.acknowledge(post.postId, "like") } } : {}) });
+    if (text) show({ text, ...(checked ? { action: { label: "I checked", run: checked } } : {}) });
   };
   return { shown, popped, toggle: () => void send(!shown) };
 }
@@ -138,10 +139,11 @@ export function useBookmark(post: PostView, actionable: boolean) {
   /** X's own bookmark, when the setting is on and X shows the other state; true when sent. */
   const mirrorToX = (next: boolean): boolean => {
     if (!currentSettings().mirrorToX || !actionable || !post.canBookmark || onX === next) return false;
-    data.actions.set({ id: post.postId, handle: post.handle }, "bookmark", next).then(outcome => {
+    data.actions.set({ id: post.postId, handle: post.handle }, "bookmark", next).then(({ outcome, checked, current }) => {
+      if (!current()) return;
       if (outcome !== "ok" && outcome !== "satisfied") {
         hacklet.debug("bookmark.mirror", { outcome });
-        show({ text: "Library updated. Check the bookmark on X.", action: { label: "I checked", run: () => data.actions.acknowledge(post.postId, "bookmark") } });
+        show({ text: "Library updated. Check the bookmark on X.", ...(checked ? { action: { label: "I checked", run: checked } } : {}) });
       }
     }, () => hacklet.debug("bookmark.mirror", { outcome: "failed" }));
     return true;

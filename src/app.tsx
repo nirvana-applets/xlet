@@ -135,7 +135,8 @@ function primaryTab(url: string | null): PrimaryPage | null {
 }
 
 export function App() {
-  return <ToastProvider><Shell /></ToastProvider>;
+  const epoch = useStore(appDataOf(useHacklet()).epoch);
+  return <ToastProvider key={epoch}><Shell /></ToastProvider>;
 }
 
 /** True once the shell's first frame is committed; the tab bar rises only after it. */
