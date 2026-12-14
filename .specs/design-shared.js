@@ -1,6 +1,7 @@
 /* design-shared.js — X applet rebuild design files.
    1. Injects the inline SVG icon sprite (outline glyphs; add class "f" to fill, "b" to bold).
-   2. Adds the document bar with the theme switch (Light / Dim / Lights out / System)
+   2. Adds the document bar with the theme switch (Light / Dim / Lights out / System),
+     the "Dark theme for System" choice (default Lights out)
       and the Hacklet menu-corner overlay toggle. The theme is set on <html data-theme>,
       so every frame in the file re-themes at once. Frames that carry their own
       data-theme attribute keep it (used for side-by-side theme comparisons). */
@@ -154,8 +155,10 @@
   var THEMES = [["light", "Light"], ["dim", "Dim"], ["lightsout", "Lights out"], ["system", "System"]];
   function resolve(t) {
     if (t !== "system") return t;
+    // System follows the phone; a dark phone uses the dark theme the reader chose under
+    // "Dark theme for System" (Dim or Lights out, default Lights out; decision-0002, THEME-1).
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    return dark ? "lightsout" : "light";
+    return dark ? (store("xlet-design-system-dark") || "lightsout") : "light";
   }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function apply(t) {
@@ -173,7 +176,8 @@
     var html = '<div class="doc-title">' + title + '<small>X applet rebuild · official parity + AI-native layer</small></div>';
     html += '<div class="seg" role="group" aria-label="Theme">';
     for (var i = 0; i < THEMES.length; i++) html += '<button type="button" data-t="' + THEMES[i][0] + '">' + THEMES[i][1] + '</button>';
-    html += '</div><label><input type="checkbox" id="hk-toggle" checked> Hacklet menu corner</label>';
+    html += '</div><label>Dark theme for System <select id="sys-dark"><option value="lightsout">Lights out</option><option value="dim">Dim</option></select></label>';
+    html += '<label><input type="checkbox" id="hk-toggle" checked> Hacklet menu corner</label>';
     if (!/design-index\.html$/.test(location.pathname)) html += '<a href="design-index.html">All design files</a>';
     b.innerHTML = html;
     document.body.insertBefore(b, document.body.firstChild);
@@ -181,6 +185,9 @@
       var t = e.target.getAttribute && e.target.getAttribute("data-t");
       if (t) apply(t);
     });
+    var sd = b.querySelector("#sys-dark");
+    sd.value = store("xlet-design-system-dark") || "lightsout";
+    sd.addEventListener("change", function () { store("xlet-design-system-dark", sd.value); apply(store("xlet-design-theme") || "light"); });
     var hk = b.querySelector("#hk-toggle");
     hk.addEventListener("change", function () { document.body.classList.toggle("no-hk", !hk.checked); });
     if (window.matchMedia) {

@@ -2,9 +2,9 @@
 
 Problem id: `x-applet-rebuild` · 🦉 Owl · Status: build notes before the implementation plan. Nothing in this file is implemented yet; every row below is `planned` until the plan and the code say otherwise.
 
-This file answers one question: what has to be built, and how the pieces fit, so that the 235 requirements in [the PRD](../PRD.md) and the 470 frames in [the designs](design-index.html) become one coherent app and not 470 separate screens. The PRD says what each feature does. The designs say how each frame looks. This file says which screen, layer, shared element, record and write each of them is built from. Frame ids (`S-`, `SH-`, `DLG-`, `MN-`, `TST-`, `FL-`, `C-`) and requirement ids are the PRD's.
+This file answers one question: what has to be built, and how the pieces fit, so that the 262 requirements in [the PRD](../PRD.md) and the 502 frames in [the designs](design-index.html) become one coherent app and not 502 separate screens. The PRD says what each feature does. The designs say how each frame looks. This file says which screen, layer, shared element, record and write each of them is built from. Frame ids (`S-`, `SH-`, `DLG-`, `MN-`, `TST-`, `FL-`, `C-`) and requirement ids are the PRD's.
 
-Supporting records: [official app inventory](investigation-official-app.md), [platform and site brief](investigation-platform-and-site.md) (gaps G1–G14, tensions T1–T10), [decisions](decisions.md). The records of the 0.6.0 applet are on the branch `backup/v0.6.0`.
+Supporting records: [official app inventory](investigation-official-app.md) and [platform and site brief](investigation-platform-and-site.md) (gaps G1–G14, tensions T1–T10), both kept as annexes of this file (decision-0007); [decisions](decisions.md); [review of the PRD, designs and these notes](review-prd-designs-notes.md). The records of the 0.6.0 applet are on the branch `backup/v0.6.0`.
 
 ## Identity
 
@@ -13,15 +13,15 @@ Supporting records: [official app inventory](investigation-official-app.md), [pl
 | Name and applet id | X, `x-bookmarks` (kept, so the installed applet updates in place) |
 | Origin | `https://x.com` |
 | Contexts | `primary` (starts at `/home`) and `act` (lazy, for writes whose target no open page shows). No third context: decision-0003 |
-| Service | The shared bookmarks servelet (`applets/servelets/bookmarks`), started on the first folder, bookmark-store or chat action, never at launch |
+| Service | The shared bookmarks servelet (`applets/servelets/bookmarks`), started on the first folder or bookmark-store action, never at launch; and the applet's own chats servelet (`servelets/chats`), started on the first chat action |
 | Manifest schema, bundle format, protocol, page control API | 6, 3, 2, 1 today. Any change needs the user's approval |
 | `hacklet` | 0.0.3 in the 0.6.0 applet; the rebuild uses the version this branch of `hacklet` publishes. Unknown until the plan |
 
 ## Product scope
 
-The PRD owns scope. In one paragraph: every x.com page a signed-in, non-Premium account uses is a native screen in the look of the official Android app, in Light, Dim, Lights out and System; every primary action is done from our UI through X's own controls; the website shows only for sign-in and the 13 hand-offs in PRD section 9; an AI-native layer (Quiet, Keep, Ask, Verify) sits on top with the reader's own keys.
+The PRD owns scope. In one paragraph: every x.com page a signed-in, non-Premium account uses is a native screen in the look of the official Android app, in Light, Dim, Lights out and System; every primary action is done from our UI through X's own controls; the website shows only for the hand-off steps in PRD section 9 (sign-in and account creation, passwords, codes and challenges, passkeys and third-party sign-in, the X Chat passcode and payment; decision-0015); features the platform cannot carry yet are native tracked gaps (PRD section 6.1); an AI-native layer (Quiet, Keep, Ask, Verify) sits on top with the reader's own keys.
 
-Delivery target: the Hacklet Android applet, verified on a physical phone. Exclusions the user approved: none beyond the PRD's non-goals, which came from the user's brief and from decisions recorded in [decisions](decisions.md).
+Delivery target: the Hacklet Android applet, verified on a physical phone. Exclusions the user approved: none beyond the brief. Every other exclusion and tracked gap is an agent proposal, marked as such in PRD section 6.1 and open to the user's correction.
 
 ## How the app is layered
 
@@ -30,19 +30,20 @@ Seven layers, from the bottom up. Each frame in the designs belongs to exactly o
 | Layer | What it is | Who owns its state | Frames |
 | --- | --- | --- | --- |
 | 1. Route screen | A screen that mirrors an x.com URL. Opening it navigates the hidden page to that URL, and the screen draws from feeds the page module publishes | The context's history (one history, shared with the website) | Most `S-` frames |
-| 2. Overlay screen | An applet-only screen with no page of its own: Chat, composer, media viewer, local settings, Stats, setup | The router's overlay stack | `S-chat-*`, `S-compose-*`, `S-media-viewer`, `S-video-player`, `S-set-ai` and children, `S-stats`, `S-setup` |
+| 2. Local screen | An applet-only screen (`app:` destination) with no page of its own: Chat, composer, media viewer, local settings, Stats, setup, the recovery journal, the unavailable page | The router's overlay stack | `S-chat-*`, `S-compose-*`, `S-media-viewer`, `S-video-player`, `S-set-ai` and children, `S-stats`, `S-setup`, `S-recovery-journal`, `S-unavailable-page` |
 | 3. Chrome | Top app bar, tab row, bottom bar, FAB, drawer. Hides on scroll down, returns on scroll up | The shell component | `C-appbars`, `C-tabs`, `C-bottom-bar`, `C-fab`, `S-drawer` |
 | 4. Aside pill | One pill above the bottom bar, on every screen | The ask queue | `C-aside-pill`, `S-pill-*` |
 | 5. Sheets and menus | One sheet host and one menu host; at most one sheet and one menu open | The sheet host | `SH-*`, `MN-*` |
 | 6. Dialogs | One dialog host; a dialog can sit over a sheet | The dialog host | `DLG-*` |
-| 7. Toasts | One toast host; one toast at a time, queued; sits above the bottom bar and above the pill | The toast host | `TST-*` |
+| 7. Toasts | One toast host; one toast at a time, queued; placed by the inset model: above the navigation or input bar, the keyboard and the progress strip, below the pill and the FAB | The toast host | `TST-*` |
 
 Rules that keep the layers coherent:
 
-- Back closes the top layer first: dialog, then menu, then sheet, then overlay screen, then drawer, then the route screen (SYS-7).
+- Back closes the actual topmost surface first: dialog, then menu, then sheet, then local screen, then drawer, then the route screen (SYS-7). A sheet replaced by a nested picker returns to the sheet with the selection.
+- One measured bottom inset model places the navigation or input bar, keyboard, progress, toast, pill and FAB (SYS-11); see Interactions.
 - The pill never covers the composer, a sheet, the keyboard or the bottom bar (K5). When a sheet or the composer is open the pill is hidden, not moved.
 - The top-right 60 px belongs to the Hacklet menu button on every screen and overlay (SYS-3).
-- A state frame is not a screen. `S-home-skeleton`, `S-home-error`, `S-like-pending` and the like are states of one screen component, driven by the feed's status. The designs draw 271 `S-` frames; the build has about 95 screen components.
+- A state frame is not a screen. `S-home-skeleton`, `S-home-error`, `S-like-pending` and the like are states of one screen component, driven by the feed's status. The designs draw 296 `S-` frames; the build has about 105 screen components.
 
 ## Navigation map
 
@@ -54,8 +55,8 @@ Bottom bar ── Home ─────────── For you | Following | p
            ├─ Chat (overlay) ─ Recents ── conversation ── post chat
            ├─ Notifications ── All | Verified | Mentions
            └─ Messages ─────── inbox ── conversation ── info
-Avatar ───── Drawer ────────── Profile, Premium ↗, Bookmarks, Lists, Communities, Spaces, Settings, display sheet, accounts
-FAB ──────── Composer (overlay): post, reply, quote, thread, poll, schedule, drafts
+Avatar ───── Drawer ────────── Profile, Premium, Calls (gap), Communities, History, Lists, Spaces (gap), Creator Studio, Automate work (gap), Settings, Help Center (outside link), display sheet, accounts
+FAB ──────── Speed dial: Post, Drafts, Create a Space (gap) ── Composer (local): post, reply, quote, thread, poll, schedule
 Any post ─── Post detail ───── quotes, reposts, likes, analytics, hidden replies, edit history, media viewer, private row
 Any name ─── Profile ───────── tabs, follow lists, Lists, edit profile (own)
 Any pill ─── Answer sheet ──── full-screen chat
@@ -63,72 +64,86 @@ Any pill ─── Answer sheet ──── full-screen chat
 
 Reachability rules:
 
-- Post cell, avatar and name, @mention, #hashtag, link, quoted post and media each have one tap target and one destination everywhere: post detail, profile, profile, search, the Android browser (after link validation), post detail of the quoted post, and the media viewer.
+- Post cell, avatar and name, @mention, #hashtag or $cashtag, x.com link, outside link, quoted post and media each have one tap target and one destination everywhere: post detail, profile, profile, search (encoded), the native destination, `SH-outside-link` (a browser view once G12 exists), post detail of the quoted post, and the media viewer.
 - Every screen reachable from a tab is also reachable from a landing URL of the same shape (a shared x.com link), because route screens are x.com URLs.
-- `↗` marks a hand-off. Nothing else leaves the app.
+- `↗` with "opens website" marks a hand-off (PRD section 9); "↗ outside link" marks a link that is not the X session. Nothing else leaves the app.
 
 ## Routes
 
-The router table will be in `src/routes.ts` with an explicit `decide`. A URL without a route shows the website only if it is one of the hand-offs; any other unrouted x.com URL shows `S-error-generic` with Back, never the website (HAND-2). All routes use `primary` unless the row says otherwise.
+The router table will be in `src/routes.ts` with an explicit `decide`, matched top to bottom (decision-0008, SHELL-5, SHELL-6). Exact reserved paths and hand-offs come first, then parameter patterns, then one same-origin catch-all. The website shows only from `DLG-handoff` (or `DLG-challenge`) for the steps in PRD section 9, or from the shell's own View website command; an unmatched x.com address renders the native `S-unavailable-page`, never the website. Any route while signed out renders the signed-out screens. All routes use `primary` unless the row says otherwise. Every row is tested from a tap, a redirect, a shared link and a cold landing.
 
-The source column names the site's request the page module taps. Operation names come from the platform and site brief; every one is to be confirmed by a fresh operation census before the code that depends on it (decision-0006), so the Status of all rows is `planned, source unconfirmed` unless the brief lists the operation as observed.
+The source column names the site's request or control the page module taps. Operation names come from the platform and site brief; every one is confirmed by the census before the code that depends on it (decision-0006), so every row is `planned, source unconfirmed` unless the brief lists the operation as observed.
 
-| Route id | Pattern | Screen component | Frames (states included) | Source | Reqs |
-| --- | --- | --- | --- | --- | --- |
-| `home` | `/home` | Home | `S-home-foryou`, `-following`, `-pinned-list`, `-skeleton`, `-refreshing`, `-new-posts`, `-refresh-failed`, `-error`, `-following-empty`, `-load-more`, `-scrolled`, `-not-interested`, `-post-pending`, `-post-failed`, `S-firstrun-card`, `S-catchup-button` | HomeTimeline, HomeLatestTimeline; a pinned List tab reads the List timeline. The site's Home tabs are not URLs: switching runs a tab command in the page | HOME-1–6, COMPOSE-13, SETUP-1 |
-| `home-tabs` | `/i/lists` (pinned) | Pinned timelines | `S-home-manage-tabs` | Lists management | HOME-2 |
-| `post` | `/:handle/status/:id` | Post detail | `S-post-detail`, `-thread`, `-skeleton`, `-unavailable`, `-error`, `S-post-private-row*`, `S-check-*`, `S-videos-off-detail` | TweetDetail | POST-1–3, K1, V2, PRIV-1 |
-| `post-quotes` | `/:handle/status/:id/quotes` | Post list | `S-post-quotes` | SearchTimeline (quoted post) | POST-4 |
-| `post-reposts` | `/:handle/status/:id/retweets` | People list | `S-post-reposts` | Retweeters | POST-4 |
-| `post-likes` | `/:handle/status/:id/likes` | People list | `S-post-likes` | Favoriters (own posts) | POST-4 |
-| `post-hidden` | `/:handle/status/:id/hidden` | Post list | `S-post-hidden-replies` | Hidden replies | POST-3 |
-| `post-history` | `/:handle/status/:id/history` | Post list | `S-post-edit-history` | Edit history | POST-6 |
-| `post-analytics` | `/:handle/status/:id/analytics` | Analytics | `S-post-analytics` | Counts already in the post record; the hidden page is not sent to this URL | POST-5 |
-| `explore` | `/explore`, `/explore/tabs/:tab` | Explore | `S-explore*`, `S-videos-off-explore` | ExplorePage and the tab timelines | EXPL-1–3 |
-| `search` | `/search?q=&f=` | Search results | `S-search-top`, `-latest`, `-people`, `-media`, `-lists`, `-empty`, `S-videos-off-search` | SearchTimeline | SEARCH-2–4 |
-| `search-entry` | overlay over `explore` | Search entry | `S-search-recent`, `-typeahead`, `S-search-advanced` | Typeahead response, got by typing in the site's own search box | SEARCH-1, 4 |
-| `notifications` | `/notifications`, `/notifications/verified`, `/notifications/mentions` | Notifications | `S-notif-*` | NotificationsTimeline | NOTIF-1–3 |
-| `notif-people` | overlay | People list | `S-notif-people` | The notification record's users | NOTIF-3 |
-| `messages` | `/i/chat` | Inbox | `S-dm-inbox*`, `S-dm-passcode`, `S-dm-search` | Inbox response; shape unconfirmed | DM-1, 2, 8 |
-| `message-requests` | `/i/chat/requests` | Requests | `S-dm-requests`, `S-dm-request-view` | Requests response; unconfirmed | DM-3 |
-| `conversation` | `/i/chat/:id` | Conversation | `S-dm-conversation`, `-sending`, `-group`, `S-videos-off-messages` | Conversation response; unconfirmed | DM-4, 5 |
-| `conversation-info` | `/i/chat/:id/info` | Conversation info | `S-dm-info` | Conversation record | DM-7 |
-| `message-new` | `/i/chat/compose` | New message | `S-dm-new`, `-new-group` | People typeahead | DM-6 |
-| `profile` | `/:handle`, `/with_replies`, `/highlights`, `/articles`, `/media`, `/likes` | Profile | `S-profile-*`, `S-videos-off-profile` | UserByScreenName, UserTweets, UserTweetsAndReplies, UserMedia, Likes | PROF-1–5 |
-| `follow-lists` | `/:handle/followers`, `/following`, `/verified_followers`, `/followers_you_follow` | People list | `S-followers`, `S-following`, `S-verified-followers`, `S-followers-you-know`, `S-follow-empty` | Followers, Following and their variants | FOLLOW-1, 3 |
-| `connect` | `/i/connect_people` | People list | `S-connect` | ConnectTabTimeline | FOLLOW-3 |
-| `edit-profile` | `/settings/profile` | Edit profile | `S-edit-profile`, `-crop`, `-birthdate`, `-saving`, `-failed` | The profile record; the site's edit form for the write | EDIT-1–3 |
-| `bookmarks` | `/i/bookmarks` | Bookmarks | `S-bookmarks*`, `S-folders-manage`, `S-ask-folder` | Bookmarks response joined with the bookmark store | BOOK-1, L1–L11 |
-| `lists` | `/:handle/lists`, `/:handle/lists/memberships` | Lists | `S-lists`, `-empty`, `S-lists-membership` | ListsManagementPageTimeline | LIST-1 |
-| `list` | `/i/lists/:id`, `/members`, `/followers` | List | `S-list`, `-members`, `-followers` | ListLatestTweetsTimeline, ListMembers, ListSubscribers | LIST-1, 3 |
-| `list-edit` | `/i/lists/create`, `/i/lists/:id/edit`, `/i/lists/:id/members/suggested` | List form | `S-list-create`, `-edit`, `-add` | The site's List form for the write | LIST-2 |
-| `communities` | `/:handle/communities`, `/i/communities/suggested` | Communities | `S-communities*` | Communities timelines | COMM-1 |
-| `community` | `/i/communities/:id`, `/about`, `/members` | Community | `S-community*` | Community timelines, about and members | COMM-2, 3 |
-| `spaces` | overlay | Spaces | `S-spaces`, `SH-space` | None: an explanation card | SPACE-1 |
-| `drafts` | `/compose/post/unsent/drafts`, `/scheduled` | Unsent posts | `S-drafts`, `S-scheduled` | The site's drafts and scheduled lists | COMPOSE-7, 8 |
-| `settings` | `/settings` and one pattern per X-stored page (PRD section 8 lists them) | Settings page (one generic component plus a few custom ones) | `S-set-root` to `S-set-resources` | The site's settings responses and documents | SET-1–12, SAFE-4, EXPL-4, SPACE-2 |
-| `signed-out` | any URL while signed out | Signed out | `S-signed-out`, `S-signin-handoff`, `S-signing-in`, `S-session-expired`, `S-account-switching` | A `ready` reader with positive evidence of a signed-in session | AUTH-1–3 |
-| hand-offs | The 13 pages of PRD section 9 | The website itself, after `DLG-handoff` | `S-premium`, `S-creator-studio`, `S-dm-passcode`, the website rows of `S-set-*` | The website | HAND-1, 2, PREM-1, 2 |
+Handle validation: a `:handle` is 1–15 letters, digits or underscores and is not a reserved first segment (`home`, `explore`, `search`, `notifications`, `messages`, `i`, `settings`, `compose`, `hashtag`, `account`, `login`, `logout`, `signup`, `tos`, `privacy`, `intent`, `share`, `jobs`). Anything else falls through to the catch-all.
 
-Overlay screens (no route, no hidden navigation):
+| Order | Route id | Pattern | Screen component | Frames (states included) | Source | Reqs |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `handoff` | Sign-in, sign-up, add account, password, code, challenge, passkey, third-party sign-in, passcode and payment pages (exact paths from the census; candidates `/i/flow/login`, `/i/flow/signup`, `/account/access`) | The website, after `DLG-handoff` or `DLG-challenge` | `S-signin-handoff`, `S-dm-passcode`, `DLG-challenge`, the password rows of `S-set-account` | The website; on return, a re-read without resubmission | HAND-1–3, AUTH-1, AUTH-4 |
+| 2 | `home` | `/`, `/home` | Home | `S-home-foryou`, `-following`, `-pinned-list`, `-skeleton`, `-refreshing`, `-new-posts`, `-refresh-failed`, `-error`, `-following-empty`, `-load-more`, `-feed-end`, `-tab-recovery`, `-scrolled`, `-not-interested`, `-post-pending`, `-post-failed`, `S-firstrun-card`, `S-catchup-button` | HomeTimeline, HomeLatestTimeline; a pinned List tab reads the List timeline. Home tabs are not URLs: the native selection moves at once, then the site tab is selected and its response verified (decision-0020) | HOME-1–7, COMPOSE-13, SETUP-1 |
+| 3 | `explore` | `/explore`, `/explore/tabs/:tab` | Explore | `S-explore*`, `S-videos-off-explore` | ExplorePage and the tab timelines | EXPL-1–3 |
+| 4 | `search` | `/search` with the query parsed apart: `q` required, `f` optional (`top`, `live`, `user`, `media`, `list`); no `q` opens `search-entry` | Search results | `S-search-top`, `-latest`, `-people`, `-media`, `-lists`, `-empty`, `S-videos-off-search` | SearchTimeline | SEARCH-2–4 |
+| 5 | `hashtag` | `/hashtag/:tag` | Search results for `#tag` (encoded) | `S-search-top` | SearchTimeline | POST-14 |
+| 6 | `notifications` | `/notifications`, `/notifications/verified`, `/notifications/mentions` | Notifications | `S-notif-*` | NotificationsTimeline. Opening marks them read, as on X; never visited speculatively | NOTIF-1–3 |
+| 7 | `message-new` | `/i/chat/compose` (before `/i/chat/:id`) | New message | `S-dm-new`, `-new-group` | People typeahead | DM-6 |
+| 8 | `message-requests` | `/i/chat/requests` | Requests | `S-dm-requests`, `S-dm-request-view`, `S-dm-request-other` | Requests response; unconfirmed | DM-3, DM-9 |
+| 9 | `messages` | `/messages` (alias), `/i/chat` | Inbox | `S-dm-inbox*`, `S-dm-passcode`, `S-dm-search`, `S-dm-unavailable` | Inbox response; unconfirmed. Census gate first (DM-11) | DM-1, 2, 8, 9, 11 |
+| 10 | `conversation` | `/i/chat/:id`, `/i/chat/:id/info`, `/i/chat/:id/search` | Conversation, info, search | `S-dm-conversation`, `-sending`, `-group`, `S-dm-info`, `S-dm-info-media`, `S-dm-conv-search`, `S-videos-off-messages` | Conversation response; unconfirmed | DM-4, 5, 7, 10 |
+| 11 | `bookmarks` | `/i/bookmarks` | Bookmarks | `S-bookmarks*`, `S-folders-manage`, `S-ask-folder` | X's Bookmarks feed, joined to folders by post id (decision-0013) | BOOK-1, L1–L11 |
+| 12 | `history` | `/i/history`, `/i/history/likes` | History | `S-history-bookmarks`, `S-history-likes` | The observed History pages: Bookmarks and own Likes | PROF-6 |
+| 13 | `list-edit` | `/i/lists/create` (before `/i/lists/:id`), `/i/lists/:id/edit`, `/i/lists/:id/members/suggested` | List form | `S-list-create`, `-edit`, `-add` | The site's List form for the write | LIST-2 |
+| 14 | `list` | `/i/lists/:id`, `/members`, `/followers` | List | `S-list`, `-members`, `-followers` | ListLatestTweetsTimeline, ListMembers, ListSubscribers | LIST-1, 3 |
+| 15 | `communities` | `/i/communities/suggested` (before `/i/communities/:id`) | Communities | `S-communities-explore` | Communities timelines | COMM-1 |
+| 16 | `community` | `/i/communities/:id`, `/about`, `/members` | Community | `S-community*` | Community timelines, about and members | COMM-2, 3 |
+| 17 | `connect` | `/i/connect_people` | People list | `S-connect` | ConnectTabTimeline | FOLLOW-3 |
+| 18 | `status-short` | `/i/web/status/:id` | Post detail (handle taken from the post record) | `S-post-detail` | TweetDetail | POST-1 |
+| 19 | `premium` | Premium overview page (path from the census) | Premium | `S-premium` | The page's tiers; only payment hands off | PREM-1 |
+| 20 | `calls`, `grok`, `spaces` | Calls, X's Grok and Space pages (paths from the census) | Tracked-gap screens and sheets | `S-calls`, `SH-grok-gap`, `S-grok-x`, `S-spaces`, `SH-space` | None until built: native "not available in this app yet" | SPACE-1, SPACE-3, GROK-2 |
+| 21 | `drafts` | `/compose/post/unsent/drafts`, `/compose/post/unsent/scheduled` | Unsent posts | `S-drafts`, `S-scheduled` | The site's drafts and scheduled lists | COMPOSE-7, 8 |
+| 22 | `edit-profile` | `/settings/profile` (before `/settings/*`) | Edit profile | `S-edit-profile`, `-crop`, `-birthdate`, `-saving`, `-failed` | The profile record; the site's edit form for the write | EDIT-1–3 |
+| 23 | `settings` | `/settings` and one exact pattern per X-stored page (PRD section 8 lists them). `/settings/direct_messages` is the canonical landing of Messages settings; its rows are local subviews (`S-set-chat`, `S-set-dm-privacy`) | Settings page (one generic component plus a few custom ones) | `S-set-root` to `S-set-resources` | The site's settings responses and documents; scope claims need readback | SET-1–14, SAFE-4, EXPL-4, SPACE-2 |
+| 24 | `post` | `/:handle/status/:id`, with media aliases `/photo/:n` and `/video/:n` (open `post` with the viewer on top) | Post detail | `S-post-detail`, `-thread`, `-skeleton`, `-unavailable`, `-error`, `-poll-vote`, `-show-more`, `-more-replies`, `-community-note`, `-translated`, `-entities`, `S-post-private-row*`, `S-check-*`, `S-videos-off-detail` | TweetDetail | POST-1–3, POST-10–15, K1, V2, PRIV-1 |
+| 25 | `post-lists` | `/:handle/status/:id/quotes`, `/retweets`, `/likes`, `/hidden`, `/history` | Post list or people list | `S-post-quotes`, `S-post-reposts`, `S-post-likes`, `S-post-hidden-replies`, `S-post-edit-history` | SearchTimeline (quoted post), Retweeters, Favoriters, hidden replies, edit history | POST-3, 4, 6 |
+| 26 | `post-analytics` | `/:handle/status/:id/analytics` | Analytics | `S-post-analytics` | The post's own analytics control, matched in `act`; blocked until the census proves it (decision-0016) | POST-5 |
+| 27 | `article` | `/:handle/article/:id` | Article reader | `S-article-reader` | The article page landed by the tap, in `primary`; one bounded read; missing-data state | PROF-7 |
+| 28 | `follow-lists` | `/:handle/followers`, `/following`, `/verified_followers`, `/followers_you_follow` | People list | `S-followers`, `S-following`, `S-verified-followers`, `S-followers-you-know`, `S-follow-empty` | Followers, Following and their variants | FOLLOW-1, 3 |
+| 29 | `lists` | `/:handle/lists`, `/:handle/lists/memberships` | Lists | `S-lists`, `-empty`, `S-lists-membership` | ListsManagementPageTimeline | LIST-1 |
+| 30 | `user-communities` | `/:handle/communities` | Communities | `S-communities`, `-empty` | Communities timelines | COMM-1 |
+| 31 | `profile` | `/:handle` (validated), `/with_replies`, `/highlights`, `/articles`, `/media`, `/likes`, and the Reposts and Videos tabs where X has them | Profile | `S-profile-*`, `S-videos-off-profile` | UserByScreenName, UserTweets, UserTweetsAndReplies, UserMedia, Likes | PROF-1–5 |
+| 32 | `unavailable` | Any other same-origin path | "This page isn't available in the app yet" | `S-unavailable-page` | None; Back and Copy link | SHELL-5 |
 
-| Overlay id | Screen component | Frames | Reads | Reqs |
+Off-origin links never navigate the hidden page: they open `SH-outside-link` (Copy link, Share) until the browser view G12 exists (HAND-4).
+
+Local screens (applet destinations with `app:`; no route, no hidden navigation; never loaded in the hidden session):
+
+| Local id | Screen component | Frames | Reads | Reqs |
 | --- | --- | --- | --- | --- |
-| `chat` | Chat recents (tab root) | `S-chat-recents*`, `S-chat-search` | Chat store | C2, C3, GROK-1 |
+| `chat` | Chat recents (tab root) | `S-chat-recents*`, `S-chat-search`, `S-chat-not-ready` | Chat store (servelet) | C2, C3, GROK-1 |
 | `chat-thread` | Chat conversation | `S-chat-new`, `-streaming`, `-conversation`, `-error`, `-post`, `-post-deleted`, `S-answer-full`, `S-ask-resumed` | Chat store, ask queue | C1, C4–C8, K6, K7 |
-| `compose` | Composer | `S-compose-*` | Draft store; the post being replied to or quoted | COMPOSE-1–13 |
+| `compose` | Composer | `S-compose-*` | Draft store (per account); the post being replied to or quoted | COMPOSE-1–13 |
 | `media` | Media viewer and video player | `S-media-viewer`, `S-video-player`, `S-video-next`, `S-videos-off-player`, `S-download-progress-detail` | The post record's media | MEDIA-1–3, D1 |
-| `report` | Report steps | `S-report-reason`, `-detail`, `-done` | The site's report form through commands | SAFE-3 |
-| `local-settings` | AI and integrations and children, Display › Media, Data usage › Downloads, Bookmarks settings, Appearance, Stats, setup, backup | `S-set-ai` to `S-set-backup`, `S-set-media`, `S-set-downloads`, `S-set-bookmarks`, `S-set-store-remote`, `S-set-appearance`, `S-stats`, `S-setup` | Applet storage, secret store, bookmark store | AISET-1, 2, Q1, D3, D7, STATS-1, SETUP-1, THEME-1–3 |
+| `report` | Report steps | `S-report-reason`, `-detail`, `-done` | X's report flow in `act`; no website fallback (blocked if unproven) | SAFE-3 |
+| `local-settings` | AI and integrations and children, Display › Media, Data usage › Downloads, Bookmarks settings, Appearance, Stats, setup, backup, request log | `S-set-ai` to `S-set-backup`, `S-set-media`, `S-set-downloads`, `S-set-bookmarks`, `S-set-store-remote`, `S-set-appearance`, `S-stats`, `S-setup` | Applet storage, secret store, bookmark store | AISET-1, 2, Q1, D3, D7, STATS-1, SETUP-1, THEME-1–3 |
+| `recovery-journal` | Unconfirmed actions | `S-recovery-journal` | The owner-scoped journal | ACT-6 |
 | `export` | Export preview and progress | `S-export-card-preview`, `S-export-progress`, `S-export-background` | Bookmark store, chat store | E1–E11 |
 | `plain-mutes` | Plain-language mutes | `S-plain-mute-input`, `-review` | Applet storage | PMUTE-1 |
+| `notif-people` | People list | `S-notif-people` | The notification record's users | NOTIF-3 |
+| `search-entry` | Search entry, over `explore` | `S-search-recent`, `-typeahead`, `S-search-advanced` | Local recents at once; site typeahead from the site's own search box only once proven; stale results rejected (decision-0020) | SEARCH-1, 4 |
+
+Read paths of overlay features (decision-0016): each opens its destination at once, then reads.
+
+| Feature | Source | Bounded to | Return path | Missing data |
+| --- | --- | --- | --- | --- |
+| Articles reader | The article page landed by the tap, in `primary` | One article | Back to the tab or card | "This article couldn't load" with Retry |
+| Pasted post link in Chat attach | The post page matched in `act` | One post | Back to the attach sheet | "Couldn't load that post" |
+| GIF search | X's GIF picker opened by the reader's tap in `act` | One page of results per query | Back to the composer | "GIFs aren't available right now" |
+| Composer suggestions | X's mention and hashtag typeahead in `act`, once proven | The current token | Inline | Plain typing, no suggestions |
+| Suggested videos | Blocked until a source is observed | — | — | The next-video row is hidden |
+| Analytics | The post's own analytics control, matched in `act` | One post | Back to the post | "Analytics aren't available in this app yet" |
 
 Notes on the route table:
 
-- The media viewer is an overlay, not a route: opening a photo must not navigate the hidden page. A landing URL ending in `/photo/:n` or `/video/:n` opens `post` with the viewer on top.
-- The composer is an overlay: the reader types in our field. On Post, the `act` context opens `/compose/post` and the command types and submits there. The primary page keeps its place.
-- Settings splits in two. Pages whose values X stores are route screens that read and write through the site's settings pages (SET-12). Pages whose values are ours are overlays over applet storage, and each says "Stored on this device".
-- `post-analytics` draws from counts the post record already has and does not load X's analytics page.
+- The composer is an overlay: the reader types in our field. On Post, `act` opens `/compose/post` and the command types and submits there. The primary page keeps its place.
+- Settings splits in two. Pages whose values X stores are route screens that read and write through the site's settings pages (SET-12). Pages whose values are ours are local screens, and each says "Stored on this device".
 
 ## Sheets, menus, dialogs and toasts
 
@@ -136,16 +151,16 @@ One host per kind, opened by id with typed parameters, so every sheet has the sa
 
 | Family | Members | Opened from |
 | --- | --- | --- |
-| Post actions | `SH-post-overflow`, `SH-post-overflow-own`, `SH-repost`, `SH-repost-undo`, `SH-share`, `SH-share-dm`, `SH-reply-sort`, `SH-add-to-lists`, `SH-notify-bell` | The post cell, post detail, profile |
+| Post actions | `SH-post-overflow`, `SH-post-overflow-own`, `SH-repost`, `SH-repost-undo`, `SH-share`, `SH-share-dm`, `SH-reply-sort`, `SH-add-to-lists`, `SH-notify-bell`, `SH-outside-link`, `SH-grok-gap` | The post cell, post detail, profile, links |
 | Media and download | `SH-media-options`, `SH-video-options`, `MN-media-longpress-*`, `SH-download-quality`, `SH-download-pick`, `SH-gif-save`, `MN-video-summarise` | Media in any post, the viewer, the private row |
 | Compose | `SH-reply-settings`, `SH-audience`, `SH-poll-length`, `MN-fab-speed-dial`, `SH-second-reader` | The composer, the FAB |
-| Library | `SH-folder-picker*`, `SH-folder-new`, `SH-folder-edit`, `MN-folder`, `SH-move-folder`, `MN-bookmark-row`, `SH-bookmark-note`, `MN-bookmarks`, `SH-export*`, `SH-ask-folder-large` | Bookmarks, the bookmark icon, the private row |
+| Library | `SH-folder-picker*`, `SH-folder-new`, `SH-folder-edit`, `MN-folder`, `SH-move-folder`, `MN-bookmark-row`, `SH-bookmark-note`, `SH-archive-info`, `MN-bookmarks`, `SH-export*`, `SH-ask-folder-large` | Bookmarks, the bookmark icon, the private row |
 | Ask and chat | `SH-ask-composer*`, `SH-ask-nokey`, `SH-answer-half`, `SH-answer-failed`, `SH-answer-replies-digest`, `SH-model-picker`, `MN-chat-header`, `SH-chat-attach*`, `SH-chat-export`, `SH-catchup-brief`, `SH-author-card` | The private row, the pill, Chat |
 | Check | `SH-check-result`, `SH-check-nokey`, `SH-check-thread` | The private row |
 | People and safety | `SH-profile-overflow`, `MN-profile-own`, `SH-list-overflow`, `SH-trend-overflow`, `SH-notif-row`, `SH-dm-message`, `MN-dm-attach`, `MN-dm-filter`, `MN-dm-info-more`, `MN-search-overflow`, `SH-search-filters`, `SH-following-sort`, `SH-space` | Profiles, lists, rows |
 | Shell and settings | `SH-account-switcher`, `SH-display-quick`, `SH-theme`, `SH-edit-photo`, `SH-default-model`, `SH-soft-limit`, `SH-prompt-edit`, `SH-backup-export` | The drawer, settings |
-| Dialogs | 29 `DLG-*`: one confirm component with title, body, a primary and a secondary action, and a danger variant. `DLG-handoff` is the only way to the website | Destructive or disclosing actions |
-| Toasts | 29 `TST-*`: one toast component with text, an optional action (Undo, View, Retry, Open) and a kind (plain, success after receipt, failure) | Write and job outcomes |
+| Dialogs | 32 `DLG-*`: one confirm component with title, body, a primary and a secondary action, and a danger variant. `DLG-handoff` and `DLG-challenge` are the only ways to the website | Destructive or disclosing actions |
+| Toasts | 29 `TST-*`: one toast component with text, an optional action (Undo, View, Retry, Check, Open) and a kind (plain, success after receipt, failure, unknown) | Write and job outcomes |
 
 ## Shared UI elements
 
@@ -153,191 +168,216 @@ Built once, in this order, before any screen. Each maps to a `C-` frame and name
 
 | Element | Frames | Used by | Notes |
 | --- | --- | --- | --- |
-| Tokens and themes | `C-tokens`, `C-type`, `C-spacing-motion` | Everything | Three palettes (Light, Dim, Lights out) plus System. The kit has light and dark only: a third palette is a kit change or a token override (plan decides). Font-size steps scale one root variable |
+| Tokens and themes | `C-tokens`, `C-type`, `C-spacing-motion` | Everything | Three palettes (Light, Dim, Lights out) plus System, which uses the chosen dark theme (Lights out by default). Text tokens `accent-text`, `accent-fill` and `danger-text` pass 4.5:1; brand blue is for decoration and large text. The kit has light and dark only: a third palette is a kit change or a token override (plan decides). Font-size steps scale one root variable |
 | Icons | `C-icons` | Everything | One inline SVG set, outline and filled pairs |
 | App bar, tab row, bottom bar, FAB | `C-appbars`, `C-tabs`, `C-bottom-bar`, `C-bottom-bar-ai`, `C-fab` | Every screen | Hide-on-scroll is one behaviour shared by the top and bottom bars |
 | Post cell | `C-post-cell`, `C-avatar`, `C-badges`, `C-media-grid`, `C-video-poster`, `C-video-label`, `C-quote-card`, `C-poll`, `C-link-card` | Home, post detail, profile, search, lists, communities, bookmarks, notifications, quotes, chat post card, export card | One component with three sizes: timeline, focal (17 sp) and compact (quote, chat card, export). Rich text is our own run model (text, mention, hashtag, link, emphasis), never site HTML |
-| Action row | `C-action-row` | The post cell, post detail, the media viewer | Reads each action's state from the write queue: off, on, pending, failed |
-| Private row | `C-private-row`, `C-progress-ring`, `C-score-bar` | Post detail only | Ask, Check, Download, File; hides items that do not apply |
-| People, list and settings rows | `C-list-rows`, `C-settings-rows`, `C-website-cue` | Follow lists, search People, lists, members, settings, notifications | The Follow button inside a people row is the same component as on a profile |
-| List scaffold | `C-skeleton`, `C-empty-state`, `C-error-state`, `C-notice`, `C-ptr`, `C-new-posts-pill` | Every list | One wrapper that takes a feed and renders skeleton (after 250 ms, at least 500 ms), rows, empty, error, refresh-failed notice, offline notice, load-more and load-more-failed. No screen writes these states itself (STATE-1–4) |
+| Action row | `C-action-row` | The post cell, post detail, the media viewer | Reads each action's state from the write contract: off, on, pending, failed (Retry), unknown (Check) |
+| Private row | `C-private-row`, `C-progress-ring`, `C-score-bar` | Post detail only | Ask, Check, Download, File; 48 dp hit boxes on 36 px buttons; availability from one place |
+| Hit areas and insets | `C-hit-areas`, `S-inset-combined`, `S-inset-keyboard` | Every control, the bottom stack | 48 dp hit boxes; one measured bottom inset model (SYS-11) |
+| Tracked-gap row and unavailable page | `S-unavailable-page`, `S-calls`, `SH-grok-gap` | Drawer, settings, Messages info, Creator Studio | One "not available in this app yet" row and one screen; never the website |
+| People, list and settings rows | `C-list-rows`, `C-settings-rows`, `C-website-cue` | Follow lists, search People, lists, members, settings, notifications | The Follow button inside a people row is the same component as on a profile. The website cue only on PRD section 9 steps; outside links carry their own cue |
+| List scaffold | `C-skeleton`, `C-empty-state`, `C-error-state`, `C-notice`, `C-ptr`, `C-new-posts-pill` | Every list | One wrapper that takes a feed and renders skeleton (after 250 ms, at least 500 ms), rows, empty, error, refresh-failed notice, offline notice, load-more, load-more-failed and end of feed (only on positive evidence). No screen writes these states itself (STATE-1–4, HOME-7) |
 | Buttons and inputs | `C-buttons`, `C-inputs` | Everything | Busy for at least 800 ms; "Still …" after 4 s |
 | Sheet, menu, dialog, toast | `C-sheet`, `C-menu`, `C-dialog`, `C-toast` | The hosts above | |
 | Message bubbles | `C-dm-bubbles` | Conversation | |
-| Chat message and attached post card | `C-chat-message`, `C-post-link-card` | Chat, answer sheet, ask composer | Markdown and code rendering is ours and escapes everything |
+| Chat message and attached post card | `C-chat-message`, `C-post-link-card` | Chat, answer sheet, ask composer | Markdown and code rendering is ours, escapes everything, loads no remote images and invokes no action |
 | Aside pill | `C-aside-pill` | Every screen | |
 | Folder chip and rail | `C-folder-chip` | Bookmarks, the folder picker | |
 | Export format tiles | `C-export-format` | Export sheets | |
-| Video surface | `C-video-poster`, `C-video-label` | Post cell, viewer, conversation | The only place a `<video>` is ever mounted. It asks the Videos setting first, so Q2 and Q5 hold everywhere by construction |
+| Video surface | `C-video-poster`, `C-video-label` | Post cell, viewer, conversation | The only place a `<video>` is ever mounted. It asks the Videos setting first, so our UI never plays a video under Videos Off; the device-wide zero-byte promise (Q2) also needs the hidden page's blocking to hold from the first request, which the Quiet test proves |
 
 ## Data
 
-The page provides evidence, the data layer reconciles it, and screens own only presentation state. Choose the owner first.
+The page provides evidence, the data layer reconciles it, and screens own only presentation state. Choose the owner first. Everything private is partitioned by the verified X account (decision-0011): the Partition column says "account" for those, "device" only for appearance.
 
-| Record | Owner | Key | Where it lives | Notes |
-| --- | --- | --- | --- | --- |
-| Post (text runs, media, counts, quote, poll, card, author id, viewer flags) | x.com | Post id | Feed stores in memory, kept per feed within the kit's limits | One entity table shared by every feed, so a like in Home shows in post detail and profile at once |
-| Account (name, handle, avatar, badge, bio, counts, viewer relationship) | x.com | User id | Entity table | Follow, mute and block state are viewer fields on it |
-| Timeline (ordered ids, cursor, coverage) | x.com | Route plus tab | Feed store | Prunes rows X no longer lists |
-| Notification, trend, List, Community, conversation, message, setting value | x.com | The site's ids | Feed stores | Messages are never attachable to a chat, never exported (C4) |
-| Viewer (current account id, handle, avatar, accounts in the session) | x.com | — | Memory only | Dropped at an account boundary |
-| Pending write | The applet | Write id | Write queue, persisted minimally (kind, target id, time, outcome) | Needed for AUTH-2 ("writes that may not have gone through") |
-| Draft in the composer | The applet until saved; X after "Save draft" | Local id | Applet storage | X's Drafts list is the site's |
-| Layer settings (Videos, downloads, bookmarks options, prompts, appearance, first-run flags) | The applet | Setting key | Applet storage | Exportable (Q8); keys excluded unless chosen |
-| Provider and Pangram keys | The reader | Provider id | Platform secure storage (G1). Nowhere else | Never in storage, records, logs or exports |
-| Provider configuration (base URL, default model, instructions, soft limit, usage) | The applet | Provider id | Applet storage | |
-| Bookmark snapshot, folder, membership, note | The reader's bookmark store | Post id, folder id | The bookmarks servelet (SQLite on the phone), with a small queue of unsent changes in applet storage | Local-first: the UI applies a change at once and queues it (L6) |
-| Chat, message, attached post snapshot, ask job | The applet | Chat id | See the storage question below | A cut answer keeps its partial text (K9) |
-| Check result | The applet | Post id plus text hash | Applet storage, bounded | Reused until Check again or the post is edited (V6) |
-| Request log | The applet | Entry id | Applet storage, 30 days, bounded | Keys redacted |
-| Stats counters | The applet | Counter | Applet storage | Never leaves the device |
-| Download job | The applet | Job id | Memory, plus the platform's own download record | |
+| Record | Owner | Partition | Key | Where it lives | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Post (text runs, media, counts, quote, poll, card, author id, viewer flags) | x.com | account | Post id | Feed stores in memory, kept per feed within the kit's limits | One entity table per account, so a like in Home shows in post detail and profile at once |
+| Account (name, handle, avatar, badge, bio, counts, viewer relationship) | x.com | account | User id | Entity table | Follow, mute and block state are viewer fields on it |
+| Timeline (ordered ids, cursor, coverage, end evidence) | x.com | account | Route, canonical parameters and filter | Feed store | Feed contract (PRD 10.3): refresh replaces the head, load-more appends, end only on positive evidence, stale rows kept and marked, never dropped on a partial refresh |
+| Notification, trend, List, Community, conversation, message, setting value | x.com | account | The site's ids | Feed stores | Messages are never attachable to a chat, never exported (C4) |
+| Viewer (current account id, handle, avatar, accounts in the session, identity epoch) | x.com | — | — | Memory only | A changed epoch blanks the private UI and cancels writes in preparation |
+| Recovery journal (write kind, exact target, desired state, attempt time, outcome, per-field parts) | The applet | account | Attempt id | Applet storage, bounded | Survives restart; shown in `S-recovery-journal` with Check; never replayed (ACT-6) |
+| Draft in the composer, with its revisions | The applet until saved; X after "Save draft" | account | Local id | Applet storage | Revisions kept until X confirms the submission |
+| Appearance (theme, System dark theme, font size, reduce motion) | The reader | device | Setting key | Applet storage | The only shared data |
+| Layer settings (Videos, downloads, bookmarks options, prompts, first-run flags) | The reader | account | Setting key | Applet storage | Exportable in a backup without keys (decision-0012) |
+| Provider keys, Pangram key, remote-store token | The reader | account | Provider id and confirmed HTTPS host | Platform secure storage (G1). Nowhere else | Entry disabled without G1; a host change asks again; never sent on redirects; never in a backup |
+| Provider configuration (base URL, default model, instructions, soft limit, usage) | The reader | account | Provider id | Applet storage | |
+| Folder, membership, note | The reader | account | Folder id, post id | The bookmarks servelet (SQLite on the phone), the durable local authority; optional remote sync with idempotent replay | Readable when the remote is unreachable; the cold case has its own state (`S-bookmarks-nostore`). Replay never writes to X |
+| Reader archive (snapshot) | The reader | account | Post id plus saved time | The bookmarks servelet | Immutable; created only by a reader action (bookmark in our app, file, Import, attach); provenance: saved time, source link, account; never live data. Needs the guidance extension (decision-0013) |
+| Chat, message, attached snapshot, ask job | The reader | account | Chat id | The servelet's chat store, a durable database on the phone (decision-0019) | A cut answer keeps its partial text (K9); never pruned silently |
+| Check result | The reader | account | Post id, scope and ordered text hash | Applet storage, bounded | Reused until Check again or the post is edited (V6) |
+| Request log | The reader | account | Entry id | Applet storage: metadata only (host, time, size, outcome, model, tokens), 30 days, at most 500 entries | Clear log; no payloads (decision-0012) |
+| Meaning index | The reader | account | Post id | The bookmarks servelet, bounded and rebuildable | Rebuilt on demand, never the only copy of anything |
+| Import checkpoint | The reader | account | Run id | Applet storage | Last page, seen ids; Resume after a pause |
+| Stats counters | The reader | account | Counter | Applet storage | Never leaves the device |
+| Download job | The applet | account | Job id | Memory, plus the platform's own download record | "Saved" only on the platform's completion event |
 
-Storage question for the plan: applet storage is 4 MiB per applet. Chats with long answers, the request log and a meaning-search index do not fit there for long. The plan must choose between keeping chats in the bookmarks servelet's database (it is on the phone, which still satisfies "chats stay on the device", but it means Chat needs the servelet running), a larger or second storage area as a platform change, or a hard cap with oldest-first pruning that the reader is told about.
+Storage: applet storage (32 KiB a document, 256 KiB an operation) keeps only small preferences, identifiers and bounded metadata. The archive and the meaning index live in the bookmarks servelet's database, and chats in the applet's own chats servelet, both on the phone, so "chats stay on the device" still holds; Chat needs the servelet running. Tests: quota exhaustion, partial-stream recovery, deletion and database start failure. The feed cache budget stays separate.
 
-Account boundary: caches are per account. Log out and account switch call `hacklet.forgetCached()`, drop the entity table, feeds, viewer and write queue, and keep layer settings, chats and the bookmark store, which belong to the reader and not to the X account. Whether chats and folders should be per X account is an open point for review.
+Account boundary: on log out, account switch or identity loss the private UI blanks at once (`S-session-expired`); both contexts are invalidated; late results and pending sends are dropped; `hacklet.forgetCached()` runs; the entity table, feeds and viewer are dropped. Only the owner-scoped recovery journal is kept for the returning owner. Personalised Home and Messages are never shown before identity is known. Nothing is copied between accounts. Tests: a switch during upload, sign-out during an ask, a cold launch under another account.
 
 ## Writes
 
-Every write is one page module command started by one tap. It proves its target before acting (the control it found belongs to this post or this account), acts through the site's own control, and settles only on the site's own response. The queue gives every write the same four outcomes: observed, failed, unknown, cancelled (ACT-4). Rapid toggles collapse to the final state. Nothing is retried on an unknown outcome.
+Every X write follows the write contract in PRD section 10.1 (decision-0010): a dry run, the verified viewer, the exact target and desired end state, one submission grant per tap, revalidation after preparation, a receipt tied to that attempt, partial and unknown per field with Check (never Retry, never replay), and the recovery journal. Only unsent reversible changes are coalesced. An X write is never queued offline. Multi-select and store replay never issue X writes (decision-0009).
 
-Where a write runs: on the open page when the target is on it, otherwise in `act`, sent to the target's own URL. All receipts below are assumed names; the census confirms each, and a write whose receipt cannot be confirmed can only end as unknown and is not shipped as P0.
+Where a write runs: on the open page when the target is on it, otherwise in `act`, sent to the target's own URL. Receipt names are assumed until the census confirms each; a write whose attempt-tied receipt cannot be confirmed can only end as unknown, and its P0 is reported blocked, not downgraded.
 
-| Write | Started from | Runs at | Receipt to confirm | Reqs |
-| --- | --- | --- | --- | --- |
-| Like, unlike | Action row | Post's page or `act` at the post URL | FavoriteTweet, UnfavoriteTweet | ACT-1 |
-| Repost, undo | `SH-repost` | Same | CreateRetweet, DeleteRetweet | ACT-2 |
-| Bookmark, remove | Action row | Same | CreateBookmark, DeleteBookmark; then the store write | ACT-3, L3 |
-| Post, reply, quote, thread, poll, community post, with media | Composer | `act` at `/compose/post` | CreateTweet (one per thread post, in order) | COMPOSE-1–13 |
-| Schedule, save draft, delete draft | Composer, Unsent posts | `act` | CreateScheduledTweet, CreateDraftTweet | COMPOSE-7, 8 |
-| Delete post, pin, unpin, change who can reply | `SH-post-overflow-own` | Post URL | DeleteTweet, PinTweet, UnpinTweet | POST-7, 8 |
-| Not interested, show fewer, trend feedback | Overflow sheets | The open page | The feedback response | HOME-6, ACT-5, EXPL-3 |
-| Follow, unfollow, cancel request, bell | Follow button, `SH-notify-bell` | Profile URL | friendships create, destroy, update. Never proven before (R2): prove first | FOLLOW-2, PROF-5 |
-| Mute, unmute, block, unblock | Overflow sheets, settings | Profile URL | mutes and blocks create and destroy | SAFE-1, 2 |
-| Report | Report overlay | The site's report flow | The flow's final response; website fallback | SAFE-3 |
-| Muted word add, edit, remove | Settings | `/settings/muted_keywords` | mutes keywords create and destroy | SAFE-4 |
-| List create, edit, delete, add and remove member, follow, pin | List screens, `SH-add-to-lists` | List URLs | CreateList, UpdateList, DeleteList, ListAddMember, ListRemoveMember, ListSubscribe, ListPin | LIST-2–4, HOME-2 |
-| Community join, leave | Community | Community URL | JoinCommunity, LeaveCommunity | COMM-3 |
-| Message send (text, photo, GIF), reaction, delete for you | Conversation | Conversation URL | The send response; unconfirmed | DM-4, 5 |
-| Request accept, delete; conversation mute, delete, leave | Requests, info | Conversation URL | Unconfirmed | DM-3, 7 |
-| Profile save (name, bio, location, website, avatar, banner, birth date) | Edit profile | `/settings/profile` | update_profile and the image updates | EDIT-1–3 |
-| Setting change (each switch, radio and checkbox X stores), username | Settings pages | The setting's own URL | The settings response | SET-2–12 |
-| Session log out, app revoke | Settings | Their URLs | Unconfirmed | SET-3 |
-| Clear all bookmarks | `MN-bookmarks` | `/i/bookmarks` | BookmarksAllDelete | BOOK-1 |
-| Search submit, saved search | Search entry | The site's search box | SearchTimeline arriving | SEARCH-1, 4 |
-| Account switch, log out | `SH-account-switcher`, `DLG-logout` | The site's account menu | The viewer changing; a signed-out page | SHELL-3, AUTH-3 |
+Verification level allowed now (decision-0010): **V-live** for the user-authorized writes (like, comment, share, create posts) and reversible self-contained writes on the owner's own account; **V-locate** (dry run only) for messages to other people, blocks, mutes beyond a reversible check, reports and anything irreversible; **V-user** where the user performs the step.
 
-Writes that are not to x.com follow the same four outcomes but different rules: bookmark-store changes are local-first and replay from a queue; provider and Pangram calls go through declared outbound HTTP (G2) and are never retried automatically more than once (K9).
+| Write | Started from | Runs at | Receipt tied to the attempt | Partial and unknown | Level now | Reqs |
+| --- | --- | --- | --- | --- | --- | --- |
+| Like, unlike | Action row | Post's page or `act` at the post URL | FavoriteTweet / UnfavoriteTweet for that post id, and the viewer flag | Unknown → Check re-reads the flag | V-live | ACT-1 |
+| Repost, undo | `SH-repost` | Same | CreateRetweet / DeleteRetweet for that post id | Same | V-live | ACT-2 |
+| Bookmark, remove on X | Action row, per-row control | Same | CreateBookmark / DeleteBookmark for that post id; separate from local filing | Local filing has its own outcome | V-live | ACT-3, L3 |
+| Clear all bookmarks | `MN-bookmarks` | `/i/bookmarks` | BookmarksAllDelete, then an empty re-read | Unknown → Check | V-locate | BOOK-1 |
+| Post, reply, quote, poll, community post, with media | Composer | `act` at `/compose/post` | CreateTweet returning a post whose parent id or quoted id equals the target | Unknown → Check by reading the own timeline | V-live | COMPOSE-1–13 |
+| Thread | Composer | `act` | X's own Post all, one submission; each returned post matched to its part | Unconfirmed parts kept (`S-compose-thread-partial`), never replayed | V-live | COMPOSE-9, ACT-7 |
+| Schedule, save draft, delete draft | Composer, Unsent posts | `act` | The scheduled or drafts list re-read shows (or no longer shows) the item | Draft revision kept until confirmed | V-live | COMPOSE-7, 8 |
+| Delete post, pin, unpin | `SH-post-overflow-own` | Post URL | DeleteTweet / PinTweet / UnpinTweet for that id, and a re-read | Unknown → Check | V-live (own posts) | POST-7, 8 |
+| Change who can reply | `SH-reply-settings` | Post URL | The post's reply setting, re-read | Unknown → Check | V-live (own posts) | POST-8 |
+| Poll vote | Post cell, post detail | Post URL | This viewer's own vote on that poll, observed; totals prove nothing | Unknown → Check | V-locate | POST-10 |
+| Not interested, show fewer, trend feedback | Overflow sheets | The open page | The feedback response for that entry | Unknown → no replay | V-locate | HOME-6, ACT-5, EXPL-3 |
+| Follow, unfollow, cancel request, bell | Follow button, `SH-notify-bell` | Profile URL | The relationship flags of that account, re-read (R2: prove first) | Unknown → Check | V-live (follow then unfollow) | FOLLOW-2, PROF-5 |
+| Mute, unmute | Overflow sheets, settings | Profile URL | The mute flag, re-read | Unknown → Check | V-live as a reversible check only | SAFE-1 |
+| Block, unblock | Overflow sheets, settings | Profile URL | The block flag, re-read | Unknown → Check | V-locate | SAFE-2 |
+| Report | Report overlay | X's report flow in `act` | The flow's own confirmation step | Blocked if unproven; no website fallback | V-locate | SAFE-3 |
+| Muted word add, edit, remove | Settings | `/settings/muted_keywords` | The muted words list, re-read | Unknown → Check | V-live | SAFE-4 |
+| Saved search add, remove | Search | The site's search box | X's saved-search list, re-read (results arriving prove nothing) | Unknown → Check | V-live | SEARCH-4 |
+| List create, edit, delete, add and remove member, follow, pin | List screens, `SH-add-to-lists` | List URLs | The List record or membership, re-read. Several Lists: X's own sheet, one submission, else one tap each | Per List | V-live (own Lists) | LIST-2–4, HOME-2 |
+| Community join, leave | Community | Community URL | The membership flag, re-read | Unknown → Check | V-locate | COMM-3 |
+| Message send (text, photo, GIF), reaction, delete for you | Conversation | Conversation URL | The sent message returned with its id ("Sent"); "Seen" only when observed | Unknown → Check | V-locate | DM-4, 5 |
+| Request accept, delete; Delete all requests; Mark all read; archive | Requests, inbox | Inbox URLs | The inbox or requests list, re-read | Unknown → Check | V-locate | DM-3, DM-9 |
+| Conversation mute, delete, leave; group rename, photo, add, remove | Info | Conversation URL | The conversation record, re-read | Unknown → Check | V-locate | DM-7, DM-10 |
+| Profile save (name, bio, location, website, avatar, banner, birth date) | Edit profile | `/settings/profile` | Each field re-read: text and images settle apart | Per field: saved, failed or unknown with Check (`S-edit-failed`) | V-live (edit then restore) | EDIT-1–3 |
+| Setting change (each switch, radio and checkbox X stores), username | Settings pages | The setting's own URL | The setting value, re-read; scope claims need readback | Unknown → Check | V-live (toggle then restore) | SET-2–13 |
+| Remove all contacts | `DLG-remove-contacts` | Discoverability page | The contacts state, re-read | Unknown → Check | V-locate | SET-14 |
+| Session log out, app revoke | Settings | Their URLs | The sessions or apps list, re-read | Unknown → Check | V-locate | SET-3 |
+| Account switch, log out | `SH-account-switcher`, `DLG-logout` | The site's account menu | The viewer changing; a signed-out page | — | V-user | SHELL-3, AUTH-3 |
+
+Writes that are not to x.com: folder and note changes are durable in the store on the phone and replay idempotently to a remote store; replay never writes to X. Provider and Pangram calls go through declared outbound HTTP (G2), are bound to the chosen provider and account, and resume at most once (K9), warning about a possible duplicate charge.
 
 ## Interactions that must behave the same everywhere
 
 | Control | Result | Pending, failure and unknown |
 | --- | --- | --- |
-| Like, repost, bookmark on any post cell | Turns on at once with the pending underline; count moves by one | Rolls back with `TST-like-failed` or `TST-write-failed` and Retry; unknown shows `TST-unknown-outcome` and `S-repost-unknown` wording, no replay |
+| Like, repost, bookmark on any post cell | Turns on at once with the pending underline; count moves by one | Rolls back with `TST-like-failed` or `TST-write-failed` and Retry; unknown shows `TST-unknown-outcome` with Check, and the journal entry; no replay |
 | Follow button anywhere | "Following" at once, pending | Rolls back with a toast; unfollow asks `DLG-unfollow` first |
-| Any destructive action (delete, block, leave, clear, remove) | A dialog first, then the write | The row stays until the receipt; failure restores it |
-| Any toggle in settings | Moves at once, pending mark | Moves back with a notice on failure |
+| Any destructive action (delete, block, leave, clear, remove) | A dialog first, then one write | The row stays until the receipt; failure restores it |
+| Multi-select Remove in Bookmarks | `DLG-remove-bookmarks`: removes from our library and folders in one local action | Removing X's bookmark is one tap per row, or X's own Clear all |
+| Any toggle in settings | Moves at once, pending mark | Moves back with a notice on failure; unknown shows Check |
 | Pull to refresh, reselect a tab | Refreshes the feed; reselect returns to the tab start, then scrolls to top | `S-refresh-failed` notice, last copy kept |
-| Any control with the website cue | `DLG-handoff`, then the website, then reload of what may have changed | Nothing is assumed to have succeeded |
-| Long-press on media | `MN-media-longpress-*`, Download first | Download job states |
-| Long-press on the bookmark icon | `SH-folder-picker` | Store queue states, `SH-folder-picker-offline` |
+| Any control with the website cue (only the PRD section 9 steps) | `DLG-handoff`, then the website, then a re-read of what may have changed | Nothing is assumed to have succeeded or resubmitted |
+| A challenge during a native write | `DLG-challenge`; the write becomes unknown | Re-read after return, no resubmission (HAND-3) |
+| Outside link (other sites, X help and legal) | `SH-outside-link` with Copy link and Share until G12 | — |
+| Mention, hashtag, cashtag, x.com link | Routes inside the app (`S-post-entities`) | Invalid link: no action, parent row not activated |
+| Long-press on media | `MN-media-longpress-*`, Download first | Download job states; "Saving to Downloads" until the platform confirms |
+| Long-press on the bookmark icon | `SH-folder-picker` | Local filing outcome; `SH-folder-picker-offline` when the remote is unreachable |
 | The pill | `SH-answer-half`, expands to `S-answer-full` | `S-pill-failed`, `SH-answer-failed` with the reason and Retry |
+
+Back closes the actual topmost surface first: dialog, then menu, then sheet, then local screen, then drawer, then the route screen (SYS-7). A sheet replaced by a nested picker returns to the sheet with the selection made.
+
+Bottom insets follow one measured model (SYS-11): from the bottom, the gesture area, the bottom navigation or the reply/input bar, the keyboard, the progress strip, the toast, the pill, then the FAB (`S-inset-combined`, `S-inset-keyboard`). The top-end 60 px shell corner stays free.
 
 Feature availability is computed in one place and read by every surface, so a control never appears in one screen and is missing in another for the same post:
 
 | Feature | Shown when | No-key or not-available state |
 | --- | --- | --- |
 | Ask | Post detail, always | `SH-ask-nokey`; "Not available in this version yet" until G1 and G2 |
-| Check | Post detail, post has text of at least the minimum length | `SH-check-nokey`, `S-check-too-short` |
+| Check | Post detail, the post has text | Hidden only with no text; disabled with the reason below the minimum length (`S-check-too-short`); `SH-check-nokey` |
 | Download | The post has photo, GIF or video; not a live broadcast | `MN-media-longpress-live` |
-| File | Always | `S-bookmarks-nostore`, `SH-folder-picker-offline` |
+| File | Always | `S-bookmarks-nostore` (store can't start), `SH-folder-picker-offline` |
 | Video playback | Videos is Autoplay or Tap to play, or the reader tapped this video's label | Still and label |
-| Protected-account post | Any provider call asks `DLG-ask-protected` every time; excluded from image cards | — |
+| Protected-account post | Every transmission, resume included, asks `DLG-ask-protected` naming the destination, or skips; excluded from image cards | — |
 
 ## Flows
 
-The 18 journeys the designs draw. Each must work end to end on the phone, including its failure branch. The numbers are build order within the flow, not screens.
+The 18 journeys the designs draw. Each must work end to end on the phone, including its failure branch.
 
 | Flow | Path | Failure branch that must be shown |
 | --- | --- | --- |
-| `FL-read-reply` (FLOW-1) | Home → post cell → post detail (cell content shown at once, thread and replies fill in) → reply bar → reply composer → Post → pending reply under the post → receipt → `TST-reply-sent` | Reply fails: content kept, Retry, Edit, Discard |
+| `FL-read-reply` (FLOW-1) | Home → post cell → post detail (cell content shown at once, thread and replies fill in) → reply bar → reply composer → Post → pending reply under the post → receipt (parent id matches) → `TST-reply-sent` | Reply fails: content kept, Retry, Edit, Discard; unknown: Check |
 | `FL-compose-media` (FLOW-2) | FAB → composer → pick photos (Android picker, one tap) → thumbnails, ALT → Post → composer closes at once → `S-home-post-pending` → receipt → `TST-post-sent` | Upload or post fails: `S-home-post-failed`; leaving early: `DLG-discard-draft` and Drafts |
-| `FL-repost-quote` (FLOW-3) | Repost icon → `SH-repost` → Repost, or Quote → quote composer | Unknown outcome: `S-repost-unknown` |
+| `FL-repost-quote` (FLOW-3) | Repost icon → `SH-repost` → Repost, or Quote → quote composer | Unknown outcome: `S-repost-unknown` with Check |
 | `FL-like-bookmark` (FLOW-4) | Like or bookmark → pending → observed; bookmark shows `TST-saved-add-folder` | `S-like-failed` |
 | `FL-follow` (FLOW-5) | Follow on a profile, a people row or the overflow → pending → observed; unfollow through `DLG-unfollow` | Rolls back; protected account becomes `S-profile-pending` |
-| `FL-search` (FLOW-6) | Explore → search field → recents and typeahead → submit → Top → other tabs → a result | `S-search-empty`, error with Retry |
-| `FL-dm-send` (FLOW-7) | Messages → conversation → type → Send → "Sending…" → sent | `TST-dm-failed`, "Not sent. Tap to retry."; passcode gate hands off |
-| `FL-edit-profile` (FLOW-8) | Profile → Edit profile → change fields, pick and crop photo → Save (busy until receipt) → `TST-profile-saved` | `S-edit-failed` keeps the edits; `DLG-edit-discard` |
-| `FL-mute-block-report` (FLOW-9) | Overflow → Mute (toast with Undo), Block (`DLG-block`, toast), Report (three steps, then offer mute or block) | Report falls back to the website at the last step |
-| `FL-signout-signin` (FLOW-10) | Settings → Log out → `DLG-logout` → caches cleared → `S-signed-out` → Sign in ↗ → website → signed-in evidence → Home | `S-session-expired` lists writes that may not have gone through |
-| `FL-website-handoff` (FLOW-11) | Cue → `DLG-handoff` → website → Back → reload affected data | Nothing assumed |
-| `FL-ask-aside` | Post detail → Ask in the private row → `SH-ask-composer` with the post card and four prompts → Send → sheet closes within 300 ms, `TST-asked`, pill thinking → reader keeps scrolling → pill ready → `SH-answer-half` → follow-up → chat in Recents | No key; first-send disclosure; protected post; offline queue; cut and resumed; failed with Retry |
-| `FL-save-and-file` | Bookmark tap → X bookmark write and store snapshot → `TST-saved-add-folder` → `SH-folder-picker` → tick or create → `TST-filed` | Store stopped or offline: change queued; X write failed: snapshot still kept, said plainly |
-| `FL-export` | Folder, selection, bookmark, chat or Recents → `SH-export` → format → what to include, preview → progress → `SH-export-done` (Save, Share) | Cancel; too large for text share until G4 |
-| `FL-check` | Private row → Check → first-time consent → running → band with score bar → `SH-check-result` | No key; too short; failed; quota |
-| `FL-download` | Long-press media or private row → first-time notice → quality or "This one / All" → progress ring → saved toast with Open | Wi-Fi only; failed with Retry; cancelled; Downloads fallback |
+| `FL-search` (FLOW-6) | Explore → search field → local recents at once, typeahead once proven → submit → Top → other tabs → a result | `S-search-empty`, error with Retry |
+| `FL-dm-send` (FLOW-7) | Messages → conversation → type → Send → "Sending…" → "Sent" (observed) | `TST-dm-failed`, "Not sent. Tap to retry."; the passcode step hands off; census failure shows `S-dm-unavailable` |
+| `FL-edit-profile` (FLOW-8) | Profile → Edit profile → change fields, pick and crop photo → Save (busy until receipts) → `TST-profile-saved` | `S-edit-failed` settles each field: photo saved, text failed, or unknown with Check; `DLG-edit-discard` |
+| `FL-mute-block-report` (FLOW-9) | Overflow → Mute (toast with Undo), Block (`DLG-block`, toast), Report (three native steps, then offer mute or block) | Report unproven: recorded as blocked; no website fallback |
+| `FL-signout-signin` (FLOW-10) | Settings → Log out → `DLG-logout` → private UI blanks, caches cleared → `S-signed-out` → Sign in ↗ → website → signed-in evidence → Home | `S-session-expired` blanks the private UI; the recovery journal lists unconfirmed writes for the returning owner |
+| `FL-website-handoff` (FLOW-11) | Cue → `DLG-handoff` → website → Back → re-read affected data | Nothing assumed, nothing resubmitted |
+| `FL-ask-aside` | Post detail → Ask in the private row → `SH-ask-composer` with the post card and four prompts → Send → sheet closes within 300 ms, `TST-asked`, pill thinking → reader keeps scrolling → pill ready → `SH-answer-half` → follow-up → chat in Recents | No key; first-send disclosure from the computed payload with Preview; protected post each time; offline queue bound to provider and account; cut and resumed once with a duplicate-charge note; failed with Retry |
+| `FL-save-and-file` | Bookmark tap → X bookmark write (only if "Also bookmark on X" is on) and the local archive entry, each with its own outcome → `TST-saved-add-folder` → `SH-folder-picker` → tick or create → `TST-filed` | Remote unreachable: local filing still works and syncs later; store can't start: filing waits with its own state; X write failed or offline: said plainly, never queued |
+| `FL-export` | Folder, selection, bookmark, chat or Recents → `SH-export` → format → what to include, preview → progress → `SH-export-done` (Save, Share) | Cancel; too large for text share until G4; formats waiting on G4 or G13 marked incomplete |
+| `FL-check` | Private row → Check → first-time consent → running → band with score bar → `SH-check-result` | No key; too short (disabled with reason); failed; quota |
+| `FL-download` | Long-press media or private row → first-time notice → quality or "This one / All" (one tap per file until G7) → progress ring → "Saving to Downloads" → saved toast with Open only on the platform's completion event | Wi-Fi only; failed with Retry; cancelled; Downloads fallback |
 | `FL-first-run` | Update → card on Home → Set up or Not now → `S-setup` with one row per pillar | Dismissed card never returns |
-| `FL-videos-off` | Display › Media → Videos Off → every video is a still with a label → tap label → plays that one | — |
+| `FL-videos-off` | Display › Media → Videos Off → every video is a still with a label → tap label → plays that one | Early request leak found by the Quiet test: Q2 blocked on platform blocking |
 
 ## Website features
 
 | Feature and where the site offers it | Handling | Status |
 | --- | --- | --- |
 | Attach photos, GIF or video to a post, a message or the profile | The reader picks in our composer from one tap; the command hands the file to the site's own file input (the "post with photos or video" recipe) | planned |
-| Save an image or video | Platform download from the media address in the post record; Photos needs G3 | planned, needs platform |
+| Save an image or video | Platform download from a validated media address in the post record, with a safe file name; "Saving to Downloads" until the platform confirms; Photos needs G3 | planned, needs platform |
 | Play a video | Our player on the video address with `referrerPolicy="no-referrer"`; the hidden page blocks media | planned |
 | Share | Android share with text (4000 characters at most); files need G4 | planned, needs platform |
 | Copy | Clipboard needs G6; share sheet until then | planned, needs platform |
-| Open a link | The Android browser after validating the URL; in-app browser is G12 | planned |
-| Sign-in, passcode, payments, account security | The website, through `DLG-handoff` | planned |
+| Open an outside link | Platform browser view (G12, required platform work); until then `SH-outside-link` with Copy link and Share. HTTPS `openExternal` is not used: it opens only a claiming app | planned, needs platform |
+| Sign-in, account creation, passwords, codes, challenges, passkeys, third-party sign-in, passcode, payment | The website, through `DLG-handoff` or `DLG-challenge` | planned |
 | Location, camera, notifications | Not used: no location tagging, picker only, in-app badges only | not applicable |
 
 ## Order of work
 
-The order that keeps each step usable and avoids rework. The implementation plan turns it into steps with gates.
+The order that keeps each step usable and avoids rework. Gates come first; the implementation plan turns this into steps.
 
-1. **Spike and census.** On the phone: capture which operations and settings responses the site uses today, prove one read (Home), and prove the risky writes before building on them: like, post, reply, follow, message send. Results go into this file.
-2. **Platform work that screens depend on.** Secure storage (G1), declared outbound HTTP with streaming (G2), save to Photos with progress (G3), file save and share (G4), and the small ones (clipboard G6, system bars G11, haptics G9). Each ships behind a capability the applet can test for, so the applet degrades to the PRD's "without it" column.
-3. **Foundation.** Tokens and three themes, icons, the hosts, the list scaffold, the post cell and action row, the entity table and feed stores, the write queue, the router and the shell with tabs and drawer.
-4. **Read path.** Home, post detail, profile, follow lists, Explore, search, notifications, bookmarks, Lists, Communities, Messages, settings pages. Each with all its states.
-5. **Write path.** In receipt-proof order: like, repost, bookmark; composer (post, reply, quote, media); follow; mute and block; delete and pin; Lists; Communities; messages; edit profile; settings toggles; then the P1 writes.
-6. **Media.** Viewer, player, Videos setting (Quiet), download.
-7. **Keep.** Bookmark store, folders, picker, multi-select, search, import, export.
-8. **Ask and Verify.** Providers and keys, Chat, ask composer, queue and pill, answer sheet, check.
-9. **Setup, Stats, settings for the layer, then the beyond-the-brief items by priority.**
-10. **Polish and acceptance.** The native-feel bar below, budgets, accessibility, the phone exploration.
+1. **Census gates on the phone.** Operations and settings responses in use today; one read (Home); the Messages census (inbox, requests, older pages, outgoing confirmation, lock recurrence) as an early gate (DM-11); the read paths of decision-0016; Home tab selection and typeahead proofs (decision-0020); the Quiet early-request test (Q2). Each write's dry run at V-locate, then V-live only where decision-0010 allows: like, post, reply, quote, thread with Post all, bookmark, follow then unfollow, profile edit then restore. A failed gate yields the native locked or unavailable state and a report of each affected P0 to the user. Results go into this file.
+2. **Platform and guidance gates.** G1 for every secret (keys and remote-store tokens), G2 with streaming, G12 browser view for outside links, G3 Photos with progress, G4 file save and share (prove file delivery, canvas media access, archive storage and bundle size before the export UI), G6, G11, G9. The platform guidance extension for the reader archive (decision-0013). Each capability is testable so the applet degrades to the PRD's "without it" column.
+3. **Servelets.** The applet's own chats servelet (needed before Chat); for the bookmarks servelet, remote address and token under G1, changes-since, sub-folders (decision-0005, decision-0019).
+4. **Foundation.** Tokens (text tokens that pass 4.5:1), three themes, icons, the hosts, 48 dp hit boxes, the inset model, the list scaffold with the feed contract, the post cell and action row, per-account entity table and feed stores, the account partition, the write contract with the recovery journal, the router in match order with the catch-all, and the shell with tabs (Chat tab shell and not-ready state), drawer and tracked-gap rows.
+5. **Read path.** Home, post detail (poll, Show more, more replies, Community Notes, entities), profile, History, Articles, follow lists, Explore, search, notifications, bookmarks, Lists, Communities, Messages, settings pages. Each with all its states.
+6. **Write path.** In receipt-proof order: like, repost, bookmark; composer (post, reply, quote, media, thread); follow; mute and block; delete and pin; Lists; Communities; poll vote; messages; edit profile; settings toggles; then the P1 writes.
+7. **Media.** Viewer, player, Videos setting (Quiet), download.
+8. **Keep.** Store, folders, picker, multi-select (local only), search, import (foreground, checkpointed), export.
+9. **Ask, Chat and Verify.** Providers and keys, Chat with chat export, ask composer, queue and pill, answer sheet, check.
+10. **Setup, Stats, settings for the layer, then the beyond-the-brief items by priority.**
+11. **Polish and acceptance.** The native-feel bar below, matched comparisons with the official app and the performance guide's measures per milestone, budgets, accessibility, the phone exploration.
 
-## Points for review
+## Resolved in review
 
-Things these notes found that the PRD and designs do not settle. The review should confirm or correct each.
+The review (`review-prd-designs-notes.md`) answered the points these notes raised; each is now settled by a decision.
 
-1. **Poll voting** has no requirement or write, though polls are drawn (SYS-4).
-2. **Long posts, "Show more" and translation**: no requirement says how a truncated post expands or whether "Translate post" exists.
-3. **Hashtag, cashtag, mention and link taps** are implied by the post cell but have no acceptance line.
-4. **Storage size**: chats, the request log and the meaning index against the 4 MiB applet storage (see Data).
-5. **Per-account or per-reader**: are folders, chats and layer settings shared across X accounts in the session, or kept apart?
-6. **Typeahead** needs typing in the site's search box on every keystroke. If that is too slow or needs trusted input, SEARCH-1 falls back to recents plus submit.
-7. **Home tab switching** is not a URL on x.com. If the tab command proves unreliable, For you and Following need another source.
-8. **"Website state is never copied into applet storage"** (a platform requirement) against bookmark snapshots in the reader's store. The snapshot is the product's point and goes to a service, not applet storage, but the decision should be explicit.
-9. **Import (L8)** pages the hidden Bookmarks page in a loop. Reads are not writes, but it is the only loop in the app and needs the reader watching, a visible Stop and human pacing.
-10. **Messages** rest on response shapes nobody has observed, behind X's passcode gate. If the census cannot read them, DM-1 to DM-7 become a hand-off or wait, and that is a P0 change the user must hear about.
-11. **Investigation files** sit beside this file though the records guide wants investigations inside the current spec. They are kept as annexes for size; confirm that is acceptable.
+1. Poll voting: POST-10 and its write row (decision-0018).
+2. Long posts, Show more and translation: POST-11, POST-15, translation only when X's control is observed (decision-0018).
+3. Hashtag, cashtag, mention and link taps: POST-14, SHELL-6 (decision-0008, decision-0015).
+4. Storage size: chats and the archive in the servelet's database, bounded metadata in applet storage (decision-0019).
+5. Per-account or per-reader: everything private per verified account, appearance shared (decision-0011).
+6. Typeahead: local and instant; site suggestions only once proven; recents plus submit is a degraded SEARCH-1 (decision-0020).
+7. Home tab switching: native selection at once, verified after, per-tab recovery (decision-0020).
+8. Snapshots and "no second website database": an explicitly saved reader archive, gated on a guidance extension (decision-0013).
+9. Import: foreground, explicit, read-only, checkpointed, with Stop (decision-0020).
+10. Messages: the census is an early gate; failure gives a native locked state and a report (decision-0017).
+11. Investigation files: kept as annexes, an explicit exception to the records guide (decision-0007).
+
+The 25 review findings are applied in the PRD, the designs and this file; decisions 0008 to 0020 record the rulings.
 
 ## Native feel
 
-Not checked yet. The acceptance bar from the native-feel guide applies in full; each item will be marked with device evidence at the end of the build.
+Not checked yet. The acceptance bar from the native-feel guide applies in full; each item will be marked with device evidence at the end of the build, in matched comparisons with the official app (PRD section 10).
 
-- [ ] Cold start signed in and signed out, from cached rows, with no website or skeleton flash
-- [ ] Response-to-paint median within 0.3 s
-- [ ] Landing URLs routed or listed as website pages
+- [ ] Cold start signed in and signed out, from cached rows, with no website or skeleton flash; 20 cold opens measured
+- [ ] Response-to-paint median within 0.3 s; long tasks, frames after navigation, fling and a 30-second idle measured per milestone
+- [ ] Every landing URL routed in match order; unmatched addresses show `S-unavailable-page`
 - [ ] Skeleton, error, empty and stale state on every routed screen
 - [ ] Details open at once
-- [ ] Pressed state, busy, outcome and Undo on every control; writes optimistic and settled by the site's response
-- [ ] Back, overlays and scroll restoration
+- [ ] Pressed state, busy, outcome and Undo on every control; writes optimistic and settled by an attempt-tied receipt
+- [ ] Back by the topmost surface, overlays and scroll restoration
 - [ ] Screen motion, no leftover copy after rapid Back
 - [ ] Refresh
-- [ ] Themes (three), 200% text, narrow width, reduced motion
-- [ ] Website cue on every control that shows the website
+- [ ] Themes (three), 200% text, narrow width, reduced motion, 4.5:1 text contrast, 48 dp hit boxes
+- [ ] Website cue only on the section 9 steps; outside-link cue on outside links
 
 ## Current work and verification
 
@@ -345,7 +385,9 @@ Not checked yet. The acceptance bar from the native-feel guide applies in full; 
 | --- | --- | --- |
 | Official app inventory | done | Device, the official app, 2026-12-15 |
 | Platform and site brief | done | Static reading of the platform code and the 0.6.0 records |
-| PRD and designs, parity and AI-native | done, in review | Static: id and tag checks |
-| These notes | done, in review | Static |
+| PRD and designs, parity and AI-native | done, reviewed | Static: id and tag checks |
+| Review of the PRD, designs and these notes | done | `review-prd-designs-notes.md`, 25 findings and 11 answers |
+| Review findings applied to the PRD, designs and these notes | done, not re-reviewed | Static: id and tag checks after the change |
+| Census gates, platform and guidance gates | not started | — |
 | Implementation plan | next | — |
 | Everything in the tables above | planned | None |

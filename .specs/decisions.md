@@ -11,8 +11,8 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 ## decision-0002: Three themes and System
 
 - Date and origin: 2026-12-15; user instruction ("white/dark/blue"), detail chosen by the agent.
-- Choice and rationale: Light, Dim (#15202B, the "blue") and Lights out (#000000), plus System, where a dark phone means Lights out. The official Android app today has only light and one dark theme; Dim is added on purpose to meet the brief. The accent is always X blue and there is no accent picker.
-- Evidence and supersession: The official app inventory, palette section. None superseded.
+- Choice and rationale: Light, Dim (#15202B, the "blue") and Lights out (#000000), plus System. With a dark phone, System uses the dark theme the reader chose in Appearance (Dim or Lights out), Lights out by default; the Appearance control, its preview and the design files' System select follow this. The official Android app today has only light and one dark theme; Dim is added on purpose to meet the brief. The accent is always X blue for decoration; normal-size text in blue and text on blue fills use tested tokens that pass 4.5:1 (decision-0018). There is no accent picker.
+- Evidence and supersession: The official app inventory, palette section; review finding 23 (2026-12-15) aligned the System rule with PRD decision 13. None superseded.
 
 ## decision-0003: One page context plus one lazy context for writes
 
@@ -33,7 +33,7 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
   - Naming: the AI tab is "Chat" and X's direct messages are "Messages", although X now calls its own messages "Chat". Two things named Chat in one app would be worse.
   - Asks in flight: 5 at once (K13), each built to resume once after a cut.
   - Search by meaning (SEM-1): when the default provider has no embeddings endpoint, the reader is asked to pick one that has; otherwise the feature stays off and says why.
-  - Bookmarks servelet: this rebuild owns its changes, in the order remote address and token, changes-since, chat store (if the plan puts chats there), sub-folders.
+  - Bookmarks servelet: this rebuild owns its changes, in the order remote address and token, changes-since, sub-folders. The chat store is not among them (decision-0019).
   - Pangram bands and minimum length: taken from Pangram's published guidance when the check is built, recorded here with the source and date, kept in one config place.
 - Evidence and supersession: PRD section 13. None superseded.
 
@@ -46,5 +46,83 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 ## decision-0007: Records of the rebuild
 
 - Date and origin: 2026-12-15; agent choice.
-- Choice and rationale: `PRD.md` at the applet root is the feature list the user asked for. `.specs/` holds the current spec, these decisions, the design files, two investigation annexes and reviews. The investigations stay separate files because of their size; the current spec links to them.
-- Evidence and supersession: The user's brief asks for `PRD.md`; the records guide. None superseded.
+- Choice and rationale: `PRD.md` at the applet root is the feature list the user asked for. `.specs/` holds the current spec, these decisions, the design files, two investigation annexes and reviews. The investigations stay separate files, linked from the current spec as annexes, because of their size. This departs from the records guide, which puts investigations in the current spec; it is an explicit exception, open to the user's correction (review point 11, 2026-12-15).
+- Evidence and supersession: The user's brief asks for `PRD.md`; the records guide; review point 11. None superseded.
+
+## decision-0008: Routing, and the page that is not available yet
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: The router matches exact reserved paths and hand-offs first, then parameter patterns: `/`, `/home`, `/explore`, `/search` (query handled apart, `f` optional), `/notifications`, `/messages` and `/i/chat/…`, `/i/bookmarks`, `/i/history`, `/i/history/likes`, `/i/lists/create` before `/i/lists/:id`, `/i/chat/compose` before `/i/chat/:id`, `/settings/…` before `/:handle`, `/i/web/status/:id` and `/:handle/status/:id` with their media aliases (`/photo/:n`, `/video/:n`), `/hashtag/:tag`. Handles are validated (1–15 letters, digits or underscores, not a reserved word). A final same-origin catch-all renders the native "This page isn't available in the app yet" screen (S-unavailable-page, SHELL-5) with Back and Copy link. The website shows only from DLG-handoff or the shell's own View website command. Redirected, shared and cold landings, including unknown paths, are tested. PRD section 8 splits the applet destination from the x.com landing and marks local screens.
+- Evidence and supersession: Review findings 1 and 25; site investigation section 4.1. Supersedes the "unmatched URL shows the website" rule of the earlier current spec.
+
+## decision-0009: User-paced writes
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: One tap is one X write. Multi-select "Remove" removes posts from our library and folders in one local action; removing X's own bookmark is one tap per post (a per-row control) or X's own Clear all. A thread is submitted with X's own "Post all" as one submission; each returned post is matched to its part, and unconfirmed parts are kept without replay (S-compose-thread-partial). Adding an account to several Lists and inbox bulk actions use X's own bulk control where it exists, otherwise one tap each. Store replay never issues an X write (ACT-7).
+- Evidence and supersession: Review finding 2; interactions guide, User-paced writes. Supersedes the sequential removal in the earlier DLG-remove-bookmarks.
+
+## decision-0010: The write contract and live-write authority
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Every X write follows PRD section 10.1: dry run, verified viewer, exact target and desired end state, one submission grant per tap, revalidation after preparation, a receipt tied to that attempt, partial and unknown per field (profile text and images settle apart) with Check (re-read) instead of Retry, and an owner-scoped recovery journal that survives restart and never replays. Fixed receipts: a saved search is proven by X's saved-search list, not by results; a draft delete by the draft list; reply permissions by the post's setting; replies and quotes by the returned post's parent or quoted id. Verification levels follow the verification guide: V-locate (dry run), V-live (submitted and observed on the phone), V-user (the user performs or confirms). Live-write authority: the user authorized liking, commenting, sharing and creating posts on the phone during the UI exploration; reversible self-contained writes on the owner's own account (bookmark, own post delete, own List create and delete, follow then unfollow, own profile edit then restore, settings toggle then restore) are treated as covered. Messages to other people, blocks, mutes of real accounts beyond a reversible check, reports and anything irreversible stay V-locate unless the user says otherwise.
+- Evidence and supersession: Review finding 3; decision-0006. Refines decision-0006.
+
+## decision-0011: One account at a time
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Everything private is partitioned by the verified X account: drafts, folder view state, chats, check results, the request log, queues, jobs, the recovery journal, provider configuration and keys, and remote-store credentials. Only appearance (theme, font size, reduce motion) is shared on the device. On identity loss the private UI blanks at once (S-session-expired), both contexts are invalidated, late results and pending sends are dropped, and caches are forgotten; only the owner-scoped recovery journal stays for the returning owner. Personalised Home and Messages are never shown before the identity is known. Nothing is copied between accounts in this version. Tests: a switch during upload, sign-out during an ask, a cold launch under another account.
+- Evidence and supersession: Review finding 4 and point 5. None superseded.
+
+## decision-0012: Secrets, backups and the request log
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Backups never contain keys or tokens. This departs from the brief's "with or without keys" and stands until a secure transfer design exists. The request log keeps bounded metadata only (destination host, time, size, outcome, model, tokens) for 30 days and at most 500 entries, with Clear; the payload is shown in a preview before sending and never stored. Remote-store tokens are secrets under G1 like provider keys; secret entry is disabled without G1. Each secret is bound to its confirmed HTTPS host: changing the host asks again (DLG-secret-host), no credential is sent on a redirect, and an imported setting never silently reuses a key for a new host.
+- Evidence and supersession: Review finding 5; the AI brief's privacy section. Supersedes the "with or without keys" backup option of the earlier PRD.
+
+## decision-0013: The reader archive and the store's authority
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: A bookmark snapshot is an explicitly saved, immutable reader archive, created only by a reader action (bookmarking in our app, filing, Import, attaching a post to a chat), with provenance (saved time, source link, account), deletable by the reader, exported as the reader's copy and never used as live data: counts and viewer flags always come from live feeds when present. Scrolling X's Bookmarks snapshots nothing: the list is X's feed joined to folders by post id. "Deleted at source" shows only on positive evidence; otherwise "Last saved … · current status unknown". This needs an explicit extension to the platform's "no second website database" guidance: a gate for the plan; the user has authorized platform guidance work. The store on the phone is the durable local authority: folders and membership stay readable when the remote is unreachable, and the cold case (the service cannot start) has its own state (S-bookmarks-nostore). Local filing and the X bookmark write have separate outcomes; with "Also bookmark on X" off there is no X write; an X write is never queued offline. Remote replay is idempotent.
+- Evidence and supersession: Review findings 6 and 13, point 8; services and data guide, Choosing the store. Supersedes "the snapshot is written at bookmarking" of the earlier PRD.
+
+## decision-0014: Parity dispositions
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: PRD section 6.1 gives every observed feature a disposition: native, native with a tracked gap, or hand-off, with who decided. Drafts in the FAB speed dial are native. History with Bookmarks and Likes tabs is native, and own Likes is one list reached from History and the profile. Profile tabs are as observed, Reposts and Videos included when the profile has them. Spaces and calls are tracked gaps ("not available in this app yet"; the platform cannot carry live audio or video). X's own Grok entries (Explain on a post, Ask on a profile, drawer Grok) are left untouched as the brief says, so they are a parity item: a native Grok conversation through X's own Grok page, P2, tracked gap until built (GROK-2), never mixed with Chat. A10's wording is corrected back to the brief's meaning. Creator Studio's professional tools and Automate work are native "not available in this app yet" rows. Exclusions the user approved: none beyond the brief; every other exclusion is an agent proposal.
+- Evidence and supersession: Review finding 7; official app inventory sections 3.3–3.17. Supersedes PRD decision 15's "X's own Grok buttons are not rebuilt".
+
+## decision-0015: Hand-offs and outside links
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: The website shows only for sign-in, account creation, adding an account, password entry or re-check, one-time codes, CAPTCHA and login challenges, passkeys and third-party sign-in, X Chat passcode setup, entry and change, and payment. Everything else is native or a tracked gap. Report is native end to end; if its proof fails SAFE-3 is recorded as blocked, with no routine website fallback. Premium is a native overview with only payment handed off. Ordinary settings are native. A challenge during a native edit stops the write, shows the challenge as a hand-off, then re-reads without resubmitting (HAND-3). X's help and legal pages and other sites are not the X session: they open in a browser view, which needs G12, now required platform work; until then the row offers Copy link and Share (HAND-4). Mentions, hashtags, cashtags and x.com links always route inside the app.
+- Evidence and supersession: Review findings 8 and 9; interactions guide, Open in another app. Supersedes PRD decision 12's website fallback and the earlier Premium, Creator Studio and help hand-offs.
+
+## decision-0016: Read paths for overlay features
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Each of these gets a named source, a bounded feed, a return path and a missing-data state, or is blocked pending the census: the Articles reader (the article page landed by the tap, in `primary`; S-article-reader), a pasted post link in Chat attach (the post page matched in `act`, bounded to one post), GIF search (X's GIF picker opened by the reader's tap in `act`), composer suggestions (X's mention and hashtag typeahead in `act`, once proven), suggested videos (blocked until a source is observed), and analytics (the post's own analytics control, matched in `act`). Destinations open at once, before the asynchronous read. X is never fetched directly.
+- Evidence and supersession: Review finding 10. None superseded.
+
+## decision-0017: Messages and settings census gates
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Every drawn Messages and settings control has a requirement and a write row, or is removed. Dispositions: the encryption indicator and "Seen" are shown only when observed (otherwise "Sent"); the request "Other" view, conversation search and Media/Links/Docs are native; disappearing messages and calls are tracked gaps. The Messages census (inbox, requests, older pages, outgoing confirmation, lock recurrence) is an early gate; a failed gate gives a native locked or unavailable state (S-dm-unavailable) and a report to the user of each affected P0, never a website replacement. The Chat settings tree is mapped row by row to an X value, a local preference or a documented gap, with one canonical landing and local subviews; scope claims (such as "all devices") need readback. Remove all contacts is a destructive write with confirmation (SET-14).
+- Evidence and supersession: Review findings 11 and 12, point 10. None superseded.
+
+## decision-0018: Review details
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Applied as the review recommends: consent computed from the final payload with a preview, protected posts reconfirmed per transmission including resume, queued asks bound to provider and account, inert Markdown (finding 14); "Saving to Downloads" until the platform confirms, one tap per file until G7, validated media origins and file names (15); phase gates without circles: the Chat tab shell ships with parity, chat export with Chat, Verify needs G1, degraded formats are marked incomplete and P0s reported blocked (16); an early Quiet request test across engines and modes (17); the feed contract in PRD section 10.3 (18); poll voting, Show more, more replies, probable spam, Community Notes reading, entity taps, and translation only if X's control is observed (19); one measured bottom inset model, with the combined cases drawn (20); tested text tokens and 48 dp hit boxes, brand blue kept for decoration (21); acceptance against the official app in matched comparisons with the performance guide's measures (22); the System theme rule in decision-0002 (23); Check hidden only with no text, disabled with a reason for short text, and unknown with Check in the action row (24). Opt-in automatic checks (V10) and the selected private export (V9) are the only exceptions to V8, and both are covered by the first-check consent.
+- Evidence and supersession: Review findings 14–24. None superseded.
+
+## decision-0019: Storage for chats and the index
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Chats, their messages and attached snapshots live in a durable local database on the phone: the applet gets its own servelet for them (`servelets/chats` in this repository), and chats still stay on the device. The shared bookmarks servelet is not given a chat store: it validates its own fields strictly, serves other applets, and chats are not bookmarks. Applet storage keeps only small preferences, identifiers and bounded metadata. The meaning index is bounded and rebuildable. Nothing is pruned silently. Tests: quota exhaustion, partial-stream recovery, deletion and database start failure. The feed cache budget stays separate.
+- Evidence and supersession: Review point 4. The platform research of 2026-12-15 (the bookmarks servelet's limits and field validation). Refines decision-0005: the chat store is the applet's own servelet and is needed before Chat ships. Applet document storage has no total cap but holds 32 KiB a document, so it is not the place for chats.
+
+## decision-0020: Typeahead, Home tabs and import
+
+- Date and origin: 2026-12-15; agent choice after review, open to the user's correction.
+- Choice and rationale: Typeahead: typing stays local and instant; changes are coalesced, obsolete work cancelled and stale results rejected; live site suggestions are promised only once a site-backed search box is proven, and recents plus submit is reported as a degraded SEARCH-1, not a pass. Home tabs: the native selection moves at once, each tab keeps its own feed and scroll, the site tab and its response are verified after, and a failed selection shows recovery for that tab (S-home-tab-recovery); For you is never relabelled as Following and no request is manufactured. Import: foreground, explicitly started, read-only through X's own pagination; each step bounded, waits for new posts, checkpoints and deduplicates, offers Stop, pauses on background or account change, stops on repeated pages, limits or missing evidence, and never reports complete after a stall or replays X writes.
+- Evidence and supersession: Review points 6, 7 and 9. None superseded.
