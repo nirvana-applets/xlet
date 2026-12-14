@@ -5,3 +5,5 @@ Share current post objects across previously seen rows. Coalesce rapid taps for 
 Typecheck, existing tests, applet check and build passed with the local 0.0.3 SDK. Installed in the developer build on the phone. No live writes.
 
 Phone follow-up. Profile could show a skeleton forever. Revision 15 gives an explicit fallback when the account remains unknown. Both attempts on this phone reached the fallback. The native profile contents remain unverified. Typecheck, 57 tests, check and build passed.
+
+Late passive copies now respect a confirmed flag for 60 seconds. Fields expire independently on fresh reads, and the account reset clears all protections. A temporary probe checked inverse actions, an unrelated bookmark and account reset.

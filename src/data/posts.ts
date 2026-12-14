@@ -41,6 +41,7 @@ export interface Posts {
   overlay(id: string, overlay: Overlay): void;
   /** The write ended. */
   settle(id: string, outcome: Outcome): void;
+  confirm(id: string, flag: Flag, on: boolean): void;
   release(id: string, flag: Flag): void;
   overlayOf(id: string): Overlay | null;
   inFlight(id: string): boolean;
@@ -55,6 +56,9 @@ export interface Posts {
 export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, withFile: number) => void): Posts {
   let table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
   const overlays = new Map<string, Entry>();
+  // Passive replies lack a shared revision. Protect each confirmed field through the
+  // late-response window, then allow a fresh read to reflect changes on another device.
+  const confirmed = new Map<string, Partial<Record<Flag, { on: boolean; until: number }>>>();
   /** The shown object per stored object and overlay, so a row keeps its post while neither changes. */
   const shown = new WeakMap<Post, { overlay: Overlay | null; post: Post }>();
   /** The stored object per copy read, so a list read again costs no JSON per row. */
@@ -87,7 +91,20 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       const videos = copy.media.filter(media => media.type === "video");
       if (videos.length) onVideos(videos.length, videos.filter(media => (media.video?.files?.length ?? 0) > 0).length);
     }
-    const base = table.intern(copy);
+    const fields = confirmed.get(copy.id);
+    let next = copy;
+    if (fields) {
+      for (const flag of Object.keys(fields) as Flag[]) {
+        const field = fields[flag]!;
+        if (field.until <= performance.now()) { delete fields[flag]; continue; }
+        if (copy[flag] === field.on) continue;
+        const count = COUNT[flag];
+        next = { ...next, [flag]: field.on, counts: { ...next.counts,
+          [count]: Math.max(0, next.counts[count] + (field.on ? 1 : -1)) } };
+      }
+      if (!Object.keys(fields).length) confirmed.delete(copy.id);
+    }
+    const base = table.intern(next);
     stored.set(copy, base);
     const entry = overlays.get(base.id);
     if (entry && !entry.inFlight && base === copy) {
@@ -130,6 +147,13 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       overlays.set(id, { overlay: { ...entry?.overlay, ...overlay }, inFlight: true });
       scheduler.schedule();
     },
+    confirm(id, flag, on) {
+      const fields = confirmed.get(id) ?? {};
+      fields[flag] = { on, until: performance.now() + 60_000 };
+      confirmed.delete(id);
+      confirmed.set(id, fields);
+      if (confirmed.size > POSTS_MAX) confirmed.delete(confirmed.keys().next().value!);
+    },
     settle(id, outcome) {
       const entry = overlays.get(id);
       if (!entry) return;
@@ -152,6 +176,7 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
       stored = new WeakMap();
       overlays.clear();
+      confirmed.clear();
       scheduler.schedule();
     },
   };
