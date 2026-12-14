@@ -123,7 +123,22 @@
     "dot-circle": '<path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z"/>',
     "seen": '<path d="M2.5 12.5l4 4 9-9M11 15l1.5 1.5 9-9"/>',
     "reaction": '<path d="M11 3.6a8.5 8.5 0 1 0 9.4 9.4M8.5 14c.9 1.4 2.1 2 3.5 2s2.6-.6 3.5-2M9 9.5h.01M14.5 9.5h.01M19 2.5v6M16 5.5h6"/>',
-    "upload": '<path d="M12 16V4M7 8.5l5-5 5 5M5 20h14"/>'
+    "upload": '<path d="M12 16V4M7 8.5l5-5 5 5M5 20h14"/>',
+    "ask": '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5zM12 8.2c.3 1.6.9 2.2 2.5 2.5-1.6.3-2.2.9-2.5 2.5-.3-1.6-.9-2.2-2.5-2.5 1.6-.3 2.2-.9 2.5-2.5z"/>',
+    "folder": '<path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/>',
+    "folder-plus": '<path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18zM12 10.5v6M9 13.5h6"/>',
+    "stop": '<path d="M7 7h10v10H7z"/>',
+    "note": '<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 12.5h5"/>',
+    "palette": '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.7-.8 1.7-1.6 0-1.2-1-1.5-1-2.5 0-.9.7-1.6 1.6-1.6h2.2a4 4 0 0 0 4-4C20.5 6.6 16.7 3.5 12 3.5zM7.5 12.5h.01M9 8.5h.01M13.5 7.5h.01M17 10.5h.01"/>',
+    "archive": '<path d="M3.5 5h17v4h-17zM5 9v10h14V9M10 13h4"/>',
+    "file": '<path d="M6 3.5h8l4.5 4.5v12.5H6zM14 3.5V8h4.5M9 13h6M9 16.5h6"/>',
+    "scan": '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7.5 10h9M7.5 14h6"/>',
+    "select": '<path d="M5 4.5h14a.5.5 0 0 1 .5.5v14a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5zM8.5 12l2.5 2.5 4.5-5"/>',
+    "brief": '<path d="M5 5h14M5 9.5h14M5 14h9M5 18.5h6M17 15.5c.3 1.4.8 1.9 2.2 2.2-1.4.3-1.9.8-2.2 2.2-.3-1.4-.8-1.9-2.2-2.2 1.4-.3 1.9-.8 2.2-2.2z"/>',
+    "chart": '<path d="M4 20h16M7 16.5V11M12 16.5V6M17 16.5v-8"/>',
+    "shield-check": '<path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6zM8.8 12l2.2 2.2 4.2-4.4"/>',
+    "cloud": '<path d="M7.5 18.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.4 3.3 3.3 0 0 1-.4 6.6z"/>',
+    "film-off": '<path d="M4 5.5h16v13H4zM8 5.5v13M16 5.5v13M4 9.5h4M4 14.5h4M16 9.5h4M16 14.5h4M3 3l18 18"/>'
   };
 
   function sprite() {
@@ -155,7 +170,7 @@
     var title = document.body.getAttribute("data-doc-title") || document.title;
     var b = document.createElement("div");
     b.className = "doc-bar";
-    var html = '<div class="doc-title">' + title + '<small>X applet rebuild · official parity</small></div>';
+    var html = '<div class="doc-title">' + title + '<small>X applet rebuild · official parity + AI-native layer</small></div>';
     html += '<div class="seg" role="group" aria-label="Theme">';
     for (var i = 0; i < THEMES.length; i++) html += '<button type="button" data-t="' + THEMES[i][0] + '">' + THEMES[i][1] + '</button>';
     html += '</div><label><input type="checkbox" id="hk-toggle" checked> Hacklet menu corner</label>';
