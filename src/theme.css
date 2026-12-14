@@ -1208,3 +1208,7 @@ button.ask-post:active { transform: scale(.98); }
   .stage:has(.profile-screen) .top-bar-title { opacity: 0; animation: profile-title linear both; animation-timeline: --profile; animation-range: 150px 210px; }
   @keyframes profile-title { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
+
+.media-stage.paged { display: flex; width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; touch-action: pan-x pan-y pinch-zoom; scrollbar-width: none; }
+.media-stage.paged img { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }

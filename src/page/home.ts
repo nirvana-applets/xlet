@@ -18,9 +18,9 @@ const TABS = '[role="tablist"] [role="tab"]';
 export const home = defineSurface({
   name: "home",
   feeds: [
-    { name: FEEDS.foryou, persist: true },
-    { name: FEEDS.following, persist: true },
-    { name: FEEDS.active, shape: "value", persist: true },
+    { name: FEEDS.foryou },
+    { name: FEEDS.following },
+    { name: FEEDS.active, shape: "value" },
   ],
   operations: ["HomeTimeline", "HomeLatestTimeline", "HomeLatestTimelineQuery"],
   receive(op, response, json, ctx) {

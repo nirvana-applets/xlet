@@ -69,7 +69,7 @@ export function createAlerts(deps: Pick<Deps, "hacklet" | "context" | "scheduler
     // Opened only while notifications are on: the activity value has no other reader.
     const activity: FeedStore<never, Activity> = feedStore<never, Activity>(context, FEEDS.activity, { scheduler });
     // The list Notifications draws, shared with it; it fills only while X's page shows `/notifications`.
-    const notices = deps.feed<NotificationItem>(FEEDS.notifications, { persist: true });
+    const notices = deps.feed<NotificationItem>(FEEDS.notifications, { persist: false });
     let seenActivity: Activity | null = null;
     let seenNotices: readonly NotificationItem[] | null = null;
     let askedAt = -Infinity;
@@ -137,6 +137,7 @@ export function createAlerts(deps: Pick<Deps, "hacklet" | "context" | "scheduler
     };
 
     const off = [
+      context.hold("running"),
       activity.subscribe(syncMessages),
       activity.subscribe(observe),
       notices.subscribe(observe),

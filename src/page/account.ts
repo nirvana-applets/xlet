@@ -52,7 +52,12 @@ export function currentAccount(doc: Document): { handle: string; name: string | 
   const link = doc.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute("href")?.match(/^\/([A-Za-z0-9_]{1,15})$/)?.[1];
   const account = bootstrapAccount(doc);
   if (validHandle(link)) return { handle: link.toLowerCase(), name: account?.handle === link.toLowerCase() ? account.name : null };
-  if (!account) return null;
+  // Current mobile layouts can omit the bootstrap entirely. Only the
+  // site's own profile or account controls identify the viewer.
+  if (!account) {
+    const handle = actionAccount(doc);
+    return handle ? { handle, name: null } : null;
+  }
   const mobile = doc.querySelector('[data-testid="DashButton_ProfileIcon_Link"]');
   if (mobile) return mobile.getAttribute("aria-label") === `Profile menu ${account.name}` ? account : null;
   return doc.querySelector('[data-testid="AppTabBar_Notifications_Link"]') ? account : null;
@@ -70,4 +75,20 @@ export function accountEvidence(doc: Document, tappedOut: boolean, viewer: strin
   if (doc.readyState === "loading") return tappedOut ? false : null;
   if (signedOut(doc)) return false;
   return currentAccount(doc)?.handle ?? (tappedOut ? false : viewer);
+}
+
+/** Display state can outlive an account change. Effects require a live
+ * profile control identifying a single handle in this document. */
+export function actionAccount(doc: Document): string | null {
+  if (doc.readyState === "loading" || signedOut(doc)) return null;
+  const handles = new Set<string>();
+  for (const link of doc.querySelectorAll('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"]')) {
+    const handle = link.getAttribute("href")?.match(/^\/([A-Za-z0-9_]{1,15})$/)?.[1];
+    if (validHandle(handle)) handles.add(handle.toLowerCase());
+  }
+  for (const menu of doc.querySelectorAll('button[aria-label="Account menu"], [data-testid="SideNav_AccountSwitcher_Button"]')) {
+    const matches = (menu.textContent ?? "").matchAll(/(?:^|\s)@([A-Za-z0-9_]{1,15})(?=\s|$)/g);
+    for (const match of matches) handles.add(match[1].toLowerCase());
+  }
+  return handles.size === 1 ? [...handles][0] : null;
 }

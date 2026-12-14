@@ -63,8 +63,8 @@ const feedOf = (kind: SavedKind) => (kind === "likes" ? FEEDS.likes : FEEDS.book
 export function createSaved(deps: Deps) {
   const { scheduler, posts, more } = deps;
   const feeds = {
-    bookmarks: deps.feed<Row>(FEEDS.bookmarks, { persist: true }),
-    likes: deps.feed<Row>(FEEDS.likes, { persist: true }),
+    bookmarks: deps.feed<Row>(FEEDS.bookmarks),
+    likes: deps.feed<Row>(FEEDS.likes),
   };
   const refresh = createRefresh(deps, [feeds.bookmarks, feeds.likes] as FeedStore<unknown, unknown>[]);
 
@@ -76,7 +76,7 @@ export function createSaved(deps: Deps) {
     return derived<SavedSnapshot>(scheduler, () => {
       const snap = feed.getSnapshot();
       read = posts.rows(snap.items, read);
-      const rows = held(read);
+      const rows = held(read, snap.status === "ready" && snap.complete && !snap.truncated);
       const failed = withFailure(deps.failure(feedOf(kind)), snap.status, snap.updatedAt, rows.length);
       return {
         status: failed.status,

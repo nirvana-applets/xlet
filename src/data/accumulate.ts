@@ -3,9 +3,9 @@
  * list (`PAGE_ROWS_MAX`); the data layer keeps the rows the page dropped, up to `DATA_ROWS_MAX`, so
  * a screen does not lose its top rows on each load more.
  *
- * Each new copy of the list is merged by key: the rows held before the first row it shares with the
- * held list stay above it, the rows held after the last shared row stay below it, and the copy
- * itself replaces everything in between. The copy's rows after its last shared row, which a load
+ * A partial copy preserves unseen rows between stable anchors. A moved row
+ * is positioned by the incoming window and cannot imply deletion. The window
+ * supplies the order for every key it contains. The copy's rows after its last shared row, which a load
  * more brought, go below the rows held below it, at the end of the list. The copy's own rows before its first shared row are newer
  * than every held row, so they go on top, above the rows held from before. A copy that shares no
  * row starts the list again, or, for a list that asks (`disjointAbove`), goes above the held rows;
@@ -17,15 +17,12 @@
 import { DATA_ROWS_MAX } from "../shared/feeds.ts";
 import type { Post, Row } from "../shared/types.ts";
 
-/** A copy of an exact list (Saved) at least this long is the page's trimmed window: rows past it are carried. */
-const EXACT_WINDOW_MIN = 100;
-
 export interface AccumulateOptions<T> {
   keyOf(item: T): string;
   /** The current version of a carried item; the same object when nothing changed. */
   refresh?(item: T): T;
   max?: number;
-  /** The page's copy is the whole list unless it is as long as its window (Saved: a removed row goes). */
+  /** A caller can declare exact replacements when it has complete coverage. */
   exact?: boolean;
   /**
    * A copy that shares no row goes above the held rows instead of starting the list again, as
@@ -41,7 +38,7 @@ export interface AccumulateOptions<T> {
 
 /** Merges each copy of one list into the rows it holds; `reset()` forgets them (an account change). */
 export interface Accumulator<T> {
-  (copy: readonly T[]): readonly T[];
+  (copy: readonly T[], complete?: boolean): readonly T[];
   reset(): void;
 }
 
@@ -55,40 +52,35 @@ export function createAccumulator<T>(options: AccumulateOptions<T>): Accumulator
 
   /** The copy merged into `rows` by the rule above, without `disjointAbove`. */
   const mergeInto = (rows: readonly T[], next: readonly T[], keys: Set<string>): T[] => {
-    let first = -1;
-    let last = -1;
-    rows.forEach((item, index) => {
-      if (!keys.has(keyOf(item))) return;
-      if (first < 0) first = index;
-      last = index;
-    });
-    if (first < 0) return next.slice(0, max);
-    let above = rows.slice(0, first).filter(item => !keys.has(keyOf(item)));
-    let below = rows.slice(last + 1).filter(item => !keys.has(keyOf(item)));
-    const room = Math.max(0, max - next.length);
-    if (below.length > room) below = below.slice(0, room);
-    if (above.length + below.length > room) above = above.slice(above.length - (room - below.length));
-    // The page drops rows from its top as it loads more and later puts new posts on top of what
-    // is left: those lead rows go above the dropped rows, which are older.
-    const have = new Set(rows.map(keyOf));
+    const positions = new Map(rows.map((row, i) => [keyOf(row), i]));
     const copy = next.slice(0, max);
-    const lead = above.length === 0 ? 0 : Math.max(0, copy.findIndex(item => have.has(keyOf(item))));
-    // The rows held below are the ones the page dropped from its end when a newer page went on
-    // top; X's page goes on loading after them, so the copy's rows past its last held row, which a
-    // load more brought, go below them, at the end the reader is at, not above the reader.
-    let tail = copy.length;
-    if (below.length > 0) {
-      while (tail > lead && !have.has(keyOf(copy[tail - 1]!))) tail--;
+    const anchors = stableAnchors(copy.map(row => positions.get(keyOf(row)) ?? -1));
+    if (!anchors.length) return copy;
+    // Reserve room for every incoming row. Preserve the nearest preceding
+    // rows first, then the remaining gaps and tail in reading order.
+    let room = max - copy.length;
+    const result: T[] = [];
+    let from = 0;
+    let previous = -1;
+    for (const index of anchors) {
+      const position = positions.get(keyOf(copy[index]!))!;
+      const gap = rows.slice(previous + 1, position).filter(row => !keys.has(keyOf(row)));
+      const kept = previous < 0 ? gap.slice(Math.max(0, gap.length - room)) : gap.slice(0, room);
+      result.push(...copy.slice(from, index), ...kept.map(refresh), copy[index]!);
+      room -= kept.length;
+      previous = position;
+      from = index + 1;
     }
-    return [...copy.slice(0, lead), ...above.map(refresh), ...copy.slice(lead, tail), ...below.map(refresh), ...copy.slice(tail)];
+    result.push(...rows.slice(previous + 1).filter(row => !keys.has(keyOf(row))).slice(0, room).map(refresh), ...copy.slice(from));
+    return result;
   };
 
-  const merge = (copy: readonly T[]): readonly T[] => {
+  const merge = (copy: readonly T[], complete = exact): readonly T[] => {
     // A post shows once in a list, at its first place, however the copy came to hold it twice.
     const next = unique(copy, keyOf);
-    const carry = !exact || next.length >= EXACT_WINDOW_MIN;
+    if (!complete && next.length === 0) return out;
     let merged: T[];
-    if (!carry || held.length === 0 || next.length === 0) {
+    if (complete || held.length === 0) {
       merged = next.slice(0, max);
       carried = new Set();
     } else {
@@ -122,6 +114,7 @@ export function createAccumulator<T>(options: AccumulateOptions<T>): Accumulator
   };
   const reset = () => {
     held = [];
+    out = [];
     carried = new Set();
   };
   return Object.assign(merge, { reset });
@@ -154,3 +147,23 @@ export function rowRefresher(posts: { get(id: string): Post | null }) {
 }
 
 export const postKey = (row: Row) => row.post.id;
+
+/** Incoming indices of a longest increasing subsequence of old positions. */
+function stableAnchors(positions: number[]): number[] {
+  const tails: number[] = [];
+  const parent: number[] = [];
+  positions.forEach((position, i) => {
+    if (position < 0) return;
+    let lo = 0, hi = tails.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (positions[tails[mid]!]! < position) lo = mid + 1;
+      else hi = mid;
+    }
+    parent[i] = tails[lo - 1] ?? -1;
+    tails[lo] = i;
+  });
+  const path: number[] = [];
+  for (let i = tails.at(-1) ?? -1; i >= 0; i = parent[i]!) path.push(i);
+  return path.reverse();
+}

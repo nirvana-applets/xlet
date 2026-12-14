@@ -36,6 +36,7 @@ export interface ListState<T = unknown> {
   top: string | null;
   bottom: string | null;
   ended: boolean;
+  trimmed?: boolean;
   /** Bottom responses merged: `more` waits for this to grow. */
   appended: number;
   /** Responses merged of any kind. */
@@ -128,6 +129,7 @@ export function createLists(
     const incoming = page.items;
     if (way === "replace") {
       state.items = incoming.slice();
+      state.trimmed = false;
       state.top = page.top;
       state.bottom = page.bottom;
       state.ended = page.ended;
@@ -151,8 +153,10 @@ export function createLists(
       if (state.items.length === incoming.length) state.ended = page.ended;
     }
     state.merged++;
+    const beforeTrim = state.items.length;
     trim(state, maxOf(feed), way === "append" ? "start" : "end", keyOf, pinned);
-    handle(feed, key).publish(state.items.map(item => ({ key: keyOf(item), value: item })), { complete: state.ended });
+    if (state.items.length < beforeTrim) state.trimmed = true;
+    handle(feed, key).publish(state.items.map(item => ({ key: keyOf(item), value: item })), { complete: state.ended, ...(state.trimmed ? { truncated: true } : {}) });
     merged(feed, key);
     return way;
   }

@@ -71,7 +71,7 @@ const trendKey = (trend: Trend) => `t:${trend.name.toLowerCase()}`;
 export const explore = defineSurface({
   name: "explore",
   feeds: [
-    { name: FEEDS.trends, persist: true },
+    { name: FEEDS.trends },
   ],
   // X's newer pages name the same requests `explorePageQuery` and `genericTimelineQuery`.
   operations: ["ExplorePage", "explorePageQuery", "GenericTimelineById", "genericTimelineQuery"],

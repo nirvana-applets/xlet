@@ -50,10 +50,14 @@ const ALREADY = /^(139|327) /;
 const ELSEWHERE = new Set(["not-found", "ambiguous", "unproven", "no-control"]);
 
 interface Job {
+  epoch: number;
+  account: string;
   target: Target;
   action: WriteAction;
   on: boolean;
   started: boolean;
+  changedAt: number;
+  review?: () => Promise<void>;
   done: (outcome: Outcome) => void;
 }
 
@@ -67,7 +71,8 @@ const shows = (url: string, id: string) => {
   try { return new URL(url).pathname.endsWith(`/status/${id}`); } catch { return false; }
 };
 
-export function createActions(deps: Deps) {
+export function createActions(deps: Deps, accountOf: () => string | null, epochOf: () => number) {
+  const owns = (job: Job) => job.epoch === epochOf() && accountOf() === job.account;
   const { hacklet, context: primary, posts, scheduler } = deps;
   const queue: Job[] = [];
   let running = false;
@@ -83,11 +88,11 @@ export function createActions(deps: Deps) {
   const actOf = () => (actContext ??= hacklet.context("act"));
 
   /** The response that answered the write just started in `ctx`; `otherwise` when none came. */
-  async function confirmed(ctx: ContextHandle, otherwise: Outcome): Promise<Outcome> {
+  async function confirmed(ctx: ContextHandle, args: Record<string, unknown>, otherwise: Outcome): Promise<Outcome> {
     try {
-      const result = await ctx.invoke<{ mutation: Mutation | null }>("actResult", {}, { deadlineMs: 3000 });
+      const result = await ctx.invoke<{ mutation: Mutation | null }>("actResult", { token: args.token, account: args.account }, { deadlineMs: 3000 });
       const mutation = result.value?.mutation;
-      if (mutation) return mutation.ok ? "ok" : ALREADY.test(mutation.error ?? "") ? "satisfied" : "failed";
+      if (mutation && mutation.postId === args.postId && mutation.action === args.action && mutation.on === args.on) return mutation.ok ? "ok" : ALREADY.test(mutation.error ?? "") ? "satisfied" : "failed";
     } catch { /* below */ }
     return otherwise;
   }
@@ -99,11 +104,12 @@ export function createActions(deps: Deps) {
 
   /** Runs `act` once in `ctx`; a menu left open is closed and the write tried once more. */
   async function attempt(ctx: ContextHandle, args: Record<string, unknown>, again = false): Promise<Attempt> {
+    if (!args.dryRun && (args.account !== accountOf() || args.epoch !== epochOf())) return { kind: "done", outcome: "failed" };
     let result;
     try {
       result = await ctx.invoke<ActReport>("act", args, { deadlineMs: ACT_DEADLINE_MS });
     } catch (error) {
-      return { kind: "elsewhere", report: null, error: `throw:${codeOf(error)}` };
+      return { kind: "done", outcome: "unknown" };
     }
     const value = result.value;
     if (result.outcome === "observed") {
@@ -117,14 +123,14 @@ export function createActions(deps: Deps) {
         return { kind: "done", outcome: "failed", report: value };
       }
       // The clicks ran and X answered: a record that cannot be read back leaves the write unknown, never rolled back.
-      return { kind: "done", outcome: await confirmed(ctx, "unknown") };
+      return { kind: "done", outcome: await confirmed(ctx, args, "unknown") };
     }
     // Nothing reached the page: a navigation or a page not ready cancelled it.
     if (result.outcome === "cancelled") return { kind: "elsewhere", report: null, error: `cancelled:${result.code ?? ""}` };
     // Refused before any click (such as a control that is no longer unique).
     if (result.outcome === "failed") return { kind: "done", outcome: "failed" };
     // Clicked, then X's response did not come in time, or the menu did not open.
-    const outcome = await confirmed(ctx, "unknown");
+    const outcome = await confirmed(ctx, args, "unknown");
     if (outcome === "unknown" && args.action === "repost") {
       // The menu may be open still. Only the first click ran: the menu's confirm, the write, never did.
       await dismiss(ctx);
@@ -155,10 +161,31 @@ export function createActions(deps: Deps) {
     }
   }
 
+  const latest = new Map<string, Job>();
+
   async function write(job: Job): Promise<Outcome> {
-    const args = { postId: job.target.id, handle: job.target.handle, action: job.action, on: job.on };
+    if (!owns(job)) return "failed";
+    const key = `post:${job.target.id}:${job.action}`;
+    const result = await hacklet.actions.perform(job.account, key, job.on, () => owns(job),
+      token => dispatch(job, token),
+      outcome => outcome === "unknown" ? "unknown" : outcome === "failed" ? "reject" : "confirm");
+    const checked = result.checked;
+    if (checked) job.review = async () => {
+      if (!owns(job) || latest.get(key) !== job) return;
+      await checked();
+      if (!owns(job) || latest.get(key) !== job) return;
+      latest.delete(key);
+      posts.release(job.target.id, FLAG[job.action]);
+      primary.resync();
+    };
+    return result.value ?? (result.state === "reject" ? "failed" : "unknown");
+  }
+
+  async function dispatch(job: Job, token: string): Promise<Outcome> {
+    const args = { token, receipt: token, epoch: job.epoch, account: job.account, postId: job.target.id, handle: job.target.handle, action: job.action, on: job.on };
     const here = await attempt(primary, args);
     if (here.kind === "done") return here.outcome;
+    if (!owns(job)) return "failed";
     const ctx = actOf();
     try {
       await reach(ctx, job.target);
@@ -174,9 +201,10 @@ export function createActions(deps: Deps) {
 
   /** The post's writes ended: keep the flags whose last write did not fail, roll back the others. */
   function settle(id: string, last: Outcome) {
-    const state = open.get(id);
+    const key = epochOf() + ":" + accountOf() + ":" + id;
+    const state = open.get(key);
     if (!state) return;
-    open.delete(id);
+    open.delete(key);
     if (!state.failed) {
       // `satisfied` too: X already showed it and the stored copy may be older, so the overlay stays until a fresh copy.
       posts.settle(id, last === "unknown" ? "unknown" : "ok");
@@ -195,14 +223,24 @@ export function createActions(deps: Deps) {
     try {
       while (queue.length) {
         const job = queue[0];
+        while (owns(job) && performance.now() - job.changedAt < 200) {
+          await sleep(Math.ceil(200 - (performance.now() - job.changedAt)));
+        }
         job.started = true;
         let outcome: Outcome;
-        try { outcome = await write(job); } catch { outcome = "failed"; }
+        try { outcome = await write(job); } catch { outcome = "unknown"; }
         queue.shift();
-        const state = open.get(job.target.id);
+        if (!owns(job)) {
+          open.delete(job.epoch + ":" + job.account + ":" + job.target.id);
+          if (job.epoch === epochOf() && !accountOf()) posts.settle(job.target.id, "failed");
+          job.done("unknown");
+          continue;
+        }
+        const state = open.get(job.epoch + ":" + job.account + ":" + job.target.id);
         if (state) {
           state.jobs -= 1;
           const flag = FLAG[job.action];
+          if (outcome === "ok" || outcome === "satisfied") posts.confirm(job.target.id, flag, job.on, primary.state.generation);
           if (outcome === "failed") {
             state.failed = true;
             delete state.kept[flag];
@@ -230,30 +268,45 @@ export function createActions(deps: Deps) {
      * `ok` (X confirmed), `satisfied` (X already showed it, or a later tap replaced this one),
      * `failed` (rolled back) or `unknown` (no answer in time; the overlay stays until the post reloads).
      */
-    set(target: Target, action: WriteAction, on: boolean): Promise<Outcome> {
+    set(target: Target, action: WriteAction, on: boolean): Promise<{ outcome: Outcome; checked?: () => Promise<void>; current: () => boolean }> {
+      const account = accountOf();
+      if (!account || queue.length >= 64) return Promise.resolve({ outcome: "failed", current: () => true });
       posts.overlay(target.id, { [FLAG[action]]: on });
-      const waiting = queue.find(job => !job.started && job.target.id === target.id && job.action === action);
+      const epoch = epochOf();
+      const key = `post:${target.id}:${action}`;
+      const result = (job: Job, outcome: Outcome) => ({
+        outcome, checked: job.review, current: () => owns(job) && latest.get(key) === job,
+      });
+      const waiting = queue.find(job => job.epoch === epoch && job.account === account && !job.started && job.target.id === target.id && job.action === action);
       if (waiting) {
         // A tap that has not reached X yet: the new one replaces it, so only the last state is written.
         const previous = waiting.done;
         return new Promise(resolve => {
+          waiting.changedAt = performance.now();
           waiting.on = on;
-          waiting.done = outcome => { previous("satisfied"); resolve(outcome); };
+          waiting.done = outcome => { previous("satisfied"); resolve(result(waiting, outcome)); };
         });
       }
-      const state = open.get(target.id) ?? { jobs: 0, kept: {}, failed: false };
+      const state = open.get(epoch + ":" + account + ":" + target.id) ?? { jobs: 0, kept: {}, failed: false };
       state.jobs += 1;
-      open.set(target.id, state);
+      open.set(epoch + ":" + account + ":" + target.id, state);
       return new Promise(resolve => {
-        queue.push({ target, action, on, started: false, done: resolve });
+        const job: Job = { epoch, account, target, action, on, started: false, changedAt: performance.now(),
+          done: outcome => resolve(result(job, outcome)) };
+        latest.delete(key);
+        latest.set(key, job);
+        if (latest.size > 256) latest.delete(latest.keys().next().value!);
+        queue.push(job);
         void drain();
       });
     },
     /** Opens X's quote composer for the post in `primary`; true when the composer opened. */
     async quote(target: Target): Promise<boolean> {
-      const args = { postId: target.id, handle: target.handle, action: "quote", on: true };
+      const epoch = epochOf();
+      const args = { account: accountOf(), postId: target.id, handle: target.handle, action: "quote", on: true };
       /** true opened, false failed, null this page does not show the post. */
       const run = async (): Promise<boolean | null> => {
+        if (!args.account || epoch !== epochOf() || args.account !== accountOf()) return false;
         const result = await primary.invoke<ActReport>("act", args, { deadlineMs: QUOTE_DEADLINE_MS });
         if (result.outcome === "observed") return isReport(result.value) ? (ELSEWHERE.has(result.value.status) ? null : false) : true;
         return result.outcome === "cancelled" ? null : false;
