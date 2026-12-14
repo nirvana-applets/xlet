@@ -719,3 +719,7 @@
 ## Account and delivery boundaries, 2026-12-14
 
 Use the SDK's ordered watch stream. A slow UI must not skip intermediate dependent patches. Keep account changes separate from refreshes. Only a result tied to the same operation and owner may clear a pending action. Uncertain actions require checking the site before trying again.
+
+## 2026-12-14 · Foreground work
+
+Keep confirmed fields until a newer document provides authoritative evidence. Avoid wall-clock expiry.

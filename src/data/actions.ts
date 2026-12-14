@@ -240,7 +240,7 @@ export function createActions(deps: Deps, accountOf: () => string | null, epochO
         if (state) {
           state.jobs -= 1;
           const flag = FLAG[job.action];
-          if (outcome === "ok" || outcome === "satisfied") posts.confirm(job.target.id, flag, job.on);
+          if (outcome === "ok" || outcome === "satisfied") posts.confirm(job.target.id, flag, job.on, primary.state.generation);
           if (outcome === "failed") {
             state.failed = true;
             delete state.kept[flag];

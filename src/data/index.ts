@@ -64,6 +64,7 @@ function countVideos(hacklet: Hacklet) {
 
 export function createAppData(hacklet: Hacklet) {
   const context = hacklet.context("primary");
+  context.restWhenIdle?.(true);
   const scheduler = createScheduler();
   context.subscribe(() => scheduler.schedule());
   const posts = createPosts(scheduler, countVideos(hacklet));

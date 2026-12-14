@@ -310,4 +310,8 @@ Share current post objects across previously seen rows. Coalesce rapid taps for 
 
 The Profile tab waits at most 12 seconds for an account before showing retry and website controls. A signed-out state suppresses pending redirects.
 
-Confirmed post changes update the shared base immediately. A failed reversal restores the last confirmed field and count before any new page read. A conflicting fresh copy cannot reverse that field for 60 seconds. Account replacement clears this state.
+Confirmed post changes update the shared base immediately. A failed reversal restores the last confirmed field and count before any new page read. Account replacement clears this state.
+
+## Visible data and idle work
+
+Home reads from a newer document can reconcile confirmed fields. Other surfaces and older documents cannot reverse them. Covered readers can rest after 12 quiet seconds. Alerts hold the reader while enabled.

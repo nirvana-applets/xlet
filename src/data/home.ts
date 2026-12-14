@@ -103,7 +103,8 @@ export function createHome(deps: Deps) {
     const shown = deps.display.filter<Row>("timeline", row => row.post);
     store = derived<HomeSnapshot>(scheduler, previous => {
       const snap = feed.getSnapshot();
-      read = posts.rows(snap.items, read);
+      const live = snap.status === "ready" ? feed.watch?.get() : null;
+      read = posts.rows(snap.items, read, live?.bound && !live.stale ? live.view?.generation : undefined);
       const endKey = read[read.length - 1]?.post.id;
       if (endKey !== lastKey) { lastKey = endKey; grown++; }
       // The pill counts and holds only the rows the display rules let the list show.

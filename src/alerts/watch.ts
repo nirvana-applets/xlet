@@ -137,6 +137,7 @@ export function createAlerts(deps: Pick<Deps, "hacklet" | "context" | "scheduler
     };
 
     const off = [
+      context.hold("running"),
       activity.subscribe(syncMessages),
       activity.subscribe(observe),
       notices.subscribe(observe),

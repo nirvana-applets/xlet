@@ -36,12 +36,12 @@ export interface Posts {
   /** The post as shown, or null when the applet has not seen it. */
   get(id: string): Post | null;
   /** The rows with each post stored and shown; the array keeps its identity while its posts do. */
-  rows(items: readonly Row[], previous?: readonly Row[]): readonly Row[];
+  rows(items: readonly Row[], previous?: readonly Row[], homeGeneration?: number): readonly Row[];
   /** A write starts: shows `overlay` on every row of the post at once. */
   overlay(id: string, overlay: Overlay): void;
   /** The write ended. */
   settle(id: string, outcome: Outcome): void;
-  confirm(id: string, flag: Flag, on: boolean): void;
+  confirm(id: string, flag: Flag, on: boolean, generation: number): void;
   release(id: string, flag: Flag): void;
   overlayOf(id: string): Overlay | null;
   inFlight(id: string): boolean;
@@ -56,9 +56,9 @@ export interface Posts {
 export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, withFile: number) => void): Posts {
   let table = createEntities<Post>({ id: post => post.id, max: POSTS_MAX });
   const overlays = new Map<string, Entry>();
-  // Passive replies lack a shared revision. Protect each confirmed field through the
-  // late-response window, then allow a fresh read to reflect changes on another device.
-  const confirmed = new Map<string, Partial<Record<Flag, { on: boolean; until: number }>>>();
+  // A loaded Home document causally newer than the confirmation can reconcile it.
+  // Unversioned copies from other surfaces cannot outrank a confirmed field.
+  const confirmed = new Map<string, Partial<Record<Flag, { on: boolean; generation: number }>>>();
   /** The shown object per stored object and overlay, so a row keeps its post while neither changes. */
   const shown = new WeakMap<Post, { overlay: Overlay | null; post: Post }>();
   /** The stored object per copy read, so a list read again costs no JSON per row. */
@@ -91,9 +91,10 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       [count]: Math.max(0, post.counts[count] + (on ? 1 : -1)) } };
   }
 
-  const store = (copy: Post): Post => {
+  const store = (copy: Post, homeGeneration = 0): Post => {
     const known = stored.get(copy);
-    if (known) {
+    const fields = confirmed.get(copy.id);
+    if (known && (!fields || !homeGeneration || !Object.values(fields).some(field => field.generation < homeGeneration))) {
       const current = table.get(copy.id);
       if (current) return current;
     }
@@ -101,12 +102,21 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       const videos = copy.media.filter(media => media.type === "video");
       if (videos.length) onVideos(videos.length, videos.filter(media => (media.video?.files?.length ?? 0) > 0).length);
     }
-    const fields = confirmed.get(copy.id);
     let next = copy;
     if (fields) {
       for (const flag of Object.keys(fields) as Flag[]) {
         const field = fields[flag]!;
-        if (field.until <= performance.now()) { delete fields[flag]; continue; }
+        if (homeGeneration > field.generation && typeof copy[flag] === "boolean") {
+          fields[flag] = { generation: homeGeneration, on: copy[flag] };
+          const pending = overlays.get(copy.id);
+          if (pending && !pending.inFlight && pending.overlay[flag] === field.on) {
+            const overlay = { ...pending.overlay };
+            delete overlay[flag];
+            if (Object.keys(overlay).length) overlays.set(copy.id, { overlay, inFlight: false });
+            else overlays.delete(copy.id);
+          }
+          continue;
+        }
         next = withFlag(next, flag, field.on);
       }
       if (!Object.keys(fields).length) confirmed.delete(copy.id);
@@ -135,10 +145,10 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       const base = table.get(id);
       return base ? show(base) : null;
     },
-    rows(items, previous) {
+    rows(items, previous, homeGeneration) {
       let same = previous !== undefined && previous.length === items.length;
       const out = items.map((row, index) => {
-        const post = show(store(row.post));
+        const post = show(store(row.post, homeGeneration));
         let next = rowsOf.get(row);
         if (!next || next.post !== post) {
           next = post === row.post ? row : { ...row, post };
@@ -154,12 +164,12 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       overlays.set(id, { overlay: { ...entry?.overlay, ...overlay }, inFlight: true });
       scheduler.schedule();
     },
-    confirm(id, flag, on) {
+    confirm(id, flag, on, generation) {
       // Roll back a failed inverse to the last success even without a fresh read.
       const base = table.get(id);
       if (base) table.intern(withFlag(base, flag, on));
       const fields = confirmed.get(id) ?? {};
-      fields[flag] = { on, until: performance.now() + 60_000 };
+      fields[flag] = { on, generation };
       confirmed.delete(id);
       confirmed.set(id, fields);
       if (confirmed.size > POSTS_MAX) confirmed.delete(confirmed.keys().next().value!);
