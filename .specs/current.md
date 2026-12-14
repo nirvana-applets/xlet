@@ -352,7 +352,7 @@ The review (`review-prd-designs-notes.md`) answered the points these notes raise
 1. Poll voting: POST-10 and its write row (decision-0018).
 2. Long posts, Show more and translation: POST-11, POST-15, translation only when X's control is observed (decision-0018).
 3. Hashtag, cashtag, mention and link taps: POST-14, SHELL-6 (decision-0008, decision-0015).
-4. Storage size: chats and the archive in the servelet's database, bounded metadata in applet storage (decision-0019).
+4. Storage size: the archive in the bookmarks servelet's database and chats in the applet's own chats servelet, bounded metadata in applet storage (decision-0019).
 5. Per-account or per-reader: everything private per verified account, appearance shared (decision-0011).
 6. Typeahead: local and instant; site suggestions only once proven; recents plus submit is a degraded SEARCH-1 (decision-0020).
 7. Home tab switching: native selection at once, verified after, per-tab recovery (decision-0020).
@@ -389,5 +389,5 @@ Not checked yet. The acceptance bar from the native-feel guide applies in full; 
 | Review of the PRD, designs and these notes | done | `review-prd-designs-notes.md`, 25 findings and 11 answers |
 | Review findings applied to the PRD, designs and these notes | done, not re-reviewed | Static: id and tag checks after the change |
 | Census gates, platform and guidance gates | not started | — |
-| Implementation plan | next | — |
+| Implementation plan | written, in review | Stages A0 to A9 follow "Order of work" above; platform steps: detection flags, G1, G2, G4, G3, G6, G9, G11, G7, G12, reader-archive guidance. Bookmarks servelet changes for remote sync and sub-folders are not in this build |
 | Everything in the tables above | planned | None |
