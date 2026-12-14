@@ -3,6 +3,7 @@ import { useRouter, useStore, type CurrentScreen } from "hacklet/sdk/react";
 import { profileUrl } from "../model";
 import { SignInNotice } from "../components/states";
 import { TopBar } from "../ui/frame";
+import { LateError, useLate } from "../ui/states";
 import { ProfileSkeleton } from "../ui/skeletons";
 import { useAppData } from "../view/renderer.ts";
 
@@ -13,16 +14,19 @@ import { useAppData } from "../view/renderer.ts";
 export function AccountScreen(_: { screen: CurrentScreen }) {
   const { navigate, status } = useRouter();
   const session = useStore(useAppData().session.state);
-  const handle = session.viewer?.handle ?? null;
+  const signedOut = session.signedIn === false || status("primary").signedIn === false;
+  const handle = signedOut ? null : session.viewer?.handle ?? null;
+  const pending = useLate(!signedOut && !handle, "own-profile");
 
   useEffect(() => {
     if (handle) navigate({ url: profileUrl(handle), context: "primary", mode: "replace" });
   }, [handle, navigate]);
 
-  if (session.signedIn === false || status("primary").signedIn === false) return <>
+  if (signedOut) return <>
     <TopBar title="Profile" />
     <SignInNotice reason="Sign in to see your profile and keep your bookmarks." />
   </>;
+  if (pending.late) return <><TopBar title="Profile" /><LateError onRetry={pending.retry} /></>;
   // The profile's own header bar over the skeleton, so the banner and avatar sit where they will (X-13).
   return <><TopBar /><ProfileSkeleton label="Loading your profile" /></>;
 }

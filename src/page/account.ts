@@ -52,7 +52,12 @@ export function currentAccount(doc: Document): { handle: string; name: string | 
   const link = doc.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute("href")?.match(/^\/([A-Za-z0-9_]{1,15})$/)?.[1];
   const account = bootstrapAccount(doc);
   if (validHandle(link)) return { handle: link.toLowerCase(), name: account?.handle === link.toLowerCase() ? account.name : null };
-  if (!account) return null;
+  // Current mobile layouts can omit the bootstrap entirely. Only the
+  // site's own profile or account controls identify the viewer.
+  if (!account) {
+    const handle = actionAccount(doc);
+    return handle ? { handle, name: null } : null;
+  }
   const mobile = doc.querySelector('[data-testid="DashButton_ProfileIcon_Link"]');
   if (mobile) return mobile.getAttribute("aria-label") === `Profile menu ${account.name}` ? account : null;
   return doc.querySelector('[data-testid="AppTabBar_Notifications_Link"]') ? account : null;

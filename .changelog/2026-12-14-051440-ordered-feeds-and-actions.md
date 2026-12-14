@@ -3,3 +3,5 @@
 Share current post objects across previously seen rows. Coalesce rapid taps for 200 ms and recover each action under its account and post. Clear account feedback on switch and keep alerts in memory.
 
 Typecheck, existing tests, applet check and build passed with the local 0.0.3 SDK. Installed in the developer build on the phone. No live writes.
+
+Phone follow-up. Profile could show a skeleton forever. Revision 15 gives an explicit fallback when the account remains unknown. Both attempts on this phone reached the fallback. The native profile contents remain unverified. Typecheck, 57 tests, check and build passed.
