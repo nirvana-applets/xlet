@@ -84,9 +84,19 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
     return post;
   };
 
+  function withFlag(post: Post, flag: Flag, on: boolean): Post {
+    if (post[flag] === on) return post;
+    const count = COUNT[flag];
+    return { ...post, [flag]: on, counts: { ...post.counts,
+      [count]: Math.max(0, post.counts[count] + (on ? 1 : -1)) } };
+  }
+
   const store = (copy: Post): Post => {
     const known = stored.get(copy);
-    if (known) return table.get(copy.id) ?? known;
+    if (known) {
+      const current = table.get(copy.id);
+      if (current) return current;
+    }
     if (onVideos) {
       const videos = copy.media.filter(media => media.type === "video");
       if (videos.length) onVideos(videos.length, videos.filter(media => (media.video?.files?.length ?? 0) > 0).length);
@@ -97,17 +107,14 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       for (const flag of Object.keys(fields) as Flag[]) {
         const field = fields[flag]!;
         if (field.until <= performance.now()) { delete fields[flag]; continue; }
-        if (copy[flag] === field.on) continue;
-        const count = COUNT[flag];
-        next = { ...next, [flag]: field.on, counts: { ...next.counts,
-          [count]: Math.max(0, next.counts[count] + (field.on ? 1 : -1)) } };
+        next = withFlag(next, flag, field.on);
       }
       if (!Object.keys(fields).length) confirmed.delete(copy.id);
     }
     const base = table.intern(next);
     stored.set(copy, base);
     const entry = overlays.get(base.id);
-    if (entry && !entry.inFlight && base === copy) {
+    if (entry && !entry.inFlight) {
       // A count or unrelated flag does not resolve a pending decision.
       const remaining = { ...entry.overlay };
       for (const flag of Object.keys(remaining) as Flag[]) {
@@ -122,7 +129,7 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
   return {
     put: post => show(store(post)),
     remember(post) {
-      if (!table.get(post.id)) table.intern(post);
+      if (!table.get(post.id)) store(post);
     },
     get(id) {
       const base = table.get(id);
@@ -148,6 +155,9 @@ export function createPosts(scheduler: Scheduler, onVideos?: (videos: number, wi
       scheduler.schedule();
     },
     confirm(id, flag, on) {
+      // Roll back a failed inverse to the last success even without a fresh read.
+      const base = table.get(id);
+      if (base) table.intern(withFlag(base, flag, on));
       const fields = confirmed.get(id) ?? {};
       fields[flag] = { on, until: performance.now() + 60_000 };
       confirmed.delete(id);

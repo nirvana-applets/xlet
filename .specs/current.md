@@ -309,3 +309,5 @@ Reread account-specific timelines on cold start. Keep unnamed replies unconfirme
 Share current post objects across previously seen rows. Coalesce rapid taps for 200 ms and recover each action under its account and post. Clear account feedback on switch and keep alerts in memory.
 
 The Profile tab waits at most 12 seconds for an account before showing retry and website controls. A signed-out state suppresses pending redirects.
+
+Confirmed post changes update the shared base immediately. A failed reversal restores the last confirmed field and count before any new page read. A conflicting fresh copy cannot reverse that field for 60 seconds. Account replacement clears this state.
