@@ -17,7 +17,7 @@ Spirit animal: 🦉 Owl
 - Overlay screens: `library` (the Bookmarks tab's root), `chat`, `conversation` and `settings`.
 - Sheets (overlay screens drawn as sheets): `folders` (Add to folder), `folder` (a folder's menu), `bookmark` (a library row's menu), `repost`, `menu` (the side menu, from the start edge), `download`, `export`, `provider`, `ask`, `answer` and `chatmenu`.
 - Service: `library`, the shared `bookmarks` servelet from the repository `nirvana-applets/bookmark-servelet`, which runs on the phone (decision-0033). Every request goes under the namespace `x:<handle in lower case>` (decision-0034). The applet has no servelet code and no `servelets/` directory. The database is in Hacklet's private storage for this applet; the old `bookmarks` service's database is not read or imported.
-- Published release: 0.5.0 in `published/`, built with the earlier SDK and tools 0.4.0 (protocol 2). The source now builds with `hacklet` 0.0.1; the next release raises the version and runs `hacklet applet publish` once `hacklet` 0.0.1 is installed from npm.
+- Release build 0.6.0 in `published/` uses the Hacklet 0.0.3 SDK and tools.
 - Installed for development with `dev install`; it is not bundled into the APK.
 - Storage collections: `settings`, `providers`, `chats`, `messages` and `notify` (see Data).
 - Capabilities include `notifications`: the applet posts Android notifications for new X activity it sees in responses the page already loads (decision-0097). The earlier `preferences` and `operations` are no longer written; their documents are left alone.
@@ -29,9 +29,9 @@ Spirit animal: 🦉 Owl
 | Bundle format | 3 |
 | Protocol | 3 (a bundle built before it shows "Needs update" until rebuilt) |
 | Page control API (`adapterApi`) | 1 |
-| Applet version | 0.5.0 |
-| SDK and tools | `hacklet` 0.0.1 (not on npm yet: built against the local Hacklet with `link-framework.mjs`) |
-| Kit | `hacklet` 0.0.1 (see `hacklet/kit.json`) |
+| Applet version | 0.6.0 |
+| SDK and tools | `hacklet` 0.0.3 |
+| Kit | 0.0.3 (see `hacklet/kit.json`) |
 
 ## Product scope
 
@@ -280,7 +280,7 @@ Nothing here has been checked on a device. The brief forbids devices and emulato
 
 ## Interaction migration, 2026-12-14
 
-The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. Physical interaction checks remain pending. The previous release record uses protocol 3 and SDK 0.0.1.
+The current development source uses the shared React tap and pull bindings. Existing routes and refresh callbacks remain screen-owned. Type checks, existing tests and local builds pass. The release build uses protocol 3 and SDK 0.0.3. See the changelog for phone verification limits.
 
 ## Partial windows
 
