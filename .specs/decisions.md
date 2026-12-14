@@ -690,3 +690,36 @@
 - Date and origin: 2026-12-11. The developer found the ember gradient frame around every applet icon odd and asked for it to go.
 - Choice and rationale: `shell.icon` is [assets/icon.png](../assets/icon.png), 512 × 512 and opaque: X's favicon tile filling the whole square, its own tile color (black) to the edges, the glyph at the same size relative to the tile as before. Genesis rounds and masks the icon itself, so the art carries no frame, corner or shadow of its own.
 - Evidence and supersession: [icon](../assets/icon.png). Supersedes decision-0048.
+
+## decision-0099: Shared gesture handling
+
+2026-12-14. The owner requested smoother interactions while data arrives. Use the SDK for tap identity, press feedback, cancellation and pull thresholds. Keep the screen's own refresh operation, indicator and navigation. A second finger, nested button or cancelled drag must never activate a row. Check on a physical phone before release.
+
+## decision-0100: Partial windows
+
+2026-12-14. Keep unseen rows when X moves a pinned post. Anchor on a longest increasing series of shared rows, then reinsert unseen rows near those anchors. Preserve the existing separate policy for exact lists.
+
+## decision-0101: Write receipts
+
+2026-12-14. Require live account evidence, a durable decision and a fresh target check before a toggle. Keep uncertain results separate from confirmed state. Local saves report the local outcome independently of the website mirror.
+
+## Account changes during actions
+
+2026-12-14. Discard timeline rows and retire active pages when the viewer changes. Require a single live profile handle for actions. Invalidate queued taps and fallback attempts even if the original account returns.
+
+## Menu ownership
+
+2026-12-14. Recheck the menu’s relationship to the exact triggering control before confirming a repost or opening a quote. Unsupported menus stop without a second click.
+
+## Conflicting triggers
+
+2026-12-14. Reject menus shared by multiple controls, mismatched labels and controls moved outside their post.
+
+
+## Account and delivery boundaries, 2026-12-14
+
+Use the SDK's ordered watch stream. A slow UI must not skip intermediate dependent patches. Keep account changes separate from refreshes. Only a result tied to the same operation and owner may clear a pending action. Uncertain actions require checking the site before trying again.
+
+## 2026-12-14 · Foreground work
+
+Keep confirmed fields until a newer document provides authoritative evidence. Avoid wall-clock expiry.

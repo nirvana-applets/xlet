@@ -9,7 +9,7 @@ import type { Session as SessionValue } from "../shared/types.ts";
 import type { Deps } from "./types.ts";
 
 export function createSession(deps: Deps) {
-  const feed = deps.feed<never, SessionValue>(FEEDS.session, { persist: true });
+  const feed = deps.feed<never, SessionValue>(FEEDS.session);
   let viewer: SessionValue["viewer"] = null;
   const state: Store<SessionValue> = derived<SessionValue>(deps.scheduler, () => {
     const value = feed.getSnapshot().value;
@@ -21,6 +21,11 @@ export function createSession(deps: Deps) {
   return {
     /** Signed in or out (null until known) and the viewer (null until known). */
     state,
+    liveHandle: () => {
+      const current = feed.getSnapshot();
+      return current.status === "ready" && current.value?.signedIn === true
+        ? current.value.viewer?.handle.toLowerCase() ?? null : null;
+    },
     /** The viewer's handle, or null until known. */
     handle: (): string | null => state.getSnapshot().viewer?.handle ?? null,
   };

@@ -19,7 +19,7 @@ export interface NotificationsSnapshot extends ListSnapshot<NotificationItem> {
 
 export function createNotifications(deps: Deps) {
   const { scheduler, posts, more } = deps;
-  const feed = deps.feed<NotificationItem>(FEEDS.notifications, { persist: true });
+  const feed = deps.feed<NotificationItem>(FEEDS.notifications);
   const refresh = createRefresh(deps, [feed]);
   let source: readonly NotificationItem[] = [];
   let rows: readonly Row[] = [];

@@ -4,8 +4,7 @@
  * and one `more` runner. A renderer reaches it through `src/view/renderer.ts`. Nothing here
  * imports a UI framework.
  *
- * Persisted feeds paint at once from the copy Hacklet kept, marked stale; the page's fresh copy
- * replaces it as soon as X's response arrives.
+ * Account-specific feeds wait for the live page on cold start.
  */
 import type { Hacklet } from "hacklet/sdk";
 import { createAlerts } from "../alerts/watch.ts";
@@ -65,6 +64,7 @@ function countVideos(hacklet: Hacklet) {
 
 export function createAppData(hacklet: Hacklet) {
   const context = hacklet.context("primary");
+  context.restWhenIdle?.(true);
   const scheduler = createScheduler();
   context.subscribe(() => scheduler.schedule());
   const posts = createPosts(scheduler, countVideos(hacklet));
@@ -108,34 +108,41 @@ export function createAppData(hacklet: Hacklet) {
   const route = createRoute(deps);
   const presentation = createPresentation(deps, session);
 
-  // The account the data belongs to: the kept session's viewer at first, then X's. When X shows
-  // another account than the one known, without a sign-out between (X's account switcher), every
-  // context forgets what it kept, the persisted lists included, and reads its page again, and the
-  // post table and its overlays, every list's held rows and Home's pill anchors go, so no row of
-  // the first account shows under the second. A
-  // sign-out is handled by the shell (`useForgetOnSignOut`), which forgets the same.
+  // A resync of the same page can republish the former viewer's timeline.
+  // Retire its source before opening a clean document. Keep unused contexts lazy.
   let account: string | null = null;
+  let accountEpoch = 0;
   const accountListeners = new Set<() => void>();
   session.state.subscribe(() => {
     const { signedIn, viewer } = session.state.getSnapshot();
-    if (signedIn === false) { account = null; return; }
-    const handle = viewer?.handle?.toLowerCase() ?? null;
-    if (handle === null || handle === account) return;
+    const handle = signedIn === false ? null : viewer?.handle?.toLowerCase() ?? null;
+    if ((handle === null && signedIn !== false) || handle === account) return;
     const changed = account !== null;
     account = handle;
     if (!changed) return;
+    accountEpoch++;
     posts.clear();
     for (const held of accumulators) held.reset();
     home.forgetNew();
     for (const id of hacklet.contextIds) {
       const other = hacklet.context(id);
-      other.forget({ current: true, keepInputs: true });
-      other.resync();
+      const started = other.state.generation > 0 || other.state.loading;
+      other.forget({ retireSource: true });
+      if (started) void other.navigate("https://x.com/home", { mode: "replace" }).catch(() => {
+        // Keep the old source retired. A later user navigation can still recover.
+      });
     }
     for (const listener of [...accountListeners]) listener();
   });
 
   return {
+    epoch: {
+      getSnapshot: () => accountEpoch,
+      subscribe(listener: () => void) {
+        accountListeners.add(listener);
+        return () => { accountListeners.delete(listener); };
+      },
+    },
     /** Calls `listener` when X shows another account than the one the data belonged to. */
     onAccountChange(listener: () => void) {
       accountListeners.add(listener);
@@ -157,7 +164,7 @@ export function createAppData(hacklet: Hacklet) {
     notifications: createNotifications(deps),
     saved: createSaved(deps),
     session,
-    actions: createActions(deps),
+    actions: createActions(deps, session.liveHandle, () => accountEpoch),
   };
 }
 

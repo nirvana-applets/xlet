@@ -16,8 +16,8 @@ const rowKey = (row: Row) => row.post.id;
 export const saved = defineSurface({
   name: "saved",
   feeds: [
-    { name: FEEDS.bookmarks, persist: true },
-    { name: FEEDS.likes, persist: true },
+    { name: FEEDS.bookmarks },
+    { name: FEEDS.likes },
   ],
   operations: ["Bookmarks", "BookmarkTimeline", "Likes", "likesQuery"],
   receive(op, response, json, ctx) {

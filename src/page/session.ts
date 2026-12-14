@@ -55,7 +55,7 @@ function readViewer(doc: Document, ctx: SurfaceContext) {
 export const session = defineSurface({
   name: "session",
   feeds: [
-    { name: FEEDS.session, shape: "value", persist: true },
+    { name: FEEDS.session, shape: "value" },
   ],
   operations: ["HomeTimeline", "HomeLatestTimeline", "HomeLatestTimelineQuery", "ViewerBadgeCounts", "fetchNotificationBadgeCountsQuery", "UserByScreenName", "viewerQuery"],
   receive(op, response, json, ctx) {
@@ -65,6 +65,8 @@ export const session = defineSurface({
       const read = user ? readUser(user) : null;
       if (!read) return;
       const handle = read.handle.toLowerCase();
+      const visible = currentAccount(ctx.document)?.handle;
+      if (visible && visible !== handle) return;
       const before = state.viewer?.handle.toLowerCase() === handle ? state.viewer : null;
       state = { signedIn: true, viewer: { handle, name: read.name || before?.name || null, avatar: read.avatar ?? before?.avatar ?? null, id: read.id || before?.id || null } };
       publish(ctx);
@@ -93,6 +95,7 @@ export const session = defineSurface({
     }
   },
   onDocument(doc, ctx) {
+    readFrom = null;
     readViewer(doc, ctx);
   },
 });

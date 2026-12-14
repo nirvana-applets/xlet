@@ -20,7 +20,7 @@ const REFRESH_MS = 10_000;
 
 export function createExplore(deps: Deps) {
   const { context, scheduler } = deps;
-  const feed = deps.feed<Trend>(FEEDS.trends, { persist: true });
+  const feed = deps.feed<Trend>(FEEDS.trends);
   let refreshing = false;
   let refreshFrom = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
