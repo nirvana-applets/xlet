@@ -1,3 +1,4 @@
+import {setTarget} from "../../write/compose";
 import {postList} from "../../shared/sections";
 import {Picker} from "../keep/Picker";
 import {keep} from "../../data/keep";
@@ -90,7 +91,10 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     action:(post,action,check,event)=>{
       if(action==="bookmark")void handlers.current.bookmark(post,event);
       else if (action==="like" || (action==="repost" && check)) void handlers.current.toggle(post,action,event);
-      else if (action==="repost" || action==="reply" || action==="share") change({post,kind:action});
+      else if (action==="reply") {
+        setTarget(lease,"reply",post);
+        navigate({screen:"compose",skipGuard:true});
+      } else if (action==="repost" || action==="share") change({post,kind:action});
       else gap();
     },
   }),[lease,client,navigate,postId,show]);

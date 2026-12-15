@@ -36,9 +36,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       }
       if (a.action==="delete") await act.wait({target:{css:'main,[role="main"]'},state:"attached"},10000);
       else await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},10000);
-      // Wait for X to hydrate its links before clicking Home. A full load
-      // instead of in-page navigation invalidates the evidence below.
-      await pause(a.action==="delete"?5200:2200);
+      if (a.action==="delete") await pause(5200);
       // X can redirect the status URL during hydration. Pin the document
       // immediately before the first evidence read, through viewer proof.
       const gen=act.state.generation;
@@ -47,9 +45,11 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       const state=(await act.invoke<State>("postState",a)).value;
       client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired[a.action]});
       if (!current() || state?.on==null) return null;
-      await act.click({css:'a[href="/home"]',strict:true});
+      // A native Home link can replace the document and invalidate this read.
+      // Keep status evidence and independent viewer proof in one generation.
+      await act.navigate("https://x.com/home",{sameDocument:true,mode:"replace"});
       await act.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},5000);
-      await pause(1000);
+      await act.wait({target:{css:"article"},state:"attached"},6000);
       if (!current()) return null;
       const opened=await act.invoke("openViewer");
       if (!opened.noop && current()) {
@@ -61,7 +61,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       const home=await act.invoke<State>("postState",a);
       if (!current() || !home.value?.own) return null;
       if (prepare) {
-        await act.back();
+        await act.navigate("https://x.com/i/web/status/"+a.target,{sameDocument:true,mode:"replace"});
         await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
         if (!current()) return null;
       }
@@ -98,7 +98,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
           return {...a,fields:{},rejected:[a.action]};
         if (result.outcome!=="observed" || !owns() || generation!==ctx.state.generation) return null;
         // The inverse can be optimistic. Give the mutation a chance to arrive.
-        await pause(650);
+        await pause(250);
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
         if (!owns() || generation!==ctx.state.generation || !ack.value?.inverse) return null;

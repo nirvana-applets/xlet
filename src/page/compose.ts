@@ -29,8 +29,12 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
   const target=()=>{
     if (standalone) return true;
     const row=opener.closest("article");
-    const permalink=row?.querySelector('a[href*="/status/"] time')?.closest("a")??row?.querySelector('a[href*="/status/"]');
-    return !!permalink && permalink.closest("article")===row && permalink.getAttribute("href")?.endsWith("/status/"+a.target);
+    if (!row || !doc.location.pathname.endsWith("/status/"+a.target)) return false;
+    // A detail article can show a media link before its own timestamp.
+    // A quoted article's permalink must never authorize the outer button.
+    return [...row.querySelectorAll('a[href$="/status/'+a.target+'"]')].some(link=>
+      link.closest("article")===row && !link.closest('[data-testid="quoteTweet"]') &&
+      (link.querySelector("time") || row===doc.querySelector("article")));
   };
   const steps=[{op:"click",target:{css,strict:true}}] as Array<Record<string,unknown>>;
   if (a.action==="quote") steps.push({op:"click",target:{css:'[role=menuitem],[role=dialog] button',text:"Quote",exact:true,strict:true},timeoutMs:3000});

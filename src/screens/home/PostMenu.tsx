@@ -9,7 +9,7 @@ import { useToast } from "../../ui/feedback";
 import { useAccount } from "../../account/Account";
 import type { Toggle } from "./useEngagement";
 
-export type Menu={post:Post;kind:"repost"|"share"|"more"|"quote"|"reply"};
+export type Menu={post:Post;kind:"repost"|"share"|"more"};
 export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Menu;change:(menu?:Menu)=>void;toggle:(post:Post,action:Toggle,event:Event)=>void}) {
   const {kind,post}=menu;
   const client=useHacklet();
@@ -37,7 +37,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   },[kind,own,lease,post.id,post.author.handle,client]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
   const close=()=>{if (!busy) change();};
-  const compose=(action:"reply"|"quote")=>{
+  const compose=(action:"quote")=>{
     if (!lease) return;
     setTarget(lease,action,post);close();navigate({screen:"compose",skipGuard:true});
   };
@@ -48,7 +48,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
     try { await navigator.clipboard.writeText(url); close(); show({text:"Link copied"}); }
     catch { await share(); }
   };
-  const title={repost:"Repost",share:"Share post",more:"Post options",quote:"Quote",reply:"Reply"}[kind];
+  const title={repost:"Repost",share:"Share post",more:"Post options"}[kind];
   return <Panel kind="sheet" title={title} close={close}>
     <div className="grabber"/>
     {kind==="repost" && <>
@@ -87,11 +87,6 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
         .filter(([key])=>options?.includes(key)).map(([key,label])=>
           <button className="row" key={key} onClick={()=>ask(key)}>{label}</button>)
         : <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle,sameDocument:true,skipGuard:true});}}>View profile</button>}
-    </>}
-    {(kind==="quote" || kind==="reply") && <>
-      <h2>{title}</h2>
-      <div className="qc"><b>{post.author.name}</b> @{post.author.handle}<p className="tx">{post.text}</p></div>
-      <button className="button primary" onClick={()=>compose(kind)}>{title}</button>
     </>}
     <button className="button secondary" onClick={close}>Cancel</button>
   </Panel>;

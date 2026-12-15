@@ -9,8 +9,7 @@ function createState() {
     get:()=>values,
     set(id:string,state:Outcome,on:boolean) {
       values=new Map(values);
-      if (state==="failed") values.delete(id);
-      else values.set(id,{state,on});
+      values.set(id,{state,on});
       listeners.forEach(fn=>fn());
     },
   };

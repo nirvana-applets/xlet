@@ -17,7 +17,7 @@ export type PostEvents = {
 };
 function ActionRow({post,events}:{post:Post;events:PostEvents}) {
   const hold=useLongPress(()=>events.file?.(post));
-  return <div className="actions">{actions.map(name => {
+  return <><div className="actions">{actions.map(name => {
     const state = post.actions?.[name] ?? "off";
     const count = post.counts?.[name];
     if(name==="views")return <span key={name} className="view-count" aria-label={count==null?"Views unavailable":count+" views"}><Icon name="views" size={18}/>{count==null?null:compact.format(count)}</span>;
@@ -27,7 +27,11 @@ function ActionRow({post,events}:{post:Post;events:PostEvents}) {
       aria-busy={state === "pending"} disabled={state === "pending"} onClick={e => events.action(post,name,check,e.nativeEvent)}>
       <Icon name={name} size={18} filled={state==="on" || (state==="pending" && post.pendingOn===name)}/>{check ? "Check" : count == null ? null : compact.format(count)}
     </button>;
-  })}</div>;
+  })}</div>
+    {post.failed?.map(name=><div key={name} role="alert">
+      Couldn’t {post.actions?.[name]==="on"?"undo ":""}{name} this post.{" "}
+      <button className="lk" onClick={e=>events.action(post,name,false,e.nativeEvent)}>Retry</button>
+    </div>)}</>;
 }
 function MediaGrid({post,events}:{post:Quoted;events:PostEvents}) {
   const [show,set] = useState(false);

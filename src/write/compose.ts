@@ -52,7 +52,9 @@ export async function prepareComposer(client:Hacklet,lease:Lease,action:Kind,tar
     return gen;
   } else {
     if (!/^\d{1,20}$/.test(target)) throw Error("Invalid target");
-    await ctx.navigate("https://x.com/i/web/status/"+target,{sameDocument:true});
+    const handle=targetFor(lease)?.post.author.handle;
+    if (!handle || !/^\w{1,15}$/.test(handle)) throw Error("Invalid author");
+    await ctx.navigate("https://x.com/"+handle+"/status/"+target,{sameDocument:true});
     await ctx.wait({target:{css:'article a[href$="/status/'+target+'"]'},state:"attached"},10000);
     verify();
   }
