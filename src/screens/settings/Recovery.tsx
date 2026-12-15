@@ -1,0 +1,41 @@
+import { createContext, useContext, useEffect, useState } from "react";
+import { useAccount } from "../../account/Account";
+import type { Attempt, Journal } from "../../write/journal";
+import { Notice, Skeleton } from "../../ui/states";
+import { useToast } from "../../ui/feedback";
+
+export const RecoveryContext = createContext<Journal | null>(null);
+export function Recovery() {
+  const {boundary,lease} = useAccount();
+  const journal = useContext(RecoveryContext)!;
+  const [revision,refresh] = useState(0);
+  const [result,set] = useState<{generation:number; rows:Attempt[]|null}>();
+  const [busy,checking] = useState("");
+  const {show} = useToast();
+  useEffect(() => {
+    if (!lease) return;
+    let live = true;
+    void journal.list(lease).catch(() => null).then(rows => {
+      if (live && boundary.current(lease)) set({generation:lease.generation,rows});
+    });
+    return () => { live=false; };
+  },[lease,boundary,journal,revision]);
+  if (!lease) return <Notice title="Verify your account to see unconfirmed actions"/>;
+  if (result?.generation !== lease.generation) return <Skeleton label="Loading actions" avatar={false}/>;
+  if (!result.rows) return <Notice title="Couldn’t load actions"><button onClick={() => refresh(n=>n+1)}>Retry</button></Notice>;
+  return <section style={{padding:"var(--edge)"}}>
+    <p>These actions may or may not have reached X. Check reads the current state without sending anything again.</p>
+    {!result.rows.length && <Notice title="No unconfirmed actions"/>}
+    {result.rows.map(a => <div key={a.id} className="row">
+      <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
+      <button className="button secondary" disabled={!!busy} onClick={async () => {
+        checking(a.id);
+        const outcome = await journal.check(lease,a);
+        checking("");
+        if (!boundary.current(lease)) return;
+        show({text:outcome === "observed" ? "Confirmed" : outcome === "failed" ? "Action failed" : "Couldn’t confirm this action"});
+        refresh(n=>n+1);
+      }}>{busy === a.id ? "Checking…" : "Check"}</button>
+    </div>)}
+  </section>;
+}

@@ -1,3 +1,5 @@
+import { createJournal } from "./write/journal";
+import { RecoveryContext } from "./screens/settings/Recovery";
 import { Account } from "./account/Account";
 import { createBoundary } from "./account/boundary";
 import { createRoot } from "react-dom/client";
@@ -14,8 +16,12 @@ const root = createRoot(document.getElementById("root")!);
 root.render(<p role="status">Opening X…</p>);
 connect().then(client => {
   const router = createRouter(client, options);
+  const boundary = createBoundary(client);
+  const journal = createJournal(client,boundary);
   root.render(__HACKLET_DEBUG__
     ? <Diagnostics client={client} openSignIn={() => router.viewWebsite("primary")} />
-    : <HackletProvider hacklet={client} router={router}><Account.Provider value={createBoundary(client)}><App /></Account.Provider></HackletProvider>);
+    : <HackletProvider hacklet={client} router={router}><Account.Provider value={boundary}>
+      <RecoveryContext.Provider value={journal}><App /></RecoveryContext.Provider>
+    </Account.Provider></HackletProvider>);
   requestAnimationFrame(() => requestAnimationFrame(() => client.ready()));
 }).catch(() => root.render(<p role="alert">Couldn't connect to Hacklet.</p>));

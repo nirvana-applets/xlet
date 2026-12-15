@@ -1,3 +1,4 @@
+import { Recovery } from "../screens/settings/Recovery";
 import { PostCell } from "../ui/PostCell";
 import { useAccount } from "../account/Account";
 import { useRef, useState } from "react";
@@ -66,7 +67,7 @@ export function Shell() {
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
-        : <strong className="ttl">{tab?.[1] ?? screen.params.label ?? (id === "settings" ? "Settings" : "")}</strong>}
+        : <strong className="ttl">{tab?.[1] ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>
     <main key={screen.key} ref={scroll} className="screen" onScroll={e => {
@@ -76,7 +77,9 @@ export function Shell() {
       {id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
-        : id === "settings" ? <button className="row" onClick={() => open("Appearance")}><Icon name="sun"/>Appearance<Icon name="chev-right"/></button>
+        : id === "recovery-journal" ? <Recovery/>
+        : id === "settings" ? <><button className="row" onClick={() => open("Appearance")}><Icon name="sun"/>Appearance<Icon name="chev-right"/></button>
+          <button className="row" onClick={() => navigate({screen:"recovery-journal"})}><Icon name="clock"/>Unconfirmed actions<Icon name="chev-right"/></button></>
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
     </main>
     <div className="floating">

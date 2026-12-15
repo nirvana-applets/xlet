@@ -460,10 +460,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | ACT-1 | P0 | A3b | not started | static |
 | ACT-2 | P0 | A4a | not started | static |
 | ACT-3 | P0 | A4a | not started | static |
-| ACT-4 | P0 | A2d | not started | static |
+| ACT-4 | P0 | A2d | blocked, no verified driver | synthetic |
 | ACT-5 | P1 | A4a | not started | static |
-| ACT-6 | P0 | A2d | not started | static |
-| ACT-7 | P0 | A2d | not started | static |
+| ACT-6 | P0 | A2d | blocked, no verified driver | synthetic |
+| ACT-7 | P0 | A2d | blocked, no verified driver | synthetic |
 | COMPOSE-1 | P0 | A4b | not started | static |
 | COMPOSE-2 | P0 | A4b | not started | static |
 | COMPOSE-3 | P1 | A4b | not started | static |
@@ -553,7 +553,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | STATE-2 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-3 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-4 | P0 | A2c | built, integration blocked on owner | static |
-| STATE-5 | P0 | A2d | not started | static |
+| STATE-5 | P0 | A2d | blocked, no verified driver | synthetic |
 | HAND-1 | P0 | A2e | not started | static |
 | HAND-2 | P0 | A2e | not started | static |
 | HAND-3 | P0 | A2e | not started | static |
@@ -690,3 +690,4 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A2a shell | Partial | Revisions 29–31. Home, Chat, Explore, Android Back, appearance, drawer, three palettes and Dim reopen observed. Badges, profile, scrolling, system bars and full route matrix unverified. |
 | A2b account | Blocked on Home identity | WebView on revisions 32 and 33 gave no verified viewer. No sign-out or second account. Synthetic generation, cancellation, cache and erase checks passed. |
 | A2c feeds | Components built, integration blocked | Synthetic merge checks and phone appearance preview. No verified private timeline, scroll timing or end proof. |
+| A2d recovery | Contract built, no live driver | Revision 36 locked Unconfirmed actions on an unverified page. Synthetic receipt and no-replay checks passed. Phone storage durability unverified. |
