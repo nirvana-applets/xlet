@@ -16,12 +16,29 @@ export function articles(doc:Document): Post[] {
     const name = node.querySelector('[id$="-author"],[data-testid="User-Name"]')?.textContent?.split("@")[0].trim().slice(0,80);
     const ad = !!node.closest('[data-testid="placementTracking"]') ||
       Array.from(node.querySelectorAll("span")).some(el => /^(Ad|Promoted)$/.test(el.textContent?.trim() ?? ""));
-    const avatar = imageUrl(node.querySelector('img[src*="/profile_images/"]')?.getAttribute("src") ?? undefined);
+    const avatar = imageUrl(node.querySelector('img[src*="/profile_images/"],img[src*="/default_profile_images/"]')?.getAttribute("src") ?? undefined);
     const media=Array.from(node.querySelectorAll("img[src*='/media/'],video[poster]")).slice(0,4).flatMap(el=>{
       const poster=imageUrl(el.getAttribute("poster") ?? el.getAttribute("src") ?? undefined);
       return poster ? [{poster,kind:el.matches("video")?"video" as const:"image" as const,alt:el.getAttribute("alt")??""}]:[];
     });
-    rows.set(id,{media,id,author:{name:name || handle,handle,...(avatar ? {avatar} : {})},text:text?.slice(0,4000) ?? "",truncated:!!node.querySelector('button[aria-label="Show more"]'),ad});
+    const time=link?.querySelector("time")??node.querySelector("time");
+    const created=Date.parse(time?.getAttribute("datetime")??"");
+    const counts:Post["counts"]={};
+    const actions:Post["actions"]={};
+    for (const control of node.querySelectorAll("button[aria-label],a[aria-label]")) {
+      if (control.closest("article")!==node) continue;
+      const label=control.getAttribute("aria-label")??"";
+      const key=/\brepl(?:y|ies)\b/i.test(label)?"reply":/\breposts?\b/i.test(label)?"repost":
+        /\b(?:likes?|liked|unlike)\b/i.test(label)?"like":/\bviews?\b/i.test(label)?"views":/\bbookmarks?\b/i.test(label)?"bookmark":null;
+      if (!key) continue;
+      const count=label.match(/^([\d,]+)\s/);
+      if (count) counts[key]=Number(count[1].replaceAll(",",""));
+      if (key==="like" || key==="bookmark" || key==="repost")
+        actions[key]=control.getAttribute("aria-pressed")==="true" || /(?:undo repost|unlike|liked|remove bookmark)$/i.test(label)?"on":"off";
+    }
+    const verified=node.querySelector('[data-testid="icon-verified"],svg[aria-label*="Verified"]');
+    rows.set(id,{media,id,counts,actions,created:Number.isFinite(created)?created:undefined,time:time?.textContent?.trim(),
+      author:{name:name || handle,handle,badge:verified?"blue":undefined,...(avatar ? {avatar} : {})},text:text?.slice(0,4000) ?? "",truncated:!!node.querySelector('button[aria-label="Show more"]'),ad});
   }
   return [...rows.values()];
 }
@@ -85,7 +102,7 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
     if (key.startsWith("history-") || key.startsWith("list-") || key.startsWith("community-")) {
       const rows=articles(doc);
       if (key.startsWith("history-")) for (const row of rows)
-        row.actions=key==="history-bookmarks"?{bookmark:"on"}:{like:"on"};
+        row.actions={...row.actions,...(key==="history-bookmarks"?{bookmark:"on" as const}:{like:"on" as const})};
       const empty=!rows.length && [...doc.querySelectorAll("main span,[role=heading]")].some(n=>!n.closest("article") &&
         /^(save posts for later|you haven.t liked|no likes yet|no posts yet|bookmark posts to)/i.test(n.textContent?.trim()??""));
       const signature=JSON.stringify([rows,empty]);

@@ -10,12 +10,16 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
   return <div className="tx" dir="auto">
     {parts.map((part,i)=>{
       if (!part) return null;
-      if (!(i%2)) return focal ? part : <button key={i} onClick={()=>events.open(post)}>{part}</button>;
+      if (!(i%2)) return part;
       const url=/^[#$]/.test(part)?"/search?q="+encodeURIComponent(part):part;
-      return <button key={i} className="lk" onClick={()=>{
+      const external=URL.canParse(part) ? new URL(part) : null;
+      const label=external?.hostname==="t.co"?"Open link":post.linkLabels?.[part]??
+        (external && part.length>44?(external.hostname+external.pathname).slice(0,40)+"…":part);
+      return <a key={i} className="lk" href={part.startsWith("@")?"/"+part.slice(1):url} onClick={e=>{
+        e.preventDefault();
         if (part.startsWith("@")) events.profile(part.slice(1));
         else if (URL.canParse(url,"https://x.com")) events.link(url);
-      }}>{part}</button>;
+      }}>{label}</a>;
     })}
     {(shorten || (!focal && post.truncated)) && <button className="showmore" onClick={()=>shorten?set(true):events.open(post)}> Show more</button>}
     {focal && post.truncated && <small>Full text not available</small>}

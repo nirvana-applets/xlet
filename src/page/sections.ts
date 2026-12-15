@@ -12,7 +12,7 @@ function alerts(doc:Document,key:string) {
   const rows=new Map<string,Entry>();
   for (const el of [...doc.querySelectorAll('[data-testid=notification],[role=listitem],[role=link]:has(img)')].slice(0,80)) {
     if (el.closest("article,nav,aside,[role=tablist]") || el.querySelector("article")) continue;
-    const title=el.textContent?.trim().slice(0,350);
+    const title=(el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.textContent)?.trim().slice(0,350);
     if (!title || !el.matches("[data-testid=notification],[data-notification-id]") && !/liked|reposted|followed|mentioned|posted|replied|quoted|notification|login|sign.in|new post/i.test(title)) continue;
     const urls=[el,...el.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"");
     const people=[...new Set(urls.filter(h=>/^\/\w{1,15}$/.test(h)).map(h=>h.slice(1)))].slice(0,15);
@@ -26,7 +26,7 @@ function alerts(doc:Document,key:string) {
     if (post.ad) continue;
     const node=doc.querySelector('article:has(a[href$="/status/'+post.id+'"])');
     const detail=post.text || node?.querySelector('[lang]')?.textContent?.trim() || "";
-    if (!rows.has(path)) rows.set(path,{id:path,title:post.author.name+"  @"+post.author.handle,detail:detail.slice(0,450),path,people:[post.author.handle]});
+    if (!rows.has(path)) rows.set(path,{id:path,title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,people:[post.author.handle]});
   }
   const empty=!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('main h1,main h2,[role=heading],main span,[data-testid=emptyState] span')].some(n=>!n.closest("article") &&
     /^(nothing to see|no notifications|nothing here|no mentions|join the conversation|you.re all caught up|stay in the know|no verified|when someone mentions|when people mention|you haven.t been mentioned)/i.test(n.textContent?.trim()??""));
@@ -93,9 +93,12 @@ function lists(doc:Document) {
       }
       const parts=[...card.querySelectorAll("span")].filter(n=>!n.children.length).map(n=>n.textContent?.trim()).filter(Boolean);
       const label=parts.join(" ") || card.textContent?.trim() || el.getAttribute("aria-label") || el.querySelector("img")?.getAttribute("alt");
-      const title=label?.trim().slice(0,140) || "List ending in "+path.slice(-4);
+      const text=label?.trim()??"";
+      const fields=text.split(/(?<![\\d,.])(?=\d[\d,.]*[KM]?\s+(?:members?|followers?)\b)/i);
+      const title=fields.shift()?.trim().slice(0,140) || "List ending in "+path.slice(-4);
+      const detail=fields.map(value=>value.trim()).filter(Boolean).join(" · ").slice(0,240);
       if (title && /^\/i\/lists\/\d{1,20}$/.test(path) && !el.closest("article,nav"))
-        rows.set(path,{id:path,title,path});
+        rows.set(path,{id:path,title,detail,path});
     }
   }
   const empty=!!(pane??doc).querySelector('[data-testid="emptyState"]') || (membership ? [...pane!.querySelectorAll('span,h1,h2,[role=heading]')].some(el=>!el.closest('article,aside,nav') && /^You haven.t been added to any Lists yet[.]?$/i.test(el.textContent?.trim()??"")) : [...doc.querySelectorAll('main span,[role=heading],[role=dialog] span')].some(el=>!el.closest("article") &&

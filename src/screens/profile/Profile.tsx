@@ -108,7 +108,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
       <div><button onClick={()=>go(base+"/following")}><b>{info.following?.toLocaleString()}</b> Following</button>
         <button onClick={()=>go(base+"/followers")}><b>{info.followers?.toLocaleString()}</b> Followers</button></div>
     </div>
-    <div className="profile-tabs" role="tablist">{[...new Set(["Posts","Replies",...info.tabs,"Media"])].filter(t=>own || t!=="Likes").map(label=>
+    <div className="profile-tabs" role="tablist">{[...new Set(info.tabs.length?info.tabs:["Posts","Replies","Media"])].filter(t=>own || t!=="Likes").map(label=>
       <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>navigate({url:base+tabs[label],sameDocument:true,mode:"replace"})}>{label}</button>)}</div>
   </section>;
   if (info.state) return <div className="feed">{header}<Notice title={info.state}/></div>;

@@ -50,7 +50,7 @@
   background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; border: 3px solid var(--on-accent);
 }
 .ph .sens { position: absolute; inset: 0; backdrop-filter: blur(16px); background: var(--media-shade); color: var(--on-accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; text-align: center; padding: 12px; }
-.lc { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.lc { display:block; width:100%; min-width:0; padding:12px; background:var(--canvas); color:var(--ink); overflow-wrap:anywhere; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .lc .ph { height: 160px; }
 .lc .lc-t { position: absolute; left: 8px; bottom: 8px; right: 40px; background: var(--media-overlay); color: var(--on-accent); font-size: 13px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-from { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
@@ -77,7 +77,8 @@
 .ph img { width:100%; height:100%; object-fit:cover }
 .post .opt { min-height:var(--touch); height:auto; font-size:inherit }
 .blue { color:var(--accent-text) }.gold { color:var(--gold) }.government { color:var(--gov) }
-.lc small { display:block }
+.lc img { width:100%; height:auto; display:block; margin-bottom:8px }
+.lc small { display:block; padding-top:4px; white-space:normal; overflow-wrap:anywhere }
 .actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(48px,1fr)); margin-inline-start:-56px; color:var(--ink-2) }
 .actions button,.actions .view-count { position:relative; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:2px; font-size:var(--fs-caption) }
 .like.on .ic { color:var(--like) }.repost.on .ic { color:var(--repost) }.bookmark.on .ic { color:var(--accent) }

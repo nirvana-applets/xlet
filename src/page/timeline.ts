@@ -21,8 +21,12 @@ export function normalize(input:Json, nested=false):Post|undefined {
   const avatar = imageUrl(user.avatar?.image_url ?? user.legacy?.profile_image_url_https);
   const long = result.note_tweet?.note_tweet_results?.result;
   let text = string(long?.text ?? result.details?.full_text ?? legacy.full_text);
+  const linkLabels:Record<string,string>={};
   for (const entity of long?.entity_set?.urls ?? result.url_entities ?? legacy.entities?.urls ?? []) {
-    if (entity.url && /^https?:\/\//.test(entity.expanded_url)) text=text.replace(entity.url,()=>entity.expanded_url);
+    if (entity.url && /^https?:\/\//.test(entity.expanded_url)) {
+      text=text.replace(entity.url,()=>entity.expanded_url);
+      if (typeof entity.display_url==="string") linkLabels[entity.expanded_url]=entity.display_url.slice(0,100);
+    }
   }
   const media:Media[] = [];
   for (const item of result.media_entities2 ?? legacy.extended_entities?.media ?? legacy.entities?.media ?? []) {
@@ -47,6 +51,7 @@ export function normalize(input:Json, nested=false):Post|undefined {
   const post:Post = {id,author:{name:name||handle,handle},text:text.slice(0,8000),
     truncated:text.length>8000 || (!long && !!legacy.truncated),
     counts:{},actions:{}};
+  if (Object.keys(linkLabels).length) post.linkLabels=linkLabels;
   const edits=result.edit_control?.edit_tweet_ids??result.edit_control?.edit_control_initial?.edit_tweet_ids;
   if(Array.isArray(edits)&&edits.length>1&&edits.includes(id))post.edited=true;
   if (avatar) post.author.avatar=avatar;

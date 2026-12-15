@@ -134,7 +134,8 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
     const profile=profiles.get(handle);
     if (!profile && !name && !state) return;
     const info:Profile={...(profile??{id:handle,handle,name:handle}),tabs,state};
-    if (path.endsWith("/media") && tabs.includes("Videos")) info.tabs=tabs.map(t=>t==="Videos"?"Media":t);
+    info.joined??=doc.querySelector('[data-testid="UserJoinDate"] time')?.getAttribute("datetime")??
+      doc.querySelector('[data-testid="UserJoinDate"]')?.textContent?.trim().replace(/^Joined\s+/i,"");
     const header=profileButtons(doc,handle);
     info.relationship=header.map(b=>relationshipLabel(b,handle)).find(Boolean);
     const response=pending.get(key);
