@@ -72,20 +72,31 @@ export function observeViewer(page: PageRuntime) {
     if (name && name===handle) accept(key,name);
   };
   // A public profile resolves a verified handle. It never proves the viewer.
-  page.net.tap(["/UserByScreenName"],r=>{
+  let profile:{handle:string;id:string}|undefined;
+  function matchProfile() {
+    if (!profile || retired || signedOut(page.document) || page.location.pathname.toLowerCase()!=="/"+profile.handle ||
+        !page.document.querySelector('[data-testid="editProfileButton"],button[aria-label="Edit profile"]')) return;
+    page.feed("profileIdentity").set(profile);
+    profile=undefined;
+  }
+  page.net.tap(["/UserByScreenName","/UserOriginalsTimeline"],r=>{
     const url=new URL(r.url);
     if (retired || r.status!==200 || !["https://x.com","https://api.x.com"].includes(url.origin) ||
-        !url.pathname.endsWith("/UserByScreenName")) return;
+        !/\/(?:UserByScreenName|UserOriginalsTimeline)$/.test(url.pathname)) return;
     try {
       const {data,errors}=JSON.parse(r.body);
       const user=data?.user_result_by_screen_name?.result??data?.user?.result;
-      const handle=(user?.core?.screen_name??user?.legacy?.screen_name)?.toLowerCase();
-      if (!errors?.length && numeric(user?.rest_id) && typeof handle==="string" && /^\w{1,15}$/.test(handle)
-          && page.location.pathname.toLowerCase()==="/"+handle)
-        page.feed("profileIdentity").set({handle,id:user.rest_id});
+      const vars=JSON.parse(url.searchParams.get("variables")??"{}");
+      const handle=(user?.core?.screen_name??user?.legacy?.screen_name??vars.screen_name??vars.screenName)?.toLowerCase();
+      const id=numeric(user?.rest_id)??numeric(user?.id)??numeric(atob(user?.id??"").match(/^User:(\d+)$/)?.[1]);
+      if (!errors?.length && id && typeof handle==="string" && /^\w{1,15}$/.test(handle)) {
+        profile={handle,id};
+        matchProfile();
+      }
     } catch { /* No mapping. */ }
   });
   function dispatch() {
+    matchProfile();
     if (!owner || retired) return;
     const path=page.location.pathname;
     if (section(path)) scanSections();
