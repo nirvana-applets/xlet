@@ -1,3 +1,6 @@
+import {Viewer,type Selection} from "../media/Viewer";
+import {useQuiet} from "../media/Quiet";
+import {openBrowser} from "../../ui/Outside";
 import { PostMenu,type Menu } from "./PostMenu";
 import { useEngagement } from "./useEngagement";
 import { useEffect, useState } from "react";
@@ -33,6 +36,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   const memory=sessions.get(lease)!;
   const [filter,select]=useState(surface ?? postId ?? memory.tab);
   const [menu,change]=useState<Menu>();
+  const [selection,view]=useState<Selection>();
   const [outside,setOutside]=useState("");
   const {navigate}=useRouter();
   const {show}=useToast();
@@ -43,10 +47,11 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
     link:raw=>{
       const url=new URL(raw,"https://x.com");
+      if(url.username||url.password)return;
       if (url.origin==="https://x.com") navigate({url:url.href});
-      else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) setOutside(url.href);
+      else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) void openBrowser(client,url.href).then(ok=>{if(!ok&&!lease.signal.aborted)setOutside(url.href);});
     },
-    media:p=>postId===p.id?gap():events.open(p), menu:post=>change({post,kind:"more"}),
+    media:(post,index,download)=>view({post,index,download}), menu:post=>change({post,kind:"more"}),
     action:(post,action,check,event)=>{
       if (action==="like" || action==="bookmark" || (action==="repost" && check)) void engagement.toggle(post,action,event);
       else if (action==="repost" || action==="reply" || action==="share") change({post,kind:action});
@@ -58,9 +63,11 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
     <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
 
+    {selection && <Viewer lease={lease} value={selection} close={()=>view(undefined)}/>}
     {menu && <PostMenu menu={menu} change={change} toggle={engagement.toggle}/>}
-    {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Outside link</h2><p style={{overflowWrap:"anywhere"}}>{outside}</p>
-      <button className="row" onClick={()=>{void client.share({url:outside});setOutside("");}}>Share</button>
+    {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Browser unavailable</h2><p>Outside links use your browser’s own sign-in.</p>
+      <button className="row" onClick={()=>void navigator.clipboard.writeText(outside).then(()=>{setOutside("");show({text:"Link copied"});}).catch(()=>show({text:"Couldn’t copy link"}))}>Copy link</button><p style={{overflowWrap:"anywhere"}}>{outside}</p>
+      <button className="row" onClick={()=>{void client.share({url:outside}).catch(()=>show({text:"Couldn’t share link"}));setOutside("");}}>Share</button>
       <button className="row" onClick={()=>setOutside("")}>Cancel</button></Panel>}
   </>;
 }
@@ -126,13 +133,16 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     finally {working(false);}
   }
   const term=search?.trim().toLowerCase();
-  const rows=term?feed.rows.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):feed.rows;
-  const filtered=term && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
+  const {prefs}=useQuiet();
+  const hide=!detail && prefs.hideVideo;
+  const visible=hide?feed.rows.filter(p=>p.text.trim()||p.quote||p.card||!p.media?.length||!p.media.every(m=>m.kind==="video")):feed.rows;
+  const rows=term?visible.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):visible;
+  const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && feed.rows.find(post=>post.id===filter);
   return <><FeedList header={header} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
-    empty={term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
+    empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
 }

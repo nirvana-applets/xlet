@@ -15,7 +15,6 @@ declare const __HACKLET_DEBUG__: boolean;
 // The diagnostic reader only returns fixed selector names and response structure.
 const operations = new Set<string>();
 function observe(page: PageRuntime) {
-  page.net.block({ types: ["media"], urls: ["https://video.twimg.com/*"] });
   page.net.tap(["https://video.twimg.com/"], () => operations.add("video response"));
   operations.add(page.net.supported ? "taps" : "DOM only");
   page.net.tap(["/graphql/", "/1.1/account/settings.json", "/1.1/search/typeahead.json", "/2/timeline/"], response => {
@@ -80,6 +79,7 @@ function inspect(doc: Document) {
 }
 export default definePageModule({
   start(page) {
+    page.net.block({types:["media"],urls:["https://video.twimg.com/*"]});
     observeViewer(page);
     if (__HACKLET_DEBUG__) observe(page);
   },

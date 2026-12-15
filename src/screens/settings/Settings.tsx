@@ -1,3 +1,5 @@
+import {Quiet} from "../media/Quiet";
+import {openBrowser} from "../../ui/Outside";
 import {useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {useAccount} from "../../account/Account";
@@ -54,15 +56,17 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     </form></div>}
     <div style={observed?{maxHeight:"50%",overflowY:"auto"}:undefined}>
     {page&&rows.map(([id,item])=><SettingRow key={id} icon={item.icon} label={item.title} onPress={()=>go("/settings/"+id)}/>)}
+    {lease&&["display","accessibility","data"].includes(page)&&<SettingRow icon="play" label="Videos and downloads" onPress={()=>open("media")}/>}
     {local&&matches("Appearance font size theme")&&<SettingRow icon="sun" label="Appearance" value={theme} detail="On this device" onPress={appearance}/>}
     {!page&&(entries.length?entries.map(item):<p className="notice">No matching settings</p>)}
-    {page==="about"&&Object.keys(resources).map(label=><SettingRow key={label} label={label} detail="Outside link" onPress={()=>open(label)}/>)}
+    {page==="about"&&Object.keys(resources).map(label=><SettingRow key={label} label={label} detail="Outside link" onPress={()=>void openBrowser(client,resources[label]).then(ok=>{if(!ok)open(label);})}/>)}
     {page==="direct_messages"&&chat.map(label=><SettingRow key={label} label={label} disabled detail="Unavailable in this app" onPress={()=>{}}/>)}
     {page==="data"&&<p className="notice">Outside links offer Copy link and Share.</p>}
     {page && !observed && !rows.length && !["about","direct_messages"].includes(page)&&<section className="unavailable"><h2>Settings unavailable</h2><p>We couldn’t verify these settings on X.</p><button className="button secondary" onClick={()=>reload()}>Retry</button></section>}
     </div>
     {observed&&lease&&<Sections key={path} path={path} lease={lease}/>}
-    {sheet&&<Panel title={sheet==="erase"?"Erase local data":sheet} kind="dialog" close={()=>{if(!busy)open("")}}>
+    {sheet==="media"&&lease&&<Panel kind="sheet" title="Media" close={()=>open("")}><Quiet/><button className="row" onClick={()=>open("")}>Done</button></Panel>}
+    {sheet&&sheet!=="media"&&<Panel title={sheet==="erase"?"Erase local data":sheet} kind="dialog" close={()=>{if(!busy)open("")}}>
       {sheet==="erase"?<><h2>Erase searches and drafts?</h2><p>This permanently removes this account’s recent searches and drafts saved in the app on this device. X and your action history stay unchanged.</p>
       <button className="button danger" disabled={busy} onClick={()=>void erase()}>{busy?"Erasing…":"Erase"}</button></>:<>
       <h2>{sheet}</h2><p>{resources[sheet]}</p>

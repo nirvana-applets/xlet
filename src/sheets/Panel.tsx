@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useRouterActions } from "hacklet/sdk/react";
 
 export function Panel({ kind, title, close, children }: {
-  kind: "drawer" | "sheet" | "dialog" | "menu"; title: string; close(): void; children: ReactNode;
+  kind: "viewer" | "drawer" | "sheet" | "dialog" | "menu"; title: string; close(): void; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { setLeaveGuard, onConfirmLeave } = useRouterActions();

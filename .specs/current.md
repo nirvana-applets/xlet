@@ -338,7 +338,7 @@ The schema 6 manifest adds `capabilities.secrets.names` (`key`, scoped by provid
 | secrets | true | Native fake-key entry, cancellation, replacement, presence, deletion, capture refusal, unchanged storage revision and no matching log entries |
 | outbound | false | Wi-Fi 401, ordered SSE, cancellation, refusal and size checks passed. Mobile network failed |
 | fileTransfer | true | Canvas PNG saved to Downloads and rendered in Android Print preview through Share |
-| mediaSave | true | Feed image progress, cancellation and Pictures publication. Video remains untested |
+| mediaSave | true | Feed image progress, cancellation and Pictures publication. MP4 gallery publication verified |
 | clipboard | false | Web clipboard write and paste matched. No host method needed |
 | browser | false | Site link refused. No default browser to verify launch |
 | haptics | false | Android received three kinds. Only medium had confirmed vibration |
@@ -412,7 +412,7 @@ Phone, development revisions 23–27, 15 December 2026. Observed means a respons
 | Two contexts | Observed. The lazy act context opened /compose/post with a dialog, textarea and Schedule post control. Primary still returned Home articles. No memory-pressure or process-death claim. |
 | Write preparation | Observed one enabled button per Like, Repost, Bookmark, Share and More label within an article with a numeric status permalink. Reply label suffix also present. No activation, verified owner match or attempt receipt. The Level column records planned checks. No write is V-live or ready to ship. |
 | Site side effects | Observed on the Grok landing at approximately 05:56 IST. X issued `grokTabEducationSeenMutation.add_client_education_flag_put` itself. Persistence unknown. No applet write command, account edit, like, post or message was submitted. |
-| Media | Observed `pbs.twimg.com` image sources and `video.twimg.com` references and video sources. Credential-free loading blocked. A session response does not prove an anonymous download. |
+| Media | Observed `pbs.twimg.com` image sources and `video.twimg.com` references and video sources. Credential-free image and MP4 saves verified. Playback needed no-referrer on the foreground document. |
 | Quiet | Blocked. A cold debug start with media and video host blocking and over two minutes of WebView Home scrolling yielded no copied video response. The tap misses workers and native media loads. No network trace, second-engine signed-in run, GIF, nested quote, mode change or return proof. |
 | Themes | Observed. Light, Dim and Lights out controls applied data-theme in diagnostics. No production chrome, system bars or contrast acceptance yet. |
 | GeckoView | Observed. Separate session redirected /home to / with a sign-in link and control. Revision 27 stopped at the sign-in hand-off. Every signed-in route and write on this engine is blocked until the reader signs in. All other site observations above are WebView only. |
@@ -474,10 +474,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | POST-13 | P1 | A3a | built in part, see A3a | static |
 | POST-14 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-15 | P2 | A3a | not started | static |
-| MEDIA-1 | P0 | A5 | not started | static |
-| MEDIA-2 | P0 | A5 | not started | static |
-| MEDIA-3 | P2 | A5 | not started | static |
-| MEDIA-4 | P0 | A5 | not started | static |
+| MEDIA-1 | P0 | A5 | partial, photo swipe, close and gallery save, pinch unverified | phone observed |
+| MEDIA-2 | P0 | A5 | partial, MP4 playback and speed, no captions source | phone observed |
+| MEDIA-3 | P2 | A5 | blocked, no suggested-video feed | static |
+| MEDIA-4 | P0 | A5 | partial, sensitive, ALT and still frames | phone observed |
 | ACT-1 | P0 | A3b | built, automatic Like and Unlike verified by fresh read | phone observed |
 | ACT-2 | P0 | A4a | built, repost and undo confirmed, quote opens composer | phone observed |
 | ACT-3 | P0 | A4a | built, View needs History | phone observed |
@@ -590,25 +590,25 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | FLOW-9 | P0 | A4h | not started | static |
 | FLOW-10 | P0 | A4h | not started | static |
 | FLOW-11 | P0 | A2e | not started | static |
-| Q1 | P0 | A5 | not started | static |
-| Q2 | P0 | A5 | not started | static |
-| Q3 | P0 | A5 | not started | static |
-| Q4 | P0 | A5 | not started | static |
-| Q5 | P0 | A5 | not started | static |
-| Q6 | P1 | A5 | not started | static |
-| Q7 | P1 | A5 | not started | static |
-| Q8 | P1 | A5 | not started | static |
-| Q9 | P0 | A5 | not started | static |
-| D1 | P0 | A7 | not started | static |
-| D2 | P0 | A7 | not started | static |
-| D3 | P0 | A7 | not started | static |
-| D4 | P0 | A7 | not started | static |
-| D5 | P0 | A7 | not started | static |
-| D6 | P0 | A7 | not started | static |
-| D7 | P1 | A7 | not started | static |
-| D8 | P1 | A7 | not started | static |
-| D9 | P2 | A7 | not started | static |
-| D10 | P0 | A7 | not started | static |
+| Q1 | P0 | A5 | built, default Tap to play without site evidence | phone observed |
+| Q2 | P0 | A5 | blocked, no worker or cold network proof | static |
+| Q3 | P0 | A5 | built, inline play | phone observed |
+| Q4 | P0 | A5 | no suggested feed or video carousels | static |
+| Q5 | P0 | A5 | partial, shared tiles, Messages unavailable | static |
+| Q6 | P1 | A5 | built, GIF playback unverified | static |
+| Q7 | P1 | A5 | built, timeline filtering | static |
+| Q8 | P1 | A5 | blocked, no settings backup yet | static |
+| Q9 | P0 | A5 | unverified, no live audio surface | static |
+| D1 | P0 | A7 | partial, long press, viewer and notice | phone observed |
+| D2 | P0 | A7 | payload photo URL | phone observed |
+| D3 | P0 | A7 | quality options and size unknown | phone observed |
+| D4 | P0 | A7 | one tap per file | phone observed |
+| D5 | P0 | A7 | gallery save, no Open | phone observed |
+| D6 | P0 | A7 | partial, progress and saved, cancel race | phone observed |
+| D7 | P1 | A7 | unknown network prompt | phone observed |
+| D8 | P1 | A7 | metadata unavailable disclosure | phone observed |
+| D9 | P2 | A7 | MP4 only, no GIF encoder | static |
+| D10 | P0 | A7 | unavailable without file | static |
 | L1 | P0 | A7 | not started | static |
 | L2 | P0 | A7 | not started | static |
 | L3 | P0 | A7 | not started | static |
@@ -860,3 +860,10 @@ Missing or unproven: joined feed, Community filters, rules and membership, Premi
 - Changes. Request asynchronous image decoding, reuse short dates and shift the virtual window each half viewport. Ignore subpixel resize noise.
 - Phone. WebView, four alternating flings 500 ms apart. Revision 133 rAF gaps above 50.5 ms 6/236 and 4/235, maxima 101/84 ms. Six of ten long animation frames had no attributed script, layout tails 0–2 ms, no feed merges or window messages. One 72 ms frame had 61 ms script. Post open 1/82, 67 ms max, 82 ms long frame with 43 ms event listener, two updates, 11 ms measured render and merge work.
 - Limits. Revision 134 1/247 and 1/243, maxima 67/57 ms. Different content. Image load counts cannot prove decode time. Native bridge, GPU and scheduling unresolved. Budget missed. No ten-run series. Removed probes, check/typecheck/build/install passed, revision 135 UI/page 131321/45979 gzip bytes.
+
+### play and save post media and add Quiet and browser handling
+
+- Goal. View and save the selected attachment without leaving the applet.
+- Changes. Validate MP4 variants, suppress referrers, support zoom, paging, native playback, quality, speed, account settings, gallery events and a separate Downloads fallback. Outside HTTPS links try the browser, with Copy and Share on failure.
+- Phone. WebView revisions 136–139. Gallery confirmed photo and video saves. Image 1 to 2 of 3, swipe down, video play/pause controls, inline play with Off and Help Center unavailable observed. Media settings in Dim and Lights out, restored System and Tap to play. A late Cancel appeared to start another download. Separated controls, revision 139 showed 91% then Saved with no duplicate control. No X writes.
+- Verification. Check, typecheck, build and install passed, UI/page 135678/46457 gzip bytes. No new synthetic run. Cancellation before completion, GIFs, zoom, full theme comparison, captions, suggested feed, browser launch and cold network isolation unverified. Hidden page logged repeated blocked video requests.

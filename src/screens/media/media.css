@@ -1,0 +1,17 @@
+dialog.viewer {width:100%;height:100%;max-width:none;max-height:none;background:black;color:white;border-radius:0}
+.viewer>div {height:100%;display:flex;flex-direction:column;padding:0}
+.viewer-head,.media-caption,.player-options {display:flex;align-items:center;justify-content:space-between;padding:4px 8px;gap:8px}
+.viewer-head {padding-top:max(8px,env(safe-area-inset-top));padding-right:60px}
+.viewer button,.viewer select {min-width:48px;min-height:48px;color:inherit}
+.viewer select {background:#232323;border:none;border-radius:18px;padding:0 12px}
+.media-stage {min-height:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.media-stage video,.zoom,.zoom img {width:100%;height:100%;min-height:0;object-fit:contain}
+.zoom {overflow:hidden;touch-action:none}
+.media-caption {padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.media-caption small {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;color:#ddd}
+.save-panel {color:var(--ink);background:var(--surface);border-radius:24px 24px 0 0;padding:16px;max-height:68%;overflow:auto}
+.save-panel small,.save-panel label {display:block;margin:10px 0}
+.save-panel button.secondary {display:block;margin:8px 0 60px}
+.save-panel button.primary {color:white;width:100%}
+.ph video {width:100%;height:100%;object-fit:contain;background:black}
+.ph .expand {position:absolute;top:0;right:0;color:white;background:#000a;min-width:48px;min-height:48px}

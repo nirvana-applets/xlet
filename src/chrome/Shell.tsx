@@ -1,3 +1,5 @@
+import {Quiet} from "../screens/media/Quiet";
+import {openBrowser} from "../ui/Outside";
 import {Overview} from "../screens/sections/Overview";
 import {Messages} from "../screens/sections/Messages";
 import {Library} from "../screens/sections/Library";
@@ -35,7 +37,7 @@ const rows: [Glyph,string,string?][] = [
   ["list","Lists"], ["spaces","Spaces"], ["briefcase","Creator Studio"], ["rocket","Automate work"],
   ["gear","Settings and privacy","/settings"], ["chat","Grok"],
 ];
-type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
+type Layer = "Media" | "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
 const previewOnly = () => {};
 const help = "https://help.x.com/";
 function WaitingForAccount() {
@@ -90,10 +92,7 @@ export function Shell() {
     else navigate({url, mode:"replace", context:"primary",sameDocument:true});
   }
   async function outside() {
-    if (client.limits.browser) {
-      const result = await client.browser.open({url:help}).catch(() => null);
-      if (result && "opened" in result && result.opened) { dismiss(); return; }
-    }
+    if (await openBrowser(client,help)) {dismiss();return;}
     open("Outside link");
   }
   return <div className={'app' + (tab ? ' has-tabs' : '')}>
@@ -163,14 +162,16 @@ export function Shell() {
           : account.state === "clear-failed" ? "Couldn’t clear saved pages" : "Couldn’t verify your account on this page"}</p>
         {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}<p>Account switching isn't available in this app yet.</p>
         <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account ↗ opens website</button></>}
-      {layer === "Outside link" && <><h2>Outside link</h2><p>{help}</p>
+      {layer === "Outside link" && <><h2>Browser unavailable</h2><p>{help}</p>
         <button className="row" onClick={async () => {
           try { await navigator.clipboard.writeText(help); dismiss(); show({text:"Link copied"}); }
           catch { dismiss(); show({text:"Couldn't copy the link"}); }
         }}><Icon name="copy"/>Copy link</button>
         <button className="row" onClick={() => { void client.share({url:help}).catch(() => show({text:"Couldn't share link"})); dismiss(); }}><Icon name="share"/>Share</button></>}
+      {layer==="Media"&&account.lease&&<Quiet/>}
       {layer === "Appearance" && <>
         <h2>Appearance</h2>
+        {account.lease&&<button className="row" onClick={()=>open("Media")}>Media · Videos and downloads</button>}
         {(Object.keys(labels) as (keyof typeof labels)[]).map(theme => <button className="row" key={theme}
           aria-pressed={choice.theme === theme} onClick={() => change({theme})}>
           <span className={'sample ' + theme}/>{labels[theme]}{choice.theme === theme && <Icon name="check"/>}</button>)}

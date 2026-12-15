@@ -1,5 +1,5 @@
 import type { Post, Media } from "../shared/post";
-import { imageUrl } from "../shared/post";
+import { imageUrl,videoUrl,type Variant } from "../shared/post";
 import { numeric } from "./identity";
 
 // Only decode post objects in timeline placements, never arbitrary nested users or recommendations.
@@ -30,7 +30,19 @@ export function normalize(input:Json, nested=false):Post|undefined {
     if (!poster) continue;
     if (item.url) text=text.replace(item.url,"").trimEnd();
     else if (Array.isArray(item.indices) && item.indices[1]===text.length && /^https:\/\/t\.co\/\w+$/.test(text.slice(item.indices[0]))) text=text.slice(0,item.indices[0]).trimEnd();
-    media.push({poster,kind:item.type==="video"?"video":item.type==="animated_gif"?"gif":"image",alt:string(item.ext_alt_text)});
+    const info=item.video_info??item.media_info?.video_info??item.media_results?.result?.media_info?.video_info;
+    const variants:Variant[]=[];
+    for (const file of (Array.isArray(info?.variants)?info.variants:[]).slice(0,12)) {
+      const url=videoUrl(file?.url);
+      if (!url || file.content_type!=="video/mp4") continue;
+      const size=url.match(/\/(\d+)x(\d+)\//);
+      variants.push({url,bitrate:Number(file.bitrate)||0,label:size?Math.min(+size[1],+size[2])+"p":"MP4"});
+    }
+    variants.sort((a,b)=>b.bitrate-a.bitrate);
+    const seconds=Math.round(Number(info?.duration_millis)/1000);
+    const duration=seconds>0?Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):undefined;
+    media.push({poster,variants,duration,kind:item.type==="animated_gif"?"gif":item.type==="video"||info?"video":"image",alt:string(item.ext_alt_text).slice(0,1000)});
+    if (media.length===4) break;
   }
   const post:Post = {id,author:{name:name||handle,handle},text:text.slice(0,8000),
     truncated:text.length>8000 || (!long && !!legacy.truncated),
@@ -53,6 +65,13 @@ export function normalize(input:Json, nested=false):Post|undefined {
   if (Array.isArray(values)) {
     const fields = new Map(values.map(v=>[v.key,v.value?.string_value]));
     const options = [1,2,3,4].map(i=>string(fields.get("choice"+i+"_label"))).filter(Boolean);
+    const link=string(fields.get("card_url")??fields.get("vanity_url")??result.card.legacy.url);
+    const title=string(fields.get("title")).slice(0,180);
+    if (title && /^https:\/\//i.test(link) && URL.canParse(link)) {
+      const url=new URL(link);
+      const image=imageUrl(values.find(v=>["summary_photo_image_large","thumbnail_image_original"].includes(v.key))?.value?.image_value?.url);
+      if (!url.username && !url.password) post.card={title,url:url.href,image};
+    }
     if (options.length>1) post.poll=options.map(label=>({label}));
   }
   return post;

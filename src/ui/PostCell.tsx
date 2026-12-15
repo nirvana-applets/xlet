@@ -1,3 +1,4 @@
+import {Tile} from "../screens/media/Tile";
 import { PostText } from "./PostText";
 import "./posts.css";
 import { memo, useState } from "react";
@@ -9,7 +10,7 @@ const shortDate=new Intl.DateTimeFormat('en',{month:'short',day:'numeric'});
 const postDate=new Intl.DateTimeFormat("en",{timeStyle:"short",dateStyle:"medium"});
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
-  open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number):void;
+  open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number,download?:boolean):void;
   link(url:string):void; menu(post:Post):void; action(post:Post,name:Action,check:boolean,event:Event):void;
 };
 function ActionRow({post,events}:{post:Post;events:PostEvents}) {
@@ -29,12 +30,8 @@ function MediaGrid({post,events}:{post:Quoted;events:PostEvents}) {
   if (!post.media?.length) return null;
   if (post.sensitive && !show) return <button className="row qc" onClick={() => set(true)}><Icon name="eye-off"/>Sensitive media · Show</button>;
   const media = post.media.slice(0,4);
-  return <div className={"md mg m"+media.length}>{media.map((m,index) => <button key={index} className="ph"
-    aria-label={m.alt || m.kind} onClick={() => events.media(post,index)}>
-    {imageUrl(m.poster) && <img decoding="async" loading="lazy" referrerPolicy="no-referrer" alt={m.alt} src={imageUrl(m.poster)}/>}
-    {m.kind !== "image" && <span className="play"><Icon name="play"/></span>}
-    {m.kind === "gif" ? <span className="gifb">GIF</span> : m.duration && <span className="dur">{m.duration}</span>}
-  </button>)}</div>;
+  return <div className={"md mg m"+media.length}>{media.map((m,index)=>
+    <Tile key={m.poster+index} post={post} index={index} events={events}/>)}</div>;
 }
 export const PostCell = memo(function PostCell({post,events,focal=false}:{post:Post;events:PostEvents;focal?:boolean}) {
   const age=(Date.now()-(post.created??0))/60000;

@@ -1,7 +1,7 @@
 export type Action = "reply" | "repost" | "like" | "views" | "bookmark" | "share";
 export type Outcome = "off" | "on" | "pending" | "failed" | "unknown";
 export type Author = { name:string; handle:string; avatar?:string; badge?:"blue"|"gold"|"government" };
-export type Media = { kind:"image"|"video"|"gif"; poster:string; alt:string; duration?:string };
+export type Media = { kind:"image"|"video"|"gif"; poster:string; alt:string; variants?:Variant[]; duration?:string };
 export type Quoted = {id:string; author:Author; text:string; media?:Media[]; sensitive?:boolean};
 export type Post = Quoted & {
   created?:number; truncated?:boolean; time?:string; ad?:boolean; pinned?:boolean; repostedBy?:string; note?:string;
@@ -17,3 +17,9 @@ export function imageUrl(raw?:string) {
     if (url.origin === "https://pbs.twimg.com" && !url.username && !url.password) return url.href;
   } catch { /* Missing image. */ }
 }
+export function videoUrl(input:unknown) {
+  if (typeof input!=="string" || input.length>2048 || !URL.canParse(input)) return;
+  const url=new URL(input);
+  if (url.origin==="https://video.twimg.com" && !url.username && !url.password && /\.mp4$/i.test(url.pathname)) return url.href;
+}
+export type Variant={url:string;bitrate:number;label:string};

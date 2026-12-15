@@ -17,6 +17,12 @@ import { Diagnostics } from "./diagnostics/Diagnostics";
 
 declare const __HACKLET_DEBUG__: boolean;
 
+// X's MP4 host rejects the applet origin as referrer. HTMLVideoElement
+// has no referrerPolicy attribute, so apply the policy before mounting.
+const referrer=document.createElement("meta");
+referrer.name="referrer";
+referrer.content="no-referrer";
+document.head.append(referrer);
 const root = createRoot(document.getElementById("root")!);
 root.render(<p role="status">Opening X…</p>);
 connect().then(client => {
