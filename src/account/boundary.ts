@@ -3,7 +3,7 @@ import type { Hacklet } from "hacklet/sdk";
 
 export type Identity = {state:"verified"; id:string;handle?:string;displayName?:string;avatar?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
 export type Lease = { owner:string; handle?:string; displayName?:string;avatar?:string; generation:number; signal: AbortSignal };
-type Snapshot = { lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" };
+type Snapshot = { lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" | "unavailable" };
 type Store = { clear(): void; erase?(owner:string): Promise<void> };
 
 export function createBoundary(client: Hacklet) {
@@ -60,12 +60,17 @@ export function createBoundary(client: Hacklet) {
   }
   let ready=Promise.resolve();
   let attempted = -1;
+  function unavailable(gen:number) {
+    if (gen!==primary.state.generation || snapshot.lease || !["unverified","unavailable"].includes(snapshot.state)) return;
+    resolving=-1;
+    publish({state:"unavailable",lease:null});
+  }
   async function inspectMenu(generation:number) {
     attempted = generation;
     const result = await primary.invoke("openViewer");
     // X ignores Escape during the drawer entrance. Identity is delivered
     // independently while it animates. Never dismiss a different document.
-    if (result.noop || (result.outcome !== "observed" && result.completedSteps !== 1)) return;
+    if (result.noop || (result.outcome !== "observed" && result.completedSteps !== 1)) return unavailable(generation);
     await new Promise(resolve => setTimeout(resolve,500));
     if (primary.state.generation === generation && !client.website.state.shown)
       await primary.invoke("closeViewer");
@@ -89,7 +94,7 @@ export function createBoundary(client: Hacklet) {
           if (signal.aborted || gen!==primary.state.generation || client.website.state.shown) return cancel();
           if (act.state.generation===previous || event.stale || !event.bound || event.status!=="ready" ||
               event.value?.handle!==handle || !/^[1-9][0-9]{0,19}$/.test(event.value.id)) return;
-          void primary.invoke("bindViewer",event.value).catch(()=>{ resolving=-1; });
+          void primary.invoke("bindViewer",event.value).catch(()=>unavailable(gen));
           finish(true);
         }
         signal.addEventListener("abort",cancel,{once:true});
@@ -131,7 +136,7 @@ export function createBoundary(client: Hacklet) {
       if (!snapshot.lease || value?.state!=="verified") return;
     }
     if (value?.state === "menu" && attempted !== primary.state.generation && !client.website.state.shown)
-      ready=inspectMenu(primary.state.generation).catch(()=>{});
+      { const gen=primary.state.generation; ready=inspectMenu(gen).catch(()=>unavailable(gen)); }
     if (value?.state==="handle" && /^[a-z0-9_]{1,15}$/.test(value.handle)) {
       const handle=value.handle, gen=primary.state.generation;
       if (snapshot.lease?.handle && snapshot.lease.handle!==handle) { void clear(); return; }
@@ -141,7 +146,7 @@ export function createBoundary(client: Hacklet) {
       if (lease?.handle===handle) {
         void primary.invoke("bindViewer",{handle,id:lease.owner.slice(2)}).catch(()=>{});
       } else {
-        ready=resolveProfile(handle,gen).catch(()=>{ resolving=-1; });
+        ready=resolveProfile(handle,gen).catch(()=>unavailable(gen));
       }
       return;
     }

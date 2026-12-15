@@ -77,7 +77,7 @@ export function observeViewer(page: PageRuntime) {
   const scan = observeArticles(page, reader);
   let avatar:string|undefined,displayName:string|undefined;
   bind=(key,handle,photo,label)=>{
-    if (retired || !/^\w{1,15}$/.test(handle)) return;
+    if (retired || typeof handle!=="string" || !/^\w{1,15}$/.test(handle)) return;
     avatar=photo??avatar;
     displayName=label;
     accept(key,handle);
