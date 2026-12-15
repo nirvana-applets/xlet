@@ -71,7 +71,7 @@
 .post.focal .tx { font-size:calc(17px * var(--scale,1)); line-height:24px }
 .post .identity { display:flex; align-items:center; min-width:0; flex:0 1 auto; gap:4px; font:inherit }
 .post .hd { font-size:inherit; line-height:1.35 }
-.hd small,.stale,.lc small { color:var(--ink-2) }
+.hd small,.lc small { color:var(--ink-2) }
 .portrait { width:var(--av-feed); height:var(--av-feed); border-radius:50%; object-fit:cover }
 .post .ph { min-width:0; overflow:hidden; background:var(--surface-2) }
 .ph img { width:100%; height:100%; object-fit:cover }
@@ -138,7 +138,11 @@
 
 .pull-indicator,.feed-busy { position:absolute; inset-inline:0; text-align:center; z-index:3; pointer-events:none; color:var(--accent-text) }
 .pull-indicator { opacity:0; top:-20px }
-.feed-busy { top:8px }
+.feed-busy { position:sticky; top:8px; height:0 }
+.home-feed .feed-busy { top:calc(2 * var(--bar) + 8px) }
+.feed-busy i { display:inline-block; width:24px; height:24px; border-radius:50%; border:3px solid var(--line); border-top-color:currentColor; background:var(--canvas); animation:refresh-spin .8s linear infinite }
+@keyframes refresh-spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) { .feed-busy i { animation:none } }
 .post:not(.focal):active:not(:has(button:active,a:active,details:active)), .actions button:active,
 [role=tab]:active,.keep button:active,.reply-bar:active,.profile-actions button:active,.post .tx button:active { background-color:var(--press) }
 .fab:active { background:var(--accent-press); transform:scale(.96) }

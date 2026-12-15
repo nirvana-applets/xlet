@@ -111,7 +111,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
     const height = memory.heights.get(row.id) ?? estimates?.[index] ?? 100;
     if (y + height + inset >= offset - viewport && y + inset <= offset + viewport * 2) {
       visible.push(<div key={row.id} ref={rowRef(row.id)} data-row={row.id} data-height={height} style={{position:"absolute",insetInline:0,top:y,contain:"layout paint"}}>
-        {feed.stale.has(row.id) && <small className="stale">Last saved view</small>}{render(row)}
+        {render(row)}
       </div>);
     }
     y += height;
@@ -182,7 +182,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
 
     {header && <div ref={head}>{header}</div>}
     <div ref={indicator} aria-hidden="true" className="pull-indicator">↓</div>
-    {busy && <div role="status" className="feed-busy">Loading…</div>}
+    {busy && <div role="status" aria-label="Refreshing" className="feed-busy"><i/></div>}
     {away && !!feed.incoming.length && <div className="posted"><button className="button primary" onClick={() => { reveal(); port.current!.scrollTop=0; }}>
       <Icon name="arrow-up" size={18}/>
       {avatar && [...new Set(feed.incoming.slice(0,6).map(avatar))].filter(Boolean).slice(0,3).map(src=>
