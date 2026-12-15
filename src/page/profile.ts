@@ -104,10 +104,15 @@ function relationshipRows(doc:Document) {
   return [...rows.values()];
 }
 export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
-  let listSignature="";
+  const signatures=new Map<string,string>();
   const profiles=new Map<string,Profile>();
   const pending=new Map<string,ReturnType<typeof timeline>>();
-  let signature="";
+  function unchanged(scope:string,next:string){
+    if(signatures.get(scope)===next)return true;
+    if(signatures.size>=12)signatures.delete(signatures.keys().next().value!);
+    signatures.set(scope,next);
+    return false;
+  }
   const batch=readBatch(()=>{
     const doc=page.document,owner=viewer(),path=doc.location.pathname,key=profileScope(path);
     if (!key || !owner || signedOut(doc)) return;
@@ -122,8 +127,7 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
       const empty=!rows.length && [...doc.querySelectorAll('main [role=heading],main h2,[role=main] [role=heading]')].some(n=>
         !n.closest("article") && /^(?:No (?:verified )?followers(?: yet)?|You aren.t following anyone yet|@\w+ (?:isn.t following anyone|doesn.t have any followers)(?: yet)?|Looking for followers\?)$/i.test(n.textContent?.trim()??""));
       const signature=JSON.stringify([scope,rows,empty]);
-      if (signature===listSignature) return;
-      listSignature=signature;
+      if(unchanged(scope,signature))return;
       if(empty) page.feed("people",scope).publish([],{replace:true,complete:true});
       else if (rows.length) page.feed("people",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false});
       return;
@@ -148,8 +152,7 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
     const empty=media ? [...doc.querySelectorAll('span,h1,h2,[role=heading]')].some(n=>!n.closest('article') && /^(?:you haven.t posted videos yet|photos and videos you post|when you post photos|you haven.t (?:posted|shared) any (?:media|photos)|no media yet)/i.test(n.textContent?.trim()??'')) : [...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article") && /hasn.t posted|hasn.t reposted|no posts yet|hasn.t liked|hasn.t shared/i.test(n.textContent??""));
     if (media && empty && !rows.length) info.state='No media to show';
     const next=JSON.stringify([scope,info,rows,empty]);
-    if (next===signature) return;
-    signature=next;
+    if(unchanged(scope,next))return;
     page.feed("profile",scope).set(info);
     if (rows.length || response?.end || empty) page.feed("articles",scope).publish(rows.map(value=>({key:value.id,value})),{replace:empty && !rows.length,...(response?.end || empty)?{complete:true}:{}});
   });
@@ -170,6 +173,7 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
     const kind=scope.split("-").at(-1);
     if (!kind || !["following","followers","verified_followers","followers_you_follow"].includes(kind)) return;
     try {
+      const args=JSON.parse(url.searchParams.get("variables")??"{}");
       const data=JSON.parse(r.body).data;
       const user=data?.user?.result??data?.user_result_by_screen_name?.result;
       const instructions=user?.timeline?.timeline?.instructions??user?.timeline_v2?.timeline?.instructions??user?.timeline?.instructions;
@@ -179,7 +183,7 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
         if (person) items.push(person);
       }
       if (items.length && decode(user)?.handle.toLowerCase()===scope.split("-")[1])
-        page.feed("people",owner+"-"+scope).publish(items.slice(0,50).map(value=>({key:value.id,value})),{replace:false});
+        page.feed("people",owner+"-"+scope).publish(items.slice(0,160).map(value=>({key:value.id,value})),{replace:!args.cursor});
     } catch { /* No recognized relationship list. */ }
   });
   page.net.tap(["/UserByScreenName","/UserOriginalsTimeline","/UserTweets","/UserMedia","/UserReplies","/Likes"],r=>{

@@ -5,7 +5,7 @@ export function historyKey(path:string) {
 }
 export function section(path:string) {
   const activity=postList(path);if(activity)return activity.key;
-  if (/^\/settings\/(accessibility|content_you_see|contacts|audience_and_tagging|data|explore|your_tweets|spaces|notifications\/(?:filters|advanced_filters)|display)$/.test(path)) return path.slice(1).replaceAll("/","-");
+  if (/^\/settings\/(languages|accessibility|content_you_see|contacts|audience_and_tagging|data|explore|your_tweets|spaces|notifications\/(?:filters|advanced_filters)|display)$/.test(path)) return path.slice(1).replaceAll("/","-");
   if (path==="/i/premium_sign_up") return "premium";
   if (/^\/i\/communities\/(suggested|\d{1,20}\/(?:members|about))$/.test(path)) return path.slice(3).replaceAll("/","-");
   if (path==="/messages" || /^\/i\/chat(?:\/[^/]+(?:\/(?:info|search))?)?$/.test(path)) return "messages";

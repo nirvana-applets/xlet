@@ -142,6 +142,35 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
     page.feed("articles",owner+"-"+key).publish(posts.map(value=>({key:value.id,value})),
       {replace:!!response && !response.append,complete:!!response?.end});
   });
+  page.net.tap(["/ListLatestTweetsTimeline","/Bookmarks","/Likes","/UserLikes"],r=>{
+    const url=new URL(r.url),owner=viewer(),op=url.pathname.split("/").at(-1);
+    if (!owner || !op || r.status!==200 || !["https://x.com","https://api.x.com"].includes(url.origin))return;
+    try {
+      const variables=JSON.parse(url.searchParams.get("variables")??"{}");
+      const data=JSON.parse(r.body).data;
+      const key=historyKey(page.location.pathname);
+      const list=page.location.pathname.match(/^\/i\/lists\/(\d+)$/)?.[1];
+      const user=data?.user?.result;
+      let instructions,filter;
+      if (op==="ListLatestTweetsTimeline" && list && variables.listId===list) {
+        instructions=data?.list?.tweets_timeline?.timeline?.instructions;
+        filter="list-"+list;
+      } else if(op==="Bookmarks" && key==="history-bookmarks"){
+        instructions=data?.bookmark_timeline_v2?.timeline?.instructions??data?.bookmark_timeline?.timeline?.instructions;
+        filter=key;
+      } else if((op==="Likes" || op==="UserLikes") && key==="history-likes" && (user?.rest_id??variables.userId)===owner){
+        instructions=user?.timeline_v2?.timeline?.instructions??user?.timeline?.timeline?.instructions;
+        filter=key;
+      }
+      if (!filter || !Array.isArray(instructions))return;
+      const result=timeline({threaded_conversation_with_injections_v2:{instructions}});
+      const rows=result.rows.slice(0,120);
+      if (!rows.length && !result.end)return;
+      if (key)for (const row of rows)row.actions={...row.actions,[key==="history-bookmarks"?"bookmark":"like"]:"on"};
+      page.feed("articles",owner+"-"+filter).publish(rows.map(value=>({key:value.id,value})),
+        {replace:!variables.cursor,complete:result.end});
+    } catch { /* Only recognized timeline placements belong to this feed. */ }
+  });
   page.net.tap(["/HomeTimeline","/HomeLatestTimelineQuery","/TweetDetail","/TweetResultByRestId"],r=>{
     const url=new URL(r.url);
     if (!["https://x.com","https://api.x.com"].includes(url.origin) || r.status!==200) return;

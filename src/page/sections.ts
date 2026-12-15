@@ -3,6 +3,7 @@ import {section,postList,type Entry} from "../shared/sections";
 import {settingKey,settingLabel} from './settings';
 import {signedOut} from "./identity";
 import {people} from "./profile";
+import {timeline} from "./timeline";
 import {articles} from "./articles";
 
 function alerts(doc:Document,key:string) {
@@ -44,6 +45,19 @@ function messages(doc:Document) {
 function overview(doc:Document,key:string) {
   const rows=new Map<string,Entry>();
   if (key.startsWith("settings-")) {
+    if (key==="settings-languages") {
+      const pane=[...doc.querySelectorAll('[role=dialog]')].at(-1)??doc.querySelector('main,[role=main]');
+      if (!pane) return;
+      for (const link of [...pane.querySelectorAll('a[href^="/settings/"]')].slice(0,40)) {
+        const path=link.getAttribute("href")??"";
+        if (!/^\/settings\/(?:display_language|language|content_languages|languages\/\w+|your_twitter_data\/languages)$/.test(path)) continue;
+        const title=link.textContent?.trim().slice(0,160);
+        if (title) rows.set(path,{id:path,title,detail:"Read only"});
+      }
+      if (rows.size) return {rows:[...rows.values()],empty:false};
+      if ([...pane.querySelectorAll('h1,h2,[role=heading]')].some(node=>node.textContent?.trim()==="Languages") &&
+          !pane.querySelector('[role=progressbar],[aria-busy=true],[aria-checked]')) return {rows:[],empty:true};
+    }
     const dialog=[...doc.querySelectorAll('[role=dialog]')].at(-1);
     if (!dialog) return;
     const switches=dialog.querySelectorAll('[role=switch][aria-checked],[role=radio][aria-checked],[role=checkbox][aria-checked]');
@@ -137,7 +151,33 @@ function activityRows(doc:Document,handle?:string){
   return {rows,empty};
 }
 export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
-  let previous="";
+  const previous=new Map<string,string>();
+  function unchanged(scope:string,signature:string){
+    if(previous.get(scope)===signature)return true;
+    if(previous.size>=12)previous.delete(previous.keys().next().value!);
+    previous.set(scope,signature);
+    return false;
+  }
+  page.net.tap(["/NotificationsTimeline"],r=>{
+    const url=new URL(r.url),owner=viewer(),key=section(page.location.pathname);
+    if(!owner || !key?.startsWith("alerts-") || r.status!==200 ||
+       !["https://x.com","https://api.x.com"].includes(url.origin) || !url.pathname.endsWith("/NotificationsTimeline"))return;
+    try {
+      const variables=JSON.parse(url.searchParams.get("variables")??"{}");
+      if(String(variables.timelineType).toLowerCase()!==key.slice(7))return;
+      const body=JSON.parse(r.body),data=body.data??body;
+      const instructions=data.viewer?.notifications_timeline?.timeline?.instructions??
+        data.notifications_timeline?.timeline?.instructions??data.timeline?.instructions;
+      if(!Array.isArray(instructions))return;
+      const posts=timeline({threaded_conversation_with_injections_v2:{instructions}}).rows;
+      const records=posts.filter(post=>!post.ad).slice(0,80).map(post=>{
+        const path="/"+post.author.handle+"/status/"+post.id;
+        const value:Entry={id:path,path,title:post.author.name+" · @"+post.author.handle,detail:post.text.slice(0,450),people:[post.author.handle]};
+        return {key:path,value};
+      });
+      if(records.length)page.feed("sections",owner+"-"+key).publish(records,{replace:false});
+    }catch{ /* Keep notifications from the selected document tab. */ }
+  });
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
     if (!owner || !key || signedOut(doc)) return;
@@ -146,8 +186,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
       if(!activity)return;
       const scope=owner+"-"+key;
       const signature=JSON.stringify([scope,activity]);
-      if(signature===previous)return;
-      previous=signature;
+      if(unchanged(scope,signature))return;
       const records=activity.posts??activity.rows;
       if(records.length||activity.empty)page.feed(activity.posts?"articles":"sections",scope).publish(records.slice(0,50).map(value=>({key:value.id,value})),{replace:!records.length,complete:!records.length});
       return;
@@ -156,8 +195,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;
     const signature=JSON.stringify([scope,result]);
-    if (signature===previous) return;
-    previous=signature;
+    if(unchanged(scope,signature))return;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
       {replace:key.startsWith("settings-") || key==="messages" || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
   });
