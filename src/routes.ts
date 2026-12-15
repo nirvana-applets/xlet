@@ -73,12 +73,20 @@ add("profile", "/:handle /:handle/with_replies /:handle/highlights /:handle/arti
 add("unavailable", "/*");
 
 // A confirmed protected step is narrower than an explicit View website from the shell.
+let chatUnlock=false;
+export function chatPage(raw:string|null) {
+  if (!raw || !URL.canParse(raw)) return false;
+  const url=new URL(raw);
+  return url.origin==="https://x.com" && (/^\/i\/chat(?:\/|$)/.test(url.pathname) || url.pathname==="/messages");
+}
+export function unlocking(){return chatUnlock;}
+export function beginUnlock(){chatUnlock=true;limitedPin=true;}
 let limitedPin = false;
-export function limitWebsite(value:boolean) { limitedPin = value; }
+export function limitWebsite(value:boolean) { limitedPin = value;chatUnlock=false; }
 
 export const options: RouterOptions = {
   routes, decide: context => context.pin === "user" &&
-    (!limitedPin || protectedStep(context.url)) ? "website" : "custom",
+    (!limitedPin || (chatUnlock?chatPage(context.url):protectedStep(context.url))) ? "website" : "custom",
   screens: ["setup","stats","ai-settings","keep","chat", "chat-thread", "compose",
     "recovery-journal", "search-entry", "gap"],
 };

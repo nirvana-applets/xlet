@@ -1,3 +1,4 @@
+import {chatIntent} from "../../shared/messages";
 import {AccountActions} from "../profile/AccountActions";
 import {PrivateRow} from "../../ai/Ask";
 import type {PostEvents} from "../../ui/PostCell";
@@ -61,6 +62,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       <button className="row" onClick={()=>compose("quote")}><Icon name="plus"/>Quote</button>
     </>}
     {kind==="share" && <>
+      {lease&&<button className="row" onClick={()=>{chatIntent.set(lease,{url});close();navigate({url:"/i/chat/compose",sameDocument:true,skipGuard:true});}}><Icon name="mail"/>Send via Direct Message</button>}
 
       {!post.ad&&<button className="row" onClick={()=>{close();file(post);}}><Icon name="bookmark"/>File in Keep</button>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>

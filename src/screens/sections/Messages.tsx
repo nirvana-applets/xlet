@@ -1,3 +1,4 @@
+import {beginUnlock,chatPage} from "../../routes";
 import {useEffect,useState,useRef} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {feedStore} from "hacklet/sdk/data";
@@ -5,32 +6,91 @@ import {Skeleton} from "../../ui/states";
 import {Icon} from "../../ui/Icon";
 import type {Lease} from "../../account/boundary";
 import type {Entry} from "../../shared/sections";
+import {messageKey,chatIntent,type ChatAction} from "../../shared/messages";
+import {digest} from "../../shared/digest";
 
-export function Messages({lease,cancel}:{lease:Lease;cancel:()=>void}) {
+export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:string}) {
   const client=useHacklet();
-  const {reload}=useRouter();
-  const [state,set]=useState<"loading"|"locked"|"unavailable">("loading");
+  const {navigate,viewWebsite,state:router}=useRouter();
+  const key=messageKey(path);
+  const composing=key==="messages-compose",inbox=key==="messages",requests=key==="messages-requests";
+  const [rows,set]=useState<readonly Entry[]>();
+  const [error,fail]=useState("");
   const [attempt,retry]=useState(0);
-  const current=useRef(0);
+  const [busy,wait]=useState(false);
+  const [query,search]=useState(chatIntent.get(lease)?.handle??"");
+  const [draft,type]=useState("");
+  const sending=useRef(false);
+  const go=(url:string)=>navigate({url,sameDocument:true});
   useEffect(()=>{
-    const store=feedStore<Entry>(client.context("primary"),"sections",{key:lease.owner.slice(2)+"-messages",persist:false});
-    const timer=setTimeout(()=>{if(current.current===attempt)set("unavailable");},9000);
+    if(!key){set([]);return;}
+    const store=feedStore<Entry>(client.context("primary"),"sections",{key:lease.owner.slice(2)+"-"+key,persist:false});
+    let active=true;
+    const timer=setTimeout(()=>{if(active)set([]);},12000);
     function read(){
       const snap=store.getSnapshot();
-      if (current.current!==attempt || lease.signal.aborted || !store.watch.get().bound || snap.status!=="ready") return;
+      if (!active || lease.signal.aborted || !store.watch.get().bound || snap.status!=="ready" || (!snap.items.length&&!snap.complete)) return;
       clearTimeout(timer);
-      set(snap.items.some(i=>i.id==="locked")?"locked":"unavailable");
+      set(snap.items.length?snap.items:[{id:"empty",title:"No messages yet"}]);
     }
     const stop=store.subscribe(read);
     read();
-    return ()=>{clearTimeout(timer);stop();store.close();};
-  },[lease,client,attempt]);
-  if(state==="loading") return <Skeleton label="Checking Messages"/>;
-  return <section className="unavailable">
-    <Icon name="mail" size={40}/>
-    <h2>{state==="locked"?"Unlock Messages":"Messages are unavailable"}</h2>
-    <p>{state==="locked"?"X requires a passcode. Only enter it on X. The inbox can’t open here until X offers a separate unlock page.":"We couldn’t load your inbox. Try checking again later."}</p>
-    <button className="button primary" onClick={()=>{set("loading");retry(++current.current);reload();}}>Check again</button>
+    return ()=>{active=false;clearTimeout(timer);stop();store.close();};
+  },[lease,client,attempt,key]);
+  const act=async(kind:ChatAction["kind"],id?:string,text?:string)=>{
+    if(sending.current||lease.signal.aborted||!key)return;
+    sending.current=true;wait(true);fail("");
+    const ctx=client.context("primary"),generation=ctx.state.generation;
+    const current=()=>!lease.signal.aborted&&ctx.state.generation===generation&&new URL(ctx.state.url??"https://x.com").pathname===path;
+    const invoke=(receipt?:string)=>ctx.invoke<{blocked?:boolean}>("messageAction",{owner:lease.owner,path,kind,id,text,receipt},{deadlineMs:8000});
+    try{
+      if(kind==="send"||kind==="react"){
+        const scope="dm:"+await digest(kind+"-"+path+"-"+(id??""));
+        if(!current())return;
+        const pending=await client.actions.lookup(lease.owner,scope);
+        if(pending.length){fail("A previous action is unconfirmed. Check the conversation on X.");return;}
+        const result=await client.actions.perform(lease.owner,scope,true,current,async receipt=>{
+          const r=await invoke(receipt);
+          if(r.value?.blocked || (r.outcome==="failed" && (r.completedSteps??0)<(kind==="send"?2:1)))return "reject";
+          return r.outcome==="observed"?"confirm":"unknown";
+        },state=>state);
+        if(result.state==="confirm"&&kind==="send")type("");
+        if(result.state!=="confirm")fail(result.state==="reject"?"X didn’t offer this action.":"Couldn’t verify this action. Check on X before trying again.");
+      }else{
+        const r=await invoke();
+        if(r.value?.blocked||r.outcome!=="observed")fail("Couldn’t open this on X. Check the account and try again.");
+      }
+    }catch{fail("Couldn’t confirm. Check on X before trying again.");}
+    finally{sending.current=false;wait(false);}
+  };
+  const unlock=()=>{if(!lease.signal.aborted && chatPage(router.contexts.primary.url)){beginUnlock();viewWebsite("primary");}};
+  if(!rows && !composing)return <Skeleton label="Checking Messages"/>;
+  const locked=rows?.some(row=>row.id==="locked");
+  if(locked||(!composing&&!rows?.length))return <section className="unavailable">
+    <Icon name="mail" size={40}/><h2>{locked?"Unlock Messages":"Check Messages on X"}</h2>
+    <p>{locked?"Enter your passcode only on X.":"Open X to check whether your inbox needs a passcode."} Choose Done to return.</p>
+    <button className="button primary" onClick={unlock}>Unlock on X</button>
+    <button className="button secondary" onClick={()=>{set(undefined);retry(n=>n+1);client.context("primary").resync();}}>Check again</button>
     <button className="button secondary" onClick={cancel}>Cancel</button>
   </section>;
+  const conversation=!inbox&&!requests&&!composing;
+  return <>
+    {inbox&&<div className="timelines"><button onClick={()=>go("/i/chat/requests")}>Message requests</button>
+      <button onClick={()=>{chatIntent.delete(lease);go("/i/chat/compose");}}>New message</button></div>}
+    {composing&&<div className="search-entry"><input aria-label="Find a recipient" placeholder="Search people" value={query} maxLength={70} onChange={e=>search(e.target.value)}/>
+      <button className="row" disabled={!query.trim()||busy} onClick={()=>void act("search",undefined,query.trim())}>Search</button></div>}
+    <div className="feed" aria-label={conversation?"Conversation":"Conversations"}>
+      {rows?.map(row=>row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
+        <div key={row.id} style={{padding:12,margin:8,marginLeft:row.mine?"20%":8,marginRight:row.mine?8:"20%",background:row.mine?"var(--accent)":"var(--press)",borderRadius:18,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>
+          {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}>♡</button>}
+        </div>:<button className="row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>void act(composing?"choose":"open",row.id,row.title)}>
+          {row.avatars?.[0]&&<img alt="" width={44} height={44} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}
+          <span id={"chat-"+row.id}><strong>{row.title}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread">●</span>}</button>)}
+    </div>
+    {conversation&&<>{chatIntent.get(lease)?.url&&<button className="row" onClick={()=>{type(chatIntent.get(lease)!.url!);chatIntent.delete(lease);}}>Insert shared post link</button>}
+      <div className="search-entry"><textarea value={draft} disabled={busy} aria-label="Message" placeholder="Write a message" maxLength={4000} onChange={e=>type(e.target.value)}/>
+      <button className="button primary" disabled={busy||!draft.trim()} onClick={()=>void act("send",undefined,draft)}>Send</button></div></>}
+    {error&&<p role="alert">{error}</p>}
+    <button className="row" onClick={unlock}>Open Chat on X ↗︎</button>
+  </>;
 }

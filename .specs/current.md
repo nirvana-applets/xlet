@@ -1224,3 +1224,9 @@ After verified deletion, a bounded set of deleted ids belongs to the live accoun
 ### Settings and account entry
 
 Mute and block pages use account-scoped document rows. Settings filters out unfinished rows. Log out asks before continuing to X, which owns the final account action. Account switching opens the X menu and returns through account verification.
+
+### Chat hand-off and memory-only rows
+
+The explicit Unlock on X visit keeps the same verified lease on return while the URL stays in X Chat. Other visits still clear and reload. The reader observes the embedded open shadow root, scopes rows to an account and route, and requires separate request and conversation evidence. Profile Message and post sharing start recipient selection. Message text and shared links stay in memory. A write needs a current owner, route, control and receipt. An uncertain action blocks another attempt on the same target.
+
+Revision 252 returned from the website to the same document. Revision 256 showed one inbox row. Revision 257 opened the new message screen, but opening an inbox row timed out after 4,005 ms. No passcode prompt was present in this inbox. The updated opener, requests, recipient selection, sending and reactions remain synthetic only. No message sent. Request management and message deletion are unfinished.

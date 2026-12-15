@@ -1,3 +1,4 @@
+import {messages,chatRoot,bindMessages} from "./messages";
 import {imageUrl} from "../shared/post";
 import {readBatch,type PageRuntime} from "hacklet/sdk/page";
 import {section,postList,type Entry} from "../shared/sections";
@@ -37,14 +38,6 @@ function alerts(doc:Document,key:string) {
   return {rows:[...rows.values()],empty};
 }
 
-function messages(doc:Document) {
-  // Read only fixed prompt labels. Never inspect passcode controls or conversation text.
-  const locked=[...doc.querySelectorAll("main h1,main h2,main span,[role=dialog] span,[role=heading]")].some(n=>
-    !n.children.length && !n.closest("article,[contenteditable=true],[role=textbox],[role=listitem]") &&
-    /^(?:enter|create|set up|confirm|forgot|unlock).{0,20}(?:passcode|pin)\b/i.test(n.textContent?.trim()??""));
-  if (!locked && !doc.querySelector('[data-testid="DMDrawer"],[data-testid="conversation"],main [data-testid="emptyState"]')) return;
-  return {rows:locked?[{id:"locked",title:"Unlock Messages"}]:[],empty:!locked};
-}
 function overview(doc:Document,key:string) {
   const rows=new Map<string,Entry>();
   if (key.startsWith("settings-")) {
@@ -169,6 +162,9 @@ function activityRows(doc:Document,handle?:string){
   return {rows,empty};
 }
 export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
+  bindMessages(viewer);
+  let watched:ParentNode|undefined;
+  const changes=new MutationObserver(()=>batch.schedule());
   const previous=new Map<string,string>();
   function unchanged(scope:string,signature:string){
     if(previous.get(scope)===signature)return true;
@@ -198,6 +194,13 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
   });
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
+    const chat=!!key?.startsWith("messages");
+    const root=chat?chatRoot(doc):undefined;
+    if(watched!==root){
+      changes.disconnect();
+      watched=root;
+      if(root && root!==doc)changes.observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["aria-pressed","aria-label","data-message-id"]});
+    }
     if (!owner || !key || signedOut(doc)) return;
     if(key.startsWith("post-")){
       const activity=activityRows(doc,viewerHandle());
@@ -209,13 +212,13 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
       if(records.length||activity.empty)page.feed(activity.posts?"articles":"sections",scope).publish(records.slice(0,50).map(value=>({key:value.id,value})),{replace:!records.length,complete:!records.length});
       return;
     }
-    const result=key==="messages"?messages(doc):key.startsWith("lists-")?lists(doc):key.startsWith("alerts-")?alerts(doc,key):overview(doc,key);
+    const result=chat?messages(doc):key.startsWith("lists-")?lists(doc):key.startsWith("alerts-")?alerts(doc,key):overview(doc,key);
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;
     const signature=JSON.stringify([scope,result]);
     if(unchanged(scope,signature))return;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
-      {replace:key.startsWith("settings-") || key==="messages" || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
+      {replace:key.startsWith("settings-") || chat || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
   });
   return batch.schedule;
 }

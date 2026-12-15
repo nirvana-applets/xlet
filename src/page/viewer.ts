@@ -82,6 +82,17 @@ export function observeViewer(page: PageRuntime) {
   observeOptions(page,()=>owner,()=>name);
   const reader=()=>owner;
   const scanSections=observeSections(page,reader,()=>name);
+  // Attaching an open shadow root does not notify a light DOM observer.
+  let chatPath="";
+  function watchChat(){
+    const path=page.location.pathname;
+    if(chatPath===path)return;
+    chatPath=path;
+    if(!section(path)?.startsWith("messages"))return;
+    for(const ms of [600,1800,3600,6500,10000,15000])setTimeout(()=>{
+      if(!retired && owner && page.location.pathname===path)scanSections();
+    },ms);
+  }
   const scanSearch=observeSearch(page,reader,rememberUser);
   const scanProfile=observeProfile(page,reader,()=>name,rememberUser);
   const scan = observeArticles(page, reader);
@@ -128,6 +139,7 @@ export function observeViewer(page: PageRuntime) {
     matchProfile();
     if (!owner || retired) return;
     const path=page.location.pathname;
+    watchChat();
     if (section(path)) scanSections();
     else if (profileScope(path)) scanProfile();
     else if (searchScope(new URL(page.location.href))) scanSearch();

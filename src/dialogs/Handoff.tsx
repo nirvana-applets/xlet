@@ -4,7 +4,7 @@ import { useAccount } from "../account/Account";
 import { Panel } from "../sheets/Panel";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/feedback";
-import { limitWebsite, protectedStep, type Step } from "../routes";
+import { beginUnlock, chatPage, unlocking, limitWebsite, protectedStep, type Step } from "../routes";
 
 const reasons = {
   login: "Sign in", signup:"Create account", challenge:"Confirm your identity", passcode:"Unlock Messages",
@@ -24,7 +24,7 @@ export function Handoff({step,cancel}:{step:Step;cancel():void}) {
     setLeaveGuard(null);
     if (protectedStep(page.url) === step) {
       cancel();
-      limitWebsite(true);
+      if(step==="passcode")beginUnlock();else limitWebsite(true);
       viewWebsite("primary");
     } else if (step === "login" || step === "signup") {
       wait(true);
@@ -62,11 +62,11 @@ export function useWebsiteReturn() {
   const client = useHacklet();
   const {revealed,done,reload,state} = useRouter();
   const {boundary,lease} = useAccount();
-  const [visit,setVisit] = useState<{id:string;generation?:number;protected:boolean}|null>(null);
+  const [visit,setVisit] = useState<{id:string;generation?:number;protected:boolean;unlock:boolean;document:number}|null>(null);
   useEffect(() => {
     if (revealed && !visit) {
-      setVisit({id:revealed,generation:lease?.generation,protected:!!protectedStep(state.contexts[revealed].url)});
-    } else if (visit && revealed && visit.protected && lease && lease.generation !== visit.generation) {
+      setVisit({id:revealed,generation:lease?.generation,document:state.contexts[revealed].generation,unlock:revealed==="primary" && unlocking() && chatPage(state.contexts[revealed].url),protected:unlocking() || !!protectedStep(state.contexts[revealed].url)});
+    } else if (visit && revealed && visit.protected && (lease?.generation !== visit.generation || (visit.unlock && !chatPage(state.contexts[visit.id].url)))) {
       done(visit.id);
     } else if (visit && !revealed) {
       if (state.contexts[visit.id].pin === "user") done(visit.id);
@@ -74,6 +74,10 @@ export function useWebsiteReturn() {
       setVisit(null);
       client.context(visit.id).resync();
       if (visit.id !== "primary") client.context("primary").resync();
+      if (visit.unlock && lease && !lease.signal.aborted && lease.generation===visit.generation && chatPage(state.contexts.primary.url)) {
+        client.debug("unlock.return",{sameDocument:visit.document===state.contexts.primary.generation});
+        return;
+      }
       if (boundary.get().lease) void boundary.clear().then(() => reload(visit.id));
       else reload(visit.id);
     }

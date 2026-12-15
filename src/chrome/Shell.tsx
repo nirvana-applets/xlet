@@ -168,7 +168,7 @@ export function Shell() {
           {protectedPage==="passcode" && <Icon name="mail" size={40}/>}
           <h2>{protectedPage === "passcode" ? "Unlock Messages" : "Continue on X"}</h2>
           {protectedPage==="passcode" && <p>X requires a passcode to unlock your messages. Enter it only on X.</p>}
-          <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗︎ opens website</button>
+          <button className="button primary" onClick={() => request(protectedPage)}>{protectedPage==="passcode"?"Unlock on X":"Continue ↗︎ opens website"}</button>
           <button className="button secondary" onClick={protectedPage==="passcode"?returnFromMessages:()=>back()}>Cancel</button>
         </section>
         : !account.lease && ["notifications","compose","drafts","profile","edit-profile","follow-lists","explore","search","search-entry"].includes(id) ? <WaitingForAccount/>
@@ -178,7 +178,7 @@ export function Shell() {
         : id==="post-lists"?account.lease?<Engagements key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : id==="report" && account.lease ? <Report lease={account.lease}/>
         : id==="edit-profile" ? <Edit/>
-        : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages cancel={returnFromMessages} key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
+        : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages cancel={returnFromMessages} key={account.lease.generation+currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>
         : id==="notifications" && account.lease ? <Sections path={currentUrl.pathname} lease={account.lease}/>
         : id==="home" ? <Timeline/>

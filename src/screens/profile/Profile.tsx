@@ -1,3 +1,4 @@
+import {chatIntent} from "../../shared/messages";
 import {AccountActions} from "./AccountActions";
 import {Icon} from "../../ui/Icon";
 import {UserRow} from "./UserRow";
@@ -121,6 +122,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
         {own && info.bio!==undefined && <button className="button secondary" onClick={()=>{
           bioEdits.set(lease,{original:info.bio!,value:info.bio!});go("/settings/profile");
         }}>Edit bio</button>}
+        {!own&&<button className="icon-button" aria-label="Message" onClick={()=>{chatIntent.set(lease,{handle:info.handle});go("/i/chat/compose");}}><Icon name="mail"/></button>}
         {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
         {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
           <button className="button secondary" disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
