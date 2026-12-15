@@ -1090,3 +1090,9 @@ Six alternating flings at 500 ms spacing per timeline. For you 0/349 frames over
 Decision 0028 replaces the requirement to open the account menu on every new document. A cold start still resolves a verified handle if X supplies no numeric id. Internal returns should reuse the current lease and show retained rows. A conflicting viewer must clear the account boundary. WebView probes at revisions 205 and 206 found no initial session field on Home, profile, search, Notifications or post detail. Explore was inconclusive.
 
 Revision 207 failed cold verification. Restricting the interactive signal to timeline and viewer responses restored Home on revision 208. Its diagnostic trace followed unverified, menu, handle and verified. Removed the trace. Typecheck, applet check and build passed on the diagnostic revision.
+
+### Engagement evidence
+
+A covered focal button stopped notification-detail input before dispatch. Center the exact guarded button when obstructed. A generic success is sufficient only when the request proves the operation and target, X returns success without errors and the inverse control appears. Keep read-only inspection for older hosts. Serialize journal work, keep unknown attempts checkable, and change Keep after confirmation.
+
+Phone samples in milliseconds, WebView only. Revision 209 Home Like 2125/1700, Bookmark 2226/1736, Repost 2009/1757, on/off. Revision 210 notification detail Like failed before dispatch with a covered control. Revision 211 after centering, Like 1780/1762. One matching response per successful tap. Each pair ended off. These samples do not establish final coverage or independent request counts.

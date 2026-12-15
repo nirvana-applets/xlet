@@ -36,7 +36,7 @@ export function useEngagement(lease:Lease) {
       if (!value) continue;
       const count=post.counts?.[action];
       const delta=value.state==="unknown"?0:Number(value.on)-Number(post.actions?.[action]==="on");
-      row={...row,failed:value.state==="failed"?[...row.failed??[],action]:row.failed,actions:{...row.actions,[action]:value.state==="failed"?(value.on?"on":"off"):value.state},pendingOn:value.on && value.state==="pending"?action:row.pendingOn,
+      row={...row,actions:{...row.actions,[action]:value.state==="failed"?(value.on?"on":"off"):value.state},pendingOn:value.on && value.state==="pending"?action:row.pendingOn,
         counts:{...row.counts,[action]:count===undefined?undefined:Math.max(0,count+delta)}};
     }
     cache.set(post,{row,states:toggles.map(action=>values.get(action+post.id))});
@@ -59,12 +59,14 @@ export function useEngagement(lease:Lease) {
         store.set(key,on?"on":"off",on);
         if (action==="bookmark") show({text:on?"Added to your Bookmarks":"Bookmark removed",
           action:on?{label:"View",run:()=>navigate({url:"/i/history"})}:undefined});
+        return {on};
       }
       else if (result==="unknown") {
         store.set(key,"unknown",on);
         show({text:"Couldn’t confirm. Tap Check to verify."});
       } else {
-        store.set(key,"failed",!on);
+        store.set(key,!on?"on":"off",!on);
+        if(result==="cancelled") {show({text:"Action cancelled"});return;}
         show({text:"Couldn’t update this post. Tap again to retry."});
       }
     } catch { store.set(key,"unknown",on); show({text:"Couldn’t confirm this action"}); }

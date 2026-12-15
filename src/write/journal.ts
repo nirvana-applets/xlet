@@ -1,3 +1,4 @@
+import {serial} from "./queue";
 import type { Hacklet } from "hacklet/sdk";
 import type { Boundary, Lease } from "../account/boundary";
 
@@ -69,7 +70,7 @@ export function createJournal(client:Hacklet,boundary:Boundary) {
     async check(ticket:Lease,a:Attempt) {
       const driver = drivers.get(a.action);
       if (!driver || !boundary.current(ticket) || ticket.owner !== a.owner || pending.has(a.id)) return "unknown";
-      try { return await settle(ticket,a,await driver.read(a)); } catch { return "unknown"; }
+      try { return await serial(async()=>boundary.current(ticket)?settle(ticket,a,await driver.read(a)):"unknown" as const); } catch { return "unknown"; }
     },
     async submit(event:Event,ticket:Lease,intent:Intent,loseReceipt=false) {
       const driver = drivers.get(intent.action);
@@ -78,26 +79,28 @@ export function createJournal(client:Hacklet,boundary:Boundary) {
       used.add(event);
       const a:Attempt = {...intent,desired:{...intent.desired},owner:ticket.owner,id:crypto.randomUUID(),time:Date.now()};
       pending.add(a.id);
-      let saved = false;
-      try {
-        if (!matches(a,await driver.locate(a)) || !boundary.current(ticket)) return "cancelled";
-        await update(ticket, rows => {
-          if (rows.length>=100) throw Error("Check unresolved actions first");
-          if (rows.some(row => row.action === a.action && row.target === a.target)) throw new Error("Check the earlier action");
-          return [...rows,a];
-        });
-        saved = true;
-        if (!boundary.current(ticket)) return "unknown";
-        if (typeof __HACKLET_DEBUG__ !== "undefined" && __HACKLET_DEBUG__ && loseReceipt) return "unknown";
-        const proof = await driver.validate(a);
-        if (!boundary.current(ticket)) return "unknown";
-        if (!matches(a,proof) || !navigator.onLine) {
-          await update(ticket,rows => rows.filter(row => row.id !== a.id));
-          return "cancelled";
-        }
-        return await settle(ticket,a,await driver.activate(a));
-      } catch { return saved ? "unknown" : "failed"; }
-      finally { pending.delete(a.id); }
+      return serial<"cancelled"|"unknown"|"failed"|"observed">(async()=>{
+        let saved = false;
+        try {
+          if (!boundary.current(ticket) || !matches(a,await driver.locate(a)) || !boundary.current(ticket)) return "cancelled";
+          await update(ticket, rows => {
+            if (rows.length>=100) throw Error("Check unresolved actions first");
+            if (rows.some(row => row.action === a.action && row.target === a.target)) throw new Error("Check the earlier action");
+            return [...rows,a];
+          });
+          saved = true;
+          if (!boundary.current(ticket)) return "unknown";
+          if (typeof __HACKLET_DEBUG__ !== "undefined" && __HACKLET_DEBUG__ && loseReceipt) return "unknown";
+          const proof = await driver.validate(a);
+          if (!boundary.current(ticket)) return "unknown";
+          if (!matches(a,proof) || !navigator.onLine) {
+            await update(ticket,rows => rows.filter(row => row.id !== a.id));
+            return "cancelled";
+          }
+          return await settle(ticket,a,await driver.activate(a));
+        } catch { return saved ? "unknown" : "failed"; }
+        finally { pending.delete(a.id); }
+      });
     },
   };
 }

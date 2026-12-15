@@ -9,19 +9,17 @@ const key=(a:Attempt)=>"post:"+a.target+":"+a.action;
 export function installEngagement(client:Hacklet,journal:Journal,boundary:Boundary) {
   const primary=client.context("primary"), act=client.context("act");
   const selected=new WeakMap<Attempt,typeof primary>();
-  let inspections=Promise.resolve();
-  function inspect(a:Attempt,prepare=false) {
-    const ticket=boundary.get().lease;
-    const next=inspections.then(()=>ticket && boundary.current(ticket)?inspectFresh(a,prepare):null);
-    inspections=next.then(()=>{},()=>{});
-    return next;
-  }
-  // X renders its Account menu only on Home. Read the post in a new
-  // document, then require the same document to verify its account.
-  async function inspectFresh(a:Attempt,prepare=false) {
+  async function inspect(a:Attempt,prepare=false) {
     const ticket=boundary.get().lease;
     if (!ticket || ticket.owner!==a.owner || !/^\d{1,20}$/.test(a.target)) return null;
     {
+      if (prepare && act.state.bound) {
+        await act.navigate("https://x.com/i/web/status/"+a.target,{sameDocument:true,mode:"replace"});
+        await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},8000);
+        if (!boundary.current(ticket)) return null;
+        await act.invoke("bindViewer",{handle:ticket.handle,id:ticket.owner.slice(2)});
+        return (await act.invoke<State>("postState",a)).value?.own ? {...a,fields:{},rejected:[]} : null;
+      }
       const old=act.state.generation;
       await act.navigate("https://x.com/i/web/status/"+a.target);
       if (act.state.generation===old || !act.state.bound) {
@@ -55,33 +53,11 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       if (!current() || state?.on==null) return null;
       const evidence={...a,fields:{[a.action]:state.on},rejected:state.on===a.desired[a.action]?[]:[a.action]};
       if (state.own) return evidence;
-      // A native Home link can replace the document and invalidate this read.
-      // Keep status evidence and independent viewer proof in one generation.
-      await act.navigate("https://x.com/home",{sameDocument:true,mode:"replace"});
-      await act.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},5000);
-      await act.wait({target:{css:"article"},state:"attached"},6000);
-      const homeGen=act.state.generation;
-      const sameHome=()=>boundary.current(ticket) && act.state.generation===homeGen;
-      if (!sameHome() || homeGen===old) return null;
-      const opened=await act.invoke("openViewer");
-      if (!opened.noop && sameHome()) {
-        await pause(550);
-        if (sameHome()) await act.invoke("closeViewer");
-      }
-      if (!sameHome()) return null;
-      if (ticket.handle) await act.invoke("bindViewer",{handle:ticket.handle,id:ticket.owner.slice(2)});
-      const home=await act.invoke<State>("postState",a);
-      if (!sameHome() || !home.value?.own) return null;
-      if (!prepare && homeGen===gen) return evidence;
-      // Home can fall back to a full load during hydration. Discard the
-      // earlier sample. Read again inside the independently proven document.
-      if (a.action==="delete") return null;
-      await act.navigate("https://x.com/i/web/status/"+a.target,{sameDocument:true,mode:"replace"});
-      await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
-      if (!sameHome()) return null;
-      const fresh=(await act.invoke<State>("postState",a)).value;
-      if (!sameHome() || !fresh?.own || fresh.on==null) return null;
-      return {...a,fields:{[a.action]:fresh.on},rejected:fresh.on===a.desired[a.action]?[]:[a.action]};
+      if (!ticket.handle) return null;
+      await act.invoke("bindViewer",{handle:ticket.handle,id:ticket.owner.slice(2)});
+      if (!current()) return null;
+      const verified=(await act.invoke<State>("postState",a)).value;
+      return current() && verified?.own && verified.on===state.on ? evidence : null;
     }
   }
   const validate:Driver["validate"]=async a=>(await (selected.get(a)??primary).invoke<Attempt>("locateEngagement",a)).value??null;
@@ -113,11 +89,11 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         if (result.value?.blocked || (result.outcome==="failed" && result.completedSteps===0))
           return {...a,fields:{},rejected:[a.action]};
         if (result.outcome!=="observed" || !owns() || generation!==ctx.state.generation) return null;
-        // The inverse can be optimistic. Give the mutation a chance to arrive.
-        await pause(250);
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
-        if (!owns() || generation!==ctx.state.generation || !ack.value?.inverse) return null;
+        if (!owns() || generation!==ctx.state.generation) return null;
+        if (ack.value?.rejected) return {...a,fields:{},rejected:[a.action]};
+        if (!ack.value?.inverse) return null;
         // Scalar acknowledgements cannot identify a post. Verify each such
         // target in a fresh, independently owned document, one read at a time.
         if (!ack.value.targeted) {

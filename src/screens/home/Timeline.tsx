@@ -60,18 +60,22 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     file(post);
   }
   async function bookmark(post:Post,event:Event){
-    if(post.actions?.bookmark==="unknown")return engagement.toggle(post,"bookmark",event);
     const store=keep(client,lease);
     try{
       const also=(await store.preferences())?.value.also??true;
       if(lease.signal.aborted)return;
       if(post.ad){if(also)return engagement.toggle(post,"bookmark",event);return gap();}
-      const removing=post.actions?.bookmark==="on";
-      if(removing&&also)return engagement.toggle(post,"bookmark",event);
-      const website=also?engagement.toggle(post,"bookmark",event):undefined;
+      if(also || post.actions?.bookmark==="unknown"){
+        const result=await engagement.toggle(post,"bookmark",event);
+        if(!result || lease.signal.aborted)return;
+        if(!result.on){
+          const saved=await store.existing(post.id);
+          if(saved)await store.request("/bookmarks/"+post.id+"?revision="+saved.revision,"DELETE");
+          return;
+        }
+      }
       await store.library();await store.save(post);
       if(!lease.signal.aborted)show({text:"Saved in Keep",action:{label:"Add to folder",run:()=>picker(post)}});
-      await website;
     }catch{if(!lease.signal.aborted)show({text:"Couldn’t save in Keep. Check your X bookmark separately."});}
   }
   const handlers=useRef({bookmark,toggle:engagement.toggle});
