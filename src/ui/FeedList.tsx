@@ -122,6 +122,7 @@ export function FeedList<T extends Row>({label="posts",header,footer,feed, memor
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
     {!!feed.rows.length && footer}
     {feed.error === "more" ? <button className="row" onClick={more}>Couldn't load more. Retry</button>
+      : feed.limited ? <p role="status">Timeline limit reached. Refresh for newer posts.</p>
       : feed.end && feed.rows.length ? <p role="status">End of feed</p>
       : more && feed.rows.length > 0 && <button className="row" disabled={busy} onClick={more}>Load more</button>}
   </div>;

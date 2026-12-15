@@ -130,7 +130,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       const next=store.getSnapshot();
       if (!next.rows.length && !next.empty && !next.error) return;
       if (detail && !next.empty && !next.rows.some(p=>p.id===filter || p.focalAlias===filter)) return;
-      if (more && next.rows.length<=request.count && !next.end) return;
+      if (more && next.rows.length<=request.count && !next.end && !next.limited) return;
       clearTimeout(timer); working(false); set(next);
     };
     const stop=store.subscribe(read);

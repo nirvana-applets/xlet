@@ -5,7 +5,7 @@ export type Batch<T> = {
 };
 export type Feed<T> = {
   rows: readonly T[]; stale:ReadonlySet<string>; incoming:readonly T[];
-  end:boolean; empty:boolean; error?:"offline"|"rate"|"failed"|"more";
+  limited?:boolean; end:boolean; empty:boolean; error?:"offline"|"rate"|"failed"|"more";
 };
 export function blank<T>(): Feed<T> {
   return {rows:[],stale:new Set(),incoming:[],end:false,empty:false};

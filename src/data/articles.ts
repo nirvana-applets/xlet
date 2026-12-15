@@ -15,10 +15,11 @@ export function articleStore(client:Hacklet, lease:Lease, filter:string, reading
   function update() {
     if (lease.signal.aborted) return;
     const snapshot = watch.getSnapshot();
-    if (snapshot.status === "ready" && watch.watch.get().bound)
+    if (snapshot.status === "ready" && watch.watch.get().bound) {
       feed = merge(feed,{kind:feed.rows.length && snapshot.items.length>feed.rows.length &&
         feed.rows.every((row,i)=>row.id===snapshot.items[i].id)?"append":"refresh",rows:snapshot.items,end:snapshot.complete && !snapshot.truncated,empty:!snapshot.items.length && snapshot.complete},reading() && !!feed.rows.length);
-    else if (snapshot.status === "error" || snapshot.error)
+      if (snapshot.truncated && (filter==="for-you" || filter==="following")) feed={...feed,limited:true};
+    } else if (snapshot.status === "error" || snapshot.error)
       feed = {...feed,error:"failed"};
     else if (snapshot.status === "stale")
       feed = {...feed,stale:new Set(feed.rows.map(row => row.id))};
