@@ -88,11 +88,11 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
           return {...a,fields:{},rejected:[a.action]};
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
-        // X can omit the mutation acknowledgement for Undo. The inverse
+        // X can omit the mutation acknowledgement for either direction. The inverse
         // control only starts verification. A new document must independently
         // show the desired state and prove its viewer before we settle.
         if (result.outcome!=="observed" || !owns() || !ack.value?.inverse) return null;
-        if (!ack.value.accepted && !(a.action==="repost" || (a.action==="like" && !a.desired.like))) return null;
+        if (!ack.value.accepted && !(a.action==="repost" || a.action==="like")) return null;
         const check=await inspect(a);
         return check?.rejected.length ? null : check;
       },result=>!result?"unknown":result.rejected?.length?"reject":"confirm");

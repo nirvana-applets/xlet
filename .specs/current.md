@@ -478,7 +478,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | MEDIA-2 | P0 | A5 | not started | static |
 | MEDIA-3 | P2 | A5 | not started | static |
 | MEDIA-4 | P0 | A5 | not started | static |
-| ACT-1 | P0 | A3b | built, inverse and fresh read verified, Like can need Check | phone observed |
+| ACT-1 | P0 | A3b | built, automatic Like and Unlike verified by fresh read | phone observed |
 | ACT-2 | P0 | A4a | partial, repost and undo confirmed automatically, quote entry only | phone observed |
 | ACT-3 | P0 | A4a | built, View needs History | phone observed |
 | ACT-4 | P0 | A2d | blocked, no verified driver | synthetic |
@@ -792,3 +792,7 @@ Check, typecheck, build and install passed. Revision 97, UI 126047 and page 4217
 ### retain viewer scope through profile navigation
 
 A missing menu and a temporary watch gap no longer revoke the session. Replacement documents can scope reads to the verified session. Site writes still need local viewer proof. Check, typecheck, build and install passed. Revision 99 gzip bytes 125988 UI and 42211 page. Synthetic watch gaps, document replacement, sign-out, change and conflicting id passed. WebView System light revision 98 lost verification on opening a Following row. Revision 99 showed the profile posts and Android Back restored Following. Header avatar and counts missing on the other profile. No matching new test post on own visible rows and no live writes. Dark variants unverified. Live sign-out and return, second account and signed-in GeckoView not verified, needs the developer.
+
+### verify Like through the fresh post and viewer
+
+Check, typecheck, build and install passed. Revision 100 gzip bytes 125983 UI and 42207 page. WebView System light on 2026-12-15 IST. At 09:17:02 Like on a Home post showed the inverse. The new document matched at 09:17:06. At 09:17:23 Unlike on the same post showed the inverse and matched at 09:17:27. Neither had a mutation acknowledgement at the inverse control. No manual Check, no replay, left off. The inverse only starts the independent read. Dark themes, lost receipt and official app comparison not rechecked.

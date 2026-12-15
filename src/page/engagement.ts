@@ -53,7 +53,7 @@ export const activateEngagement:Command=({document:doc},a:Decision)=>{
       active={attempt:a,time:Date.now(),accepted:false,received:false};
       return true;
     },
-    until:()=>active?.attempt.id===a.id && (active.accepted || a.action==="repost" || (a.action==="like" && !a.desired.like)) && !!control(doc,a,!!a.desired[a.action]),
+    until:()=>active?.attempt.id===a.id && (active.accepted || a.action==="repost" || a.action==="like") && !!control(doc,a,!!a.desired[a.action]),
     deadlineMs:7500};
 };
 
