@@ -252,7 +252,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const tail=feed.rows.at(-1)?.id;
   const more=useCallback(()=>start({kind:"more",count:feed.rows.length,tail}),[feed.rows.length,tail]);
   const draw=useCallback((post:Post)=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>,[muted,render,events,focal,visible]);
-  return <><FeedList estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
+  return <><FeedList avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}

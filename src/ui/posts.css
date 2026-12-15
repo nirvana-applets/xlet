@@ -87,7 +87,9 @@
 .actions .pending::after { content:""; position:absolute; inset:auto 6px 3px; height:2px; background:var(--accent); animation:pending 1s infinite alternate }
 .actions .failed::after,.actions .unknown::after { content:"!"; position:absolute; top:0; right:0; color:var(--danger-text); font-weight:bold }
 .actions .unknown::after { content:"○"; color:var(--ink) }
-.posted { position:sticky; top:8px; z-index:2; margin:auto }
+.posted { position:sticky; top:8px; height:0; z-index:2; display:flex; justify-content:center; align-items:flex-start }
+.home-feed .posted { top:calc(2 * var(--bar) + 8px) }
+.posted img { border-radius:50%; margin-inline-start:-6px; border:1px solid var(--canvas) }
 @keyframes pending { from {transform:scaleX(.15)} to {transform:scaleX(1)} }
 @media(prefers-reduced-motion:reduce){.actions .pending::after{animation:none}}
 .screen:has(.feed) { padding-bottom:0; overflow:hidden }

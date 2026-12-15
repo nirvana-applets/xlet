@@ -1,5 +1,6 @@
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePullGesture } from "hacklet/sdk/react";
+import {Icon} from "./Icon";
 import type { Feed, Row } from "../data/feed";
 import { Skeleton, Notice } from "./states";
 
@@ -7,14 +8,15 @@ import { Skeleton, Notice } from "./states";
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
 type Props<T> = {
-  estimate?:(item:T)=>number;label?:string;header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
+  avatar?:(item:T)=>string|undefined;estimate?:(item:T)=>number;label?:string;header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
-export function FeedList<T extends Row>({estimate,label="posts",header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
+export function FeedList<T extends Row>({avatar,estimate,label="posts",header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
   const port = useRef<HTMLDivElement>(null);
   const head=useRef<HTMLDivElement>(null);
   const [inset,setInset]=useState(0);
+  const [away,setAway]=useState(memory.top>64);
   const [offset,scroll] = useState(memory.top);
   const indicator=useRef<HTMLDivElement>(null);
   const sentinel=useRef<HTMLDivElement>(null);
@@ -119,6 +121,8 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     if (memory.top) node.scrollTop = memory.top;
     // Keep exact restoration without rebuilding the window every pixel.
     let anchor = memory.top;
+    let below=anchor>64;
+    setAway(below);
     scroll(anchor);
     let timer=0;
     let frame=0;
@@ -135,6 +139,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
       clearTimeout(timer);
       timer=window.setTimeout(settle,150);
       memory.top = node.scrollTop;
+      if(below!==(memory.top>64)){below=!below;setAway(below);}
       if (Math.abs(memory.top-anchor) >= Math.max(1,viewport/2)) {
         anchor=memory.top;
         const next=anchor;
@@ -178,7 +183,12 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     {header && <div ref={head}>{header}</div>}
     <div ref={indicator} aria-hidden="true" className="pull-indicator">↓</div>
     {busy && <div role="status" className="feed-busy">Loading…</div>}
-    {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
+    {away && !!feed.incoming.length && <div className="posted"><button className="button primary" onClick={() => { reveal(); port.current!.scrollTop=0; }}>
+      <Icon name="arrow-up" size={18}/>
+      {avatar && [...new Set(feed.incoming.slice(0,6).map(avatar))].filter(Boolean).slice(0,3).map(src=>
+        <img key={src} src={src} alt="" width={22} height={22} referrerPolicy="no-referrer"/>)}
+      New posts
+    </button></div>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
     {skeleton && <Skeleton retry={refresh} label={"Loading "+label}/>}
     {!skeleton && feed.empty && <Notice title={empty}/>}
