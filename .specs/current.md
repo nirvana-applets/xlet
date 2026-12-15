@@ -524,7 +524,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | PROF-3 | P0 | A4c | partial, retry and state labels | static |
 | PROF-4 | P0 | A4c | blocked, protected profile unproven | static |
 | PROF-5 | P0 | A4c | blocked, controls unproven | static |
-| PROF-6 | P1 | A4c | blocked, history source unproven | static |
+| PROF-6 | P1 | A4c | History and Likes | WebView light |
 | PROF-7 | P1 | A4c | blocked, article source unproven | static |
 | FOLLOW-1 | P0 | A4c | partial, Following observed, other lists unverified | phone observed |
 | FOLLOW-2 | P0 | A4c | partial, follow and unfollow via Check | phone observed |
@@ -532,11 +532,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | EDIT-1 | P0 | A4c | partial, Bio saved and restored | phone observed |
 | EDIT-2 | P1 | A4c | blocked, date control unproven | static |
 | EDIT-3 | P0 | A4c | partial, Bio guards and readback | synthetic, phone observed |
-| BOOK-1 | P0 | A4f | not started | static |
-| LIST-1 | P0 | A4f | not started | static |
-| LIST-2 | P0 | A4f | not started | static |
-| LIST-3 | P1 | A4f | not started | static |
-| LIST-4 | P0 | A4f | not started | static |
+| BOOK-1 | P0 | A4f | partial, loaded rows only | WebView light |
+| LIST-1 | P0 | A4f | partial, links and timeline | WebView light |
+| LIST-2 | P0 | A4f | blocked, ownership and membership unverified | static |
+| LIST-3 | P1 | A4f | blocked, ownership and membership unverified | static |
+| LIST-4 | P0 | A4f | blocked, ownership and membership unverified | static |
 | COMM-1 | P0 | A4h | not started | static |
 | COMM-2 | P0 | A4h | not started | static |
 | COMM-3 | P0 | A4h | not started | static |
@@ -816,3 +816,7 @@ The entry cleared its only result on every edit, even when an identical value wo
 ### read selected notification tabs and linked people
 
 A4e. Subscribe only after opening Notifications. Project linked rows, grouped handles and explicit empty headings through scoped virtual lists. Check, typecheck, build and install passed, revision 111 gzip bytes 127194 UI and 43280 page. Synthetic tab isolation passed. WebView 09:45–09:48 IST, opening Notifications may mark items read. All showed an author link in System light, Dim and Lights out, then restored System. Compared header and tabs to the frames. Body text missing on the live row. Mentions reached Retry in 110 and explicit empty in 111. Verified returned to All twice. Grouped people, unread state and row options unverified, no badge or push support. No explicit site writes.
+
+### show saved posts, likes and linked List timelines
+
+A4f partial. Applet check, typecheck, build and dev install passed, revision 118, gzip UI/page 127998/43962 bytes. WebView System light showed saved posts and Likes on separate icon tabs, linked List names with counts running together, a List timeline, Back and Member of retry. A long default watch id crashed the membership screen during development. Explicit shorter watch ids fixed it. Never reuse suggested links underneath a membership dialog. Search covers loaded rows only. Folders, Clear all, ownership and pin status, memberships, people, List creation and management are unverified or missing. No reliable owned record, post-create readback or delete target was established, so no List writes. No dark comparison or new synthetic test in this stage.

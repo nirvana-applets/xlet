@@ -1,3 +1,4 @@
+import {Library} from "../screens/sections/Library";
 import { Sections } from "../screens/sections/Sections";
 import { Notice,Skeleton } from "../ui/states";
 import { useEffect } from "react";
@@ -73,8 +74,9 @@ export function Shell() {
     dismiss();
     // Appearance and recovery are local. Keep the verified page underneath.
     if (label==="Profile" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9),sameDocument:true});
+    else if (label==="Lists" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9)+"/lists",sameDocument:true});
     else if (url === "/settings") navigate({screen:"local-settings"});
-    else if (url) navigate({url});
+    else if (url) navigate({url,sameDocument:true});
     else navigate({screen:"gap", params:{label}});
   }
   function choose([key,, ,url]: typeof tabs[number]) {
@@ -98,7 +100,7 @@ export function Shell() {
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
-        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
@@ -117,6 +119,7 @@ export function Shell() {
         : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
         : (id==="explore" || id==="search") && account.lease ? <Discovery key={currentUrl.href} lease={account.lease} url={currentUrl}/>
         : id==="edit-profile" ? <Edit/>
+        : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library key={currentUrl.pathname} lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>
         : id==="notifications" && account.lease ? <Sections key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>
         : id==="home" ? <Timeline/>
         : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>
@@ -147,7 +150,7 @@ export function Shell() {
         <button className="row" onClick={() => open("Accounts")}><span className="avatar"><Icon name="person"/></span>Accounts<Icon name="more-h"/></button>
         <hr/>
         {rows.map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
-          <Icon name={icon}/><span>{label}{!url && !(label==="Profile" && account.lease?.owner.startsWith("x_handle_")) && <small>Not available in this app yet</small>}</span></button>)}
+          <Icon name={icon}/><span>{label}{!url && !((label==="Profile"||label==="Lists") && account.lease?.owner.startsWith("x_handle_")) && <small>Not available in this app yet</small>}</span></button>)}
         <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}

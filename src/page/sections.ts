@@ -1,6 +1,7 @@
 import {readBatch,type PageRuntime} from "hacklet/sdk/page";
 import {section,type Entry} from "../shared/sections";
 import {signedOut} from "./identity";
+import {people} from "./profile";
 import {articles} from "./articles";
 
 function alerts(doc:Document,key:string) {
@@ -30,12 +31,35 @@ function alerts(doc:Document,key:string) {
   return {rows:[...rows.values()],empty};
 }
 
+function lists(doc:Document) {
+  const rows=new Map<string,Entry>();
+  if (/^\/i\/lists\/\d+\/(members|followers)$/.test(doc.location.pathname)) {
+    for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,detail:"@"+p.handle,path:"/"+p.handle});
+  } else {
+    for (const el of [...doc.querySelectorAll('a[href^="/i/lists/"]')].slice(0,100)) {
+      const path=el.getAttribute("href")??"";
+      if (doc.location.pathname.endsWith("/memberships") && !el.closest('[role=dialog]')) continue;
+      let card:Element=el;
+      for (let depth=0;depth<5 && !card.textContent?.trim() && card.parentElement;depth++) {
+        if (card.parentElement.querySelectorAll('a[href^="/i/lists/"]').length>1) break;
+        card=card.parentElement;
+      }
+      const label=card.textContent?.trim() || el.getAttribute("aria-label") || el.querySelector("img")?.getAttribute("alt");
+      const title=label?.trim().slice(0,140) || "List ending in "+path.slice(-4);
+      if (title && /^\/i\/lists\/\d{1,20}$/.test(path) && !el.closest("article,nav"))
+        rows.set(path,{id:path,title,path});
+    }
+  }
+  const empty=[...doc.querySelectorAll('main span,[role=heading],[role=dialog] span')].some(el=>!el.closest("article") &&
+    /^(you haven.t created any lists|you.re not a member of any lists|no members|no followers|you haven.t been added|nothing to see here|you aren.t a member|create your first list|there aren.t any lists)/i.test(el.textContent?.trim()??""));
+  return {rows:[...rows.values()],empty};
+}
 export function observeSections(page:PageRuntime,viewer:()=>string|null) {
   let previous="";
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
     if (!owner || !key || signedOut(doc)) return;
-    const result=alerts(doc,key);
+    const result=key.startsWith("lists-")?lists(doc):alerts(doc,key);
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;
     const signature=JSON.stringify([scope,result]);

@@ -20,7 +20,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   const go=(url:string)=>navigate({url,sameDocument:true,skipGuard:!!group});
   useEffect(()=>{
     if (!key) return;
-    const store=feedStore<Entry>(client.context("primary"),"sections",{key:lease.owner.slice(2)+"-"+key,persist:false});
+    const store=feedStore<Entry>(client.context("primary"),"sections",{id:"section-"+key,key:lease.owner.slice(2)+"-"+key,persist:false});
     const fail=()=>set(old=>({...old,error:"failed"}));
     const timer=setTimeout(fail,12000);
     function read(){
@@ -41,16 +41,17 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     if (cache.size>=24) cache.delete(cache.keys().next().value!);
     cache.set(key,position());
   }
+  const list=key.startsWith("lists-");
   return <>
-    <div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
+    {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
-        onClick={()=>go(label==="All"?"/notifications":"/notifications/"+label.toLowerCase())}>{label}</button>)}</div>
-    <FeedList feed={feed} memory={cache.get(key)!} empty={key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
-      label="notifications" busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
+        onClick={()=>go(label==="All"?"/notifications":"/notifications/"+label.toLowerCase())}>{label}</button>)}</div>}
+    <FeedList feed={feed} memory={cache.get(key)!} empty={list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
+      label={list?"Lists":"notifications"} busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
       render={row=><div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
         <button className="row" disabled={!row.path && !row.people?.length}
           onClick={()=>row.path?go(row.path):show(row)}>
-          <Icon name={/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
+          <Icon name={list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
           <span style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
         </button>
         {(row.people?.length??0)>1&&<button className="row" onClick={()=>show(row)}>View people</button>}

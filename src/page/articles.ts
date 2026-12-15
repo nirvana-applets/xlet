@@ -1,3 +1,4 @@
+import {historyKey} from "../shared/sections";
 import { searchScope } from "../shared/search";
 import { profileScope } from "../shared/profile";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
@@ -9,7 +10,7 @@ export function articles(doc:Document): Post[] {
   for (const node of Array.from(doc.querySelectorAll("article")).slice(0,40)) {
     const link = node.querySelector("a[href*='/status/'] time")?.closest("a") ?? node.querySelector("a[href*='/status/']");
     const target = link?.getAttribute("href")?.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d{1,20})$/);
-    const text = node.querySelector('[id$="-text"],[data-testid="tweetText"]')?.textContent?.trim();
+    const text = node.querySelector('[id$="-text"],[data-testid="tweetText"],[lang]')?.textContent?.trim();
     if (!target || rows.has(target[2])) continue;
     const [,handle,id] = target;
     const name = node.querySelector('[id$="-author"],[data-testid="User-Name"]')?.textContent?.split("@")[0].trim().slice(0,80);
@@ -32,6 +33,16 @@ function selected(doc:Document) {
   return name?.startsWith("For you") ? "for-you" : name?.startsWith("Following") ? "following" : null;
 }
 function scope(doc:Document) {
+  const history=historyKey(doc.location.pathname);
+  if (history) {
+    const tabs=[...doc.querySelectorAll('[role=tab]')];
+    const index=history==="history-bookmarks"?0:1;
+    // X renders icon tabs. Require both the History path and its selected tab.
+    return tabs.length===2 && tabs[index].getAttribute("aria-selected")==="true" &&
+      tabs[1-index].getAttribute("aria-selected")!=="true"?history:null;
+  }
+  const list=doc.location.pathname.match(/^\/i\/lists\/(\d{1,20})$/);
+  if (list && doc.querySelector('a[href^="/i/lists/'+list[1]+'/"]')) return "list-"+list[1];
   return doc.location.pathname==="/home" ? selected(doc) : doc.location.pathname.match(/\/status\/(\d+)/)?.[1];
 }
 export const selectTimeline:Command = ({document:doc},args) => {
@@ -60,6 +71,19 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
   const batch=readBatch(() => {
     const owner=viewer(), doc=page.document, key=scope(doc);
     if (!owner || !key) return;
+    if (key.startsWith("history-") || key.startsWith("list-")) {
+      const rows=articles(doc);
+      if (key.startsWith("history-")) for (const row of rows)
+        row.actions=key==="history-bookmarks"?{bookmark:"on"}:{like:"on"};
+      const empty=!rows.length && [...doc.querySelectorAll("main span,[role=heading]")].some(n=>!n.closest("article") &&
+        /^(save posts for later|you haven.t liked|no likes yet|no posts yet|bookmark posts to)/i.test(n.textContent?.trim()??""));
+      const signature=JSON.stringify([rows,empty]);
+      if (last.get(key)===signature || (!rows.length && !empty)) return;
+      if (last.size>=12) last.clear();
+      last.set(key,signature);
+      page.feed("articles",owner+"-"+key).publish(rows.map(value=>({key:value.id,value})),{replace:empty,complete:empty});
+      return;
+    }
     const response=pending.get(key);
     if (!response && page.net.supported && (seen.has(key) || !/^\d+$/.test(key))) return;
     // Before the thread arrives X may still show the profile containing
