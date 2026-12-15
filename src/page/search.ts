@@ -93,7 +93,8 @@ function placements(value:unknown,visit:(item:Record<string,any>,ad:boolean)=>bo
 export function observeSearch(page:PageRuntime,owner:()=>string|null) {
   viewer=owner;
   const promoted=new Set<string>();
-  let previous="";
+  const previous=new Map<string,string>();
+  const seen=new Map<string,Set<string>>();
   const responses=new Map<string,Map<string,Result>>();
   page.net.tap(["/explorePageQuery","/genericTimelineQuery","/ExplorePage","/GenericTimelineById"],r=>{
     const url=new URL(r.url),live=new URL(page.location.href),key=searchScope(live);
@@ -108,13 +109,20 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
     const request=new URL(r.url),live=new URL(page.location.href),key=searchScope(live),user=owner();
     if (!user || !key?.startsWith("search-") || r.status!==200 || !["https://x.com","https://api.x.com"].includes(request.origin)) return;
     try {
-      const args=JSON.parse(request.searchParams.get("variables")??"{}");
+      const args=request.searchParams.has("variables")?JSON.parse(request.searchParams.get("variables")!):
+        JSON.parse(r.requestBody??"{}").variables;
       const mode=live.searchParams.get("f")||"top";
       if (!args.rawQuery || args.rawQuery!==live.searchParams.get("q") || !Object.hasOwn(resultTabs,args.product) || resultTabs[args.product]!==mode) return;
       const rows=new Map<string,Result>(),posts=new Map<string,Post>();
-      placements(JSON.parse(r.body)?.data,(item,ad)=>{
-        if (item.tweet_results && ["top","live","media"].includes(mode)) {
-          const row=normalize(item.tweet_results.result);
+      const {data,errors}=JSON.parse(r.body);
+      if (!data || errors?.length) return;
+      const search=data.search_by_raw_query??data.search_by_rawQuery??data.searchByRawQuery;
+      const instructions=search?.search_timeline?.timeline?.instructions??search?.timeline?.instructions;
+      const empty=Array.isArray(instructions) && instructions.some((i:any)=>
+        i.type==="TimelineAddEntries" && Array.isArray(i.entries) && !i.entries.length);
+      placements(data,(item,ad)=>{
+        if ((item.tweet_results || item.tweetResult) && ["top","live","media"].includes(mode)) {
+          const row=normalize((item.tweet_results??item.tweetResult).result);
           if (row && posts.size<40) {
             if (ad) promoted.add(row.id);
             if (promoted.has(row.id)) row.ad=true;
@@ -129,10 +137,23 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
         }
         return false;
       });
-      if (posts.size) page.feed("articles",user+"-"+key).publish([...posts.values()].map(value=>({key:value.id,value})),{replace:false});
-      if (rows.size) page.feed("discovery",user+"-"+key).publish([...rows.values()].slice(0,50).map(value=>({key:value.id,value})),{replace:false});
-    } catch { /* Stay on the document feed. */ }
-  });
+      const replace=!args.cursor;
+      if (["top","live","media"].includes(mode)) {
+        const scope=user+"-"+key;
+        if (!seen.has(scope) && seen.size>=12) seen.delete(seen.keys().next().value!);
+        const ids=replace?new Set<string>():seen.get(scope)??new Set<string>();
+        for(const id of posts.keys()){
+          if(ids.size>=120)ids.delete(ids.values().next().value!);
+          ids.add(id);
+        }
+        seen.set(scope,ids);
+        if(replace)previous.delete(scope);
+        if(posts.size || (replace && empty))page.feed("articles",scope).publish(
+          [...posts.values()].map(value=>({key:value.id,value})),{replace,complete:!posts.size});
+        batch.schedule();
+      } else if (rows.size) page.feed("discovery",user+"-"+key).publish([...rows.values()].slice(0,50).map(value=>({key:value.id,value})),{replace});
+    } catch { /* A different query cannot authorize document rows. */ }
+  },{requestBody:true});
   const batch=readBatch(()=>{
     const doc=page.document,url=new URL(doc.location.href),key=searchScope(url),user=owner();
     if (!key || !user || signedOut(doc)) return;
@@ -149,16 +170,17 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
     if (explore) for (const [id,row] of responses.get(key)??trends(doc)) rows.set(id,row);
     else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,avatar:p.avatar,caption:"@"+p.handle,url:"/"+p.handle});
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
-    const posts=!explore && mode!=="user" && mode!=="list"?articles(doc):[];
+    const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>seen.get(scope)?.has(post.id)):[];
     for (const post of posts) {
       if (post.ad) promoted.add(post.id);
       if (promoted.has(post.id)) post.ad=true;
     }
     const empty=!explore && (!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('h1,h2,[role=heading],main span')].some(n=>!n.closest("article") && /^No results for/i.test(n.textContent?.trim()??"")));
     const signature=JSON.stringify([scope,query,[...rows.values()],posts,empty]);
-    if (signature===previous) return;
-    previous=signature;
-    if (posts.length || empty) page.feed("articles",scope).publish(posts.map(value=>({key:value.id,value})),{replace:false,...empty?{complete:true}:{}});
+    if (signature===previous.get(scope)) return;
+    if(previous.size>=12)previous.delete(previous.keys().next().value!);
+    previous.set(scope,signature);
+    if (posts.length || empty) page.feed("articles",scope).publish(posts.map(value=>({key:value.id,value})),{replace:empty,...empty?{complete:true}:{}});
     if (rows.size || empty) page.feed("discovery",scope).publish([...rows.values()].slice(0,50).map(value=>({key:value.id,value})),{replace:true,...empty?{complete:true}:{}});
   });
   page.net.tap(["/globalSearchTypeaheadQuery","/search/typeahead.json"],r=>{
