@@ -29,7 +29,8 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
           const timer=setTimeout(()=>{stop(); reject(new Error("No fresh document"));},8000);
         });
       }
-      await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},10000);
+      if (a.action==="delete") await act.wait({target:{css:'main,[role="main"]'},state:"attached"},10000);
+      else await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},10000);
       const gen=act.state.generation;
       const current=()=>boundary.current(ticket) && act.state.generation===gen;
       if (old===gen || !current()) return null;
@@ -100,4 +101,5 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
     },
   };
   for (const action of ["like","repost","bookmark"]) journal.register(action,driver);
+  return driver.read;
 }

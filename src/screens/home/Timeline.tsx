@@ -105,8 +105,25 @@ function Stream({lease,filter,events,render}:{lease:Lease;filter:string;events:P
     else if (request.kind==="refresh") void ctx.reload().catch(fail);
     return ()=>{active=false;clearTimeout(timer);stop();store.close();};
   },[client,ctx,lease,filter,request,detail,memory]);
+  const [choices,available]=useState<string[]>([]);
+  useEffect(()=>{
+    if (!detail || !feed.rows.length) return;
+    let live=true;
+    const timer=setTimeout(()=>void ctx.invoke<string[]>("threadChoices",{target:filter,owner:lease.owner})
+      .then(r=>{if (live) available(r.value??[]);}).catch(()=>{}),350);
+    return ()=>{live=false;clearTimeout(timer);};
+  },[ctx,detail,feed.rows,filter,lease]);
+  async function expand(choice:string) {
+    working(true);
+    try {
+      const result=await ctx.invoke<{blocked?:boolean}>("threadControl",{choice,owner:lease.owner,target:filter});
+      if (result.value?.blocked || result.outcome!=="observed") set(old=>({...old,error:"more"}));
+    } catch { set(old=>({...old,error:"more"})); }
+    finally {working(false);}
+  }
   const focal=detail && feed.rows.find(post=>post.id===filter);
-  return <><FeedList feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
+  return <><FeedList footer={detail && <div>{choices.map(choice=>
+    <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{choice}</button>)}</div>} feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>

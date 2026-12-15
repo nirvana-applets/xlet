@@ -95,6 +95,11 @@ export function observeEngagement(page:PageRuntime,owner:()=>string|null) {
 
 export const postState:Command=({document:doc},a:Attempt)=>{
   const match=doc.location.pathname.endsWith("/status/"+a.target) && !signedOut(doc);
+  if (a.action==="delete") {
+    const deleted=match && !doc.querySelector("article") && [...doc.querySelectorAll('main span,[role="main"] span')]
+      .some(n=>/^This post was deleted by the post author[.]?$/i.test(n.textContent?.trim()??""));
+    return {own:!!viewer() && "x_"+viewer()===a.owner && !signedOut(doc),on:deleted?true:null};
+  }
   const on=control(doc,a,true)?.button;
   const yes=match && !!on && (a.action!=="like" || on.getAttribute("aria-pressed")==="true");
   const no=match && !!control(doc,a,false);

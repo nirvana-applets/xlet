@@ -7,7 +7,7 @@ import { Skeleton, Notice } from "./states";
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
 type Props<T> = {
-  feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
+  footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
@@ -25,7 +25,7 @@ function useSkeleton(loading:boolean) {
   return visible;
 }
 
-export function FeedList<T extends Row>({feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
+export function FeedList<T extends Row>({footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
   const port = useRef<HTMLDivElement>(null);
   const [offset,scroll] = useState(memory.top);
   const [pull,draw] = useState(0);
@@ -93,6 +93,7 @@ export function FeedList<T extends Row>({feed, memory, render, empty, refresh, m
     {skeleton && <Skeleton label="Loading posts"/>}
     {!skeleton && feed.empty && <Notice title={empty}/>}
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
+    {!!feed.rows.length && footer}
     {feed.error === "more" ? <button className="row" onClick={more}>Couldn't load more. Retry</button>
       : feed.end && feed.rows.length ? <p role="status">End of feed</p>
       : more && feed.rows.length > 0 && <button className="row" disabled={busy} onClick={more}>Load more</button>}

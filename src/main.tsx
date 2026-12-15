@@ -1,3 +1,4 @@
+import { installOptions } from "./write/options";
 import { installEngagement } from "./write/engagement";
 import { createJournal } from "./write/journal";
 import { RecoveryContext } from "./screens/settings/Recovery";
@@ -19,7 +20,8 @@ connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);
   const journal = createJournal(client,boundary);
-  installEngagement(client,journal,boundary);
+  const verifyPost=installEngagement(client,journal,boundary);
+  installOptions(client,journal,boundary,verifyPost);
   root.render(__HACKLET_DEBUG__
     ? <Diagnostics client={client} openSignIn={() => router.viewWebsite("primary")} />
     : <HackletProvider hacklet={client} router={router}><Account.Provider value={boundary}>

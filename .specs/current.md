@@ -465,12 +465,12 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | POST-4 | P0 | A3a | not started | static |
 | POST-5 | P1 | A3a | not started | static |
 | POST-6 | P1 | A3a | not started | static |
-| POST-7 | P0 | A4a | partial, restricted actions unavailable | phone observed |
-| POST-8 | P0 | A4a | blocked, no proven own-post controls | static |
+| POST-7 | P0 | A4a | partial, menu observed, moderation not verified | phone observed |
+| POST-8 | P0 | A4a | blocked, guarded delete and pin need live owner and receipt proof | static |
 | POST-9 | P0 | A4a | partial, Messages unavailable | phone observed |
 | POST-10 | P0 | A3a | not started | static |
 | POST-11 | P0 | A3a | built in part, see A3a | phone observed |
-| POST-12 | P1 | A3a | not started | static |
+| POST-12 | P1 | A3a | partial, controls gated on thread evidence | static |
 | POST-13 | P1 | A3a | built in part, see A3a | static |
 | POST-14 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-15 | P2 | A3a | not started | static |
@@ -753,3 +753,10 @@ Use the changed action button to start an independent read in a new document for
 Check, typecheck and build passed. WebView revision 79, UI 117348 and page 34763 bytes gzip. Following, 2026-12-15 IST, same test target throughout. Like 08:14:17 needed Check (08:14:44 confirmed on). Unlike 08:14:58, Repost 08:15:32 and Undo repost 08:16:13 each confirmed automatically with inverse and fresh state. Both left off. System light only. Other themes, official app and lost receipt not rechecked. Signed-in GeckoView, second account and sign-out and return not verified, needs the developer.
 
 One four-fling Home sample per build with different live rows. Revision 78 had 10/31 frames over 50 ms, worst 134 ms. Revision 79 had 4/61, worst 102 ms. Opening the first post produced one long frame of 83 ms before and three of 70, 58 and 58 ms after. The earlier 45 events spanned multiple interactions. Sheet taps still forced 29–36 ms layout. No sustained or cold-start budget claim.
+
+
+### gate post options and extra replies on site controls
+
+Match the author and status link before opening More. Prepare Block only as far as its dialog. Gate delete and pin on the owner's menu and a second confirmation, and require a target-matched response. Read extra reply choices from the thread. Remove the computed-style read during screen changes.
+
+Check, typecheck and build passed. Revision 82 installed, 118523 UI and 35957 page bytes gzip. WebView revisions 80–81 exposed Mute, Block and Report in More. System light, Dim and Lights out opened the sheet and System was restored. Report opened /i/safety/report_story_start in the native unavailable screen. Back restored Home. Report disabled in 82 pending a proven reason reader. No live writes. No screenshot parity claim. Block preparation, owner controls, independent pin readback and extra replies unverified. Mute, feedback, reply sort, engagement lists and edit history remain blocked.

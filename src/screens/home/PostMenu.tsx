@@ -1,3 +1,5 @@
+import { useContext, useEffect, useState } from "react";
+import { RecoveryContext } from "../settings/Recovery";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
 import type { Post } from "../../shared/post";
 import { Panel } from "../../sheets/Panel";
@@ -14,8 +16,40 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
   const {show}=useToast();
   const {lease}=useAccount();
   const own=lease?.owner==="x_handle_"+post.author.handle.toLowerCase();
+  const journal=useContext(RecoveryContext)!;
+  const [options,setOptions]=useState<string[]>();
+  const [confirm,ask]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [moderation,preview]=useState("");
+  async function prepare(action:string) {
+    if (!lease || busy) return;
+    setBusy(true);
+    preview("Checking X…");
+    try {
+      const result=await client.context("primary").invoke<{blocked?:boolean}>("prepareModeration",
+        {owner:lease.owner,target:post.id,action});
+      preview(result.outcome==="observed" && !result.value?.blocked?
+        ("Block @"+post.author.handle+"?")+" Nothing has been submitted. Completing this action is unavailable here.":
+        "Couldn’t open this option on X.");
+    } catch {preview("Couldn’t open this option on X.");}
+    finally {setBusy(false);}
+  }
+  const [unknown,setUnknown]=useState(false);
+  useEffect(()=>{
+    if (kind!=="more" || !lease) return;
+    const ctx=client.context("primary");
+    const args={owner:lease.owner,target:post.id,handle:post.author.handle};
+    let live=true;
+    const closeSite=()=>ctx.invoke("closeOptions",args).catch(()=>{});
+    const task=ctx.invoke("openOptions",args).then(async result=>{
+      if (result.outcome!=="observed" || lease.signal.aborted) return [];
+      return (await ctx.invoke<string[]>("optionList",args)).value??[];
+    }).catch(()=>[]);
+    void task.then(list=>{if (live) setOptions(list);});
+    return ()=>{live=false;void task.then(closeSite);};
+  },[kind,lease,post.id,post.author.handle,client]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
-  const close=()=>change();
+  const close=()=>{if (!busy) change();};
   const share=async()=>{
     try { await client.share({url}); close(); } catch { show({text:"Couldn’t share this post"}); }
   };
@@ -42,9 +76,29 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
     {kind==="more" && <>
       <h2>Post options</h2>
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
-      {(own?["Delete","Pin to your profile","Highlight","Change who can reply","View analytics"]:
-        ["Not interested in this post","Follow @"+post.author.handle,"Add to Lists","Mute @"+post.author.handle,"Block @"+post.author.handle,"Report post"]).map(label=>
-        <button className="row" key={label} disabled><span>{label}<small>Not available in this app yet</small></span></button>)}
+      {!options && <p role="status">Checking available actions…</p>}
+      {moderation ? <p role="status">{moderation}</p> : confirm ? <>
+        <h2>{confirm==="delete"?"Delete this post?":confirm==="pin"?"Pin to your profile?":"Unpin from your profile?"}</h2>
+        <p>{confirm==="delete"?"This can’t be undone.":"This changes the post shown at the top of your profile."}</p>
+        <button className="button primary" disabled={busy || unknown} onClick={async e=>{
+          if (!lease || busy) return;
+          setBusy(true);
+          const result=await journal.submit(e.nativeEvent,lease,{action:confirm,target:post.id,desired:{[confirm]:true}});
+          if (lease.signal.aborted) return;
+          setBusy(false);
+          if (result==="observed") {change();show({text:confirm==="delete"?"Post deleted":confirm==="pin"?"Post pinned":"Post unpinned"});}
+          else if (result==="unknown") setUnknown(true);
+          else show({text:"Couldn’t update this post"});
+        }}>{busy?"Updating…":confirm==="delete"?"Delete":confirm==="pin"?"Pin":"Unpin"}</button>
+        {unknown && <p role="alert">Couldn’t confirm. Check Unconfirmed actions in Settings.</p>}
+      </> : (own?[[ "delete","Delete"],options?.includes("unpin")?["unpin","Unpin from profile"]:["pin","Pin to your profile"],
+        ["premium","Highlight"],["reply-settings","Change who can reply"],["analytics","View analytics"]]:
+        [["feedback","Not interested in this post"],["follow","Follow @"+post.author.handle],["list","Add to Lists"],
+          ["mute","Mute @"+post.author.handle],["block","Block @"+post.author.handle],["report","Report post"]]).map(([key,label])=>{
+        const enabled=(own || key==="block") && !!options?.includes(key);
+        return <button className="row" key={key} disabled={!enabled} onClick={()=>own?ask(key):void prepare(key)}><span>{label}
+          {!enabled && <small>{options?.includes(key)?"Available on X, not supported here yet":"Not available in this app yet"}</small>}</span></button>;
+      })}
     </>}
     {(kind==="quote" || kind==="reply") && <>
       <h2>{title}</h2>

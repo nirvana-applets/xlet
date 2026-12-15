@@ -32,7 +32,8 @@ export function useAppearance(surface:string) {
     const root = document.documentElement;
     root.dataset.theme = theme;
     root.style.setProperty("--scale", String([.85,.93,1,1.12,1.25][choice.size]));
-    const color = getComputedStyle(root).getPropertyValue("--canvas").trim();
+    // Reading computed style on every route change forces layout of the new list.
+    const color = {light:"#ffffff",dim:"#15202b",lightsout:"#000000"}[theme];
     void client.shell.setBars({status: color, navigation: color, darkIcons: theme === "light"}).catch(() => {});
   }, [theme, choice.size, client, surface]);
   function change(patch: Partial<Appearance>) {
