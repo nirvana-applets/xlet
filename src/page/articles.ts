@@ -36,7 +36,9 @@ export function articles(doc:Document): Post[] {
       if (key==="like" || key==="bookmark" || key==="repost")
         actions[key]=control.getAttribute("aria-pressed")==="true" || /(?:undo repost|unlike|liked|remove bookmark)$/i.test(label)?"on":"off";
     }
-    const verified=node.querySelector('[data-testid="icon-verified"],svg[aria-label*="Verified"]');
+    const author=node.querySelector('[id$="-author"],[data-testid="User-Name"]');
+    const verified=author && !author.closest('[data-testid="quoteTweet"]') &&
+      author.querySelector('[data-testid="icon-verified"],svg[aria-label="Verified account"],svg[aria-label="Verified"]');
     rows.set(id,{media,id,counts,actions,created:Number.isFinite(created)?created:undefined,time:time?.textContent?.trim(),
       author:{name:name || handle,handle,badge:verified?"blue":undefined,...(avatar ? {avatar} : {})},text:text?.slice(0,4000) ?? "",truncated:!!node.querySelector('button[aria-label="Show more"]'),ad});
   }

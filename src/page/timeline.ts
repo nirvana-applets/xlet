@@ -73,7 +73,7 @@ export function normalize(input:Json, nested=false):Post|undefined {
   const edits=result.edit_control?.edit_tweet_ids??result.edit_control?.edit_control_initial?.edit_tweet_ids;
   if(Array.isArray(edits)&&edits.length>1&&edits.includes(id))post.edited=true;
   if (avatar) post.author.avatar=avatar;
-  if (user.is_blue_verified || user.verification?.is_blue_verified) post.author.badge="blue";
+  if (user.is_blue_verified===true || user.verification?.is_blue_verified===true) post.author.badge="blue";
   if (media.length) { post.media=media; post.sensitive=!!legacy.possibly_sensitive; }
   if (Number.isFinite(Date.parse(legacy.created_at))) post.created=Date.parse(legacy.created_at);
   if (Number(result.details?.created_at_ms)>0) post.created=Number(result.details.created_at_ms);
