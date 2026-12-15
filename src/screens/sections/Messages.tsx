@@ -98,7 +98,7 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       {inbox&&visible?.length===0&&<p className="notice">No matching conversations</p>}
       {visible?.map(row=>row.id==="header"?<h2 className="chat-time" key={row.id}>{row.title}</h2>:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
         <div key={row.id}>{row.detail&&<time className="chat-time">{row.detail}</time>}
-          <div className={"chat-bubble"+(row.mine?" mine":"")}>
+          <div role="group" aria-label="Message bubble" className={"chat-bubble"+(row.mine?" mine":"")}>
           {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}>♡</button>}
         </div></div>:<button className="row chat-row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>!composing&&row.path?go(row.path):void act(composing?"choose":"open",row.id,row.title)}>
           {row.avatars?.[0]&&<img alt="" width={56} height={56} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}

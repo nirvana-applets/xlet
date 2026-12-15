@@ -65,7 +65,16 @@ export function messages(doc:Document){
       const panel=unique(root,'[data-testid="dm-conversation-panel"]');
       const title=panel?.querySelector('[data-testid="dm-conversation-username"]')?.textContent?.trim();
       if(title&&panel?.querySelector('[data-testid="dm-message-list"]')&&panel.querySelector('[data-testid="dm-composer-textarea"]'))
-        return {rows:[{id:"header",title:title.slice(0,120)}],empty:false};
+      {
+        const list=panel.querySelector('[data-testid="dm-message-list"]')!;
+        // This X Chat layout identifies rows but does not prove a send target.
+        rows.push({id:"header",title:title.slice(0,120)});
+        for(const row of [...list.querySelectorAll("[data-dm-message-row]")].slice(-45)){
+          const text=row.querySelector("[data-message-text]")?.textContent?.trim();
+          if(text)rows.push({id:rowId(row),title:text.slice(0,4000)});
+        }
+        if(rows.length>1)return {rows,empty:false};
+      }
       return;
     }
     for(const el of [...root.querySelectorAll(message)].slice(-45)){
