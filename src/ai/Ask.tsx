@@ -353,7 +353,7 @@ export function Ask({
                   value={question}
                   onChange={(e) => write(e.target.value)}
                 />
-                <button className="button primary" disabled={!input || atLimit(p)} onClick={() => review(true)}>
+                <button className="button primary" disabled={!input} onClick={() => review(true)}>
                   Review
                 </button>
               </>

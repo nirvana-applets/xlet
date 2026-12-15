@@ -148,6 +148,7 @@ export const save = (c: Hacklet, l: Lease, fn: (s: Settings) => Settings) =>
   change<Settings>(c, l, "ai", { providers: [] }, fn);
 export const recent = (m: Meta) => m.at > Date.now() - 30 * 86400000;
 const active = new Map<AbortController, string>();
+const metered=new Set<string>();
 export function revoke(p: Provider) {
   for (const [a, k] of active) if (k === p.binding) a.abort();
 }
@@ -201,6 +202,7 @@ export async function send(
   let id: number | undefined,
     seq = 0;
   const stop: (() => void)[] = [];
+  let reserved=false;
   try {
     const current = (await settings(c, l)).providers.find((x) => x.id === p.id);
     if (
@@ -212,7 +214,12 @@ export async function send(
       controller.signal.aborted
     )
       throw Error("Provider changed. Review before sending.");
-    if (input.method==="POST" && atLimit(current)) throw Error(warning(current,meta.size));
+    if (input.method==="POST" && current.limit) {
+      if (atLimit(current)) throw Error(warning(current,meta.size));
+      if (metered.has(current.binding))throw Error("Wait for the current request to finish so we can check your monthly limit.");
+      metered.add(current.binding);
+      reserved=true;
+    }
     if (p.id === "demo") {
       const sample = "Demo · This is a sample answer generated on your device. No posts or questions were sent. Try stopping this answer, asking a follow-up, or opening Chat to read it later.";
       for (const content of sample.match(/\S+\s*/g)!) {
@@ -311,6 +318,7 @@ export async function send(
         })).catch(() => {});
     }
   } finally {
+    if(reserved)metered.delete(p.binding);
     stop.forEach((f) => f());
     active.delete(controller);
     signal?.removeEventListener("abort", abort);
