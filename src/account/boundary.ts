@@ -1,8 +1,8 @@
 import { catalog } from "../ai/provider";
 import type { Hacklet } from "hacklet/sdk";
 
-export type Identity = {state:"verified"; id:string;handle?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
-export type Lease = { owner:string; handle?:string; generation:number; signal: AbortSignal };
+export type Identity = {state:"verified"; id:string;handle?:string;avatar?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
+export type Lease = { owner:string; handle?:string; avatar?:string; generation:number; signal: AbortSignal };
 type Snapshot = { lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" };
 type Store = { clear(): void; erase?(owner:string): Promise<void> };
 
@@ -127,7 +127,7 @@ export function createBoundary(client: Hacklet) {
       }
       return;
     }
-    if (owner) publish({state:"verified", lease:{owner,handle,generation:++generation,signal:lifetime.signal}});
+    if (owner) publish({state:"verified", lease:{owner,handle,avatar:value?.state==="verified"?value.avatar:undefined,generation:++generation,signal:lifetime.signal}});
     else {
       const state = value?.state === "signed-out" ? "signed-out" : "unverified";
       if (state !== snapshot.state) publish({state,lease:null});

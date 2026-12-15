@@ -100,14 +100,14 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     }
   }
   return <section className="composer">
-    <div className="compose-head"><button aria-label="Cancel" className="icon-button" disabled={busy} onClick={cancel}>✕</button>
+    <div className="compose-head"><button aria-label="Cancel" className="icon-button" disabled={busy} onClick={cancel}><Icon name="close"/></button>
       {!parent && <button disabled={dirty||busy} onClick={()=>open("drafts")}>Drafts</button>}
       <button className="button primary" disabled={busy || unknown || generation===undefined || (!text.trim()&&!files.length) || count>280}
         onClick={e=>void submit(e.nativeEvent)}>{busy?"Sending…":action==="reply"?"Reply":"Post"}</button></div>
     <div className="compose-body">
       {parent && <div className="qc"><b>{action==="reply"?"Replying to":"Quoting"} @{parent.author.handle}</b><p>{parent.text}</p></div>}
-      <div className="compose-line"><Icon name="person" size={36}/><div>
-        {!parent && <span className="audience">Everyone</span>}
+      <div className="compose-line">{lease.avatar?<img className="portrait" width={40} height={40} decoding="async" referrerPolicy="no-referrer" src={lease.avatar} alt=""/>:<Icon name="person" size={36}/>}<div>
+
         <textarea autoFocus={!list} aria-label="Post text" disabled={busy||unknown} placeholder={action==="reply"?"Post your reply":"What’s happening?"}
           value={text} maxLength={3000} onChange={e=>edit(e.target.value)}/>
         <div className="attachments">{files.map(f=><div key={f.id}>
@@ -118,7 +118,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       {error?<p role="alert">{error} {!unknown && <button className="button secondary" onClick={()=>{fail("");retry(n=>n+1);}}>Retry</button>}</p>:
         generation===undefined && <p role="status">Opening X’s editor…</p>}
     </div>
-    {!parent && <div className="reply-setting">Everyone can reply</div>}
+    {!parent && <div className="reply-setting">Audience and reply settings follow X defaults</div>}
     <div className="compose-tools"><button className="icon-button" disabled={busy||unknown} aria-label="Add media" onClick={()=>void pick().catch(()=>fail("Couldn’t open the picker"))}><Icon name="image"/></button>
       <span className="counter" style={{background:"conic-gradient(var(--accent) "+Math.min(100,count/2.8)+"%,var(--line) 0)"}}><span>{280-count}</span></span></div>
     {text.trim()&&!busy&&!unknown&&<button className="row" onClick={()=>open("review")}>How could this be misread?</button>}

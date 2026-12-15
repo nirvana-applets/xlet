@@ -25,8 +25,8 @@ export function Edit() {
     const stop=onConfirmLeave(()=>{if (!busy) confirm(true);});
     return ()=>{stop();setLeaveGuard(null);};
   },[dirty,busy,ask]);
-  if (!lease?.handle || original===undefined || text===undefined) return <Notice title="Open Edit profile from your profile"/>;
-  return <div style={{padding:16}}><h2>Edit profile</h2><label>Bio
+  if (!lease?.handle || original===undefined || text===undefined) return <Notice title="Open Edit bio from your profile"/>;
+  return <div style={{padding:16}}><h2>Edit bio</h2><label>Bio
     <textarea style={{display:"block",width:"100%",minHeight:120,background:"var(--canvas)",border:"1px solid var(--line)",padding:12}} maxLength={160}
       value={text} disabled={busy||unknown} onChange={e=>change(e.target.value)}/></label><p>{text.length}/160</p>
     <button className="button primary" disabled={!dirty||busy||unknown} onClick={async e=>{

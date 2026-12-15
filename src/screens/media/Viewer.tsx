@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
-import {imageUrl,videoUrl,type Quoted,type Media} from "../../shared/post";
+import {imageUrl,mediaImage,videoUrl,type Quoted,type Media} from "../../shared/post";
 import type {Lease} from "../../account/boundary";
 import {SavePanel} from "./Save";
 import "./media.css";
@@ -15,12 +15,13 @@ export function Player({item,inline=false,auto=false}:{item:Media;inline?:boolea
     const node=ref.current;
     if(!node)return;
     const pause=()=>{if(document.hidden)node.pause();};
-    const observer=new IntersectionObserver(([e])=>{
+    const observer=auto?undefined:new IntersectionObserver(([e])=>{
       if(e.intersectionRatio<.6) node.pause();
       else if(auto&&!document.hidden)void node.play().catch(()=>{});
     },{threshold:[0,.6]});
-    observer.observe(node);document.addEventListener("visibilitychange",pause);
-    return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",pause);node.pause();};
+    if(auto&&!document.hidden)void node.play().catch(()=>{});
+    observer?.observe(node);document.addEventListener("visibilitychange",pause);
+    return ()=>{observer?.disconnect();document.removeEventListener("visibilitychange",pause);node.pause();};
   },[url,auto,retry,failed]);
   if(!url)return <p role="status">No playable MP4 available</p>;
   if(failed)return <button onClick={()=>{fail(false);reload(n=>n+1);}}>Playback failed · Retry</button>;
@@ -57,7 +58,7 @@ function Photo({item,move,close}:{item:Media;move:(by:number)=>void;close:()=>vo
       if(Math.hypot(dx,dy)<10){if(Date.now()-s.last<320)toggle();s.last=Date.now();}
       else if(scale===1&&Math.abs(dx)>Math.max(55,Math.abs(dy)))move(dx<0?1:-1);
       else if(scale===1&&dy>90&&dy>Math.abs(dx))close();
-    }}><img draggable={false} style={{transform:"translate("+pan[0]+"px,"+pan[1]+"px) scale("+scale+")"}} onError={()=>fail(true)} alt={item.alt} src={imageUrl(item.poster)} referrerPolicy="no-referrer"/></button>;
+    }}><img decoding="async" loading="eager" width={window.innerWidth} height={window.innerHeight} draggable={false} style={{transform:"translate("+pan[0]+"px,"+pan[1]+"px) scale("+scale+")"}} onError={()=>fail(true)} alt={item.alt} src={mediaImage(item.poster,"large")} referrerPolicy="no-referrer"/></button>;
 }
 export type Selection={post:Quoted;index:number;download?:boolean};
 export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease:Lease}){

@@ -20,6 +20,7 @@ function ActionRow({post,events}:{post:Post;events:PostEvents}) {
   return <div className="actions">{actions.map(name => {
     const state = post.actions?.[name] ?? "off";
     const count = post.counts?.[name];
+    if(name==="views")return <span key={name} className="view-count" aria-label={count==null?"Views unavailable":count+" views"}><Icon name="views" size={18}/>{count==null?null:compact.format(count)}</span>;
     const check = state === "unknown";
     const label = check ? "Check " + name : state === "on" ? "Undo " + name : name;
     return <button {...(name==="bookmark"?hold:{})} key={name} className={name+" "+state} aria-label={label+(count == null ? "" : ", "+count)+", "+state}

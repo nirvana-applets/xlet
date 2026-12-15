@@ -17,6 +17,13 @@ export function imageUrl(raw?:string) {
     if (url.origin === "https://pbs.twimg.com" && !url.username && !url.password) return url.href;
   } catch { /* Missing image. */ }
 }
+export function mediaImage(raw:string,size:"small"|"large") {
+  const safe=imageUrl(raw);
+  if(!safe)return;
+  const url=new URL(safe);
+  if(url.pathname.startsWith("/media/") && url.searchParams.has("name"))url.searchParams.set("name",size);
+  return url.href;
+}
 export function videoUrl(input:unknown) {
   if (typeof input!=="string" || input.length>2048 || !URL.canParse(input)) return;
   const url=new URL(input);

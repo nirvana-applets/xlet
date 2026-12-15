@@ -122,7 +122,7 @@ export function Shell() {
   }
   return <div className={'app' + (tab ? ' has-tabs' : '') + (id==='home'?' home-feed':'')}>
     {id!=="compose" && id!=="drafts" && <header className="tb">
-      {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar"><Icon name="person" /></span></button>
+      {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar">{account.lease?.avatar?<img className="portrait" width={40} height={40} referrerPolicy="no-referrer" src={account.lease.avatar} alt=""/>:<Icon name="person" />}</span></button>
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>

@@ -1,3 +1,4 @@
+import {imageUrl} from "../shared/post";
 import {profileScope} from "../shared/profile";
 import {searchScope} from "../shared/search";
 import {section} from "../shared/sections";
@@ -14,9 +15,9 @@ import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
 
-let bind:(id:string,handle:string)=>void=()=>{};
-export const bindViewer:Command=({document:doc},{id,handle})=>{
-  if (!signedOut(doc) && numeric(id)) bind(id,handle);
+let bind:(id:string,handle:string,avatar?:string)=>void=()=>{};
+export const bindViewer:Command=({document:doc},{id,handle,avatar})=>{
+  if (!signedOut(doc) && numeric(id)) bind(id,handle,imageUrl(avatar));
   return {satisfied:true};
 };
 
@@ -57,7 +58,12 @@ export function observeViewer(page: PageRuntime) {
   let interactive = false;
   let parsed = false;
   observeEngagement(page,()=>owner);
-  proofFromMenu=name=>accept(undefined,name);
+  proofFromMenu=name=>{
+    const photos=[...page.document.querySelectorAll<HTMLImageElement>('[role="dialog"] img,button[aria-label="Account menu"] img')];
+    const sources=new Set(photos.map(img=>imageUrl(img.src)).filter(url=>url && /\/(?:default_)?profile_images\//.test(url)));
+    if(sources.size===1)avatar=[...sources][0];
+    accept(undefined,name);
+  };
   enableSettings(()=>owner);
   observeEdit(page,()=>owner,()=>name);
   observeRelationship(page,()=>owner,()=>name);
@@ -68,14 +74,18 @@ export function observeViewer(page: PageRuntime) {
   const scanSearch=observeSearch(page,reader);
   const scanProfile=observeProfile(page,reader,()=>name);
   const scan = observeArticles(page, reader);
-  bind=(key,handle)=>{
-    if (name && name===handle) accept(key,name);
+  let avatar:string|undefined;
+  bind=(key,handle,photo)=>{
+    if (name && name===handle) {avatar=photo??avatar;accept(key,name);}
   };
   // A public profile resolves a verified handle. It never proves the viewer.
-  let profile:{handle:string;id:string}|undefined;
+  let profile:{handle:string;id:string;avatar?:string}|undefined;
   function matchProfile() {
     if (!profile || retired || signedOut(page.document) || page.location.pathname.toLowerCase()!=="/"+profile.handle ||
         !page.document.querySelector('[data-testid="editProfileButton"],button[aria-label="Edit profile"]')) return;
+    const portrait=[...page.document.querySelectorAll<HTMLImageElement>('img[src*="/profile_images/"],img[src*="/default_profile_images/"]')]
+      .find(img=>!img.closest("article,aside,nav") && img.closest("a")?.getAttribute("href")?.toLowerCase()==="/"+profile?.handle+"/photo");
+    profile.avatar??=imageUrl(portrait?.src);
     page.feed("profileIdentity").set(profile);
     profile=undefined;
   }
@@ -90,7 +100,7 @@ export function observeViewer(page: PageRuntime) {
       const handle=(user?.core?.screen_name??user?.legacy?.screen_name??vars.screen_name??vars.screenName)?.toLowerCase();
       const id=numeric(user?.rest_id)??numeric(user?.id)??numeric(atob(user?.id??"").match(/^User:(\d+)$/)?.[1]);
       if (!errors?.length && id && typeof handle==="string" && /^\w{1,15}$/.test(handle)) {
-        profile={handle,id};
+        profile={handle,id,avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
         matchProfile();
       }
     } catch { /* No mapping. */ }
@@ -141,7 +151,7 @@ export function observeViewer(page: PageRuntime) {
     if (!id && name) viewer.set({state:"handle",handle:name});
     if (id) {
       owner=id;
-      viewer.set({state:"verified",id,...(name?{handle:name}:{})});
+      viewer.set({state:"verified",id,avatar,...(name?{handle:name}:{})});
       scan();scanProfile();scanSearch();scanSections();
     }
   }

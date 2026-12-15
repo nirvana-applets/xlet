@@ -70,7 +70,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           if(result.outcome!=="observed" || result.value?.blocked)miss(true);
         }catch{miss(true);}finally{page(false);}
       }} refresh={retry} reveal={()=>{}} empty="No accounts" busy={paging}
-      render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>{person.avatar&&<img className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
+      render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>{person.avatar&&<img loading="lazy" decoding="async" width={40} height={40} referrerPolicy="no-referrer" className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
   </>;
   if (!info || !filter) return loading;
   const own=lease.handle===info.handle.toLowerCase();
@@ -90,12 +90,12 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
     finally {work(false);}
   }
   const header=<section className="profile-head">
-    <div className="cover">{info.banner&&<img alt="" src={info.banner} referrerPolicy="no-referrer"/>}</div>
+    <div className="cover">{info.banner&&<img decoding="async" loading="eager" width={600} height={200} alt="" src={info.banner} referrerPolicy="no-referrer"/>}</div>
     <div className="profile-summary">
-      <div className="profile-actions">{info.avatar?<img alt="" src={info.avatar} referrerPolicy="no-referrer"/>:<span/>}
+      <div className="profile-actions">{info.avatar?<img decoding="async" loading="eager" width={82} height={82} alt="" src={info.avatar} referrerPolicy="no-referrer"/>:<span/>}
         {own && info.bio!==undefined && <button className="button secondary" onClick={()=>{
           bioEdits.set(lease,{original:info.bio!,value:info.bio!});go("/settings/profile");
-        }}>Edit profile</button>}
+        }}>Edit bio</button>}
         {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
         {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
           <button className="button secondary" disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>

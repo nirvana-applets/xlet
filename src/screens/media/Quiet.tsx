@@ -56,6 +56,6 @@ export function Quiet(){
     {toggle("hideVideo","Hide posts that are only a video")}
     <h3>Downloads</h3>
     {qualities.map(quality=><button className="row" key={quality} aria-pressed={quality===prefs.quality} onClick={()=>update({quality})}>{quality}{quality===prefs.quality&&<Icon name="check"/>}</button>)}
-    {toggle("wifi","Download video on Wi-Fi only")}
-    <p>When the connection type is unknown, you’ll be asked before downloading.</p></>;
+    {toggle("wifi","Show a data reminder before video downloads")}
+    <p>Hacklet cannot detect Wi-Fi. Downloads use your current connection.</p></>;
 }

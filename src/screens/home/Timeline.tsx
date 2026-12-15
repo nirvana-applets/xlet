@@ -82,6 +82,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     link:raw=>{
       const url=new URL(raw,"https://x.com");
       if(url.username||url.password)return;
+      if(url.protocol==="http:"){setOutside(url.href);return;}
       if (url.origin==="https://x.com") navigate({url:url.href,sameDocument:!!postList(url.pathname)});
       else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) void openBrowser(client,url.href).then(ok=>{if(!ok&&!lease.signal.aborted)setOutside(url.href);});
     },
@@ -101,7 +102,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
     {selection && <Viewer lease={lease} value={selection} close={()=>view(undefined)}/>}
     {menu && <PostMenu menu={menu} change={change} file={picker} toggle={(p,a,e)=>a==="bookmark"?void bookmark(p,e):void engagement.toggle(p,a,e)}/>}
-    {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Browser unavailable</h2><p>Outside links use your browser’s own sign-in.</p>
+    {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet">{outside.startsWith("http:")?<><h2>Insecure link</h2><p>This link uses HTTP. Copy it only if you trust the destination.</p></>:<><h2>Browser unavailable</h2><p>Outside links use your browser’s own sign-in.</p></>}
       <button className="row" onClick={()=>void navigator.clipboard.writeText(outside).then(()=>{setOutside("");show({text:"Link copied"});}).catch(()=>show({text:"Couldn’t copy link"}))}>Copy link</button><p style={{overflowWrap:"anywhere"}}>{outside}</p>
       <button className="row" onClick={()=>{void client.share({url:outside}).catch(()=>show({text:"Couldn’t share link"}));setOutside("");}}>Share</button>
       <button className="row" onClick={()=>setOutside("")}>Cancel</button></Panel>}

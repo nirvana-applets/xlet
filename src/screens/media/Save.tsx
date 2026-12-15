@@ -71,7 +71,8 @@ export function SavePanel({post,index,lease}:{post:Quoted;index:number;lease:Lea
   const {prefs,update}=useQuiet();
   const media=post.media![index],video=media.kind!=="image";
   const variants=media.variants??[];
-  const [selected,pick]=useState(prefs.quality==="Data saver"?variants.length-1:0);
+  const [choice,pick]=useState<number>();
+  const selected=choice??(prefs.quality==="Data saver"?variants.length-1:0);
   const [remember,set]=useState(false);
   const url=video?variants[selected]?.url:media.poster;
   const [requested,started]=useState(false);
@@ -85,12 +86,12 @@ export function SavePanel({post,index,lease}:{post:Quoted;index:number;lease:Lea
     </>}
     <small>Saved without author metadata.</small>
     {state.busy||requested?<div role="status">{state.text} {state.busy&&<progress max="1" value={state.fraction}/>}</div>:null}
-    {state.busy?<button className="button secondary" onClick={state.cancel} disabled={!state.cancel}>Cancel download</button>:requested&&["Saved to gallery","Saving to Downloads","Couldn’t confirm save"].includes(state.text)?null:url?
+    {state.busy?<button className="button secondary" onClick={state.cancel} disabled={!state.cancel}>Cancel download</button>:requested&&["Saved to gallery","Saving to Downloads"].includes(state.text)?null:url?
       <button className="button primary" onClick={()=>{
-        if(requested&&state.text!=="Cancelled"&&!state.text.includes("failed")&&!state.text.includes("unavailable"))return;
+        if(requested&&state.text!=="Couldn’t confirm save"&&state.text!=="Cancelled"&&!state.text.includes("failed")&&!state.text.includes("unavailable"))return;
         started(true);
         void session.start(url,video?"video":"image",post.author.handle+"_"+post.id+"_"+(index+1));
         update({notice:true,...(remember&&(selected===0||selected===variants.length-1)?{quality:selected===0?"Highest":"Data saver"}:{})});
-      }}>{requested&&state.text.includes("failed")?"Retry":video&&prefs.wifi?"Download once":"Download"}</button>:<p>Download unavailable for this stream</p>}
+      }}>{requested&&state.text==="Couldn’t confirm save"?"Retry · may save a duplicate":requested&&state.text.includes("failed")?"Retry":video&&prefs.wifi?"Download once":"Download"}</button>:<p>Download unavailable for this stream</p>}
   </section>;
 }

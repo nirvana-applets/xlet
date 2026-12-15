@@ -121,5 +121,6 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
 
   return <>{tabs}{showPosts?<Timeline surface={key} header={<></>} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
     refresh={retry} reveal={()=>{}} busy={false} render={row=><button className="row trend" onClick={()=>go(row.url)}>
-      <span><b>{row.title}</b>{row.caption&&<small>{row.caption}</small>}</span></button>}/>}</>;
+      {(active==="user"||active==="list")&&(row.avatar?<img alt="" className="portrait" width={40} height={40} loading="lazy" decoding="async" referrerPolicy="no-referrer" src={row.avatar}/>:<Icon name={active==="user"?"person":"list"}/>)}
+      <span><b>{row.title}</b>{row.caption&&<small>{row.caption}</small>}</span>{active==="user"&&<small>View profile to follow</small>}{active==="list"&&<small>View List</small>}</button>}/>}</>;
 }

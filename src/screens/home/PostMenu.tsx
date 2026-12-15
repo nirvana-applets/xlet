@@ -21,23 +21,9 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   const [options,setOptions]=useState<string[]>();
   const [confirm,ask]=useState("");
   const [busy,setBusy]=useState(false);
-  const [moderation,preview]=useState("");
-  async function prepare(action:string) {
-    if (!lease || busy) return;
-    setBusy(true);
-    preview("Checking X…");
-    try {
-      const result=await client.context("primary").invoke<{blocked?:boolean}>("prepareModeration",
-        {owner:lease.owner,target:post.id,action});
-      preview(result.outcome==="observed" && !result.value?.blocked?
-        ("Block @"+post.author.handle+"?")+" Nothing has been submitted. Completing this action is unavailable here.":
-        "Couldn’t open this option on X.");
-    } catch {preview("Couldn’t open this option on X.");}
-    finally {setBusy(false);}
-  }
   const [unknown,setUnknown]=useState(false);
   useEffect(()=>{
-    if (kind!=="more" || !lease) return;
+    if (kind!=="more" || !own || !lease) return;
     const ctx=client.context("primary");
     const args={owner:lease.owner,target:post.id,handle:post.author.handle};
     let live=true;
@@ -48,7 +34,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
     }).catch(()=>[]);
     void task.then(list=>{if (live) setOptions(list);});
     return ()=>{live=false;void task.then(closeSite);};
-  },[kind,lease,post.id,post.author.handle,client]);
+  },[kind,own,lease,post.id,post.author.handle,client]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
   const close=()=>{if (!busy) change();};
   const compose=(action:"reply"|"quote")=>{
@@ -82,8 +68,8 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
     {kind==="more" && <>
       <h2>Post options</h2>
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
-      {!options && <p role="status">Checking available actions…</p>}
-      {moderation ? <p role="status">{moderation}</p> : confirm ? <>
+      {own && !options && <p role="status">Checking available actions…</p>}
+      {confirm ? <>
         <h2>{confirm==="delete"?"Delete this post?":confirm==="pin"?"Pin to your profile?":"Unpin from your profile?"}</h2>
         <p>{confirm==="delete"?"This can’t be undone.":"This changes the post shown at the top of your profile."}</p>
         <button className="button primary" disabled={busy || unknown} onClick={async e=>{
@@ -97,14 +83,10 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
           else show({text:"Couldn’t update this post"});
         }}>{busy?"Updating…":confirm==="delete"?"Delete":confirm==="pin"?"Pin":"Unpin"}</button>
         {unknown && <p role="alert">Couldn’t confirm. Check Unconfirmed actions in Settings.</p>}
-      </> : (own?[[ "delete","Delete"],options?.includes("unpin")?["unpin","Unpin from profile"]:["pin","Pin to your profile"],
-        ["premium","Highlight"],["reply-settings","Change who can reply"],["analytics","View analytics"]]:
-        [["feedback","Not interested in this post"],["follow","Follow @"+post.author.handle],["list","Add to Lists"],
-          ["mute","Mute @"+post.author.handle],["block","Block @"+post.author.handle],["report","Report post"]]).map(([key,label])=>{
-        const enabled=(own || key==="block") && !!options?.includes(key);
-        return <button className="row" key={key} disabled={!enabled} onClick={()=>own?ask(key):void prepare(key)}><span>{label}
-          {!enabled && <small>{options?.includes(key)?"Available on X, not supported here yet":"Not available in this app yet"}</small>}</span></button>;
-      })}
+      </> : own ? [["delete","Delete"],options?.includes("unpin")?["unpin","Unpin from profile"]:["pin","Pin to your profile"]]
+        .filter(([key])=>options?.includes(key)).map(([key,label])=>
+          <button className="row" key={key} onClick={()=>ask(key)}>{label}</button>)
+        : <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle,sameDocument:true,skipGuard:true});}}>View profile</button>}
     </>}
     {(kind==="quote" || kind==="reply") && <>
       <h2>{title}</h2>

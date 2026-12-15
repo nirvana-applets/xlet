@@ -1,7 +1,7 @@
 import {readBatch,type Command,type PageRuntime} from "hacklet/sdk/page";
 import {searchScope,resultsUrl,resultTabs,exploreTabs,type Result} from "../shared/search";
 import {normalize} from "./timeline";
-import type {Post} from "../shared/post";
+import {imageUrl,type Post} from "../shared/post";
 import {articles} from "./articles";
 import {people} from "./profile";
 import {signedOut} from "./identity";
@@ -28,7 +28,7 @@ function links(doc:Document,selector:string) {
     const title=query || text;
     const target=query?resultsUrl(query):url.pathname;
     if (!query && !/^\/i\/lists\/\d+$/.test(target)) continue;
-    rows.set(target,{id:target,title,caption:text!==title?text:undefined,url:target});
+    rows.set(target,{id:target,title,avatar:imageUrl(node.querySelector("img")?.src),caption:text!==title?text:undefined,url:target});
   }
   return rows;
 }
@@ -124,7 +124,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
         }
         if (mode==="list" && (item.itemType==="TimelineTwitterList" || item.__typename==="TimelineTwitterList" || item.itemType==="TimelineList")) {
           const list=item.list??item.list_results?.result,id=list?.id_str??list?.rest_id;
-          if (typeof id==="string" && /^\d{1,20}$/.test(id) && typeof list.name==="string") rows.set(id,{id,title:list.name.slice(0,120),url:"/i/lists/"+id});
+          if (typeof id==="string" && /^\d{1,20}$/.test(id) && typeof list.name==="string") rows.set(id,{id,title:list.name.slice(0,120),avatar:imageUrl(list.default_banner_media?.media_info?.original_img_url),url:"/i/lists/"+id});
           return true;
         }
         return false;
@@ -147,7 +147,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
     const scope=user+"-"+key;
     const rows=new Map<string,Result>();
     if (explore) for (const [id,row] of responses.get(key)??trends(doc)) rows.set(id,row);
-    else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,caption:"@"+p.handle,url:"/"+p.handle});
+    else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,avatar:p.avatar,caption:"@"+p.handle,url:"/"+p.handle});
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
     const posts=!explore && mode!=="user" && mode!=="list"?articles(doc):[];
     for (const post of posts) {

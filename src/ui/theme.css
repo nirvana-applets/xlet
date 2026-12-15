@@ -316,8 +316,8 @@ img { display: block; max-width: 100%; height: auto; } /* width and height attri
 .bn .it .cnt { position: absolute; top: 8px; left: calc(50% + 4px); }
 .fab {
   position: absolute; right: 16px; bottom: 16px; width: var(--fab); height: var(--fab); border-radius: 50%;
-  background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, .25); z-index: 6;
+  background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 10px var(--fab-shadow); z-index: 6;
 }
 .fab .ic { width: 26px; height: 26px; stroke-width: 2.2; }
 .fab.mini { width: 48px; height: 48px; background: var(--surface); color: var(--ink); }
@@ -376,3 +376,10 @@ hr { border:none; border-top:1px solid var(--divider) }
 .dialog .button,.signed-out .button { width:100%; margin-block-start:var(--gap) }
 .signed-out { padding:var(--radius-sheet); margin:auto; max-width:480px; text-align:center }
 .signed-out h1 { font-size:var(--fs-hero); line-height:1.2; text-align:start; margin:12vh 0 }
+
+:root {
+  --media-black:#000; --media-control:#232323; --media-secondary:#ddd;
+  --media-overlay:rgba(0,0,0,.7); --media-shade:rgba(0,0,0,.35);
+  --fab-shadow:rgba(0,0,0,.25); --pill-shadow:#0002;
+  --poll-win:color-mix(in srgb,var(--accent) 35%,transparent);
+}

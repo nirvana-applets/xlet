@@ -1062,3 +1062,9 @@ Revision 186, WebView System light. Check, typecheck, build and install passed. 
 ### keep-and-recovery
 
 Revision 187, WebView System light. Keep → Export → Prepare → Save file → Android Back returned to Save file. Close and Select worked. No delivery, erasure, live import or batch changes tested. Check/typecheck/build passed. JS/CSS/page gzip 165273/8493/48232. Import and deleting a folder still refresh the collection because membership changes outside the selection. Other edits patch loaded rows.
+
+### media-and-controls
+
+Revision 188 showed a fallback composer icon. Revision 189 picked up the verified viewer's portrait, displayed it in the composer and returned via Cancel. Chat → only General test thread → Delete → Delete → No chats here yet. No website write during this pass. Static JS/CSS/page gzip 165646/8593/48456. Check, typecheck and build passed.
+
+C14–C15. The SDK provides no reliable Wi-Fi signal. The setting now describes a reminder. Retrying an uncertain download warns about duplicates. No real download tested. C19–C20. Size variants only for supported media URL shapes. Shared autoplay visibility gates players. No live autoplay count. Existing section styles reference tokens. C21. Search shows available images and profile or List destinations. Follow is on the profile because the verified command requires that profile's header, and List follow has no proven write. C22. Views is a count. Share and View profile remain on others’ menus. Removed unsupported moderation, audience and unsupported own actions. Edit bio matches the only verified field. No other editor fields, audience picker or moderation writes claimed. C23–C24. HTTP offers Copy link. The retry invalidates older Messages callbacks. No insecure-link or timed race fixture.
