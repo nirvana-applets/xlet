@@ -730,3 +730,10 @@ hr { border:none; border-top:1px solid var(--divider) }
 .profile-field textarea { display:block; width:100%; resize:none; background:var(--canvas); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:12px; font:inherit; font-size:16px; margin-block:6px }
 .profile-field textarea:focus { outline:2px solid var(--accent) }
 .profile-field small { display:block; text-align:end; font-variant-numeric:tabular-nums }
+
+dialog.sheet:is([aria-label="Post options"],[aria-label="Share post"],[aria-label="Repost"]) { width:calc(100% - 16px); margin:auto auto max(8px,env(safe-area-inset-bottom)); border-radius:26px }
+dialog.sheet[aria-label="Post options"] > div { padding:18px 24px }
+dialog.sheet[aria-label="Post options"] .row { min-height:56px; gap:16px; font-weight:500 }
+.share-tools { display:flex; overflow-x:auto; border-top:1px solid var(--line); padding-top:14px; justify-content:space-around }
+.sheet .share-tools .row { display:flex; flex-direction:column; gap:6px; flex:1 0 78px; font-size:12px; text-align:center }
+.share-tools svg { padding:12px; width:48px; height:48px; border-radius:50%; color:var(--canvas); background:var(--ink) }

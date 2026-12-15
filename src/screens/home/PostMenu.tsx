@@ -24,6 +24,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   const journal=useContext(RecoveryContext)!;
   const [options,setOptions]=useState<string[]>();
   const [attempt,retry]=useState(0);
+  const [recipient,search]=useState("");
   const [confirm,ask]=useState("");
   const [busy,setBusy]=useState(false);
   const [unknown,setUnknown]=useState(false);
@@ -66,13 +67,16 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       <button className="row" onClick={()=>compose("quote")}><Icon name="plus"/>Quote</button>
     </>}
     {kind==="share" && <>
-      {lease&&<button className="row" onClick={()=>{chatIntent.set(lease,{url});close();navigate({url:"/i/chat/compose",sameDocument:true,skipGuard:true});}}><Icon name="mail"/>Send via Direct Message</button>}
+      <input className="search-pill" type="search" aria-label="Find a recipient" placeholder="Search messages" maxLength={70} value={recipient} onChange={e=>search(e.target.value)}/>
+      {lease&&<button className="row" onClick={()=>{chatIntent.set(lease,{url,handle:recipient.trim()});close();navigate({url:"/i/chat/compose",sameDocument:true,skipGuard:true});}}><Icon name="mail"/>{recipient.trim()?"Find recipient in Messages":"Send via Direct Message"}</button>}
 
+      <div className="share-tools">
       {!post.ad&&<button className="row" onClick={()=>{close();file(post);}}><Icon name="bookmark"/>File in Keep</button>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={share}><Icon name="share"/>Share via…</button>
       <button className="row" disabled={post.actions?.bookmark==="pending"} onClick={e=>{close();toggle(post,"bookmark",e.nativeEvent);}}>
         <Icon name="bookmark"/>{post.actions?.bookmark==="on"?"Remove Bookmark":post.actions?.bookmark==="unknown"?"Check Bookmark":"Bookmark"}</button>
+      </div>
     </>}
     {kind==="more" && <>
       {menu.events&&<PrivateRow post={post} events={menu.events} related={menu.related??[post]}/>}
