@@ -1192,3 +1192,11 @@ Phone. One Home and one detail cycle on the same post. Times in milliseconds, on
 | Detail | 1525 / 1693 | 1751 / 1673 | 2008 / 1227 |
 
 All twelve had one targeted acknowledgement, the inverse control and no rejection. Home's floating composer covered Bookmark at one scroll position and opened a blank composer. Back and a short scroll exposed the action. The launch helper took about twelve seconds from snapshot preparation to visible rows. Twelve Following scrolls yielded 312 frames, three above 50 ms, peak 67 ms. Startup and scroll still fail. Dim restored. Earlier checks were not all repeated on 231. The unintended report recorded above remains outstanding.
+
+### Report sheet · 🦉 Owl · x-applet-rebuild
+
+Revision 231 showed no Report in Post options. The intended path is More → Report → X’s categories in a sheet. Close or Back exits without selecting anything. Only the person's explicit Submit report can advance a step. See decision 0031.
+
+Phone. Revision 232 opened the report route but missed the categories. Revision 234 found 12 labels and 24 radio matches. X pairs the visible label with a native input and accessible radio within a list item. On revision 236 the post sheet showed ten visible choices and the profile sheet eleven. Both showed Submit report disabled and Android Back returned to the source. No category or advancement was touched. The structural probe was removed after this check.
+
+Synthetic. An isolated DOM exercised the page command guards for wrong target, changed categories, wrong owner, unselected radio and duplicate activation, then recognized Submitted. No live submission evidence. Only single-choice steps with an initially disabled advance button are supported. Other shapes stop without automatic advancement. Typecheck, applet check and build passed after removing the probe. UI JavaScript 171,884 bytes, CSS 9,509 bytes and page JavaScript 53,743 bytes gzip.

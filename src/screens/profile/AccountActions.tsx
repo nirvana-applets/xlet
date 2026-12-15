@@ -38,7 +38,16 @@ export function AccountActions({lease,handle,scope,options,close}:{lease:Lease;h
     <button className="row" disabled={busy} onClick={e=>void change(e.nativeEvent,confirm)}>{verbs[confirm][0]}</button>
     <button className="row" disabled={busy} onClick={()=>ask("")}>Cancel</button>
   </section>;
-  return <>{Object.entries(verbs).filter(([verb])=>options.includes(verb)).map(([verb,[label,icon]])=>
+  return <>
+    {options.includes("report") && <button className="row" disabled={busy} onClick={async()=>{
+      if(busy || lease.signal.aborted)return;
+      wait(true);
+      try{
+        const r=await client.context("primary").invoke<{blocked:boolean}>("openReport",{owner:lease.owner,target:scope});
+        if(r.value?.blocked || r.outcome!=="observed")show({text:"Couldn’t open the report."});
+      }finally{wait(false);}
+    }}><Icon name="alert"/>{scope.startsWith("profile:")?"Report account":"Report post"}</button>}
+    {Object.entries(verbs).filter(([verb])=>options.includes(verb)).map(([verb,[label,icon]])=>
     <button key={verb} className="row" disabled={busy} onClick={e=>{
       if(verb==="block"||verb==="unblock"||verb==="unfollow")ask(verb);
       else void change(e.nativeEvent,verb);

@@ -174,3 +174,7 @@ The owner requested recovery from failed preparation and per-entry dismissal. A 
 Read the website menu for one exact post or profile under the current lease. Only expose mapped actions. For account changes require a unique handle, matching operation and target evidence. A later Check reads the reopened menu without clicking the action again.
 
 The owner prohibited report submission. Revision 230 violated that constraint during verification. The website submitted immediately on Next after a category selection. Treat every advancement as potentially final. Remove Report and the preparation and advancement commands. Do not probe further on a live account. A safe implementation needs an isolated fixture or an explicitly non-submitting environment.
+
+## decision-0031 · 2026-12-15 · Explicit report submission
+
+The owner restores Report after 0030. Open only the live menu item for the current target. The applet keeps each choice local until the person taps Submit report. Each advancement may be final, even if X labels it Next. Do not replay an unclear outcome. Agents may open and close the category sheet only. Use isolated synthetic pages for selection and submission.

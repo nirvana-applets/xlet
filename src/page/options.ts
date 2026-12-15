@@ -32,6 +32,7 @@ function current(doc:Document,a:Attempt) {
     article(doc,a.target)?.contains(opened.button);
 }
 function label(action:string) {
+  if (action==="report") return opened?.profile?"Report @"+opened.handle:"Report post";
   const names:Record<string,string>={block:"Block",unblock:"Unblock",mute:"Mute",unmute:"Unmute",follow:"Follow",unfollow:"Unfollow"};
   return names[action]?names[action]+" @"+opened?.handle:choices[action];
 }
@@ -72,9 +73,9 @@ export const openOptions:Command=({document:doc},a:Attempt & {handle:string})=>{
     },until:()=>!!doc.querySelector(selector),deadlineMs:3000};
 };
 export const optionList:Command=({document:doc},a:Attempt)=>current(doc,a)?
-  [...Object.keys(choices),"mute","block","unmute","unblock","follow","unfollow"].filter(key=>item(doc,key)):null;
+  [...Object.keys(choices),"report","mute","block","unmute","unblock","follow","unfollow"].filter(key=>item(doc,key)):null;
 export const closeOptions:Command=({document:doc},a:Attempt)=>{
-  if (!current(doc,a) || !doc.querySelector(selector)) return {satisfied:true};
+  if (reportPath(doc) || !current(doc,a) || !doc.querySelector(selector)) return {satisfied:true};
   return {steps:[{op:"press",key:"Escape",target:{css:selector,nth:0}}],
     guard:()=>current(doc,a),until:()=>!doc.querySelector(selector),deadlineMs:1500};
 };
@@ -189,3 +190,70 @@ export function observeSocial(page:PageRuntime,userId:(handle:string)=>string|un
     } catch { /* Keep unknown. */ }
   },{requestBody:true});
 }
+
+// The menu guard binds this document to one target before X replaces the URL.
+let report:{owner:string;target:string;attempt?:string}|undefined;
+function reportPath(doc:Document) {
+  return /^\/i\/safety\/report[_a-z]*$/.test(doc.location.pathname);
+}
+export const openReport:Command=({document:doc},a:Attempt)=>{
+  const button=item(doc,"report");
+  if (!button || !current(doc,a) || !viewerHandle() || viewerHandle()===opened?.handle.toLowerCase()) return {blocked:true};
+  return {steps:[{op:"click",target:{css:selector,nth:[...doc.querySelectorAll(selector)].indexOf(button)}}],
+    guard:(el:Element)=>{
+      if (el!==button || item(doc,"report")!==button || !current(doc,a)) return false;
+      report={owner:a.owner,target:a.target};
+      return true;
+    },until:()=>reportPath(doc),deadlineMs:5000};
+};
+const radios='input[type=radio],[role=radio]';
+function reportStep(doc:Document,owner:string) {
+  if (!report || report.owner!==owner || "x_"+viewer()!==owner || signedOut(doc) || !reportPath(doc)) return;
+  const root=doc.querySelector('[role=dialog]')??doc.querySelector("main,[role=main]")??doc.body;
+  // X may render the input and the accessible radio beside the label.
+  const controls=[...doc.querySelectorAll("label")].filter(el=>{
+    const row=el.closest("li");
+    if(el.closest("article,aside,nav") || (row && row.querySelectorAll("label").length!==1))return false;
+    return (row??el).querySelector(radios);
+  });
+  const labels=controls.map(el=>el.textContent?.trim()??"");
+  const done=[...root.querySelectorAll('h1,h2,[role=heading],span')].some(n=>!n.closest("article,aside,nav") &&
+    /^(?:Report submitted|Submitted|Your report has been submitted)\.?$/i.test(n.textContent?.trim()??""));
+  if (done && !controls.length && report.attempt) return {target:report.target,done:true,labels:[],controls:[]};
+  if (!labels.length || labels.length>32 || labels.some(t=>!t || t.length>240) || new Set(labels).size!==labels.length) return;
+  return {target:report.target,done:false,labels,controls};
+}
+export const readReport:Command=({document:doc},a:Attempt)=>{
+  const step=reportStep(doc,a.owner);
+  if(!step)return null;
+  if(a.id) return !step.done && step.target===a.target && !report?.attempt && step.labels[a.desired.index as number]?
+    {owner:a.owner,target:a.target,id:a.id}:null;
+  return {target:step.target,labels:step.labels,done:step.done};
+};
+export const submitReport:Command=({document:doc},a:Attempt & {receipt:string;labels:string[]})=>{
+  const step=reportStep(doc,a.owner),i=a.desired.index as number;
+  const radio=step?.controls[i];
+  const buttons='button,[role=button]';
+  const next=()=>[...doc.querySelectorAll(buttons)].filter(el=>!el.closest("article,aside,nav") &&
+    /^(Next|Submit report|Submit|Report)$/i.test(el.textContent?.trim()??""));
+  const same=()=>JSON.stringify(reportStep(doc,a.owner)?.labels)===JSON.stringify(a.labels);
+  const advance=next();
+  if(!step || !radio || !a.receipt || !report || report.attempt || step.target!==a.target || !same() || advance.length!==1 ||
+    !advance[0].matches(":disabled,[aria-disabled=true]"))return {blocked:true};
+  return {steps:[{op:"click",target:{css:"label",nth:[...doc.querySelectorAll("label")].indexOf(radio)}},
+    {op:"click",target:{css:buttons,nth:[...doc.querySelectorAll(buttons)].indexOf(advance[0])},timeoutMs:3000}],
+    guard:(el:Element,index:number)=>{
+      if(!report || report.target!==a.target || !same() || reportStep(doc,a.owner)?.controls[i]!==radio)return false;
+      if(!index)return el===radio && !report.attempt;
+      if(el!==advance[0] || next().length!==1 || next()[0]!==el || !(radio.closest("li")??radio).querySelector('input[type=radio]:checked,[role=radio][aria-checked=true]') ||
+        el.matches(':disabled,[aria-disabled=true]') || report.attempt)return false;
+      report.attempt=a.id;
+      return true;
+    },until:()=>{
+      const updated=reportStep(doc,a.owner);
+      if(!report || report.attempt!==a.id || !updated || updated.target!==a.target)return false;
+      if(updated.done)return true;
+      if(!same()){report.attempt=undefined;return true;}
+      return false;
+    },deadlineMs:8000};
+};

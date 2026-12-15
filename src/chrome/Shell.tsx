@@ -1,3 +1,4 @@
+import {Report} from "../screens/profile/Report";
 import {listTitle} from "../screens/sections/Sections";
 import {Setup,Statistics} from "../ai/Setup";
 import {ChatScreen,Pill} from "../ai/Chat";
@@ -175,6 +176,7 @@ export function Shell() {
         : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
         : (id==="explore" || id==="search") && account.lease ? <Discovery lease={account.lease} url={currentUrl}/>
         : id==="post-lists"?account.lease?<Engagements key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
+        : id==="report" && account.lease ? <Report lease={account.lease}/>
         : id==="edit-profile" ? <Edit/>
         : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages cancel={returnFromMessages} key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>

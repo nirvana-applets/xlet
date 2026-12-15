@@ -2,9 +2,28 @@ import type { Hacklet } from "hacklet/sdk";
 import type { Boundary,Lease } from "../account/boundary";
 import type { Attempt, Driver, Journal } from "./journal";
 
+export const reportChoices=new WeakMap<Lease,string[]>();
 export const menuScopes=new WeakMap<Lease,Map<string,string>>();
 export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,verifyPost:Driver["read"]) {
   const ctx=client.context("primary");
+  const reportLocate:Driver["locate"]=async a=>(await ctx.invoke<Attempt>("readReport",a)).value??null;
+  journal.register("report",{
+    locate:reportLocate,validate:reportLocate,
+    async activate(a){
+      const lease=boundary.get().lease;
+      const labels=lease && reportChoices.get(lease);
+      if(!lease || !labels)return null;
+      const owns=()=>boundary.current(lease) && lease.owner===a.owner;
+      const result=await client.actions.perform(a.owner,"report:"+a.target,true,owns,async receipt=>{
+        const r=await ctx.invoke<{blocked:boolean}>("submitReport",{...a,receipt,labels},{deadlineMs:10000});
+        if(!owns())return "unknown";
+        if(r.value?.blocked)return "reject";
+        return r.outcome==="observed" && r.completedSteps===2?"confirm":"unknown";
+      },state=>state);
+      return result.state==="unknown"?null:{...a,fields:a.desired,rejected:result.state==="reject"?["index"]:[]};
+    },
+    async read(){return null;},
+  });
   const scope=(a:Attempt)=>{
     const lease=boundary.get().lease;
     return lease && lease.owner===a.owner?menuScopes.get(lease)?.get(a.target):undefined;
