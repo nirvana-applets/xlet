@@ -52,9 +52,16 @@ export function useEngagement(lease:Lease) {
     store.set(key,"pending",on);
     try {
       const previous=check && (await journal.list(lease)).find(a=>a.action===action && a.target===post.id);
-      const result=check ? previous ? await journal.check(lease,previous) : "unknown"
+      let result=check ? previous ? await journal.check(lease,previous) : "unknown"
         : await journal.submit(event,lease,{action,target:post.id,desired:{[action]:on}});
       if (lease.signal.aborted) return;
+      // The site can remove a control before the response tap identifies
+      // its request. Check the journalled target once, without another tap.
+      if (!check && result==="unknown") {
+        const unresolved=(await journal.list(lease)).find(a=>a.action===action && a.target===post.id && a.desired[action]===on);
+        if(unresolved && !lease.signal.aborted)result=await journal.check(lease,unresolved);
+        if(lease.signal.aborted)return;
+      }
       client.debug("engagement.elapsed",{action,on,check,result,ms:Math.round(performance.now()-event.timeStamp)});
       if (result==="observed") {
         invalidateHistory(lease,action);
