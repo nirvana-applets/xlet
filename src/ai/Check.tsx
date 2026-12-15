@@ -1,3 +1,4 @@
+import {configured} from "./provider";
 import { AddProvider } from "./Settings";
 import { count } from "./stats";
 import { useState, useEffect, useRef } from "react";
@@ -39,7 +40,7 @@ export function Check({
     set(undefined);
     void Promise.all([
       fingerprint(posts, scope),
-      settings(c, l),
+      configured(c, l),
       read<Result[]>(c, l, "writing-checks", []),
       available(c),
     ]).then(
@@ -103,6 +104,7 @@ export function Check({
           </>
         )}
         {status && <p role="alert">{status}</p>}
+        {provider&&status.includes("refused this key")&&<AddProvider check lease={l} done={()=>refresh(retry+1)}/>}
         {!key ? (
           status ? (
             <button className="row" onClick={() => refresh(retry + 1)}>

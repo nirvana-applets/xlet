@@ -1,3 +1,4 @@
+import {configured} from "./provider";
 import { AISettings, AddProvider } from "./Settings";
 import { Check } from "./Check";
 import { enough } from "./pangram";
@@ -191,7 +192,7 @@ export function Ask({
     fail("");
     void available(c)
       .then(async (ok) => {
-        const s=await settings(c,l);
+        const s=await configured(c,l);
         const list=s.providers.filter(p=>p.id!==exclude && (ok||p.id==="demo"));
         if(preferred) list.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
         set({...s,providers:list});
@@ -272,7 +273,7 @@ export function Ask({
         ) : !p ? (
           <>{error && <p role="alert">{error}</p>}<AddProvider lease={l} done={load} pending={question.trim()&&!resume&&!draft?{
             preview:provider=>payload(provider,question,included,history).body,
-            send:provider=>void start(provider,payload(provider,question,included,history))
+            send:provider=>{load();void start(provider,payload(provider,question,included,history));}
           }:undefined}/></>
         ) : (
           <>

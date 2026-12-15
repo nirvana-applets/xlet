@@ -101,6 +101,7 @@
         ],
         "paths": [
           "/api/v1/models",
+          "/api/v1/key",
           "/api/v1/chat/completions"
         ],
         "headers": {

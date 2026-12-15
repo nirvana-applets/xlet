@@ -39,7 +39,7 @@ export function AddProvider({lease, done, check=false,pending}:{lease:Lease;done
     <p>{check?"Check needs a Pangram key.":"Choose an AI provider or try Demo offline."}</p>
     <button className="button primary" onClick={()=>open(true)}>Add a provider</button>
     {adding && <Panel kind="sheet" title="AI providers" close={()=>open(false)}>
-      <AISettings pending={pending} lease={lease} initial={check?"pangram":""} saved={()=>{open(false);done();}}/>
+      <AISettings pending={pending&&{...pending,send:p=>{open(false);pending.send(p);}}} lease={lease} initial={check?"pangram":""} saved={()=>{open(false);done();}}/>
       <button className="row" onClick={()=>open(false)}>Back</button>
     </Panel>}
   </>;
@@ -328,6 +328,8 @@ function Editor({
           report("Connected");
           return;
         }
+        // The public OpenRouter model list does not authenticate a key.
+        if(id==="openrouter")await send(c,l,previous,{method:"GET",path:"/api/v1/key"},()=>{});
         let body = "";
         await send(
           c,
@@ -402,8 +404,8 @@ function Editor({
         };
       });
       if(mounted.current){
-        (saved??close)();
-        if(action==="key"&&preview&&consent===preview&&!l.signal.aborted)pending?.send(item);
+        if(action==="key"&&preview&&consent===preview&&!l.signal.aborted&&pending)pending.send(item);
+        else (saved??close)();
       }
     } catch (e) {
       report(

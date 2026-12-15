@@ -99,6 +99,16 @@ export function change<T>(c: Hacklet, l: Lease, collection: string, fallback: T,
   return task;
 }
 export const settings = (c: Hacklet, l: Lease) => read<Settings>(c, l, "ai", { providers: [] });
+export async function configured(c:Hacklet,l:Lease){
+  const s=await settings(c,l);
+  const usable=await Promise.all(s.providers.map(async p=>{
+    if(p.id==="demo"||p.id==="keyless")return true;
+    const key=await c.secrets.has(binding(l.owner,p.id));
+    return "present" in key && key.present;
+  }));
+  if(l.signal.aborted)throw Error("Account changed");
+  return {...s,providers:s.providers.filter((_,i)=>usable[i])};
+}
 export const save = (c: Hacklet, l: Lease, fn: (s: Settings) => Settings) =>
   change<Settings>(c, l, "ai", { providers: [] }, fn);
 export const recent = (m: Meta) => m.at > Date.now() - 30 * 86400000;
@@ -137,7 +147,7 @@ export async function send(
   const allowed=bedrock(p.id) ? input.method==="POST" && input.path===converse(p.model)
     : p.id==="pangram"
     ? input.method==="POST" ? input.path==="/task" : /^\/task\/[\w-]{1,100}$/.test(input.path)
-    : input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":p.id==="xai"?"responses":"chat/completions");
+    : (p.id==="openrouter" && input.method==="GET" && input.path==="/api/v1/key") || input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":p.id==="xai"?"responses":"chat/completions");
   if (!allowed) throw Error("Unexpected provider endpoint.");
   if (p.id !== "demo" && !(await available(c))) throw Error(unavailable);
   const controller = new AbortController(),

@@ -1,3 +1,4 @@
+import {configured} from "./provider";
 import { AddProvider } from "./Settings";
 import { flushSync } from "react-dom";
 import { settings } from "./provider";
@@ -29,7 +30,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
     store = jobs(c, l),
     { show } = useToast();
   const [missing,markMissing]=useState(false);
-  function providers(){void settings(c,l).then(s=>markMissing(!s.providers.some(p=>p.id!=="pangram")),()=>{});}
+  function providers(){void configured(c,l).then(s=>markMissing(!s.providers.some(p=>p.id!=="pangram")),()=>{});}
 
   const events = useSyncExternalStore(store.subscribe, store.get);
   const [rows, set] = useState<Chat[]>([]),
