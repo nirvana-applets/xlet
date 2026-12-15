@@ -1102,3 +1102,38 @@ Phone samples in milliseconds, WebView only. Revision 209 Home Like 2125/1700, B
 Use a shared queue for editor preparation, checks and journal writes. Match CreateTweet variables and the owner of the returned id. Keep the id and a SHA-256 digest for read-only recovery against the owner's recent posts or replies. A missing or ambiguous match remains unknown. Center the original guarded controls before opening an editor or owner menu.
 
 WebView diagnostics. Revision 212 confirmed a post and a reply to it without Check. Both were deleted, as was the earlier standalone test post. A quote editor closed before dispatch on revision 213 and the draft was discarded. Android Back dismissed the keyboard then closed a blank quote on revision 214. The floating utility intercepted Cancel. Revision 214 Follow and Unfollow both confirmed without Check. X returned create.json and destroy.json with response id_str and no string request body. Match the operation, returned account id and inverse button. Lost-send recovery and attachments remain unverified.
+
+### Reads, navigation and verification · WebView revision 217
+
+A lease owns up to 12 inactive or mounted feed stores, with mounted entries pinned during eviction. Abort closes the watches. No private feed goes to disk. Back draws the last available snapshot while X refreshes. The page accepts posts only from a response matching both rawQuery and product. This site used SearchByRawQuery with Top and Latest. The first page replaces previous results. A document may update only post ids already seen for that query and tab. Use scoped signatures, up to 120 article or section records, 160 people and 60 discovery rows. Settings and tab changes push URLs. Refresh asks the context to reload.
+
+**Static checks.** Typecheck, applet check, build and whitespace checks passed. UI gzip 167,220 JS plus 8,788 CSS, 176,008 bytes combined. Page gzip 51,271 bytes. Schema stays 6.
+
+**Synthetic checks.** Inline checks passed for a session id with no user entity, two errors array cases, a mismatched target and a matching target. No new test files.
+
+**Physical phone.** Revision 217, source 2c89022. Time in milliseconds from the activation event to journal settlement, on/off. One trial per direction. For Repost the activation event is the menu choice. Each of the 48 successful taps produced one matching response and the inverse control. All pairs ended off. This measures response matches, not an independent outgoing request count. History used Bookmarks for Like and Repost and Likes for Bookmark.
+
+| Surface | Like | Bookmark | Repost | Median |
+| --- | --- | --- | --- | --- |
+| Home | 2221/2125 | 2304/2405 | 1905/1990 | 2173 |
+| Following | 1395/1303 | 1829/1388 | 1999/1631 | 1513 |
+| Profile | 1939/1405 | 1962/1997 | 1372/1462 | 1700.5 |
+| List | 1964/2207 | 1927/2239 | 2127/2156 | 2141.5 |
+| Post detail | 2018/1859 | 2250/2060 | 2046/2211 | 2053 |
+| Notification detail | 2253/2164 | 2104/2070 | 2191/2293 | 2177.5 |
+| History | 1592/1684 | 2580/2203 | 1561/1918 | 1801 |
+| Search Latest | 1672/1386 | 1516/1686 | 1593/1457 | 1554.5 |
+
+The combined median was 1,977 ms. The first visible Home rows on five warm returns from the launcher were present by 1,309, 1,183, 1,214, 1,156 and 1,140 ms, measured by accessibility snapshots. A fresh installation still had no rows at 8,912 ms. The first sample at 1,643 ms lacked the expected markers. This sampling cannot exclude a blank frame.
+
+Six Explore topics yielded six distinct visible Top sets. Five had visible term matches. Both typed searches showed Top rows, with a literal match on one and related subject matter seen on the other during the earlier pass. Back from Followers restored the profile header and Posts on the first sample. Back from detail showed Top with two visible authors in one repeat, but the leading authors changed. Immediate identical rows remain unproven.
+
+Revision 217 loaded the own profile from search. Back returned to Settings from Account, Security and access, Privacy and safety, Notifications, Direct Messages, Explore settings, Spaces, Accessibility, Languages and Data usage. The AI and integrations tap did not establish that the page opened. Five old journal entries remained after read-only Check on revision 216, three sends, a Like and a Bookmark. No old entry was replayed or erased. Earlier bookmark tests may have left local Keep copies. Response-only pagination, all Settings leaves, lost-receipt recovery, account changes and signed-out Gecko remain unverified.
+
+**Additional phone checks.** Airplane mode cancelled Like in 55 ms and left the control off. After a separate offline refresh, reconnecting and pressing Retry restored three profile controls, two Like controls and no Retry within 16 seconds. Airplane mode was turned back off. Two Likes 1,254 ms apart produced one confirmation at 2,040 ms and one failure at 11,614 ms. The second locate had no corresponding activation in the log. The first Like was undone and both controls were off. This concurrent case remains a failure.
+
+Nineteen Following scrolls produced 539 measured frames, 24 over 50 ms and a peak of 117 ms. Updating the virtual window every half viewport did not meet the sustained frame budget. The timing samples alone do not isolate a rendering cause.
+
+**Composer on revision 217.** A post, a quote of that post and a reply to it each opened in post detail without manual Check. The initial post needed Retry before the editor was ready. All three were deleted. Three independent fresh reads confirmed absence after the website control ran. The profile menu did not expose Delete for the original, so cleanup used its detail page.
+
+**Relationships on revision 217.** One Follow and one Unfollow switched to their respective inverse controls without Check. The public profile ended in its original unfollowed state. No known live test write from this pass remains.
