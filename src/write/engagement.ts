@@ -1,3 +1,4 @@
+import {waitForTarget} from "./queue";
 import type { Boundary } from "../account/boundary";
 import type { Hacklet } from "hacklet/sdk";
 import type { Attempt, Driver, Journal } from "./journal";
@@ -13,12 +14,17 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
     const ticket=boundary.get().lease;
     if (!ticket || ticket.owner!==a.owner || !/^\d{1,20}$/.test(a.target)) return null;
     {
-      if (prepare && act.state.bound) {
-        await act.navigate("https://x.com/i/web/status/"+a.target,{sameDocument:true,mode:"replace"});
-        await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},8000);
+      if (prepare) {
+        const path="/i/web/status/"+a.target;
+        const warm=act.state.bound && !act.state.url?.includes("/compose/");
+        await act.navigate("https://x.com"+path,{sameDocument:warm,mode:"replace"});
+        await waitForTarget(act,'article a[href$="/status/'+a.target+'"]',ticket.signal);
+        const generation=act.state.generation;
         if (!boundary.current(ticket)) return null;
         await act.invoke("bindViewer",{handle:ticket.handle,id:ticket.owner.slice(2)});
-        return (await act.invoke<State>("postState",a)).value?.own ? {...a,fields:{},rejected:[]} : null;
+        const state=(await act.invoke<State>("postState",a)).value;
+        return boundary.current(ticket) && generation===act.state.generation &&
+          state?.own && state.on===!a.desired[a.action] ? {...a,fields:{},rejected:[]} : null;
       }
       const old=act.state.generation;
       await act.navigate("https://x.com/i/web/status/"+a.target);

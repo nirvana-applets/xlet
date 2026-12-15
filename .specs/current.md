@@ -1137,3 +1137,9 @@ Nineteen Following scrolls produced 539 measured frames, 24 over 50 ms and a pea
 **Composer on revision 217.** A post, a quote of that post and a reply to it each opened in post detail without manual Check. The initial post needed Retry before the editor was ready. All three were deleted. Three independent fresh reads confirmed absence after the website control ran. The profile menu did not expose Delete for the original, so cleanup used its detail page.
 
 **Relationships on revision 217.** One Follow and one Unfollow switched to their respective inverse controls without Check. The public profile ended in its original unfollowed state. No known live test write from this pass remains.
+
+### Secondary document readiness · WebView revision 219
+
+A permalink and its controls could mount before X finished attaching handlers. Revision 218 reached activation in the second document and timed out after 7,503 ms. A manual read found the Like off. For secondary preparation, wait for the document's own successful startup response and verify the account and control again. Open a new editor in the warm document when possible. No activation is repeated.
+
+Phone. Two Home Likes 1,411 ms apart confirmed in 1,734 and 4,091 ms, each with one targeted response and inverse control. Undo took 2,023 and 2,054 ms. Both ended off. The first composer opening produced one verified field without Retry. No post was sent. The secondary Like still exceeds the individual latency target.

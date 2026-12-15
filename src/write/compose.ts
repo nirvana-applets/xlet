@@ -1,5 +1,5 @@
 import {digest} from "../shared/digest";
-import {serial} from "./queue";
+import {serial,waitForTarget} from "./queue";
 import type {Hacklet,PickedFile} from "hacklet/sdk";
 import type {Lease,Boundary} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
@@ -23,7 +23,7 @@ async function prepare(client:Hacklet,lease:Lease,action:Kind,target:string) {
   if(lease.signal.aborted)throw Error("Account changed");
   const ctx=client.context("act");
   const a={action,target,owner:lease.owner};
-  if (action==="post" || !ctx.state.bound || /\/compose\//.test(ctx.state.url??"") ||
+  if (!ctx.state.bound || /\/compose\//.test(ctx.state.url??"") ||
       (await ctx.invoke<{dialog:number}>("composeOwner",a)).value?.dialog) {
     const old=ctx.state.generation;
     await ctx.navigate("https://x.com/home");
@@ -32,7 +32,7 @@ async function prepare(client:Hacklet,lease:Lease,action:Kind,target:string) {
       if (lease.signal.aborted || Date.now()>=deadline) throw Error("Editor unavailable");
       await pause(100);
     }
-    await ctx.wait({target:{css:'article'},state:"attached"},10000);
+    await waitForTarget(ctx,'a[href="/compose/post"],button[aria-label="Post"],article',lease.signal);
   }
   let gen=ctx.state.generation;
   const verify=()=>{if (lease.signal.aborted || gen!==ctx.state.generation) throw Error("Account changed");};
@@ -50,12 +50,12 @@ async function prepare(client:Hacklet,lease:Lease,action:Kind,target:string) {
   }
   if (action==="post") {
     await ctx.navigate("https://x.com/compose/post",{sameDocument:true});
-    await ctx.wait({target:{css:field},state:"attached"},5500).catch(()=>{});
+    await waitForTarget(ctx,field,lease.signal);
     await bindDestination();
     const proof=await ctx.invoke<{verified:boolean}>("composeOwner",a);
     client.debug("compose.editor",proof.value??{missing:true});
     verify();
-    if (!proof.value?.verified || !(proof.value as {fields?:number}).fields) throw Error("Viewer unavailable");
+    if (!proof.value?.verified || (proof.value as {fields?:number}).fields!==1) throw Error("Viewer unavailable");
     return gen;
   } else {
     if (!/^\d{1,20}$/.test(target)) throw Error("Invalid target");

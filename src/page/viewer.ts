@@ -169,6 +169,7 @@ export function observeViewer(page: PageRuntime) {
     try { data = JSON.parse(response.body)?.data; } catch { return; }
     if (url.pathname.endsWith("/viewerQuery") && data?.viewer === null) return retire("signed-out");
     if (response.status === 200 && /\/(viewerQuery|fetchNotificationBadgeCountsQuery|HomeTimeline|HomeLatestTimelineQuery)$/.test(url.pathname)) {
+      if (!interactive) page.feed("interactive").set(true);
       interactive = true;
       batch.schedule();
     }

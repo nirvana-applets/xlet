@@ -164,3 +164,7 @@ A1 and A7 supersede the handle fallback in 0022 and inherited reads in 0024. Kee
 ## decision-0028 · 2026-12-15 · Internal document continuity
 
 The approved usability plan extends 0024 and supersedes the per-document requirement in 0022 and 0027. Keep numeric account partitions. On this WebView, full Home, profile, search, Notifications and post documents lacked the initial session field. Prove a numeric owner once at startup. A covered internal document can use that live lease until a website handoff, sign-out, switch or conflicting viewer evidence. This weakens independent document proof. A public profile alone still cannot identify the viewer. Keep feeds in memory under 0011. Never replay an uncertain write.
+
+## decision-0029 · 2026-12-15 · Preparation and local dismissal
+
+The owner requested recovery from failed preparation and per-entry dismissal. A replaced document can interrupt a read before a control is ready. Reacquire the document and verify the viewer and exact target during preparation only. Once activation begins, never replay it. Dismiss removes a single inactive journal entry for the current lease and its unknown marker. It makes no claim about the remote outcome and sends nothing to X.
