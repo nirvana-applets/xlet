@@ -73,6 +73,13 @@ export function createJournal(client:Hacklet,boundary:Boundary) {
     },
     async dismiss(ticket:Lease,a:Attempt) {
       if (ticket.owner!==a.owner || !boundary.current(ticket) || pending.has(a.id)) return false;
+      if(a.action==="report"){
+        const receipts=await client.actions.lookup(a.owner,"report:"+a.target);
+        for(const receipt of receipts){
+          if(!boundary.current(ticket) || receipt.state==="dispatching")return false;
+          await receipt.consume();
+        }
+      }
       await update(ticket,rows=>{
         if (pending.has(a.id)) throw Error("Still pending");
         return rows.filter(row=>!matches(a,row) || row.action!==a.action);
