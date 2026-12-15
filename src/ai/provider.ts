@@ -43,12 +43,14 @@ export const label = (id: string) => catalog.find((p) => p.id === id)!.label;
 export const binding = (account: string, outbound: string) => ({ account, outbound, name: "key" });
 export const month = () => new Date().toISOString().slice(0, 7);
 export const spent = (p: Provider) => (p.month === month() ? (p.spent ?? 0) : 0);
+export const atLimit=(p:Provider)=>!!p.limit && (!p.rate || spent(p)>=p.limit);
 export function warning(p: Provider, bytes: number) {
   if (!p.limit) return "";
-  if (!p.rate) return "Monthly limit $" + p.limit + ". Cost unknown. Confirm with your provider.";
+  if (!p.rate) return "Set a token rate to enforce the monthly limit.";
+  if (atLimit(p)) return "Monthly limit reached. Raise or reset it in provider settings.";
+  if (spent(p)>=.8*p.limit) return "You’ve used at least 80% of your monthly limit.";
   return spent(p) + ((bytes + 4096) * p.rate) / 1000000 >= p.limit
-    ? "This request may exceed your $" + p.limit + " monthly limit. You can still send."
-    : "";
+    ? "This request may exceed your $" + p.limit + " monthly limit." : "";
 }
 export const defaults = ["Explain this", "Check the claims", "Give me context", "What’s missing?"];
 export const unavailable = "This version of Hacklet can’t contact AI providers.";
@@ -191,6 +193,7 @@ export async function send(
       controller.signal.aborted
     )
       throw Error("Provider changed. Review before sending.");
+    if (input.method==="POST" && atLimit(current)) throw Error(warning(current,meta.size));
     if (p.id === "demo") {
       const sample = "Demo · This is a sample answer generated on your device. No posts or questions were sent. Try stopping this answer, asking a follow-up, or opening Chat to read it later.";
       for (const content of sample.match(/\S+\s*/g)!) {
@@ -278,12 +281,12 @@ export async function send(
     const tokens = usage?.();
     if (tokens && Number.isSafeInteger(tokens) && tokens > 0) {
       meta.tokens = tokens;
-      if (p.rate)
-        void save(c, l, (s) => ({
+      if (current.rate)
+        await save(c, l, (s) => ({
           ...s,
           providers: s.providers.map((x) =>
             x.binding === p.binding
-              ? { ...x, month: month(), spent: spent(x) + (tokens * p.rate!) / 1000000 }
+              ? { ...x, month: month(), spent: spent(x) + (tokens * current.rate!) / 1000000 }
               : x,
           ),
         })).catch(() => {});

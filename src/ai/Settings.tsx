@@ -363,6 +363,7 @@ function Editor({
       }
       if ([rate, limit].some((v) => v && (!Number.isFinite(+v) || +v <= 0 || +v > 1000000)))
         throw Error("Enter positive amounts or leave blank.");
+      if (+limit && !+rate)throw Error("Enter a token rate to set a monthly limit.");
       if (action === "key") {
         const r =
           id === "keyless"
@@ -394,6 +395,8 @@ function Editor({
         binding: action === "key" ? crypto.randomUUID() : previous!.binding,
       };
       await save(c, l, (s) => {
+        const latest=s.providers.find(p=>p.id===id);
+        Object.assign(item,{month:latest?.month,spent:latest?.spent});
         const others = s.providers.filter((p) => p.id !== id);
         return {
           ...s,
@@ -473,7 +476,7 @@ function Editor({
               <input inputMode="decimal" value={rate} onChange={(e) => price(e.target.value)} />
             </label>
             <label>
-              Monthly warning in USD (optional)
+              Monthly limit in USD (optional)
               <input inputMode="decimal" value={limit} onChange={(e) => cap(e.target.value)} />
             </label>
             <label>

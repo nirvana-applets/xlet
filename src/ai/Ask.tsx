@@ -15,7 +15,7 @@ import { Panel } from "../sheets/Panel";
 import { Skeleton } from "../ui/states";
 import {
   save,
-  warning,
+  warning,atLimit,
   change,
   available,
   defaults,
@@ -179,6 +179,7 @@ export function Ask({
     [preview, review] = useState(!!initial);
   const [index, pick] = useState(0);
   const { show } = useToast();
+  const [budget,editBudget]=useState(false);
   const [customModel, model] = useState("");
   const [omitted, omit] = useState<number[]>([]);
   const included = posts.filter((_, i) => !omitted.includes(i));
@@ -352,7 +353,7 @@ export function Ask({
                   value={question}
                   onChange={(e) => write(e.target.value)}
                 />
-                <button className="button primary" disabled={!input} onClick={() => review(true)}>
+                <button className="button primary" disabled={!input || atLimit(p)} onClick={() => review(true)}>
                   Review
                 </button>
               </>
@@ -381,6 +382,10 @@ export function Ask({
                   <pre>{input?.body}</pre>
                 </details>
                 <p role="status">{input && warning(p, new TextEncoder().encode(input.body).length)}</p>
+                {atLimit(p)&&<button className="row" onClick={()=>editBudget(true)}>Raise or reset limit</button>}
+                {budget&&<Panel title="Provider settings" kind="sheet" close={()=>editBudget(false)}>
+                  <AISettings lease={l} initial={p.id} saved={()=>{editBudget(false);load();}}/>
+                </Panel>}
                 <button
                   className="row setting"
                   role="switch"
@@ -400,7 +405,7 @@ export function Ask({
                   <>
                     <button
                       className="button primary"
-                      disabled={!input}
+                      disabled={!input || atLimit(p)}
                       onClick={() => input && void start(p, input)}
                     >
                       Send to {label(p.id)} · {p.model}
