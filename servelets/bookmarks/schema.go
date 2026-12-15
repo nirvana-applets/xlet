@@ -1,1 +1,0 @@
-../../../servelets/bookmarks/schema.go
