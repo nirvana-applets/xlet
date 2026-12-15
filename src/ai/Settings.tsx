@@ -1,3 +1,4 @@
+import { Backup } from "./Backup";
 import { payload, decoder } from "./stream";
 import { Mutes } from "./Tools";
 import { Prompts } from "./Setup";
@@ -172,11 +173,11 @@ export function AISettings({ lease: l, initial="", saved }: { lease: Lease; init
         onPress={() => navigate({ screen: "stats", params: { label: "Stats" } })}
       />
       <SettingRow
-        label="Backup"
-        disabled
-        detail="Settings transfer is unavailable. Exports never include provider keys."
-        onPress={() => {}}
+        label="Backup and restore"
+        detail="Transfer settings without keys or account data"
+        onPress={() => open("backup")}
       />
+      {panel==="backup"&&<Backup lease={l} data={data} close={close}/>}
       <SettingRow
         label="Request log"
         detail="Host, model, size, time and outcome · 30 days"

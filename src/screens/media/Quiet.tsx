@@ -6,8 +6,8 @@ import {useAccount} from "../../account/Account";
 import {Icon} from "../../ui/Icon";
 import {useToast} from "../../ui/feedback";
 
-const modes=["Autoplay","Tap to play","Off"] as const;
-const qualities=["Ask each time","Highest","Data saver"] as const;
+export const modes=["Autoplay","Tap to play","Off"] as const;
+export const qualities=["Ask each time","Highest","Data saver"] as const;
 export type Prefs={mode:typeof modes[number];quality:typeof qualities[number];stopGif:boolean;hideVideo:boolean;wifi:boolean;notice:boolean};
 const defaults:Prefs={mode:"Tap to play",quality:"Ask each time",stopGif:true,hideVideo:false,wifi:true,notice:false};
 const cache=new WeakMap<Lease,ReturnType<typeof setup>>();
@@ -44,7 +44,7 @@ export function useQuiet(){
   if(lease&&!cache.has(lease)) cache.set(lease,setup(client,lease));
   const store=lease?cache.get(lease)!:idle;
   const prefs=useSyncExternalStore(store.subscribe,store.get);
-  return {prefs,update:(patch:Partial<Prefs>)=>void store.update(patch).catch(()=>show({text:"Couldn’t save media settings"}))};
+  return {prefs,restore:store.update,update:(patch:Partial<Prefs>)=>void store.update(patch).catch(()=>show({text:"Couldn’t save media settings"}))};
 }
 export function Quiet(){
   const {prefs,update}=useQuiet();

@@ -8,7 +8,7 @@ type Appearance = { theme: keyof typeof labels; dark: "dim" | "lightsout"; size:
 const initial: Appearance = { theme: "system", dark: "lightsout", size: 2 };
 // Only appearance is shared by all accounts on this device.
 const key = "x.appearance";
-function readChoice(): Appearance {
+export function readChoice(): Appearance {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? "null");
     if (v && Object.hasOwn(labels, v.theme) && ["dim","lightsout"].includes(v.dark)
@@ -22,6 +22,11 @@ export function useAppearance() {
   const client = useHacklet();
   const { show } = useToast();
   const [choice, set] = useState(readChoice);
+  useEffect(()=>{
+    const sync=()=>set(readChoice());
+    window.addEventListener(key,sync);
+    return ()=>window.removeEventListener(key,sync);
+  },[]);
   const [dark, update] = useState(system.matches);
   useEffect(() => {
     const change = () => update(system.matches);
