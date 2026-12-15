@@ -13,7 +13,18 @@ function add(screen: string, paths: string, query?: string[]) {
     routes.push({ id: i ? screen + "-" + i : screen, screen, pattern, query });
   }
 }
-add("handoff", "/i/flow/login /i/flow/signup /account/access /login /signup /i/chat/passcode /i/chat/unlock /i/chat/pin /i/chat/setup");
+export type Step = "login" | "signup" | "challenge" | "passcode";
+const steps = new Map<string,Step>([
+  ["/i/flow/login","login"], ["/login","login"], ["/i/flow/signup","signup"], ["/signup","signup"],
+  ["/account/access","challenge"], ["/i/chat/passcode","passcode"], ["/i/chat/unlock","passcode"],
+  ["/i/chat/pin","passcode"], ["/i/chat/setup","passcode"],
+]);
+export function protectedStep(raw:string|null) {
+  if (!raw) return;
+  const url = new URL(raw);
+  if (url.origin === "https://x.com") return steps.get(url.pathname);
+}
+add("handoff", [...steps.keys()].join(" "));
 add("home", "/home /");
 add("explore", "/explore /explore/tabs/:tab");
 add("search", "/search", ["q"]);
@@ -59,8 +70,13 @@ add("user-communities", "/:handle/communities");
 add("profile", "/:handle /:handle/with_replies /:handle/highlights /:handle/articles /:handle/media /:handle/likes /:handle/reposts /:handle/videos");
 add("unavailable", "/*");
 
+// A confirmed protected step is narrower than an explicit View website from the shell.
+let limitedPin = false;
+export function limitWebsite(value:boolean) { limitedPin = value; }
+
 export const options: RouterOptions = {
-  routes, decide: () => "custom",
+  routes, decide: context => context.pin === "user" &&
+    (!limitedPin || protectedStep(context.url)) ? "website" : "custom",
   screens: ["chat", "chat-thread", "compose", "media", "report", "local-settings",
     "recovery-journal", "export", "plain-mutes", "notif-people", "search-entry", "gap"],
 };

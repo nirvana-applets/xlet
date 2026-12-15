@@ -419,7 +419,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SYS-7 | P0 | A2a | built | static |
 | SYS-8 | P0 | A2c | not started | static |
 | SYS-9 | P0 | A2a | built, integration blocked on owner | static |
-| SYS-10 | P0 | A2a | not started | static |
+| SYS-10 | P0 | A2e | built | phone observed, sign-in cue |
 | SYS-11 | P0 | A2a | blocked, combined keyboard and progress layout unverified | static |
 | SYS-12 | P0 | A2a | blocked, full contrast and target audit pending | static |
 | THEME-1 | P0 | A2a | built | phone observed, partial |
@@ -430,7 +430,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SHELL-3 | P1 | A2a | blocked, verified viewer missing on Home | static |
 | SHELL-4 | P1 | A2a | built | static |
 | SHELL-5 | P0 | A2a | built | phone observed, partial |
-| SHELL-6 | P0 | A2a | built | static |
+| SHELL-6 | P0 | A2a | built, inline entity integration pending | synthetic |
 | HOME-1 | P0 | A3a | not started | static |
 | HOME-2 | P1 | A3a | not started | static |
 | HOME-3 | P0 | A3a | not started | static |
@@ -554,9 +554,9 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | STATE-3 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-4 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-5 | P0 | A2d | blocked, no verified driver | synthetic |
-| HAND-1 | P0 | A2e | not started | static |
-| HAND-2 | P0 | A2e | not started | static |
-| HAND-3 | P0 | A2e | not started | static |
+| HAND-1 | P0 | A2e | built, return unverified | phone observed, cancel only |
+| HAND-2 | P0 | A2e | blocked, incomplete protected path evidence | synthetic |
+| HAND-3 | P0 | A2e | blocked, challenge during a write unverified | static |
 | HAND-4 | P0 | A2e | built | static |
 | FLOW-1 | P0 | A4b | not started | static |
 | FLOW-2 | P0 | A4b | not started | static |
@@ -691,3 +691,4 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A2b account | Blocked on Home identity | WebView on revisions 32 and 33 gave no verified viewer. No sign-out or second account. Synthetic generation, cancellation, cache and erase checks passed. |
 | A2c feeds | Components built, integration blocked | Synthetic merge checks and phone appearance preview. No verified private timeline, scroll timing or end proof. |
 | A2d recovery | Contract built, no live driver | Revision 36 locked Unconfirmed actions on an unverified page. Synthetic receipt and no-replay checks passed. Phone storage durability unverified. |
+| A2e hand-off | Partial | Revisions 37 and 38. Cancel and Android Back closed the sign-in confirmation. Synthetic matching reached 108 registered paths. No credentials entered or live challenge tested. |

@@ -1,9 +1,10 @@
+import { Handoff, SignedOut, useWebsiteReturn } from "../dialogs/Handoff";
 import { Recovery } from "../screens/settings/Recovery";
 import { PostCell } from "../ui/PostCell";
 import { useAccount } from "../account/Account";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useHacklet, useLongPress, useRouter } from "hacklet/sdk/react";
-import { destination } from "../routes";
+import { destination, protectedStep, type Step } from "../routes";
 import { Icon, type Glyph } from "../ui/Icon";
 import { labels, useAppearance } from "../ui/appearance";
 import { ToastRegion, useToast } from "../ui/feedback";
@@ -25,6 +26,9 @@ type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
 const previewOnly = () => {};
 const help = "https://help.x.com/";
 export function Shell() {
+  useWebsiteReturn();
+  const [step,request] = useState<Step|null>(null);
+  const cancel = useCallback(() => request(null),[]);
   const account = useAccount();
   const client = useHacklet();
   const { screen, state, navigate, back, setLeaveGuard } = useRouter();
@@ -37,7 +41,9 @@ export function Shell() {
   const hold = useLongPress(() => open("Compose"));
   if (!screen) return <p role="status">Opening X…</p>;
   const id = destination(screen);
-  const tab = tabs.find(([key]) => key === id);
+  const protectedPage = protectedStep(state.contexts.primary.url);
+  const signedOut = account.state === "signed-out" && !protectedPage;
+  const tab = signedOut ? undefined : tabs.find(([key]) => key === id);
   function dismiss() {
     setLeaveGuard(null);
     open(null);
@@ -74,7 +80,13 @@ export function Shell() {
       const top = e.currentTarget.scrollTop;
       if (Math.abs(top - last.current) > 8 || top <= 0) { hide(top > 55 && top > last.current); last.current = top; }
     }}>
-      {id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
+      {signedOut ? <SignedOut request={request}/>
+        : id === "handoff" && protectedPage ? <section className="unavailable">
+          <h2>{protectedPage === "passcode" ? "Unlock Messages" : "Continue on X"}</h2>
+          <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗ opens website</button>
+          <button className="button secondary" onClick={() => back()}>Cancel</button>
+        </section>
+        : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
         : id === "recovery-journal" ? <Recovery/>
@@ -91,6 +103,7 @@ export function Shell() {
     {tab && <nav className="bn" aria-label="Sections">{tabs.map(t => <button key={t[0]} aria-label={t[1]}
       aria-current={tab === t ? "page" : undefined} className="it icon-button" onClick={() => choose(t)}>
       <Icon name={t[2]} filled={tab === t}/></button>)}</nav>}
+    {step && <Handoff step={step} cancel={cancel}/>}
     {layer && <Panel title={layer} close={() => open(layer === "Accounts" || layer === "Outside link" ? "Account" : null)}
       kind={layer === "Account" ? "drawer" : layer === "Compose" ? "menu" : "sheet"}>
       {layer === "Account" && <>
@@ -104,7 +117,8 @@ export function Shell() {
       {layer === "Accounts" && <><h2>Accounts</h2>
         <p role="status">{account.lease ? "Account verified" : account.state === "signed-out" ? "Signed out"
           : account.state === "clear-failed" ? "Couldn’t clear saved pages" : "Couldn’t verify your account on this page"}</p>
-        {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}<p>Account switching isn't available in this app yet.</p></>}
+        {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}<p>Account switching isn't available in this app yet.</p>
+        <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account ↗ opens website</button></>}
       {layer === "Outside link" && <><h2>Outside link</h2><p>{help}</p>
         <button className="row" onClick={async () => {
           try { await navigator.clipboard.writeText(help); dismiss(); show({text:"Link copied"}); }
