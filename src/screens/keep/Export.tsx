@@ -1,3 +1,4 @@
+import { card, COLORS } from "../../cards";
 import { read } from "../../ai/provider";
 import { fingerprint, type Result } from "../../ai/pangram";
 import { transcript, type Transcript } from "../../ai/export";
@@ -86,6 +87,7 @@ export function Export({
 }) {
   const client = useHacklet(),
     { boundary } = useAccount();
+  const [png,image]=useState(false),[index,pick]=useState(0),[palette,paint]=useState<keyof typeof COLORS>("dusk");
   const [includeChecks, toggleChecks] = useState(false);
   async function contents() {
     if (chats) return transcript(chats, kind);
@@ -123,12 +125,12 @@ export function Export({
     task.current = t;
     try {
       if (rows.length > 500) throw Error();
-      const data = reuse??new TextEncoder().encode(await contents());
+      const data = reuse??(png?await card(rows[index],palette):new TextEncoder().encode(await contents()));
       prepared.current=data;
       if (data.length > 16 * 1024 * 1024) throw Error();
-      const [ext, mime] = formats[kind];
+      const [ext, mime] = png?["png","image/png"]:formats[kind];
       const result = await client.files.begin({
-        name: (chats ? "Chats." : "Keep.") + ext,
+        name: png?"Keep-"+(index+1)+".png":(chats ? "Chats." : "Keep.") + ext,
         mime,
         size: data.length,
       });
@@ -197,15 +199,23 @@ export function Export({
     <Panel kind="sheet" title="Export" close={close}>
       <h2>{chats ? (chats.length === 1 ? "Export chat" : "Export " + chats.length + " chats") : "Export · " + rows.length + " saved copies"}</h2>
       <div className="keep-rail">
+        {!chats&&client.limits.fileTransfer&&<button disabled={busy||ready} aria-pressed={png} onClick={()=>{report("");image(true);}}>PNG card</button>}
         {(Object.keys(formats) as Format[])
           .filter((f) => !chats || f === "Markdown" || f === "JSON")
           .map((f) => (
-            <button key={f} disabled={busy || ready} aria-pressed={kind === f} onClick={() => { report(""); choose(f); }}>
+            <button key={f} disabled={busy || ready} aria-pressed={!png&&kind === f} onClick={() => { report(""); image(false); choose(f); }}>
               {f}
             </button>
           ))}
       </div>
-      {!chats && kind !== "Links" && (
+      {png && <>
+        <label>Card theme<select disabled={busy||ready} value={palette} onChange={e=>paint(e.target.value as keyof typeof COLORS)}>
+          {Object.keys(COLORS).map(k=><option key={k}>{k}</option>)}</select></label>
+        <label>Saved post<select disabled={busy||ready} value={index} onChange={e=>pick(+e.target.value)}>
+          {rows.map((r,i)=><option value={i} key={i}>{i+1} · @{r.snapshot.handle}</option>)}</select></label>
+        <p>One PNG per save. Up to 30 lines of text. Media and private notes are omitted.</p>
+      </>}
+      {!png && !chats && kind !== "Links" && (
         <label className="row">
           <input
             style={{ width: "auto" }}
@@ -217,7 +227,7 @@ export function Export({
           Include private notes
         </label>
       )}
-      {!chats && kind === "JSON" && client.limits.fileTransfer && (
+      {!png && !chats && kind === "JSON" && client.limits.fileTransfer && (
         <label className="row">
           <input
             type="checkbox"
@@ -229,11 +239,11 @@ export function Export({
           Include matching private Pangram results in the file
         </label>
       )}
-      <h3>First item</h3>
+      {png?<pre className="keep-preview">{rows[index].snapshot.text.slice(0,550)}</pre>:<><h3>First item</h3>
       <pre className="keep-preview">{preview.slice(0, 550)}</pre>
       <small>{chats
         ? "Full conversation text and attached post links. PDF and image cards are unavailable."
-        : "Up to 500 loaded copies. Text only. PDF, archives and embedded media unavailable."}</small>
+        : "Up to 500 loaded copies. Text only. PDF, archives and embedded media unavailable."}</small></>}
       <p role="status">{status}</p>
       {!client.limits.fileTransfer ? (
         <button
