@@ -31,7 +31,7 @@ function create(c: Hacklet, l: Lease) {
   let items: Progress[] = [];
   function publish(row: Progress) {
     if (l.signal.aborted) return;
-    items = [row, ...items.filter((x) => x.id !== row.id)].slice(0, 25);
+    items = [row, ...items.filter((x) => x.id !== row.id)].filter((x,i)=>i<25 || running.has(x.id));
     listeners.forEach((f) => f());
   }
   async function pending() {
@@ -58,8 +58,7 @@ function create(c: Hacklet, l: Lease) {
     () => {
       items = [];
       running.forEach((a) => a.abort());
-      // Cancellation is the sole permitted write to the departing partition.
-      void c.services.request("chats", "/v1/" + l.owner + "/jobs", { method: "DELETE" }).catch(() => {});
+      // Leave queued and failed jobs intact. Active streams retain their last checkpoint.
     },
     { once: true },
   );
@@ -72,6 +71,7 @@ function create(c: Hacklet, l: Lease) {
     chat: string,
     old?: Job,
     requestId?: string,
+    onSaved?: () => void,
   ) {
     const id = old?.id ?? requestId ?? crypto.randomUUID(),
       controller = new AbortController();
@@ -98,7 +98,7 @@ function create(c: Hacklet, l: Lease) {
     let writing = Promise.resolve();
     function checkpoint(state: string, tokens = 0) {
       const text = partial;
-      writing = writing.then(async () => {
+      writing = writing.catch(() => {}).then(async () => {
         const result = await db<{ revision: number }>("/jobs/" + id, "PUT", {
           revision,
           attempts,
@@ -124,6 +124,7 @@ function create(c: Hacklet, l: Lease) {
         created = true;
         count(c, l, "asked");
       }
+      onSaved?.();
       if (controller.signal.aborted || removed.has(p.binding)) {
         controller.abort();
         throw Error("Stopped");
@@ -140,7 +141,7 @@ function create(c: Hacklet, l: Lease) {
         if (!dirty) return;
         dirty = false;
         update("Thinking…", true);
-        void checkpoint("running").catch(() => controller.abort());
+        void checkpoint("running").catch(() => { dirty = true; });
       }, 600);
       await send(
         c,
@@ -156,13 +157,37 @@ function create(c: Hacklet, l: Lease) {
       );
       clearInterval(timer);
       const result = stream.finish();
-      await checkpoint("done", result.tokens);
+      partial = result.answer;
+      // Retry local storage only. Never submit a second provider request.
+      let delay = 500;
+      while (!l.signal.aborted && !removed.has(p.binding)) {
+        try {
+          await checkpoint("done", result.tokens);
+          break;
+        } catch {
+          update("Answer in memory · retrying save");
+          await new Promise(resolve => setTimeout(resolve, delay));
+          delay = Math.min(delay * 2, 30000);
+        }
+      }
+      if (l.signal.aborted || removed.has(p.binding)) return;
       count(c, l, "answered");
       update("Ready");
     } catch (e) {
       clearInterval(timer);
       const stopped = controller.signal.aborted || l.signal.aborted || removed.has(p.binding);
-      if (created && !l.signal.aborted) {
+      if (!created) {
+        update("Couldn’t save question.");
+        throw Error("Unable to save question.");
+      }
+      if (l.signal.aborted && attempts && !queue) {
+        await writing.catch(()=>{});
+        // Only checkpoint this stream, with its own revision and owner.
+        await c.services.request("chats","/v1/"+l.owner+"/jobs/"+id,{
+          method:"PUT",body:{revision,attempts,partial,state:"failed"},
+        }).catch(()=>{});
+      }
+      if (!l.signal.aborted) {
         try {
           await checkpoint(stopped ? "cancelled" : "failed");
         } catch {
@@ -187,6 +212,7 @@ function create(c: Hacklet, l: Lease) {
       };
     },
     dismiss(id: string) {
+      if (running.has(id)) return;
       items = items.filter((x) => x.id !== id);
       listeners.forEach((f) => f());
     },

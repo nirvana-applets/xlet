@@ -196,13 +196,18 @@ export function Ask({
     control.current = true;
     const requestId = resume?.id ?? crypto.randomUUID();
     void store
-      .run(provider, request, question, included, post, chat, resume, requestId)
-      .catch(() => fail("Unable to start ask."));
-    if (data?.stay) track(requestId);
-    else {
-      show({ text: "Asked. The answer will be in Chat." });
-      close();
-    }
+      .run(provider, request, question, included, post, chat, resume, requestId, () => {
+        if (l.signal.aborted) return;
+        if (data?.stay) track(requestId);
+        else {
+          show({ text: "Asked. The answer will be in Chat." });
+          close();
+        }
+      })
+      .catch(() => {
+        control.current = false;
+        fail("Unable to save question. Try again.");
+      });
   }
   if (watch)
     return (

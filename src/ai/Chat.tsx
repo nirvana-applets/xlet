@@ -37,6 +37,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
   const [q, search] = useState(""),
     [filter, choose] = useState("All"),
     [title, name] = useState(""),
+    [before, cutHistory] = useState<Message[]>(),
     [initial, write] = useState("");
   const [loadingKeep, loading] = useState(false);
   const [saved, library] = useState<Saved[]>([]),
@@ -99,6 +100,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
   const close = () => {
     open("");
     prepare(undefined);
+    cutHistory(undefined);
     write("");
     if (!id) attach([]);
   };
@@ -337,6 +339,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
                       {!active && messages[i - 1]?.role === "user" && (
                         <button
                           onClick={() => {
+                            cutHistory(messages.slice(0,i-1));
                             write(messages[i - 1].text);
                             open("ask");
                           }}
@@ -374,7 +377,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           posts={attachments}
           post={current?.post || attachments[0]?.id}
           chat={id}
-          history={messages.slice(-20)}
+          history={(before ?? messages).slice(-20)}
           initial={initial}
           close={close}
         />
