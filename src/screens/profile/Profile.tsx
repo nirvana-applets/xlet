@@ -4,7 +4,7 @@ import {Icon} from "../../ui/Icon";
 import {UserRow} from "./UserRow";
 import {ProfileLink} from "../../ui/Outside";
 import {acquire,kept} from "../../data";
-import { bioEdits } from "../../write/relationship";
+
 import {useContext} from "react";
 import {RecoveryContext} from "../settings/Recovery";
 import {Panel} from "../../sheets/Panel";
@@ -119,9 +119,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           <button className="row" onClick={()=>{openMenu(false);navigate({url:base+"/lists",sameDocument:true,skipGuard:true});}}><Icon name="list"/>View Lists</button>
           {!own && (options?<AccountActions handle={info.handle} lease={lease} scope={"profile:"+info.handle.toLowerCase()} options={options} close={()=>openMenu(false)}/>:<p role="status">Checking actions…</p>)}
         </Panel>}
-        {own && info.bio!==undefined && <button className="button secondary" onClick={()=>{
-          bioEdits.set(lease,{original:info.bio!,value:info.bio!});go("/settings/profile");
-        }}>Edit bio</button>}
+        {own && <button className="button secondary" onClick={()=>go("/settings/profile")}>Edit profile</button>}
         {!own&&<button className="icon-button" aria-label="Message" onClick={()=>{chatIntent.set(lease,{handle:info.handle});go("/i/chat/compose");}}><Icon name="mail"/></button>}
         {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
         {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&

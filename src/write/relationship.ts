@@ -1,7 +1,8 @@
+import {names,type Changes} from "../shared/edit";
 import type {Hacklet} from "hacklet/sdk";
 import type {Boundary,Lease} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
-export const bioEdits=new WeakMap<Lease,{original:string;value:string}>();
+export const bioEdits=new WeakMap<Lease,Changes>();
 export function installRelationship(client:Hacklet,journal:Journal,boundary:Boundary) {
   const ctx=client.context("primary");
   const locate:Driver["locate"]=async a=>(await ctx.invoke<Attempt>("relationshipLocate",a)).value??null;
@@ -29,7 +30,7 @@ export function installRelationship(client:Hacklet,journal:Journal,boundary:Boun
     if (!lease || !input) return null;
     const result=await client.actions.perform(a.owner,"profile:bio",true,()=>boundary.current(lease),async receipt=>{
       const r=await ctx.invoke<{blocked?:boolean}>("editSave",{...a,original:input.original,value:input.value,receipt},{deadlineMs:10000});
-      if (r.value?.blocked || (r.outcome==="failed" && (r.completedSteps??0)<2)) return "reject";
+      if (r.value?.blocked || (r.outcome==="failed" && (r.completedSteps??0)<=names.filter(k=>input.original[k]!==input.value[k]).length)) return "reject";
       return r.outcome==="observed"?"confirm":"unknown";
     },state=>state);
     return result.state==="unknown"?null:{...a,fields:{bio:true},rejected:result.state==="reject"?["bio"]:[]};

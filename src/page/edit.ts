@@ -1,31 +1,54 @@
+import {names,profileFields,type Changes,type Field,type Values} from "../shared/edit";
 import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut} from "./identity";
 let viewerHandle:()=>string|undefined=()=>undefined;
 let viewer:()=>string|null=()=>null;
-type Edit=Attempt & {value:string;original:string;receipt?:string};
+type Edit=Attempt & Changes & {receipt?:string};
 let attempt:{a:Edit;time:number;confirmed:boolean}|undefined;
-const bio='[role="dialog"] textarea[name="description"],[role="dialog"] textarea[aria-label="Bio"]';
-function form(doc:Document,a:Edit) {
-  if (a.owner!=="x_"+viewer() || !viewer() || viewerHandle()!==a.target || signedOut(doc) || doc.location.pathname!=="/settings/profile") return;
-  const fields=doc.querySelectorAll<HTMLTextAreaElement>(bio);
-  if (fields.length===1 && !fields[0].disabled && !fields[0].readOnly) return fields[0];
+const dialog=':is([role=dialog],[role=alertdialog])';
+function selector(key:Field){
+  const tag=key==="description"?"textarea":"input:not([type]),input[type=text],input[type=url]";
+  return dialog+' :is('+tag+'):is([name="'+key+'"],[aria-label="'+profileFields[key][0]+'"])';
 }
-export const editLocate:Command=({document:doc},a:Edit)=>{
-  const field=form(doc,a);
-  if (!field || field.value!==a.original || a.value.length>160 || field.value===a.value) return null;
-  return {owner:a.owner,target:a.target,id:a.id};
-};
+function field(doc:Document,key:Field){
+  const matches=doc.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>(selector(key));
+  if(matches.length===1 && !matches[0].disabled && !matches[0].readOnly)return matches[0];
+}
+function read(doc:Document,a:{owner:string;target:string}){
+  if(!viewer()||a.owner!=="x_"+viewer()||!a.target||viewerHandle()!==a.target||signedOut(doc)||doc.location.pathname!=="/settings/profile")return;
+  const values:Values={};
+  for(const key of names){
+    const input=field(doc,key);
+    if(input)values[key]=input.value;
+  }
+  return Object.keys(values).length?values:undefined;
+}
+export const editFields:Command=({document:doc},a)=>read(doc,a)??null;
+function edits(doc:Document,a:Edit){
+  const values=read(doc,a);
+  if(!values||!a.value||!a.original)return;
+  const changed=names.filter(key=>a.value[key]!==a.original[key]);
+  if(!changed.length||names.some(key=>values[key]!==a.original[key]))return;
+  for(const key of changed){
+    const value=a.value[key];
+    if(values[key]===undefined||typeof value!=="string"||value.length>profileFields[key][1]||key==="name"&&!value.trim())return;
+  }
+  return changed;
+}
+export const editLocate:Command=({document:doc},a:Edit)=>edits(doc,a)?{owner:a.owner,target:a.target,id:a.id}:null;
 export const editSave:Command=({document:doc},a:Edit)=>{
-  const field=form(doc,a);
-  if (!field || field.value!==a.original || !a.receipt || a.value.length>160 || field.value===a.value) return {blocked:true};
-  const dialog=field.closest('[role=dialog]');
-  return {steps:[{op:"fill",target:{css:bio,strict:true},value:a.value},
-    {op:"click",target:{css:'[role=dialog] button',text:"Save",exact:true,strict:true},timeoutMs:3500}],
+  const keys=edits(doc,a);
+  if(!keys||!a.receipt)return {blocked:true};
+  const pane=field(doc,keys[0])?.closest(dialog);
+  if(!pane||keys.some(key=>field(doc,key)?.closest(dialog)!==pane))return {blocked:true};
+  return {steps:[...keys.map(key=>({op:"fill",target:{css:selector(key),strict:true},value:a.value[key]!})),
+    {op:"click",target:{css:dialog+" button",text:"Save",exact:true,strict:true},timeoutMs:3500}],
     guard:(el:Element,index:number)=>{
-      if (!el || form(doc,a)!==field) return false;
-      if (!index) return el===field && field.value===a.original;
-      if (field.value!==a.value || el.closest('[role=dialog]')!==dialog || el.textContent?.trim()!=="Save") return false;
+      const values=read(doc,a);
+      if(!values||el.closest(dialog)!==pane||names.some(key=>values[key]!== (keys.slice(0,index).includes(key)?a.value[key]:a.original[key])))return false;
+      if(index<keys.length)return el===field(doc,keys[index]);
+      if(el.textContent?.trim()!=="Save")return false;
       attempt={a,time:Date.now(),confirmed:false};
       return true;
     },until:()=>attempt?.a.id===a.id && attempt.confirmed,deadlineMs:8500};
@@ -45,7 +68,7 @@ export function observeEdit(page:PageRuntime,owner:()=>string|null,handle:()=>st
     try {
       const body=JSON.parse(r.body);
       const user=body.data?.update_profile?.user_results?.result?.legacy??body;
-      if (!body.errors?.length && user.screen_name?.toLowerCase()===slot.a.target && user.description===slot.a.value) slot.confirmed=true;
+      if (!body.errors?.length && user.screen_name?.toLowerCase()===slot.a.target && names.every(key=>slot.a.value[key]===slot.a.original[key] || (key==="url"?user.entities?.url?.urls?.[0]?.expanded_url??user.url??"":user[key]??"")===slot.a.value[key])) slot.confirmed=true;
     } catch { /* An unknown profile response is not a receipt. */ }
   });
 }
