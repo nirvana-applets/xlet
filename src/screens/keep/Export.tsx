@@ -198,7 +198,7 @@ export function Export({
   return (
     <Panel kind="sheet" title="Export" close={close}>
       <h2>{chats ? (chats.length === 1 ? "Export chat" : "Export " + chats.length + " chats") : "Export · " + rows.length + " saved copies"}</h2>
-      <div className="keep-rail">
+      <div className="keep-rail keep-actions">
         {!chats&&client.limits.fileTransfer&&<button disabled={busy||ready} aria-pressed={png} onClick={()=>{report("");image(true);}}>PNG card</button>}
         {(Object.keys(formats) as Format[])
           .filter((f) => !chats || f === "Markdown" || f === "JSON")

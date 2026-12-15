@@ -122,7 +122,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       <button key={f.id} disabled={busy} aria-pressed={folder===f.id} onClick={()=>{choose(f.id);type("");search("");}}>
         {f.color&&<span style={{color:f.color}}>● </span>}{f.name}</button>)}
       {button("+ Folder",()=>manage(),!lib||lib.folders.length>=200)}</div>
-    <div className="keep-rail" key={multi?"batch":"normal"}>{multi?<>
+    <div className={multi?"keep-rail keep-actions":"keep-rail"} key={multi?"batch":"normal"}>{multi?<>
       {button("Ask selected",()=>open("Ask"),!selected.length||selected.length>50)}
       {button("Done · "+selected.length,reset)}
       {button("Remove",()=>open("Erase"),!selected.length)}
