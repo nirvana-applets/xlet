@@ -229,8 +229,8 @@ Planned verification levels (decision-0010, authority updated by decision-0021):
 | Write | Started from | Runs at | Receipt tied to the attempt | Partial and unknown | Level now | Reqs | Census |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Like, unlike | Action row | Post's page or `act` at the post URL | FavoriteTweet / UnfavoriteTweet for that post id, and the viewer flag | Unknown → Check re-reads the flag | V-live | ACT-1 | Observed. FavoriteTweet, inverse Liked and fresh read. Unlike verified via Check only. |
-| Repost, undo | `SH-repost` | Same | CreateRetweet / DeleteRetweet for that post id | Same | V-live | ACT-2 | Blocked. Repost located on that article. Confirm and undo not prepared. |
-| Bookmark, remove on X | Action row, per-row control | Same | CreateBookmark / DeleteBookmark for that post id; separate from local filing | Local filing has its own outcome | V-live | ACT-3, L3 | Blocked. Bookmark located on that article. Removal and receipt unverified. |
+| Repost, undo | `SH-repost` | Same | CreateRetweet / DeleteRetweet for that post id | Same | V-live | ACT-2 | Observed via Check in both directions. X’s menu needs its own confirmation click. Neither acknowledgement was sufficient alone. |
+| Bookmark, remove on X | Action row, per-row control | Same | CreateBookmark / DeleteBookmark for that post id; separate from local filing | Local filing has its own outcome | V-live | ACT-3, L3 | Observed. Both directions acknowledged and checked in a new document. |
 | Clear all bookmarks | `MN-bookmarks` | `/i/bookmarks` | BookmarksAllDelete, then an empty re-read | Unknown → Check | V-locate | BOOK-1 | Blocked. Clear control and empty readback unverified. |
 | Post, reply, quote, poll, community post, with media | Composer | `act` at `/compose/post` | CreateTweet returning a post whose parent id or quoted id equals the target | Unknown → Check by reading the own timeline | V-live | COMPOSE-1–13 | Blocked. Composer dialog and textarea observed. Parent, quote, poll, community and attachment targets unverified. |
 | Thread | Composer | `act` | X's own Post all, one submission; each returned post matched to its part | Unconfirmed parts kept (`S-compose-thread-partial`), never replayed | V-live | COMPOSE-9, ACT-7 | Blocked. No prepared thread or Post all target. |
@@ -423,6 +423,8 @@ Mobile Home uses details.full_text, counts, perspective, media_entities2 and cor
 
 Like uses the exact article and the Liked button with aria-pressed. FavoriteTweet returned a scalar acknowledgement. A secondary context can load the post, read its control, follow Home after hydration and reverify the account in that document. The host requires actions.perform for a submission in the receipt field.
 
+Repost opens a menu. Match its single Repost or Undo repost item and guard the original button again. Bookmarks use a single click. Observed the inverse control for each and the verified account after Home in the fresh detail document.
+
 ## Requirements
 
 Evidence applies to the part built or the reason for the block. Static evidence for unstarted rows means only that the PRD assigns the work.
@@ -463,9 +465,9 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | POST-4 | P0 | A3a | not started | static |
 | POST-5 | P1 | A3a | not started | static |
 | POST-6 | P1 | A3a | not started | static |
-| POST-7 | P0 | A3a | not started | static |
-| POST-8 | P0 | A3a | not started | static |
-| POST-9 | P0 | A3a | not started | static |
+| POST-7 | P0 | A4a | partial, restricted actions unavailable | phone observed |
+| POST-8 | P0 | A4a | blocked, no proven own-post controls | static |
+| POST-9 | P0 | A4a | partial, Messages unavailable | phone observed |
 | POST-10 | P0 | A3a | not started | static |
 | POST-11 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-12 | P1 | A3a | not started | static |
@@ -477,10 +479,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | MEDIA-3 | P2 | A5 | not started | static |
 | MEDIA-4 | P0 | A5 | not started | static |
 | ACT-1 | P0 | A3b | built, unlike needs Check | phone observed |
-| ACT-2 | P0 | A4a | not started | static |
-| ACT-3 | P0 | A4a | not started | static |
+| ACT-2 | P0 | A4a | partial, repost and undo via Check, quote entry only | phone observed |
+| ACT-3 | P0 | A4a | built, View needs History | phone observed |
 | ACT-4 | P0 | A2d | blocked, no verified driver | synthetic |
-| ACT-5 | P1 | A4a | not started | static |
+| ACT-5 | P1 | A4a | blocked, controls unproven | static |
 | ACT-6 | P0 | A2d | blocked, no verified driver | synthetic |
 | ACT-7 | P0 | A2d | blocked, no verified driver | synthetic |
 | COMPOSE-1 | P0 | A4b | not started | static |
@@ -730,3 +732,15 @@ WebView revisions 68–76. Applet check, typecheck and build passed. UI 116193 b
 - 07:53:55 Home Like on another post matched FavoriteTweet, inverse control, fresh post and same viewer. 07:54:18 Home Unlike on that post changed its control but no matching acknowledgement arrived. Check at 07:54:42 verified off.
 
 No outstanding test Like. Offline, official-app comparison, other themes for live submission, signed-in GeckoView and direct unlike mutation acknowledgement remain unverified.
+
+
+### A4a · Post actions
+
+Applet check, typecheck and normal build passed. Revision 78 installed (117270 and 34732 gzip bytes). Synthetic isolation check kept two fields and two viewer leases separate. Phone: WebView 77–78. Opened Share, More and Repost across the three palettes, Quote preview in Light and Lights out, and cancelled the Android share flow without a recipient. Restored System and checked that recovery was empty. Live actions on a Following post, 2026-12-15 IST:
+
+- 07:58:53 Bookmark from Share and 07:59:18 Remove bookmark from the row both matched the acknowledgement, changed control and verified re-read.
+- 08:00:17 Repost and 08:01:09 Undo repost returned unknown. Separate read-only Checks at 08:00:42 and 08:01:29 verified each result. No outstanding change.
+
+A4a gaps: the More sheet exposes unavailable rows for unproven controls. No moderation, account or own-post actions submitted. Quote and reply show their target only. Sending, copy fallback, History destination and action parity on other engines remain unverified. No independent official-app comparison. A floating button covered one low Share target during verification. Hide it with the chrome on downward scroll.
+
+Development log sample across the last Like pair and A4a: 12 locate calls median 3.5 ms, worst 22 ms. Six activation calls including timeouts median 4638 ms, worst 7501 ms. Twelve state reads median 2 ms, worst 5 ms. One scroll sample with no over-50 ms frames. 45 long frame events, median 74 ms and worst 153 ms. These are command and log timings. Tap to paint, response to paint, idle, sustained fling, twenty cold starts and the per-journey screen.shown series remain unverified.

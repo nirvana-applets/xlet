@@ -104,4 +104,9 @@
 .post .hd { margin-bottom:-6px }
 .post .hd .icon-button { color:var(--ink-2); margin-right:-10px }
 .post .hd .icon-button svg { width:18px; height:18px }
-.like.pending:has(svg) { color:var(--like) }
+.like.pending { color:var(--like) }
+.repost.pending { color:var(--repost) }
+.bookmark.pending { color:var(--accent-text) }
+.scrolled .floating .fab { visibility:hidden; pointer-events:none }
+.sheet .button.secondary { width:100%; margin-top:10px }
+.grabber { width:36px; height:4px; background:var(--line); border-radius:4px; margin:0 auto 12px }

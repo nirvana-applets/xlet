@@ -1,3 +1,4 @@
+import { reconcile } from "../../data/engagement";
 import { Button } from "../../ui/Controls";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAccount } from "../../account/Account";
@@ -30,13 +31,14 @@ export function Recovery() {
     {!result.rows.length && <Notice title="No unconfirmed actions"/>}
     {confirmed?.owner===lease.owner && <button className="row" disabled={!!busy} onClick={async e=>{
       checking(confirmed.id);
-      const result=await journal.submit(e.nativeEvent,lease,{action:"like",target:confirmed.target,desired:{like:false}});
+      const result=await journal.submit(e.nativeEvent,lease,{action:confirmed.action,target:confirmed.target,desired:{[confirmed.action]:false}});
       checking("");
       if (!boundary.current(lease)) return;
       if (result==="observed" || result==="unknown") remember(undefined);
-      show({text:result==="observed"?"Like removed":result==="unknown"?"Couldn’t confirm. Check the action.":"Couldn’t remove Like"});
+      if (result==="observed") reconcile(lease,confirmed.target,confirmed.action,false);
+      show({text:result==="observed"?"Action undone":result==="unknown"?"Couldn’t confirm. Check the action.":"Couldn’t undo the action"});
       refresh(n=>n+1);
-    }}>Undo confirmed Like</button>}
+    }}>Undo confirmed {confirmed.action} · {confirmed.target}</button>}
     {result.rows.map(a => <div key={a.id} className="row">
       <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
       <Button label="Check" working="Checking" variant="secondary" disabled={!!busy} run={async () => {
@@ -44,7 +46,11 @@ export function Recovery() {
         const outcome = await journal.check(lease,a);
         checking("");
         if (!boundary.current(lease)) return;
-        if (outcome==="observed" && a.action==="like" && a.desired.like) remember(a);
+        if (outcome!=="unknown" && ["like","bookmark","repost"].includes(a.action)) {
+          const on=!!a.desired[a.action];
+          reconcile(lease,a.target,a.action,outcome==="observed"?on:!on);
+          if (outcome==="observed" && on) remember(a);
+        }
         show({text:outcome === "observed" ? "Confirmed" : outcome === "failed" ? "Action failed" : "Couldn’t confirm this action"});
         refresh(n=>n+1);
       }}/>

@@ -1,3 +1,4 @@
+import { PostMenu,type Menu } from "./PostMenu";
 import { useEngagement } from "./useEngagement";
 import { useEffect, useState } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
@@ -30,6 +31,7 @@ function Reader({lease,postId}:{lease:Lease;postId?:string}) {
   const engagement=useEngagement(lease);
   const memory=sessions.get(lease)!;
   const [filter,select]=useState(postId ?? memory.tab);
+  const [menu,change]=useState<Menu>();
   const [outside,setOutside]=useState("");
   const {navigate}=useRouter();
   const {show}=useToast();
@@ -43,14 +45,19 @@ function Reader({lease,postId}:{lease:Lease;postId?:string}) {
       if (url.origin==="https://x.com") navigate({url:url.href});
       else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) setOutside(url.href);
     },
-    media:p=>postId===p.id?gap():events.open(p), menu:gap,
-    action:(p,a,check,event)=>a==="like"?void engagement.like(p,event):a==="reply"?navigate({screen:"compose",params:{reply:p.id}}):gap(),
+    media:p=>postId===p.id?gap():events.open(p), menu:post=>change({post,kind:"more"}),
+    action:(post,action,check,event)=>{
+      if (action==="like" || action==="bookmark" || (action==="repost" && check)) void engagement.toggle(post,action,event);
+      else if (action==="repost" || action==="reply" || action==="share") change({post,kind:action});
+      else gap();
+    },
   };
   return <>
     {!postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
     <Stream render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
-    {postId && <button className="reply-bar" onClick={()=>navigate({screen:"compose",params:{reply:postId}})}>Post your reply</button>}
+
+    {menu && <PostMenu menu={menu} change={change} toggle={engagement.toggle}/>}
     {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Outside link</h2><p style={{overflowWrap:"anywhere"}}>{outside}</p>
       <button className="row" onClick={()=>{void client.share({url:outside});setOutside("");}}>Share</button>
       <button className="row" onClick={()=>setOutside("")}>Cancel</button></Panel>}
@@ -98,8 +105,10 @@ function Stream({lease,filter,events,render}:{lease:Lease;filter:string;events:P
     else if (request.kind==="refresh") void ctx.reload().catch(fail);
     return ()=>{active=false;clearTimeout(timer);stop();store.close();};
   },[client,ctx,lease,filter,request,detail,memory]);
-  return <FeedList feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
+  const focal=detail && feed.rows.find(post=>post.id===filter);
+  return <><FeedList feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
-    render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>;
+    render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>
+    {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
 }

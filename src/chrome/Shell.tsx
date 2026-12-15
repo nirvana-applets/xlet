@@ -4,7 +4,7 @@ import { Handoff, SignedOut, useWebsiteReturn } from "../dialogs/Handoff";
 import { Recovery } from "../screens/settings/Recovery";
 import { PostCell } from "../ui/PostCell";
 import { useAccount } from "../account/Account";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useHacklet, useLongPress, useRouter } from "hacklet/sdk/react";
 import { destination, protectedStep, type Step } from "../routes";
 import { Icon, type Glyph } from "../ui/Icon";
@@ -41,6 +41,7 @@ export function Shell() {
   const [hidden, hide] = useState(false);
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
+  useLayoutEffect(()=>{ last.current=0; hide(false); },[screen?.key]);
   const hold = useLongPress(() => open("Compose"));
   if (!screen) return <p role="status">Opening X…</p>;
   const id = destination(screen);
@@ -81,8 +82,9 @@ export function Shell() {
         : <strong className="ttl">{tab?.[1] ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>
-    <main key={screen.key} ref={scroll} className="screen" onScroll={e => {
-      const top = e.currentTarget.scrollTop;
+    <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
+      if (!(e.target instanceof HTMLElement) || (e.target!==e.currentTarget && !e.target.classList.contains("feed"))) return;
+      const top = e.target.scrollTop;
       if (Math.abs(top - last.current) > 8 || top <= 0) { hide(top > 55 && top > last.current); last.current = top; }
     }}>
       {signedOut ? <SignedOut request={request}/>

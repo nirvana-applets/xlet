@@ -8,7 +8,7 @@ const key=(a:Attempt)=>"post:"+a.target+":"+a.action;
 
 export function installEngagement(client:Hacklet,journal:Journal,boundary:Boundary) {
   const primary=client.context("primary"), act=client.context("act");
-  let selected=primary;
+  const selected=new WeakMap<Attempt,typeof primary>();
   let inspecting=false;
   // X renders its Account menu only on Home. Read the post in a new
   // document, then require the same document to verify its account.
@@ -37,7 +37,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       // instead of in-page navigation invalidates the evidence below.
       await pause(2200);
       const state=(await act.invoke<State>("postState",a)).value;
-      client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired.like});
+      client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired[a.action]});
       if (!current() || state?.on==null) return null;
       await act.click({css:'a[href="/home"]',strict:true});
       await act.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},5000);
@@ -55,17 +55,17 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
         if (!current()) return null;
       }
-      return {...a,fields:{like:state.on},rejected:state.on===a.desired.like?[]:["like"]};
+      return {...a,fields:{[a.action]:state.on},rejected:state.on===a.desired[a.action]?[]:[a.action]};
     } finally { inspecting=false; }
   }
-  const validate:Driver["validate"]=async a=>(await selected.invoke<Attempt>("locateEngagement",a)).value??null;
-  journal.register("like",{
+  const validate:Driver["validate"]=async a=>(await (selected.get(a)??primary).invoke<Attempt>("locateEngagement",a)).value??null;
+  const driver:Driver={
     async locate(a) {
-      selected=primary;
+      selected.set(a,primary);
       const local=await validate(a);
       if (local) return local;
       if (!await inspect(a,true)) return null;
-      selected=act;
+      selected.set(a,act);
       return validate(a);
     },validate,
     async read(a) {
@@ -80,19 +80,20 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
     async activate(a) {
       const ticket=boundary.get().lease;
       const owns=()=>!!ticket && boundary.current(ticket) && ticket.owner===a.owner;
-      const ctx=selected;
-      const outcome=await client.actions.perform(a.owner,key(a),!!a.desired.like,owns,async receipt=>{
+      const ctx=selected.get(a)??primary;
+      const outcome=await client.actions.perform(a.owner,key(a),!!a.desired[a.action],owns,async receipt=>{
         const result=await ctx.invoke<{blocked:boolean}>("activateEngagement",{...a,receipt},{deadlineMs:9000});
         if (result.value?.blocked || (result.outcome==="failed" && result.completedSteps===0))
-          return {...a,fields:{},rejected:["like"]};
+          return {...a,fields:{},rejected:[a.action]};
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
         if (result.outcome!=="observed" || !owns() || !ack.value?.accepted) return null;
         const check=await inspect(a);
         return check?.rejected.length ? null : check;
       },result=>!result?"unknown":result.rejected?.length?"reject":"confirm");
-      if (outcome.state==="reject") return {...a,fields:{},rejected:["like"]};
+      if (outcome.state==="reject") return {...a,fields:{},rejected:[a.action]};
       return outcome.state==="confirm" ? outcome.value??null : null;
     },
-  });
+  };
+  for (const action of ["like","repost","bookmark"]) journal.register(action,driver);
 }
