@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -158,6 +159,17 @@ func newJob(tx *sql.Tx, o string, r *http.Request, now int64) (int, any, error) 
 	if e != sql.ErrNoRows {
 		return 0, nil, e
 	}
+	// Keep recent terminal receipts for idempotence without accumulating every job.
+	if _, e = tx.Exec("DELETE FROM jobs WHERE owner=? AND state IN ('done','cancelled') AND id NOT IN (SELECT id FROM jobs WHERE owner=? AND state IN ('done','cancelled') ORDER BY created DESC,id DESC LIMIT 200)", o, o); e != nil {
+		return 0, nil, e
+	}
+	var unfinished int
+	if e = tx.QueryRow("SELECT count(*) FROM jobs WHERE owner=? AND state IN ('queued','running','failed')", o).Scan(&unfinished); e != nil {
+		return 0, nil, e
+	}
+	if unfinished >= 100 {
+		return 0, nil, quota
+	}
 	if e = tx.QueryRow("SELECT revision FROM chats WHERE owner=? AND id=?", o, j.Chat).Scan(&rev); e != nil {
 		return 0, nil, e
 	}
@@ -182,6 +194,15 @@ func checkpoint(tx *sql.Tx, o, id string, r *http.Request, now int64) (int, any,
 	var rev, attempts int
 	if e := tx.QueryRow("SELECT chat,model,state,revision,attempts FROM jobs WHERE owner=? AND id=?", o, id).Scan(&chat, &model, &state, &rev, &attempts); e != nil {
 		return 0, nil, e
+	}
+	if state == "done" && j.State == "done" && j.Revision+1 == rev && attempts == j.Attempts {
+		var same int
+		if e := tx.QueryRow("SELECT text=? AND tokens=? FROM messages WHERE owner=? AND id=?", j.Partial, j.Tokens, o, "a_"+id).Scan(&same); e != nil {
+			return 0, nil, e
+		}
+		if same == 1 {
+			return 200, M{"revision": rev}, nil
+		}
 	}
 	if j.Revision != rev || state == "done" || state == "cancelled" || j.Attempts < attempts || j.Attempts > attempts+1 {
 		return 0, nil, conflict
@@ -211,7 +232,7 @@ func checkpoint(tx *sql.Tx, o, id string, r *http.Request, now int64) (int, any,
 func list(tx *sql.Tx, o, id string, r *http.Request) (int, any, error) {
 	q := r.URL.Query()
 	after := q.Get("after")
-	if after != "" && !valid(after) || len(q.Get("q")) > 256 {
+	if len(after) > 100 || len(q.Get("q")) > 256 {
 		return 0, nil, invalid
 	}
 	limit := 50
@@ -236,8 +257,27 @@ func list(tx *sql.Tx, o, id string, r *http.Request) (int, any, error) {
 		}
 	}
 	if after != "" {
-		where += " AND (" + order + ") < (SELECT " + order + " FROM " + table + " WHERE owner=? AND id=?)"
-		args = append(args, o, after)
+		parts := strings.Split(after, ".")
+		if len(parts) != 3 || !valid(parts[2]) {
+			return 0, nil, invalid
+		}
+		stamp, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || stamp < 0 {
+			return 0, nil, invalid
+		}
+		if table == "chats" {
+			if parts[0] != "0" && parts[0] != "1" {
+				return 0, nil, invalid
+			}
+			where += " AND (pinned,updated,id) < (?,?,?)"
+			args = append(args, int(parts[0][0]-'0'), stamp, parts[2])
+		} else {
+			if parts[0] != "c" {
+				return 0, nil, invalid
+			}
+			where += " AND (created,id) < (?,?)"
+			args = append(args, stamp, parts[2])
+		}
 	}
 	sort := strings.ReplaceAll(order, ",", " DESC,") + " DESC"
 	// Bound the SQL bridge before loading large bodies into Go.
@@ -272,7 +312,15 @@ func list(tx *sql.Tx, o, id string, r *http.Request) (int, any, error) {
 		}
 		used += size(m) + 1
 		if used > 245000 || len(items) == limit {
-			next = items[len(items)-1]["id"].(string)
+			if len(items) == 0 {
+				return 0, nil, large
+			}
+			last := items[len(items)-1]
+			if table == "chats" {
+				next = fmt.Sprint(last["pinned"], ".", last["updatedAtMs"], ".", last["id"])
+			} else {
+				next = fmt.Sprint("c.", last["createdAtMs"], ".", last["id"])
+			}
 			break
 		}
 		items = append(items, m)
