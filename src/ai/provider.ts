@@ -137,7 +137,7 @@ export async function send(
   const allowed=bedrock(p.id) ? input.method==="POST" && input.path===converse(p.model)
     : p.id==="pangram"
     ? input.method==="POST" ? input.path==="/task" : /^\/task\/[\w-]{1,100}$/.test(input.path)
-    : input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":"chat/completions");
+    : input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":p.id==="xai"?"responses":"chat/completions");
   if (!allowed) throw Error("Unexpected provider endpoint.");
   if (p.id !== "demo" && !(await available(c))) throw Error(unavailable);
   const controller = new AbortController(),

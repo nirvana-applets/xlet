@@ -33,7 +33,10 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
   });
   const anthropic = p.id === "anthropic";
   const aws = bedrock(p.id);
-  const body = JSON.stringify(aws ? {
+  const body = JSON.stringify(p.id==="xai"?{
+    model:p.model,stream:true,store:false,max_output_tokens:4096,
+    input:[{role:"system",content:system},...messages]
+  }:aws ? {
     system:[{text:system}], inferenceConfig:{maxTokens:4096},
     messages:messages.map(({role,content})=>({role,content:[{text:content}]}))
   } : {
@@ -42,7 +45,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     ...(anthropic
       ? { system, max_tokens: 4096, messages }
       : {
-          ...(p.id === "openai" ? { max_completion_tokens:4096, stream_options: { include_usage: true } } : {max_tokens:4096, ...(p.id==="xai" ? {stream_options:{include_usage:true}} : {})}),
+          ...(p.id === "openai" ? { max_completion_tokens:4096, stream_options: { include_usage: true } } : {max_tokens:4096}),
           messages: [{ role: "system", content: system }, ...messages],
         }),
   });
@@ -50,7 +53,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     throw Error("Too much context. Start a shorter chat.");
   return {
     method: "POST" as const,
-    path: aws ? converse(p.model) : base(p.id) + (anthropic ? "messages" : "chat/completions"),
+    path: aws ? converse(p.model) : base(p.id) + (anthropic ? "messages" : p.id==="xai"?"responses":"chat/completions"),
     accept: aws ? "application/json" as const : "text/event-stream" as const,
     contentType: "application/json" as const,
     body,
@@ -75,13 +78,20 @@ export function decoder(id="") {
     let event;
     try { event = JSON.parse(value); } catch { throw Error("Invalid stream event."); }
     if (!event || typeof event!=="object") return;
+    if (event.type==="response.failed") throw new ProviderError("Grok couldn’t complete this response. Check your model.");
+    if (event.type==="response.completed"||event.type==="response.incomplete"){
+      done=true;
+      if (Number.isSafeInteger(event.response?.usage?.total_tokens))tokens=event.response.usage.total_tokens;
+      if(event.type==="response.incomplete"){truncated=true;answer+="\n\n[Answer truncated]";}
+      return;
+    }
     if (event.error || event.type === "error" || event.choices?.[0]?.finish_reason==="error") {
       const code=event.error?.code ?? event.error?.type;
       const status=({insufficient_quota:402,rate_limit_error:429,model_not_found:404,authentication_error:401} as Record<string,number>)[code] ?? Number(code);
       throw new ProviderError(status && id ? refusal(id,status) : "Provider interrupted the answer. Review before retrying.");
     }
     if (event.type === "message_stop") done = true;
-    const text = event.choices?.[0]?.delta?.content ?? event.delta?.text;
+    const text = event.type==="response.output_text.delta"?event.delta:event.choices?.[0]?.delta?.content ?? event.delta?.text;
     if (typeof text === "string") {
       const encoded = new TextEncoder().encode(text);
       if (bytes+encoded.length > 131000) {

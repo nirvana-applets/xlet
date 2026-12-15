@@ -111,11 +111,11 @@ export function AISettings({ lease: l, initial="", saved }: { lease: Lease; init
             label={bedrock(p.id)?"Amazon Bedrock":p.label}
             detail={
               item
-                ? item.origin +
+                ? (item.id==="demo"?"On this device":item.origin) +
                   " · " +
                   item.model +
                   (item === data.providers.find((x) => x.id !== "pangram") ? " · Default" : "")
-                : (p.origin ?? "Choose your own HTTPS destination")
+                : p.id==="demo"?"Sample answers on this device":(p.origin ?? "Choose your own HTTPS destination")
             }
             value={p.id==="demo"?"Offline":p.id==="keyless"?(item?"Confirmed":"Add"):
               keys[p.id]===undefined?"Unknown":!keys[p.id]?"No key":item?.refused?"Refused":"Key saved"}
@@ -270,7 +270,7 @@ function Editor({
     [model, choose] = useState(
       previous?.model ??
         (bedrock(id)?awsModels[0]:undefined) ??
-        ({ openai:"gpt-4.1-mini",anthropic:"claude-sonnet-4-6",xai:"grok-4.1-fast",openrouter:"openrouter/auto", pangram: "Pangram" } as Record<string, string>)[id] ??
+        ({ openai:"gpt-4.1-mini",anthropic:"claude-sonnet-4-6",xai:"grok-4.7",openrouter:"openrouter/auto", pangram: "Pangram" } as Record<string, string>)[id] ??
         "",
     );
   const [note, report] = useState(""),
