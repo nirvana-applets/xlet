@@ -6,13 +6,14 @@ import {people} from "./profile";
 import {articles} from "./articles";
 
 function alerts(doc:Document,key:string) {
-  const tab=doc.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim().toLowerCase();
-  if (!tab || !tab.startsWith(key.slice(7))) return;
+  const tab=doc.querySelector('[role=tab][aria-selected=true]');
+  const href=tab?.getAttribute("href");
+  if (!tab || (href?href!==doc.location.pathname:!tab.textContent?.trim().toLowerCase().startsWith(key.slice(7)))) return;
   const rows=new Map<string,Entry>();
   for (const el of [...doc.querySelectorAll('[data-testid=notification],[role=listitem],[role=link]:has(img)')].slice(0,80)) {
     if (el.closest("article,nav,aside,[role=tablist]") || el.querySelector("article")) continue;
     const title=el.textContent?.trim().slice(0,350);
-    if (!title || !/liked|reposted|followed|mentioned|posted|replied|quoted|notification|login|sign.in|new post/i.test(title)) continue;
+    if (!title || !el.matches("[data-testid=notification],[data-notification-id]") && !/liked|reposted|followed|mentioned|posted|replied|quoted|notification|login|sign.in|new post/i.test(title)) continue;
     const urls=[el,...el.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"");
     const people=[...new Set(urls.filter(h=>/^\/\w{1,15}$/.test(h)).map(h=>h.slice(1)))].slice(0,15);
     const path=urls.find(h=>/^\/\w{1,15}\/status\/\d{1,20}$/.test(h));
@@ -27,7 +28,7 @@ function alerts(doc:Document,key:string) {
     const detail=post.text || node?.querySelector('[lang]')?.textContent?.trim() || "";
     if (!rows.has(path)) rows.set(path,{id:path,title:post.author.name+"  @"+post.author.handle,detail:detail.slice(0,450),path,people:[post.author.handle]});
   }
-  const empty=[...doc.querySelectorAll('main h1,main h2,[role=heading],main span,[data-testid=emptyState] span')].some(n=>!n.closest("article") &&
+  const empty=!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('main h1,main h2,[role=heading],main span,[data-testid=emptyState] span')].some(n=>!n.closest("article") &&
     /^(nothing to see|no notifications|nothing here|no mentions|join the conversation|you.re all caught up|stay in the know|no verified|when someone mentions|when people mention|you haven.t been mentioned)/i.test(n.textContent?.trim()??""));
   return {rows:[...rows.values()],empty};
 }
@@ -37,6 +38,7 @@ function messages(doc:Document) {
   const locked=[...doc.querySelectorAll("main h1,main h2,main span,[role=dialog] span,[role=heading]")].some(n=>
     !n.children.length && !n.closest("article,[contenteditable=true],[role=textbox],[role=listitem]") &&
     /^(?:enter|create|set up|confirm|forgot|unlock).{0,20}(?:passcode|pin)\b/i.test(n.textContent?.trim()??""));
+  if (!locked && !doc.querySelector('[data-testid="DMDrawer"],[data-testid="conversation"],main [data-testid="emptyState"]')) return;
   return {rows:locked?[{id:"locked",title:"Unlock Messages"}]:[],empty:!locked};
 }
 function overview(doc:Document,key:string) {
@@ -96,8 +98,8 @@ function lists(doc:Document) {
         rows.set(path,{id:path,title,path});
     }
   }
-  const empty=membership ? [...pane!.querySelectorAll('span,h1,h2,[role=heading]')].some(el=>!el.closest('article,aside,nav') && /^You haven.t been added to any Lists yet[.]?$/i.test(el.textContent?.trim()??"")) : [...doc.querySelectorAll('main span,[role=heading],[role=dialog] span')].some(el=>!el.closest("article") &&
-    /^(you haven.t created any lists|you.re not a member of any lists|no members|no followers|you haven.t been added|nothing to see here|you aren.t a member|create your first list|there aren.t any lists)/i.test(el.textContent?.trim()??""));
+  const empty=!!(pane??doc).querySelector('[data-testid="emptyState"]') || (membership ? [...pane!.querySelectorAll('span,h1,h2,[role=heading]')].some(el=>!el.closest('article,aside,nav') && /^You haven.t been added to any Lists yet[.]?$/i.test(el.textContent?.trim()??"")) : [...doc.querySelectorAll('main span,[role=heading],[role=dialog] span')].some(el=>!el.closest("article") &&
+    /^(you haven.t created any lists|you.re not a member of any lists|no members|no followers|you haven.t been added|nothing to see here|you aren.t a member|create your first list|there aren.t any lists)/i.test(el.textContent?.trim()??"")));
   return {rows:[...rows.values()],empty};
 }
 function activityRows(doc:Document,handle?:string){
@@ -113,7 +115,7 @@ function activityRows(doc:Document,handle?:string){
     : [...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article,aside,nav") &&
         [n,...n.querySelectorAll("span")].some(el=>el.textContent?.trim()===heading));
   if(!selected)return;
-  const empty=[...root.querySelectorAll("h1,h2,span,[role=heading]")].some(n=>!n.closest("article,nav,aside")&&
+  const empty=!!root.querySelector('[data-testid="emptyState"]') || [...root.querySelectorAll("h1,h2,span,[role=heading]")].some(n=>!n.closest("article,nav,aside")&&
     /^(?:No (?:quotes|reposts|likes|hidden replies)(?: yet)?|Nobody has (?:reposted|liked|quoted) this post yet|Nothing to see here)[.!]?$/i.test(n.textContent?.trim()??""));
   if(list.kind==="quotes"||list.kind==="hidden"){
     const posts=articles(doc).filter(p=>p.id!==list.id && root.querySelector('article a[href$="/status/'+p.id+'"]'));
@@ -154,13 +156,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
     if (signature===previous) return;
     previous=signature;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
-      {replace:key.startsWith('settings-') || !result.rows.length,complete:!result.rows.length});
-  });
-  const observer=new MutationObserver(()=>{if (section(page.location.pathname)) batch.schedule();});
-  page.onDocument(doc=>{
-    observer.disconnect();
-    observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-selected","aria-checked"]});
-    batch.schedule();
+      {replace:key.startsWith("settings-") || key==="messages" || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
   });
   return batch.schedule;
 }

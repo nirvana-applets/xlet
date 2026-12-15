@@ -1,3 +1,6 @@
+import {profileScope} from "../shared/profile";
+import {searchScope} from "../shared/search";
+import {section} from "../shared/sections";
 import {enableSettings} from './settings';
 import { observeSections } from "./sections";
 import { observeSearch } from "./search";
@@ -82,10 +85,19 @@ export function observeViewer(page: PageRuntime) {
         page.feed("profileIdentity").set({handle,id:user.rest_id});
     } catch { /* No mapping. */ }
   });
+  function dispatch() {
+    if (!owner || retired) return;
+    const path=page.location.pathname;
+    if (section(path)) scanSections();
+    else if (profileScope(path)) scanProfile();
+    else if (searchScope(new URL(page.location.href))) scanSearch();
+    else scan();
+  }
   const batch = readBatch(inspect);
   const observer = new MutationObserver(records => {
     if (retired) return;
     if (records.some(r => r.target === page.document.body)) watchRoots(page.document);
+    dispatch();
     // Capture the menu before the foreground closes it. Ignore timeline churn.
     if (requested && !owner) inspect();
     else if (records.some(r => !(r.target as Element).closest?.("article"))) batch.schedule();
@@ -94,7 +106,7 @@ export function observeViewer(page: PageRuntime) {
     observer.observe(doc.body,{childList:true});
     for (const root of doc.body.children) {
       if (root.matches("div,main,header,nav")) observer.observe(root,{childList:true,subtree:true,
-        attributes:true,attributeFilter:["href","aria-label"]});
+        attributes:true,attributeFilter:["href","aria-label","aria-selected","aria-checked"]});
     }
   }
   function retire(state:"changed"|"signed-out") {
@@ -169,5 +181,6 @@ export function observeViewer(page: PageRuntime) {
     if (retired) return;
     // X mounts its navigation and its dialog in separate containers.
     watchRoots(doc);
+    dispatch();
   });
 }

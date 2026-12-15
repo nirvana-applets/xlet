@@ -110,6 +110,11 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
       last.set(key,signature);
     }
     if (/^\d+$/.test(key) && !seen.has(key) && !posts.some(p=>p.id===(response?.aliases.get(key)??key))) return;
+    const original=response?.aliases.get(key);
+    if (original) {
+      const focal=posts.find(post=>post.id===original);
+      if (focal) focal.focalAlias=key;
+    }
     if (response) { pending.delete(key); if (seen.size>=32) { seen.clear(); seen.add("for-you"); seen.add("following"); } seen.add(key); }
     page.feed("articles",owner+"-"+key).publish(posts.map(value=>({key:value.id,value})),
       {replace:!!response && !response.append,...(response?.end ? {complete:true}:{})});
@@ -140,12 +145,6 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
       pending.set(key,result);
       batch.schedule();
     } catch { /* A partial or malformed response cannot prove an empty feed. */ }
-  });
-  const observer=new MutationObserver(()=>{if (viewer()) batch.schedule();});
-  page.onDocument(doc=>{
-    observer.disconnect();
-    observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:["aria-selected"]});
-    batch.schedule();
   });
   return batch.schedule;
 }

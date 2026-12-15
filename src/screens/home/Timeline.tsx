@@ -129,7 +129,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (!active || lease.signal.aborted) return;
       const next=store.getSnapshot();
       if (!next.rows.length && !next.empty && !next.error) return;
-      if (detail && !next.empty && !next.rows.some(p=>p.id===filter)) return;
+      if (detail && !next.empty && !next.rows.some(p=>p.id===filter || p.focalAlias===filter)) return;
       if (more && next.rows.length<=request.count && !next.end) return;
       clearTimeout(timer); working(false); set(next);
     };
@@ -173,11 +173,11 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const visible=hide?feed.rows.filter(p=>p.text.trim()||p.quote||p.card||!p.media?.length||!p.media.every(m=>m.kind==="video")):feed.rows;
   const rows=term?visible.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):visible;
   const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
-  const focal=detail && feed.rows.find(post=>post.id===filter);
+  const focal=detail && feed.rows.find(post=>post.id===filter || post.focalAlias===filter);
   return <><FeedList header={header??(["for-you","following"].includes(filter)?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined)} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
-    render={post=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post.id===filter} related={post.id===filter?visible:undefined}/>}/>
+    render={post=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
 }

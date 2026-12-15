@@ -207,7 +207,5 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
       batch.schedule();
     } catch { /* Keep recognized data. */ }
   });
-  const observer=new MutationObserver(()=>{if (profileScope(page.location.pathname)) batch.schedule();});
-  page.onDocument(doc=>{observer.disconnect();observer.observe(doc.body,{subtree:true,childList:true});batch.schedule();});
   return batch.schedule;
 }

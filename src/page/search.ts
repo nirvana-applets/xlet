@@ -37,7 +37,7 @@ function trends(doc:Document) {
   for (const el of [...doc.querySelectorAll('[data-testid=trend],a[href*="/search?"],[role=link],button')].slice(0,120)) {
     if (el.closest("article,[role=tablist],nav") || el.querySelector("article")) continue;
     const parts=[...new Set([...el.querySelectorAll("span")].filter(n=>!n.children.length).map(n=>n.textContent?.trim()??"").filter(Boolean))];
-    if (!parts.length || parts.length>12 || !parts.some(p=>/trending|[\d.,]+[KM]? posts?$/i.test(p))) continue;
+    if (!parts.length || parts.length>12 || !el.matches('[data-testid="trend"]') && !parts.some(p=>/trending|[\d.,]+[KM]? posts?$/i.test(p))) continue;
     const title=parts.find(p=>!/^\d+$|^·$|trending|[\d.,]+[KM]? posts?$/i.test(p));
     if (!title || title.length>100) continue;
     const url=resultsUrl(title);
@@ -154,7 +154,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
       if (post.ad) promoted.add(post.id);
       if (promoted.has(post.id)) post.ad=true;
     }
-    const empty=!explore && [...doc.querySelectorAll('h1,h2,[role=heading],main span')].some(n=>!n.closest("article") && /^No results for/i.test(n.textContent?.trim()??""));
+    const empty=!explore && (!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('h1,h2,[role=heading],main span')].some(n=>!n.closest("article") && /^No results for/i.test(n.textContent?.trim()??"")));
     const signature=JSON.stringify([scope,query,[...rows.values()],posts,empty]);
     if (signature===previous) return;
     previous=signature;
@@ -193,7 +193,5 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
       if (rows.length) page.feed("suggestions").set({owner:"x_"+user,query:q,rows});
     } catch { /* Keep local search available. */ }
   });
-  const observer=new MutationObserver(()=>{if (searchScope(new URL(page.location.href))) batch.schedule();});
-  page.onDocument(doc=>{observer.disconnect();observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:["aria-selected"]});batch.schedule();});
   return batch.schedule;
 }
