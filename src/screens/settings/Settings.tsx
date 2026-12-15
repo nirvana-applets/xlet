@@ -4,7 +4,7 @@ import {Alerts} from "../../alerts";
 import {Word} from "./Word";
 import {Quiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
-import {useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {useAccount} from "../../account/Account";
 import {SettingRow} from "../../ui/Controls";
@@ -16,6 +16,7 @@ import type {Glyph} from "../../ui/Icon";
 import {tree} from "./tree";
 
 const resources:Record<string,string>={"Help Center":"https://help.x.com/","Terms of Service":"https://x.com/tos","Privacy Policy":"https://x.com/privacy"};
+const offsets=new WeakMap<object,Map<string,number>>();
 export function Settings({path,theme,appearance}:{path:string;theme:string;appearance():void}) {
   const {navigate,reload,viewWebsite}=useRouter();
   const {lease,boundary}=useAccount();
@@ -25,6 +26,17 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
   const [sheet,open]=useState("");
   const [busy,wait]=useState(false);
   const page=path.split("/settings/")[1]||"";
+  const list=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const screen=list.current?.closest<HTMLElement>(".screen");
+    if(!lease||!screen)return;
+    if(!offsets.has(lease))offsets.set(lease,new Map());
+    const saved=offsets.get(lease)!;
+    screen.scrollTop=saved.get(path)??0;
+    const remember=()=>saved.set(path,screen.scrollTop);
+    screen.addEventListener("scroll",remember,{passive:true});
+    return ()=>screen.removeEventListener("scroll",remember);
+  },[lease,path]);
   const term=search.trim().toLowerCase();
   const matches=(text:string)=>text.toLowerCase().includes(term);
   const visible=(id:string)=>!!section("/settings/"+id) || ["account","security_and_account_access","privacy_and_safety","notifications","mute_and_block","about"].includes(id);
@@ -64,7 +76,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     {!page&&<div className="search-entry"><form onSubmit={e=>e.preventDefault()}>
       <input type="search" placeholder="Search settings" aria-label="Search settings" value={search} onChange={e=>find(e.target.value)}/>
     </form></div>}
-    <div style={observed?{maxHeight:"50%",overflowY:"auto"}:undefined}>
+    <div ref={list} style={observed?{maxHeight:"50%",overflowY:"auto"}:undefined}>
     {page==="notifications"&&lease&&<Alerts lease={lease}/>}
     {page&&rows.map(([id,item])=><SettingRow key={id} icon={item.icon} label={item.title} onPress={()=>go("/settings/"+id)}/>)}
     {lease&&["display","accessibility","data"].includes(page)&&<SettingRow icon="play" label="Videos and downloads" onPress={()=>open("media")}/>}
