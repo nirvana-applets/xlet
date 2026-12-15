@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePullGesture } from "hacklet/sdk/react";
 import type { Feed, Row } from "../data/feed";
 import { Skeleton, Notice } from "./states";
@@ -46,12 +46,29 @@ export function FeedList<T extends Row>({header,footer,feed, memory, render, emp
     watch.observe(head.current);
     return ()=>watch.disconnect();
   },[!!header]);
+  const measuring=useRef<ResizeObserver|null>(null);
+  const attached=useRef(new Map<string,HTMLDivElement>());
+  const refs=useRef(new Map<string,(el:HTMLDivElement|null)=>void>());
+  const rowRef=useCallback((id:string)=>{
+    if (!refs.current.has(id)) refs.current.set(id,node=>{
+      const old=attached.current.get(id);
+      if (old) measuring.current?.unobserve(old);
+      if (node) {
+        attached.current.set(id,node);
+        measuring.current?.observe(node);
+      } else {
+        attached.current.delete(id);
+        refs.current.delete(id);
+      }
+    });
+    return refs.current.get(id);
+  },[]);
   const visible: ReactNode[] = [];
   let y = 0;
   for (const row of feed.rows) {
     const height = memory.heights.get(row.id) ?? 156;
     if (y + height + inset >= offset - viewport && y + inset <= offset + viewport * 2) {
-      visible.push(<div key={row.id} data-row={row.id} style={{position:"absolute",insetInline:0,top:y}}>
+      visible.push(<div key={row.id} ref={rowRef(row.id)} data-row={row.id} style={{position:"absolute",insetInline:0,top:y,contain:"layout paint"}}>
         {feed.stale.has(row.id) && <small className="stale">Last saved view</small>}{render(row)}
       </div>);
     }
@@ -89,9 +106,10 @@ export function FeedList<T extends Row>({header,footer,feed, memory, render, emp
       if (delta) node.scrollTop = memory.top + delta;
       if (changed) measure(n => n+1);
     });
-    node.querySelectorAll("[data-row]").forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  },[feed.rows,offset,viewport,memory,skeleton,inset]);
+    measuring.current=observer;
+    attached.current.forEach(el=>observer.observe(el));
+    return () => {measuring.current=null;observer.disconnect();};
+  },[memory,inset]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh posts";
   return <div className="feed" ref={port} {...gesture}>
 

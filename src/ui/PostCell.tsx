@@ -5,6 +5,7 @@ import { imageUrl, type Post, type Action, type Quoted } from "../shared/post";
 import { Icon } from "./Icon";
 
 const actions: Action[] = ["reply","repost","like","views","bookmark","share"];
+const postDate=new Intl.DateTimeFormat("en",{timeStyle:"short",dateStyle:"medium"});
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
   open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number):void;
@@ -65,7 +66,7 @@ export const PostCell = memo(function PostCell({post,events,focal=false}:{post:P
       {quote && <section className="qc"><button onClick={() => events.open(quote)}><b>{quote.author.name}</b> @{quote.author.handle}
         <span className="tx">{quote.text}</span></button><MediaGrid post={quote} events={events}/></section>}
       {post.note && <details className="cnote"><summary className="cn-h">Community Notes</summary><div className="cn-b">{post.note}</div></details>}
-      {focal && post.created && <div className="meta">{new Date(post.created).toLocaleString("en",{timeStyle:"short",dateStyle:"medium"})}
+      {focal && post.created && <div className="meta">{postDate.format(post.created)}
         {post.counts?.views!=null && <> · <b>{post.counts.views.toLocaleString()}</b> Views</>}</div>}
       <ActionRow post={post} events={events}/>
     </div>

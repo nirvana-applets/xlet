@@ -438,7 +438,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SYS-5 | P0 | A2c | built, integration blocked on owner | static |
 | SYS-6 | P0 | A2a | built, variants unverified | static |
 | SYS-7 | P0 | A2a | built | static |
-| SYS-8 | P0 | A2c | built, list integration pending | phone observed, settings only |
+| SYS-8 | P0 | A2c | partial, Home fling budget missed | phone observed |
 | SYS-9 | P0 | A2a | built, integration blocked on owner | static |
 | SYS-10 | P0 | A2e | built | phone observed, sign-in cue |
 | SYS-11 | P0 | A2a | blocked, combined keyboard and progress layout unverified | static |
@@ -804,3 +804,7 @@ Skip the dismissed sheet guard when opening a targeted editor. Check media previ
 ### refresh saved bios and reconcile relationship receipts
 
 Check, typecheck, build and install passed. Revision 107 gzip bytes 126260 UI and 42563 page. WebView System light on 2026-12-15 IST. 09:31:12 temporary Bio edit matched. Stale cached Bio and double Back fixed. Fresh profile showed the edit. 09:32:58 restoration matched and returned to the original profile. Read relationship controls before profile tabs with matching identity. 09:34:33 Follow timed out, Check at 09:35:19 and fresh profile confirmed Following. 09:36:12 Unfollow stopped at an unconsumed host receipt without invoking the command. Check confirmed no change. Reconcile host receipts after exact readback, including deletion. 09:39:39 Unfollow reached X after fresh readback, timed out, Check at 09:40:01 confirmed Follow. No pending change to Bio or relationship. Automatic relationship receipts and dark theme comparisons unverified.
+
+### keep row observers and isolate scrolling from shell renders
+
+Reuse the row observer across virtual windows, contain layout and paint, reuse date formatting and change chrome visibility without rendering the shell on scroll. Check, typecheck, build and install passed. WebView System light revision 108 gzip bytes 126365 UI and 42563 page. Two four-fling Home samples, alternating direction, 500 ms pause. 1/190 over 50 ms, max 84 ms, then 2/192 max 100 ms. The second sample included 81 and 62 ms long frames with zero attributed scripts and 0 and 1 ms layout. One Home to post transition logged a 61 ms event listener frame with 3 ms forced layout at +125 ms. Back returned Home. Budgets failed. The log cannot attribute the remaining gaps to a particular process. No screen.shown events from this shell, no ten-run paint or cold series, no dark comparison. Different rows prevent a controlled comparison. No live writes.
