@@ -31,6 +31,13 @@ function alerts(doc:Document,key:string) {
   return {rows:[...rows.values()],empty};
 }
 
+function messages(doc:Document) {
+  // Read only fixed prompt labels. Never inspect passcode controls or conversation text.
+  const locked=[...doc.querySelectorAll("main h1,main h2,main span,[role=dialog] span,[role=heading]")].some(n=>
+    !n.children.length && !n.closest("article,[contenteditable=true],[role=textbox],[role=listitem]") &&
+    /^(?:enter|create|set up|confirm|forgot|unlock).{0,20}(?:passcode|pin)\b/i.test(n.textContent?.trim()??""));
+  return {rows:locked?[{id:"locked",title:"Unlock Messages"}]:[],empty:!locked};
+}
 function lists(doc:Document) {
   const rows=new Map<string,Entry>();
   if (/^\/i\/lists\/\d+\/(members|followers)$/.test(doc.location.pathname)) {
@@ -59,7 +66,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null) {
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
     if (!owner || !key || signedOut(doc)) return;
-    const result=key.startsWith("lists-")?lists(doc):alerts(doc,key);
+    const result=key==="messages"?messages(doc):key.startsWith("lists-")?lists(doc):alerts(doc,key);
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;
     const signature=JSON.stringify([scope,result]);

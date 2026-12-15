@@ -1,3 +1,4 @@
+import {Messages} from "../screens/sections/Messages";
 import {Library} from "../screens/sections/Library";
 import { Sections } from "../screens/sections/Sections";
 import { Notice,Skeleton } from "../ui/states";
@@ -100,7 +101,7 @@ export function Shell() {
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
-        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
@@ -110,7 +111,9 @@ export function Shell() {
     }}>
       {signedOut ? <SignedOut request={request}/>
         : id === "handoff" && protectedPage ? <section className="unavailable">
+          {protectedPage==="passcode" && <Icon name="mail" size={40}/>}
           <h2>{protectedPage === "passcode" ? "Unlock Messages" : "Continue on X"}</h2>
+          {protectedPage==="passcode" && <p>X requires a passcode to unlock your messages. Enter it only on X.</p>}
           <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗ opens website</button>
           <button className="button secondary" onClick={() => back()}>Cancel</button>
         </section>
@@ -119,6 +122,7 @@ export function Shell() {
         : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
         : (id==="explore" || id==="search") && account.lease ? <Discovery key={currentUrl.href} lease={account.lease} url={currentUrl}/>
         : id==="edit-profile" ? <Edit/>
+        : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library key={currentUrl.pathname} lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>
         : id==="notifications" && account.lease ? <Sections key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>
         : id==="home" ? <Timeline/>
@@ -136,9 +140,8 @@ export function Shell() {
     </main>
     <div className="floating">
       <ToastRegion/>
-      {tab && id !== "chat" && <button {...hold} className="fab" aria-label={id === "messages" ? "New message" : "Compose post"}
-        onClick={() => id === "messages" ? go("New message","/i/chat/compose") : navigate({screen:"compose"})}>
-        <Icon name={id === "messages" ? "mail" : "plus"}/></button>}
+      {tab && id !== "chat" && id!=="messages" && <button {...hold} className="fab" aria-label="Compose post"
+        onClick={() => navigate({screen:"compose"})}><Icon name="plus"/></button>}
     </div>
     {tab && <nav className="bn" aria-label="Sections">{tabs.map(t => <button key={t[0]} aria-label={t[1]}
       aria-current={tab === t ? "page" : undefined} className="it icon-button" onClick={() => choose(t)}>

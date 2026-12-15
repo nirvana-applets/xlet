@@ -17,7 +17,7 @@ export type Step = "login" | "signup" | "challenge" | "passcode";
 const steps = new Map<string,Step>([
   ["/i/flow/login","login"], ["/login","login"], ["/i/flow/signup","signup"], ["/signup","signup"],
   ["/account/access","challenge"], ["/i/chat/passcode","passcode"], ["/i/chat/unlock","passcode"],
-  ["/i/chat/pin","passcode"], ["/i/chat/setup","passcode"],
+  ["/i/chat/pin/recovery","passcode"], ["/i/chat/pin","passcode"], ["/i/chat/setup","passcode"],
 ]);
 export function protectedStep(raw:string|null) {
   if (!raw) return;

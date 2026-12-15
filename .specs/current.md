@@ -515,10 +515,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | DM-5 | P0 | A4g | blocked, no unlocked session | static |
 | DM-6 | P0 | A4g | blocked, no unlocked session | static |
 | DM-7 | P1 | A4g | blocked, no unlocked session | static |
-| DM-8 | P0 | A4g | blocked, no unlocked session | static |
+| DM-8 | P0 | A4g | partial, lock and disclosure only | WebView light and dim |
 | DM-9 | P0 | A4g | blocked, no unlocked session | static |
 | DM-10 | P1 | A4g | blocked, no unlocked session | static |
-| DM-11 | P0 | A4g | blocked, no unlocked session | static |
+| DM-11 | P0 | A4g | gated, native lock and unavailable state | WebView lock only |
 | PROF-1 | P0 | A4c | partial, header and counts | phone observed |
 | PROF-2 | P0 | A4c | partial, Posts and tabs | phone observed |
 | PROF-3 | P0 | A4c | partial, retry and state labels | static |
@@ -820,3 +820,7 @@ A4e. Subscribe only after opening Notifications. Project linked rows, grouped ha
 ### show saved posts, likes and linked List timelines
 
 A4f partial. Applet check, typecheck, build and dev install passed, revision 118, gzip UI/page 127998/43962 bytes. WebView System light showed saved posts and Likes on separate icon tabs, linked List names with counts running together, a List timeline, Back and Member of retry. A long default watch id crashed the membership screen during development. Explicit shorter watch ids fixed it. Never reuse suggested links underneath a membership dialog. Search covers loaded rows only. Folders, Clear all, ownership and pin status, memberships, people, List creation and management are unverified or missing. No reliable owned record, post-create readback or delete target was established, so no List writes. No dark comparison or new synthetic test in this stage.
+
+### recognize X passcode recovery and guard locked routes
+
+A4g census gate. Applet check, typecheck, build and install passed, revision 120, gzip UI/page 128408/44128 bytes. WebView redirected Messages to /i/chat/pin/recovery. Added the exact route to protected steps. System light showed the native lock, disclosure and Cancel. Cancel returned Home with a transient retry. Dim showed the lock. Hardware Back exited the applet during the theme sequence, Lights out unverified. No website opened, no credentials handled, no messages sent. DM-1–7 and DM-9–10 remain blocked individually pending an unlocked census. No inbox, conversation, requests or send simulation. DM-8 unlock and lock recurrence not verified, needs the developer. No new synthetic test.
