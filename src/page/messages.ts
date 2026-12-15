@@ -118,6 +118,11 @@ export const messageAction:Command=({document:doc},a:ChatAction)=>{
       until:()=>owns()&&unique(root,css)?.getAttribute("aria-pressed")==="true",deadlineMs:4000};
   }
   const input=unique(root,editor);
+  if(a.kind==="clear" && input && a.text && value(input)===a.text) {
+    return {steps:[{op:"fill",target:target(editor),value:""}],
+      guard:(n:Element)=>owns()&&conversation(root,a.path)&&n===input&&value(input)===a.text,
+      until:()=>!value(input),deadlineMs:2000};
+  }
   if(a.kind!=="send"||!input||value(input)||!a.text?.trim()||a.text.length>4000)return blocked;
   const prior=new Set(messages(doc)?.rows.map(r=>r.id));
   return {steps:[{op:"fill",target:target(editor),value:a.text},{op:"click",target:target(send),timeoutMs:2500}],

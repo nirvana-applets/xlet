@@ -22,6 +22,7 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
   const [filter,filterBy]=useState("");
   const [unread,onlyUnread]=useState(false);
   const [draft,type]=useState("");
+  const [review,setReview]=useState<()=>Promise<void>>();
   const sending=useRef(false);
   const go=(url:string)=>navigate({url,sameDocument:true});
   useEffect(()=>{
@@ -44,20 +45,27 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
     sending.current=true;wait(true);fail("");
     const ctx=client.context("primary"),generation=ctx.state.generation;
     const current=()=>!lease.signal.aborted&&ctx.state.generation===generation&&new URL(ctx.state.url??"https://x.com").pathname===path;
+    let filled=false,cleared=false;
     const invoke=(receipt?:string)=>ctx.invoke<{blocked?:boolean}>("messageAction",{owner:lease.owner,path,kind,id,text,receipt},{deadlineMs:8000});
     try{
       if(kind==="send"||kind==="react"){
         const scope="dm:"+await digest(kind+"-"+path+"-"+(id??""));
         if(!current())return;
-        const pending=await client.actions.lookup(lease.owner,scope);
-        if(pending.length){fail("A previous action is unconfirmed. Check the conversation on X.");return;}
         const result=await client.actions.perform(lease.owner,scope,true,current,async receipt=>{
           const r=await invoke(receipt);
-          if(r.value?.blocked || (r.outcome==="failed" && (r.completedSteps??0)<(kind==="send"?2:1)))return "reject";
+          if(kind==="send" && r.outcome==="failed" && r.completedSteps===1 && current()){
+            filled=true;
+            const cleanup=await ctx.invoke("messageAction",{owner:lease.owner,path,kind:"clear",text,receipt}).catch(()=>null);
+            cleared=cleanup?.outcome==="observed" && !cleanup.noop;
+            return "reject";
+          }
+          if(r.value?.blocked || (r.outcome==="failed" && r.completedSteps===0))return "reject";
           return r.outcome==="observed"?"confirm":"unknown";
         },state=>state);
         if(result.state==="confirm"&&kind==="send")type("");
-        if(result.state!=="confirm")fail(result.state==="reject"?"X didn’t offer this action.":"Couldn’t verify this action. Check on X before trying again.");
+        if(result.state==="unknown")setReview(()=>result.checked);
+        if(filled)fail(cleared?"Send failed. The X editor was cleared. Your draft is here.":"Send failed. Check the draft still in X’s editor.");
+        else if(result.state!=="confirm")fail(result.state==="reject"?"X didn’t offer this action.":"Couldn’t verify this action. Check on X before trying again.");
       }else{
         const r=await invoke();
         if(r.value?.blocked||r.outcome!=="observed")fail("Couldn’t open this on X. Check the account and try again.");
@@ -99,6 +107,10 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       <div className="chat-compose"><textarea rows={1} value={draft} disabled={busy} aria-label="Message" placeholder="Write a message" maxLength={4000} onChange={e=>type(e.target.value)}/>
       <button className="button primary" disabled={busy||!draft.trim()||rows?.some(row=>row.id==="header")} onClick={()=>void act("send",undefined,draft)}>Send</button></div></>}
     {error&&<p role="alert">{error}</p>}
+    {review&&<button className="row" disabled={busy} onClick={async()=>{
+      try{await review();setReview(undefined);fail("Dismissed. Nothing was sent again.");}
+      catch{fail("Couldn’t dismiss this action. Try again.");}
+    }}>Dismiss unconfirmed action</button>}
     <button className="row" onClick={unlock}>Open Chat on X ↗︎</button>
   </>;
 }
