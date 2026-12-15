@@ -2,7 +2,8 @@ import type { Hacklet, OutboundInput } from "hacklet/sdk";
 import type { Lease } from "../account/boundary";
 import manifest from "../../applet.json";
 
-export const catalog = manifest.capabilities.outbound;
+export const destinations = manifest.capabilities.outbound;
+export const catalog = [...destinations, {id:"demo",label:"Demo · offline",origin:"https://demo.invalid"}];
 export type Provider = {
   id: string;
   origin: string;
@@ -126,7 +127,7 @@ export async function send(
     ? input.method==="POST" ? input.path==="/task" : /^\/task\/[\w-]{1,100}$/.test(input.path)
     : input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":"chat/completions");
   if (!allowed) throw Error("Unexpected provider endpoint.");
-  if (!(await available(c))) throw Error(unavailable);
+  if (p.id !== "demo" && !(await available(c))) throw Error(unavailable);
   const controller = new AbortController(),
     abort = () => controller.abort();
   active.set(controller, p.binding);
@@ -153,6 +154,17 @@ export async function send(
       controller.signal.aborted
     )
       throw Error("Provider changed. Review before sending.");
+    if (p.id === "demo") {
+      const sample = "Demo · This is a sample answer generated on your device. No posts or questions were sent. Try stopping this answer, asking a follow-up, or opening Chat to read it later.";
+      for (const content of sample.match(/\S+\s*/g)!) {
+        await new Promise(resolve => setTimeout(resolve, 130));
+        if (controller.signal.aborted) throw Error("Stopped");
+        chunk("data: " + JSON.stringify({choices:[{delta:{content}}]}) + "\n\n");
+      }
+      chunk("data: [DONE]\n\n");
+      meta.outcome = "done";
+      return;
+    }
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(Error("Provider timed out. Check before retrying."));

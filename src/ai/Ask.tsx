@@ -172,8 +172,8 @@ export function Ask({
     fail("");
     void available(c)
       .then(async (ok) => {
-        if (ok) set(await settings(c, l));
-        else fail(unavailable);
+        const s=await settings(c,l);
+        set(ok?s:{...s,providers:s.providers.filter(p=>p.id==="demo")});
       })
       .catch(() => fail("Couldn’t load providers."));
   }

@@ -39,7 +39,7 @@ export function Suggest({
   }, [lease]);
   if (!data?.suggest || !folders.length || post.ad) return null;
   const p = data.providers.find((x) => x.id !== "pangram");
-  if (!ready || !p)
+  if (!p || (!ready && p.id!=="demo"))
     return <p>{ready ? "Add a provider in AI and integrations for suggestions." : unavailable}</p>;
   const names = folders.map((f) => f.name);
   const question = JSON.stringify({

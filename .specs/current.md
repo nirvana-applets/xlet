@@ -1296,3 +1296,7 @@ Final phone regression on 285. Times are website command durations in ms, ordere
 Static. Typecheck, check and production build passed. Gzip bytes were 178519 for UI JavaScript, 9888 for CSS and 59064 for the page module. Schema 6 unchanged.
 
 Synthetic. Nine inline assertions covered timestamp and sender projection, mismatched owners on three chat commands and a word change, and HTTP, unsafe scheme and credential-bearing card URLs. No new test files. No new synthetic proof of successful message sending or reaction.
+
+### Providers and local tools · 2026-12-16
+
+Demo produces canned streamed answers locally. It requires neither network nor a key. Real calls not verified: needs the owner's key.

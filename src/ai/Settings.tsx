@@ -182,7 +182,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
       {entry && (
         <Editor
           lease={l}
-          ready={ready}
+          ready={ready || panel==="demo"}
           id={entry.id}
           previous={data.providers.find((p) => p.id === panel)}
           close={close}
@@ -254,7 +254,7 @@ function Editor({
   const [present,markPresent]=useState(false);
   useEffect(()=>{
     let active=true;
-    if (id!=="keyless") void c.secrets.has(binding(l.owner,id)).then(r=>{
+    if (id!=="keyless" && id!=="demo") void c.secrets.has(binding(l.owner,id)).then(r=>{
       if (active && "present" in r && r.present) markPresent(true);
     }).catch(()=>{});
     return ()=>{active=false;};
@@ -266,7 +266,7 @@ function Editor({
     try {
       if (action === "remove") {
         if (previous) revoke(previous);
-        const r = await c.secrets.delete(key);
+        const r = id==="demo" ? {deleted:true} : await c.secrets.delete(key);
         if (!("deleted" in r)) throw Error(unavailable);
         markPresent(false);
         if (previous) await jobs(c, l).remove(previous);
@@ -360,6 +360,20 @@ function Editor({
       wait(false);
     }
   }
+  if (id==="demo") return <Panel title="Demo" kind="sheet" close={close}>
+    <div className="ai"><h2>Demo · offline</h2>
+      <p>Sample answers stream on this phone. No network, key or charges.</p>
+      <button className="button primary" disabled={busy} onClick={async()=>{
+        wait(true);
+        try {
+          const demo=previous ?? {id,model:"Demo",origin,binding:crypto.randomUUID()};
+          await save(c,l,s=>({...s,providers:[demo,...s.providers.filter(p=>p.id!==id)]}));
+          close();
+        } catch { report("Couldn’t save Demo."); } finally { wait(false); }
+      }}>Use Demo as default</button>
+      {previous && <button className="row" disabled={busy} onClick={()=>void run("remove")}>Remove Demo</button>}
+      <p role="status">{note}</p><button className="row" onClick={close}>Close</button>
+    </div></Panel>;
   return (
     <Panel
       title={entry.label}

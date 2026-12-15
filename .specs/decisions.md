@@ -210,3 +210,7 @@ Implementation choice for Home. Two windowing experiments still missed frames du
 ## decision-0035 · 2026-12-16 · Daily use checks
 
 Implementation choice for Messages and site controls. Distinguish reading a selected chat from authority to send or react. Keep message projections in memory. Offer only actions backed by a working site control or an explicit website visit. Keep confirmation tied to the selected target and current owner. No automatic replay.
+
+### x-rebuild-providers · 2026-12-16
+
+The owner requested offline Demo, provider recovery and the earlier local features. Demo runs entirely on the device. Keep the host’s strict UTF-8 and response limits and use JSON Converse for Bedrock. Each region has an independent native secret binding. A missing provider opens setup before reviewing any outgoing content. Never replay a submission against a different host without a fresh decision. Copy legacy Keep data only on request. Export only allowlisted preferences.

@@ -38,7 +38,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     ...(anthropic
       ? { system, max_tokens: 4096, messages }
       : {
-          ...(p.id === "openai" ? { max_completion_tokens:4096, stream_options: { include_usage: true } } : {max_tokens:4096}),
+          ...(p.id === "openai" ? { max_completion_tokens:4096, stream_options: { include_usage: true } } : {max_tokens:4096, ...(p.id==="xai" ? {stream_options:{include_usage:true}} : {})}),
           messages: [{ role: "system", content: system }, ...messages],
         }),
   });
@@ -69,7 +69,7 @@ export function decoder() {
     }
     if (truncated) return;
     let event;
-    try { event = JSON.parse(value); } catch { return; }
+    try { event = JSON.parse(value); } catch { throw Error("Invalid stream event."); }
     if (!event || typeof event!=="object") return;
     if (event.error || event.type === "error") throw Error("Provider interrupted the answer.");
     if (event.type === "message_stop") done = true;
@@ -86,7 +86,8 @@ export function decoder() {
     }
     if (event.choices?.[0]?.finish_reason==="length" || event.delta?.stop_reason==="max_tokens") truncated=true;
     if (truncated) answer+="\n\n[Answer truncated]";
-    if (Number.isSafeInteger(event.message?.usage?.input_tokens)) input = event.message.usage.input_tokens;
+    if (Number.isSafeInteger(event.message?.usage?.input_tokens)) input = event.message.usage.input_tokens +
+      (event.message.usage.cache_read_input_tokens ?? 0) + (event.message.usage.cache_creation_input_tokens ?? 0);
     const n = event.usage?.total_tokens ?? event.usage?.output_tokens + input;
     if (Number.isSafeInteger(n) && n >= 0) tokens = n;
   }

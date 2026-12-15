@@ -58,7 +58,7 @@
       },
       {
         "id": "xai",
-        "label": "xAI",
+        "label": "xAI Grok",
         "origin": "https://api.x.ai",
         "methods": [
           "GET",
