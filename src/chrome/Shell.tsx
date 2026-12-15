@@ -1,3 +1,4 @@
+import { SettingRow } from "../ui/Controls";
 import { Handoff, SignedOut, useWebsiteReturn } from "../dialogs/Handoff";
 import { Recovery } from "../screens/settings/Recovery";
 import { PostCell } from "../ui/PostCell";
@@ -90,8 +91,10 @@ export function Shell() {
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
         : id === "recovery-journal" ? <Recovery/>
-        : id === "settings" ? <><button className="row" onClick={() => open("Appearance")}><Icon name="sun"/>Appearance<Icon name="chev-right"/></button>
-          <button className="row" onClick={() => navigate({screen:"recovery-journal"})}><Icon name="clock"/>Unconfirmed actions<Icon name="chev-right"/></button></>
+        : id === "settings" ? <>
+          <SettingRow icon="sun" label="Appearance" value={labels[choice.theme]} onPress={() => open("Appearance")}/>
+          <SettingRow icon="clock" label="Unconfirmed actions" onPress={() => navigate({screen:"recovery-journal"})}/>
+        </>
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
     </main>
     <div className="floating">

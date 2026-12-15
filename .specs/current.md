@@ -415,9 +415,9 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SYS-3 | P0 | A2a | blocked, verified viewer missing on Home | static |
 | SYS-4 | P0 | A2c | built, integration blocked on owner | static |
 | SYS-5 | P0 | A2c | built, integration blocked on owner | static |
-| SYS-6 | P0 | A2a | not started | static |
+| SYS-6 | P0 | A2a | built, variants unverified | static |
 | SYS-7 | P0 | A2a | built | static |
-| SYS-8 | P0 | A2c | not started | static |
+| SYS-8 | P0 | A2c | built, list integration pending | phone observed, settings only |
 | SYS-9 | P0 | A2a | built, integration blocked on owner | static |
 | SYS-10 | P0 | A2e | built | phone observed, sign-in cue |
 | SYS-11 | P0 | A2a | blocked, combined keyboard and progress layout unverified | static |
@@ -692,3 +692,4 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A2c feeds | Components built, integration blocked | Synthetic merge checks and phone appearance preview. No verified private timeline, scroll timing or end proof. |
 | A2d recovery | Contract built, no live driver | Revision 36 locked Unconfirmed actions on an unverified page. Synthetic receipt and no-replay checks passed. Phone storage durability unverified. |
 | A2e hand-off | Partial | Revisions 37 and 38. Cancel and Android Back closed the sign-in confirmation. Synthetic matching reached 108 registered paths. No credentials entered or live challenge tested. |
+| A2 controls | Built | Revision 39 showed the selected theme in Settings, opened locked recovery, and returned via Back. Other row variants static only. |

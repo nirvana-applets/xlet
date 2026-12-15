@@ -1,3 +1,4 @@
+import { Button } from "../../ui/Controls";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAccount } from "../../account/Account";
 import type { Attempt, Journal } from "../../write/journal";
@@ -28,14 +29,14 @@ export function Recovery() {
     {!result.rows.length && <Notice title="No unconfirmed actions"/>}
     {result.rows.map(a => <div key={a.id} className="row">
       <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
-      <button className="button secondary" disabled={!!busy} onClick={async () => {
+      <Button label="Check" working="Checking" variant="secondary" disabled={!!busy} run={async () => {
         checking(a.id);
         const outcome = await journal.check(lease,a);
         checking("");
         if (!boundary.current(lease)) return;
         show({text:outcome === "observed" ? "Confirmed" : outcome === "failed" ? "Action failed" : "Couldn’t confirm this action"});
         refresh(n=>n+1);
-      }}>{busy === a.id ? "Checking…" : "Check"}</button>
+      }}/>
     </div>)}
   </section>;
 }
