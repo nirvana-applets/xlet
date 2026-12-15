@@ -279,6 +279,8 @@ function Editor({
   const [rate, price] = useState(String(previous?.rate ?? "")),
     [limit, cap] = useState(String(previous?.limit ?? ""));
   const key = binding(l.owner, id);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const [present,markPresent]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -299,7 +301,7 @@ function Editor({
         markPresent(false);
         if (previous) await jobs(c, l).remove(previous);
         await save(c, l, (s) => ({ ...s, providers: s.providers.filter((p) => p.id !== id) }));
-        close();
+        if(mounted.current)close();
         return;
       }
       if (!ready) throw Error(unavailable);
@@ -388,7 +390,7 @@ function Editor({
               : [...others, { ...s.providers.find((x) => x.id === id), ...item }],
         };
       });
-      (saved??close)();
+      if(mounted.current)(saved??close)();
     } catch (e) {
       report(
         e instanceof Error && e.name === "Error"
@@ -407,7 +409,7 @@ function Editor({
         try {
           const demo=previous ?? {id,model:"Demo",origin,binding:crypto.randomUUID()};
           await save(c,l,s=>({...s,providers:[demo,...s.providers.filter(p=>p.id!==id)]}));
-          (saved??close)();
+          if(mounted.current)(saved??close)();
         } catch { report("Couldn’t save Demo."); } finally { wait(false); }
       }}>Use Demo as default</button>
       {previous && <button className="row" disabled={busy} onClick={()=>void run("remove")}>Remove Demo</button>}
@@ -417,9 +419,7 @@ function Editor({
     <Panel
       title={entry.label}
       kind="sheet"
-      close={() => {
-        if (!busy) close();
-      }}
+      close={close}
     >
       <div className="ai">
         <h2>{label(id)}</h2>
