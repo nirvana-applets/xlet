@@ -10,7 +10,7 @@ export function retireComposer() {
   if (!prepared?.dialog.isConnected) prepared=undefined;
 }
 const canonical=(s:string)=>s.replace(/\r\n?/g,"\n").normalize("NFC");
-let submission:{a:Input;time:number;first?:string;post?:string}|undefined;
+let submission:{a:Input;time:number;first?:string;post?:string;bodyMatched?:boolean}|undefined;
 const editor='[role="dialog"] textarea:not([aria-hidden=true]),[role="dialog"] [contenteditable=true][role=textbox]';
 function owns(doc:Document,a:Attempt) {
   return !!viewer() && a.owner==="x_"+viewer() && !signedOut(doc);
@@ -163,6 +163,7 @@ export const composeSend:Command=({document:doc},a:Input)=>{
 };
 type Candidate={id:string;owner:string;created:number;parent?:string;quote?:string;hash:string};
 let recent:Candidate[]=[];
+export const composeEvidence:Command=(_,a:Attempt)=>submission?.a.id===a.id && !!submission.bodyMatched;
 export const composeReceipt:Command=({document:doc},a:Attempt)=>{
   if (!owns(doc,a)) return null;
   if (submission?.a.id===a.id && submission.a.target===a.target && submission.post) return submission.post;
@@ -241,6 +242,7 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
         if (typeof input==="string" &&
             (a.action==="reply"?reply===a.target:!reply) && (a.action==="quote"?quote===a.target:!link) &&
             (v.media?.media_entities??v.media?.mediaEntities??[]).length===a.files) {
+          slot.bodyMatched=true;
           slot.post=result.rest_id;
           return;
         }

@@ -5,7 +5,7 @@ import {signedOut} from "./identity";
 
 let viewerHandle:()=>string|undefined=()=>undefined;
 let viewer:()=>string|null=()=>null;
-let attempt:{a:Attempt;time:number;matched:boolean}|undefined;
+let attempt:{a:Attempt;time:number;matched:boolean;bodyMatched?:boolean}|undefined;
 function detail(doc:Document,handle:string){
   const match=doc.location.pathname.match(/^\/(\w{1,15})\/status\/(\d{1,20})$/);
   return match&&match[1].toLowerCase()===handle.toLowerCase()?match[2]:undefined;
@@ -40,7 +40,7 @@ export const relationshipLocate:Command=({document:doc},a:Attempt)=>button(doc,a
   {id:a.id,target:a.target,owner:a.owner}:null;
 export const relationshipRead:Command=({document:doc},a:Attempt)=>{
   const on=button(doc,a,true),off=button(doc,a,false);
-  return !!on===!!off?null:{...a,fields:{follow:!!on},rejected:!!on===a.desired.follow?[]:["follow"]};
+  return !!on===!!off?null:{...a,bodyMatched:attempt?.a.id===a.id && !!attempt.bodyMatched,fields:{follow:!!on},rejected:!!on===a.desired.follow?[]:["follow"]};
 };
 export const relationshipChange:Command=({document:doc},a:Attempt & {receipt:string})=>{
   const first=button(doc,a,!a.desired.follow);
@@ -77,18 +77,21 @@ export function observeRelationship(page:PageRuntime,owner:()=>string|null,handl
       const state=user.relationship_perspectives?.following??user.following;
       if ((resultName && resultName!==slot.a.target.toLowerCase()) ||
           (expected && resultId && expected!==resultId)) return;
-      let target=url.searchParams.get("user_id");
+      let target:string|null=null;
       if (r.requestBody) {
         if (r.requestBody.trim().startsWith("{")) {
           const vars=JSON.parse(r.requestBody).variables;
           target=vars?.user_id??vars?.userId??target;
         } else target=new URLSearchParams(r.requestBody).get("user_id")??target;
       }
+      const bodyTarget=target;
+      target??=url.searchParams.get("user_id");
       // X's friendship endpoint may return the old following flag. Require the
       // exact operation, numeric response target and current inverse control.
       if (target) slot.matched=expected?expected===target:
         resultName===slot.a.target.toLowerCase() && /^\d+$/.test(target) && resultId===target;
       else slot.matched=(!!expected && resultId===expected) || (resultName===slot.a.target.toLowerCase() && state===following);
+      slot.bodyMatched=!!bodyTarget && slot.matched;
     } catch { /* Unmatched status. */ }
   },{requestBody:true});
 }

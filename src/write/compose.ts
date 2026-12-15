@@ -113,6 +113,8 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
       }
     }
     if (!id || !/^\d{1,20}$/.test(id) || !boundary.current(lease)) return null;
+    const evidence=await ctx.invoke<boolean>("composeEvidence",a).catch(()=>null);
+    client.debug("compose.ack",{targeted:evidence?.value===true});
     await journal.recordPost(lease,a,id);
     results.set(lease,id);
     return {...a,fields:{sent:true}};

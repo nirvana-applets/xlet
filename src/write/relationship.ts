@@ -9,9 +9,10 @@ export function installRelationship(client:Hacklet,journal:Journal,boundary:Boun
   const read:Driver["read"]=async a=>{
     const lease=boundary.get().lease;
     if (lease?.owner!==a.owner || !/^\w{1,15}$/.test(a.target)) return null;
-    const result=await ctx.invoke<Attempt & {fields:{follow:boolean};rejected:string[]}>("relationshipRead",a);
+    const result=await ctx.invoke<Attempt & {bodyMatched?:boolean;fields:{follow:boolean};rejected:string[]}>("relationshipRead",a);
     if (!boundary.current(lease) || !result.value || result.value.owner!==a.owner ||
         result.value.id!==a.id || result.value.target!==a.target) return null;
+    client.debug("follow.ack",{targeted:!!result.value.bodyMatched,inverse:!result.value.rejected.length});
     for (const receipt of await client.actions.lookup(a.owner,"follow:"+a.target)) {
       if (!boundary.current(lease) || receipt.state==="dispatching") return null;
       await receipt.consume();
