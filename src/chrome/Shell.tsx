@@ -1,3 +1,4 @@
+import {Overview} from "../screens/sections/Overview";
 import {Messages} from "../screens/sections/Messages";
 import {Library} from "../screens/sections/Library";
 import { Sections } from "../screens/sections/Sections";
@@ -8,7 +9,8 @@ import { Edit } from "../screens/profile/Edit";
 import { ProfileScreen } from "../screens/profile/Profile";
 import { Composer } from "../screens/compose/Composer";
 import { Timeline } from "../screens/home/Timeline";
-import { SettingRow } from "../ui/Controls";
+import { Settings } from "../screens/settings/Settings";
+import { tree } from "../screens/settings/tree";
 import { Handoff, SignedOut, useWebsiteReturn } from "../dialogs/Handoff";
 import { Recovery } from "../screens/settings/Recovery";
 import { PostCell } from "../ui/PostCell";
@@ -31,7 +33,7 @@ const rows: [Glyph,string,string?][] = [
   ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls"],
   ["community","Communities","/i/communities/suggested"], ["clock","History","/i/history"],
   ["list","Lists"], ["spaces","Spaces"], ["briefcase","Creator Studio"], ["rocket","Automate work"],
-  ["gear","Settings and privacy","/settings"],
+  ["gear","Settings and privacy","/settings"], ["chat","Grok"],
 ];
 type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
 const previewOnly = () => {};
@@ -101,7 +103,7 @@ export function Shell() {
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
-        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
@@ -132,10 +134,9 @@ export function Shell() {
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
         : id === "recovery-journal" ? <Recovery/>
-        : id === "settings" || id === "local-settings" ? <>
-          <SettingRow icon="sun" label="Appearance" value={labels[choice.theme]} onPress={() => open("Appearance")}/>
-          <SettingRow icon="clock" label="Unconfirmed actions" onPress={() => navigate({screen:"recovery-journal"})}/>
-        </>
+        : id==="gap" || ["grok","calls","spaces"].includes(id) ? <Gap label={screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
+        : id==="settings" || id==="local-settings" ? <Settings key={screen.key} path={id==="settings"?currentUrl.pathname:"/settings"} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
+        : ["communities","community","premium"].includes(id) ? account.lease?<Overview path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
     </main>
     <div className="floating">
@@ -190,4 +191,17 @@ export function Shell() {
       <button className="button secondary" onClick={dismiss}>Close</button>
     </Panel>}
   </div>;
+}
+
+function Gap({label}:{label:string}) {
+  const {back}=useRouter();
+  const entries=label==="Calls"?["Schedule","Calls"]:label==="Creator Studio"?["Programs","Tools","Support"]:[];
+  return <>
+    {entries.map(entry=><div className="row" key={entry}><Icon name={label==="Calls"?"phone":"briefcase"}/><span>{entry}<small>Not available in this app yet</small></span></div>)}
+    <section className="unavailable">
+      {!entries.length&&<h2>{label || "This feature"} isn’t available in this app yet</h2>}
+      {label==="Spaces"&&<p>Live audio isn’t supported here.</p>}
+      <button className="button secondary" onClick={()=>back()}>Back</button>
+    </section>
+  </>;
 }

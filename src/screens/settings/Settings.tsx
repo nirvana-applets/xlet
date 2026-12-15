@@ -1,0 +1,74 @@
+import {useState} from "react";
+import {useHacklet,useRouter} from "hacklet/sdk/react";
+import {useAccount} from "../../account/Account";
+import {SettingRow} from "../../ui/Controls";
+import {useToast} from "../../ui/feedback";
+import {Panel} from "../../sheets/Panel";
+import {Sections} from "../sections/Sections";
+import {section} from "../../shared/sections";
+import type {Glyph} from "../../ui/Icon";
+import {tree} from "./tree";
+
+const resources:Record<string,string>={"Help Center":"https://help.x.com/","Terms of Service":"https://x.com/tos","Privacy Policy":"https://x.com/privacy"};
+const chat=["Notifications","Message requests","Audio and video calls","Change passcode","Data usage","Storage","Chat history","Privacy features","Home screen widget","Troubleshooting"];
+export function Settings({path,theme,appearance}:{path:string;theme:string;appearance():void}) {
+  const {navigate,reload}=useRouter();
+  const {lease,boundary}=useAccount();
+  const client=useHacklet();
+  const {show}=useToast();
+  const [search,find]=useState("");
+  const [sheet,open]=useState("");
+  const [busy,wait]=useState(false);
+  const page=path.split("/settings/")[1]||"";
+  const term=search.trim().toLowerCase();
+  const matches=(text:string)=>text.toLowerCase().includes(term);
+  const rows=Object.entries(tree).filter(([,v])=>term?matches(v.title):(v.parent??"")===page);
+  const go=(url:string)=>navigate({url,sameDocument:true});
+  const local=page==="accessibility";
+  const menu=["account","security_and_account_access","privacy_and_safety","notifications","Subscription","Timeline","direct_messages","explore","spaces","accessibility","Appearance","languages","data","AI and integrations","Bookmarks","Stats","about","Unconfirmed actions","Erase searches and drafts","Log out"];
+  const entries=(term?[...new Set([...menu,...Object.keys(tree)])]:menu).filter(id=>matches(tree[id]?.title??id));
+  function item(id:string){
+    const node=tree[id];
+    if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"info"} as Record<string,Glyph>)[id]} label={node.title} value={id==="account"&&lease?.owner.startsWith("x_handle_")?"@"+lease.owner.slice(9):undefined} onPress={()=>go("/settings/"+id)}/>;
+    if(id==="Appearance") return <SettingRow key={id} icon="sun" label={id} value={theme} detail="On this device" onPress={appearance}/>;
+    if(id==="Subscription") return <SettingRow key={id} icon="verified" label={id} onPress={()=>go("/i/premium_sign_up")}/>;
+    if(id==="Bookmarks") return <SettingRow key={id} icon="bookmark" label={id} onPress={()=>go("/i/history")}/>;
+    if(id==="Unconfirmed actions") return <SettingRow key={id} icon="clock" label={id} onPress={()=>navigate({screen:"recovery-journal"})}/>;
+    if(id==="Erase searches and drafts") return <SettingRow key={id} icon="close" label={id} disabled={!lease} detail="On this device" onPress={()=>open("erase")}/>;
+    return <SettingRow key={id} label={id} icon={id==="Stats"?"views":id==="Timeline"?"list":id==="Log out"?"lock":"chat"} disabled detail="Unavailable in this app" onPress={()=>{}}/>;
+  }
+  const observed=section(path);
+  const erase=async()=>{
+    if (!lease || busy) return;
+    wait(true);
+    try {
+      const failed=await boundary.erase(lease,["searches","drafts"]);
+      show({text:failed.length?"Couldn’t erase "+failed.join(", "):"Local searches and drafts erased"});
+      reload();
+    } catch {show({text:"Couldn’t erase local data"});}
+    finally {wait(false);open("");}
+  };
+  return <>
+    {!page&&<div className="search-entry"><form onSubmit={e=>e.preventDefault()}>
+      <input type="search" placeholder="Search settings" aria-label="Search settings" value={search} onChange={e=>find(e.target.value)}/>
+    </form></div>}
+    <div style={observed?{maxHeight:"50%",overflowY:"auto"}:undefined}>
+    {page&&rows.map(([id,item])=><SettingRow key={id} icon={item.icon} label={item.title} onPress={()=>go("/settings/"+id)}/>)}
+    {local&&matches("Appearance font size theme")&&<SettingRow icon="sun" label="Appearance" value={theme} detail="On this device" onPress={appearance}/>}
+    {!page&&(entries.length?entries.map(item):<p className="notice">No matching settings</p>)}
+    {page==="about"&&Object.keys(resources).map(label=><SettingRow key={label} label={label} detail="Outside link" onPress={()=>open(label)}/>)}
+    {page==="direct_messages"&&chat.map(label=><SettingRow key={label} label={label} disabled detail="Unavailable in this app" onPress={()=>{}}/>)}
+    {page==="data"&&<p className="notice">Outside links offer Copy link and Share.</p>}
+    {page && !observed && !rows.length && !["about","direct_messages"].includes(page)&&<section className="unavailable"><h2>Settings unavailable</h2><p>We couldn’t verify these settings on X.</p><button className="button secondary" onClick={()=>reload()}>Retry</button></section>}
+    </div>
+    {observed&&lease&&<Sections key={path} path={path} lease={lease}/>}
+    {sheet&&<Panel title={sheet==="erase"?"Erase local data":sheet} kind="dialog" close={()=>{if(!busy)open("")}}>
+      {sheet==="erase"?<><h2>Erase searches and drafts?</h2><p>This permanently removes this account’s recent searches and drafts saved in the app on this device. X and your action history stay unchanged.</p>
+      <button className="button danger" disabled={busy} onClick={()=>void erase()}>{busy?"Erasing…":"Erase"}</button></>:<>
+      <h2>{sheet}</h2><p>{resources[sheet]}</p>
+      <button className="row" onClick={()=>void navigator.clipboard.writeText(resources[sheet]).then(()=>{open("");show({text:"Link copied"});}).catch(()=>show({text:"Couldn’t copy link"}))}>Copy link</button>
+      <button className="row" onClick={()=>void client.share({url:resources[sheet]}).catch(()=>show({text:"Couldn’t share link"}))}>Share</button></>}
+      <button className="button secondary" disabled={busy} onClick={()=>open("")}>Cancel</button>
+    </Panel>}
+  </>;
+}

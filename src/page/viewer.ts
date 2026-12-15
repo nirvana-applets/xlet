@@ -1,3 +1,4 @@
+import {enableSettings} from './settings';
 import { observeSections } from "./sections";
 import { observeSearch } from "./search";
 import { observeEdit } from "./edit";
@@ -55,6 +56,7 @@ export function observeViewer(page: PageRuntime) {
   let parsed = false;
   observeEngagement(page,()=>owner);
   proofFromMenu=name=>accept(undefined,name);
+  enableSettings(()=>owner);
   observeEdit(page,()=>owner);
   observeRelationship(page,()=>owner);
   observeCompose(page,()=>owner);

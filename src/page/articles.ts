@@ -33,6 +33,8 @@ function selected(doc:Document) {
   return name?.startsWith("For you") ? "for-you" : name?.startsWith("Following") ? "following" : null;
 }
 function scope(doc:Document) {
+  const community=doc.location.pathname.match(/^\/i\/communities\/(\d{1,20})$/);
+  if (community && doc.querySelector('a[href^="/i/communities/'+community[1]+'/"]')) return "community-"+community[1];
   const history=historyKey(doc.location.pathname);
   if (history) {
     const tabs=[...doc.querySelectorAll('[role=tab]')];
@@ -71,7 +73,7 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
   const batch=readBatch(() => {
     const owner=viewer(), doc=page.document, key=scope(doc);
     if (!owner || !key) return;
-    if (key.startsWith("history-") || key.startsWith("list-")) {
+    if (key.startsWith("history-") || key.startsWith("list-") || key.startsWith("community-")) {
       const rows=articles(doc);
       if (key.startsWith("history-")) for (const row of rows)
         row.actions=key==="history-bookmarks"?{bookmark:"on"}:{like:"on"};

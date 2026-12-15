@@ -537,35 +537,35 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | LIST-2 | P0 | A4f | blocked, ownership and membership unverified | static |
 | LIST-3 | P1 | A4f | blocked, ownership and membership unverified | static |
 | LIST-4 | P0 | A4f | blocked, ownership and membership unverified | static |
-| COMM-1 | P0 | A4h | not started | static |
-| COMM-2 | P0 | A4h | not started | static |
-| COMM-3 | P0 | A4h | not started | static |
-| COMM-4 | P0 | A4h | not started | static |
+| COMM-1 | P0 | A4h | partial, suggested links | WebView light |
+| COMM-2 | P0 | A4h | partial, timeline and members | WebView light |
+| COMM-3 | P0 | A4h | blocked, rules and membership proof missing | static |
+| COMM-4 | P0 | A4h | blocked, audience control unverified | static |
 | SPACE-1 | P1 | A4h | blocked, live audio unavailable | static |
-| SPACE-2 | P1 | A4h | not started | static |
-| SPACE-3 | P1 | A4h | blocked, live audio unavailable | static |
+| SPACE-2 | P1 | A4h | read-only if observed | static |
+| SPACE-3 | P1 | A4h | native unavailable screen | WebView light |
 | GROK-1 | P0 | A4h | built | phone observed, partial |
-| GROK-2 | P2 | A4h | not started | static |
-| PREM-1 | P0 | A4h | not started | static |
-| PREM-2 | P1 | A4h | not started | static |
-| SAFE-1 | P0 | A4h | not started | static |
-| SAFE-2 | P0 | A4h | not started | static |
-| SAFE-3 | P1 | A4h | not started | static |
-| SAFE-4 | P0 | A4h | not started | static |
-| SET-1 | P0 | A4h | not started | static |
-| SET-2 | P0 | A4h | not started | static |
-| SET-3 | P1 | A4h | not started | static |
-| SET-4 | P0 | A4h | not started | static |
-| SET-5 | P0 | A4h | not started | static |
-| SET-6 | P1 | A4h | not started | static |
-| SET-7 | P1 | A4h | not started | static |
-| SET-8 | P1 | A4h | not started | static |
-| SET-9 | P1 | A4h | not started | static |
-| SET-10 | P0 | A4h | not started | static |
-| SET-11 | P0 | A4h | not started | static |
-| SET-12 | P0 | A4h | not started | static |
-| SET-13 | P1 | A4h | not started | static |
-| SET-14 | P1 | A4h | not started | static |
+| GROK-2 | P2 | A4h | drawer unavailable screen only | static |
+| PREM-1 | P0 | A4h | tier reader unverified | static |
+| PREM-2 | P1 | A4h | unavailable sections only | static |
+| SAFE-1 | P0 | A4h | blocked, no verified control and receipt | static |
+| SAFE-2 | P0 | A4h | blocked, no verified control and receipt | static |
+| SAFE-3 | P1 | A4h | blocked, no verified control and receipt | static |
+| SAFE-4 | P0 | A4h | blocked, no verified control and receipt | static |
+| SET-1 | P0 | A4h | partial, root and search | WebView light |
+| SET-2 | P0 | A4h | partial navigation, unverified controls | static |
+| SET-3 | P1 | A4h | partial navigation, unverified controls | static |
+| SET-4 | P0 | A4h | partial navigation, unverified controls | static |
+| SET-5 | P0 | A4h | partial navigation, unverified controls | static |
+| SET-6 | P1 | A4h | partial navigation, unverified controls | static |
+| SET-7 | P1 | A4h | partial navigation, unverified controls | static |
+| SET-8 | P1 | A4h | partial navigation, unverified controls | static |
+| SET-9 | P1 | A4h | partial navigation, unverified controls | static |
+| SET-10 | P0 | A4h | partial, appearance and accessibility | WebView three themes |
+| SET-11 | P0 | A4h | partial, copy and share, no logout | static |
+| SET-12 | P0 | A4h | partial, three accessibility switches | WebView contrast restored |
+| SET-13 | P1 | A4h | ten disabled rows only | static |
+| SET-14 | P1 | A4h | blocked, no receipt | static |
 | AUTH-1 | P0 | A2b | partial, Home verified but sign-in return untested | phone observed |
 | AUTH-2 | P0 | A2b | partial, profile navigation retained, live expiry and sign-in return blocked | synthetic, phone observed on re-entry |
 | AUTH-3 | P0 | A2b | blocked, no native logout or live return | synthetic |
@@ -824,3 +824,11 @@ A4f partial. Applet check, typecheck, build and dev install passed, revision 118
 ### recognize X passcode recovery and guard locked routes
 
 A4g census gate. Applet check, typecheck, build and install passed, revision 120, gzip UI/page 128408/44128 bytes. WebView redirected Messages to /i/chat/pin/recovery. Added the exact route to protected steps. System light showed the native lock, disclosure and Cancel. Cancel returned Home with a transient retry. Dim showed the lock. Hardware Back exited the applet during the theme sequence, Lights out unverified. No website opened, no credentials handled, no messages sent. DM-1–7 and DM-9–10 remain blocked individually pending an unlocked census. No inbox, conversation, requests or send simulation. DM-8 unlock and lock recurrence not verified, needs the developer. No new synthetic test.
+
+### browse Communities and verify accessibility changes
+
+A4h partial. Applet check, typecheck, build, install passed. Revision 125 gzip UI/page 131461/45156 bytes. Synthetic section isolation, invalid path exclusions and watch lengths passed. WebView light showed suggestions, a Community timeline, members and the Calls gap. About still showed a skeleton during the check. No community writes. Compared Settings order with S-set-root and corrected it. Search returned the matching privacy row. Accessibility showed three switches in light, Dim and Lights out, restored System. Local erase covers recent searches and drafts only, leaves the action journal intact and was not run.
+
+Live writes on 2026-12-15 IST. 10:12 Increase color contrast on, direct reload showed On but lacked independent viewer proof. 10:13 verified visit showed On, journal check only. 10:13:43 restored Off, reload showed Off. 10:14 new verified visit showed Off and confirmed the receipt. No replay. Direct Settings reload hides the account menu, so writes remain disabled until viewer verification returns. No other settings writes. No logout, erase, credential step, payment, report or block. Live sign-out and return, second account and signed-in GeckoView not verified, needs the developer.
+
+Missing or unproven: joined feed, Community filters, rules and membership, Premium tiers, Creator Studio features, complete account, security, privacy and notification values and changes, safety flows and logout. Only the three named accessibility switches have guarded write paths. Read-only projections and native unavailable states cover other destinations. Full frame comparisons and the complete theme matrix remain outstanding.

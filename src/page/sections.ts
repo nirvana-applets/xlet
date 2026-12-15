@@ -1,5 +1,6 @@
 import {readBatch,type PageRuntime} from "hacklet/sdk/page";
 import {section,type Entry} from "../shared/sections";
+import {settingKey,settingLabel} from './settings';
 import {signedOut} from "./identity";
 import {people} from "./profile";
 import {articles} from "./articles";
@@ -38,6 +39,40 @@ function messages(doc:Document) {
     /^(?:enter|create|set up|confirm|forgot|unlock).{0,20}(?:passcode|pin)\b/i.test(n.textContent?.trim()??""));
   return {rows:locked?[{id:"locked",title:"Unlock Messages"}]:[],empty:!locked};
 }
+function overview(doc:Document,key:string) {
+  const rows=new Map<string,Entry>();
+  if (key.startsWith("settings-")) {
+    const dialog=[...doc.querySelectorAll('[role=dialog]')].at(-1);
+    if (!dialog) return;
+    const switches=dialog.querySelectorAll('[role=switch][aria-checked],[role=radio][aria-checked],[role=checkbox][aria-checked]');
+    for (const node of [...switches].slice(0,40)) {
+      const title=settingLabel(node);
+      const setting=settingKey(doc,node);
+      const value=node.getAttribute("aria-checked");
+      if (!title || !["true","false"].includes(value??"")) continue;
+      rows.set(title,{id:"s"+rows.size,title,setting,enabled:value==="true",detail:setting?undefined:(value==="true"?"On":"Off")+" · Read only"});
+    }
+  } else if (key==="communities-suggested") {
+    for (const el of [...doc.querySelectorAll('a[href^="/i/communities/"]')].slice(0,100)) {
+      const path=el.getAttribute("href")??"";
+      if (!/^\/i\/communities\/\d{1,20}$/.test(path) || el.closest("nav,aside")) continue;
+      const title=(el.textContent || el.getAttribute("aria-label") || el.parentElement?.textContent)?.trim().slice(0,110);
+      if (title) rows.set(path,{id:path,title,path});
+    }
+  } else if (key.endsWith("-members")) {
+    for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,detail:"@"+p.handle,path:"/"+p.handle});
+  } else {
+    const premium=key==="premium";
+    const selector=premium?'main [role=heading],main h2,[role=dialog] [role=heading],[role=dialog] [role=radio]':'main [role=heading],main [role=listitem],[role=dialog] [role=heading],[role=dialog] [role=listitem]';
+    for (const el of [...doc.querySelectorAll(selector)].slice(0,40)) {
+      if (el.closest('article,nav,aside,form')) continue;
+      const title=el.textContent?.trim().slice(0,280);
+      if (!title || (premium && !/premium|basic|annual|monthly|verified|ads|subscription/i.test(title))) continue;
+      rows.set(title,{id:"item"+rows.size,title});
+    }
+  }
+  return {rows:[...rows.values()],empty:false};
+}
 function lists(doc:Document) {
   const rows=new Map<string,Entry>();
   if (/^\/i\/lists\/\d+\/(members|followers)$/.test(doc.location.pathname)) {
@@ -51,7 +86,8 @@ function lists(doc:Document) {
         if (card.parentElement.querySelectorAll('a[href^="/i/lists/"]').length>1) break;
         card=card.parentElement;
       }
-      const label=card.textContent?.trim() || el.getAttribute("aria-label") || el.querySelector("img")?.getAttribute("alt");
+      const parts=[...card.querySelectorAll("span")].filter(n=>!n.children.length).map(n=>n.textContent?.trim()).filter(Boolean);
+      const label=parts.join(" ") || card.textContent?.trim() || el.getAttribute("aria-label") || el.querySelector("img")?.getAttribute("alt");
       const title=label?.trim().slice(0,140) || "List ending in "+path.slice(-4);
       if (title && /^\/i\/lists\/\d{1,20}$/.test(path) && !el.closest("article,nav"))
         rows.set(path,{id:path,title,path});
@@ -66,19 +102,19 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null) {
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
     if (!owner || !key || signedOut(doc)) return;
-    const result=key==="messages"?messages(doc):key.startsWith("lists-")?lists(doc):alerts(doc,key);
+    const result=key==="messages"?messages(doc):key.startsWith("lists-")?lists(doc):key.startsWith("alerts-")?alerts(doc,key):overview(doc,key);
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;
     const signature=JSON.stringify([scope,result]);
     if (signature===previous) return;
     previous=signature;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
-      {replace:!result.rows.length,complete:!result.rows.length});
+      {replace:key.startsWith('settings-') || !result.rows.length,complete:!result.rows.length});
   });
   const observer=new MutationObserver(()=>{if (section(page.location.pathname)) batch.schedule();});
   page.onDocument(doc=>{
     observer.disconnect();
-    observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-selected"]});
+    observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-selected","aria-checked"]});
     batch.schedule();
   });
   return batch.schedule;

@@ -2,6 +2,7 @@ import { installRelationship } from "./write/relationship";
 import { installCompose } from "./write/compose";
 import { installOptions } from "./write/options";
 import { installEngagement } from "./write/engagement";
+import {installSettings} from './write/settings';
 import { createJournal } from "./write/journal";
 import { RecoveryContext } from "./screens/settings/Recovery";
 import { Account } from "./account/Account";
@@ -22,6 +23,7 @@ connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);
   const journal = createJournal(client,boundary);
+  installSettings(client,journal,boundary);
   installRelationship(client,journal,boundary);
   installCompose(client,journal,boundary);
   const verifyPost=installEngagement(client,journal,boundary);

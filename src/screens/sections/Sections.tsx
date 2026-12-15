@@ -1,4 +1,6 @@
-import {useEffect,useState} from "react";
+import {RecoveryContext} from "../settings/Recovery";
+import {useToast} from "../../ui/feedback";
+import {useContext,useEffect,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {feedStore} from "hacklet/sdk/data";
 import type {Lease} from "../../account/boundary";
@@ -14,7 +16,33 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   const {navigate,reload}=useRouter();
   const client=useHacklet();
   const key=section(path);
+  const journal=useContext(RecoveryContext)!;
+  const [saving,save]=useState("");
+  const {show:toast}=useToast();
+  async function toggle(event:Event,row:Entry){
+    if (!row.setting || saving || lease.signal.aborted) return;
+    save(row.id);
+    try {
+      const prior=(await journal.list(lease)).find(a=>a.action==="setting" && a.target===row.setting);
+      const result=prior?await journal.check(lease,prior):await journal.submit(event,lease,{action:"setting",target:row.setting,desired:{enabled:!row.enabled}});
+      if (!lease.signal.aborted) toast({text:result==="observed"?"Setting confirmed":result==="unknown"?"Reopen Accessibility from Home to check this change.":"Setting wasn’t changed"});
+    } catch {toast({text:"Couldn’t check this setting"});}
+    finally {save("");}
+  }
   const [feed,set]=useState<Feed<Entry>>(blank);
+  const verified=path==="/settings/accessibility" && feed.rows.some(row=>row.setting);
+  useEffect(()=>{
+    if (!verified || lease.signal.aborted) return;
+    let live=true;
+    void journal.list(lease).then(async rows=>{
+      for(const a of rows.filter(row=>row.action==="setting")){
+        if (!live || lease.signal.aborted) break;
+        const result=await journal.check(lease,a);
+        if(live && result==="observed") toast({text:"Setting confirmed"});
+      }
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[lease,verified,journal,toast]);
   const [revision,retry]=useState(0);
   const [group,show]=useState<Entry>();
   const go=(url:string)=>navigate({url,sameDocument:true,skipGuard:!!group});
@@ -41,17 +69,21 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     if (cache.size>=24) cache.delete(cache.keys().next().value!);
     cache.set(key,position());
   }
-  const list=key.startsWith("lists-");
+  const list=!key.startsWith("alerts-");
+  const settings=key.startsWith("settings-"),community=key.startsWith("communities-");
+  const label=settings?"settings":community?"Communities":key==="premium"?"Premium":list?"Lists":"notifications";
   return <>
     {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
         onClick={()=>go(label==="All"?"/notifications":"/notifications/"+label.toLowerCase())}>{label}</button>)}</div>}
     <FeedList feed={feed} memory={cache.get(key)!} empty={list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
-      label={list?"Lists":"notifications"} busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
-      render={row=><div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
-        <button className="row" disabled={!row.path && !row.people?.length}
+      label={label} busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
+      render={row=>row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>
+        <span>{row.title}{saving===row.id&&<small>Checking…</small>}</span><i className={"sw"+(row.enabled?" on":"")}/>
+      </button>:<div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
+        <button className="row" style={!row.path && !row.people?.length?{opacity:1}:undefined} disabled={!row.path && !row.people?.length}
           onClick={()=>row.path?go(row.path):show(row)}>
-          <Icon name={list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
+          <Icon name={settings?"gear":community?"community":key==="premium"?"verified":list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
           <span style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
         </button>
         {(row.people?.length??0)>1&&<button className="row" onClick={()=>show(row)}>View people</button>}
