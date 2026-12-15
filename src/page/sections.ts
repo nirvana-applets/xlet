@@ -1,3 +1,4 @@
+import {enableWords,words} from "./words";
 import {messages,chatRoot,bindMessages} from "./messages";
 import {imageUrl} from "../shared/post";
 import {readBatch,type PageRuntime} from "hacklet/sdk/page";
@@ -45,15 +46,13 @@ function overview(doc:Document,key:string) {
       const pane=[...doc.querySelectorAll('[role=dialog],[role=alertdialog]')].at(-1)??doc.querySelector('main,[role=main]');
       if (!pane || pane.querySelector('[role=progressbar],[aria-busy=true]')) return;
       if(key==="settings-muted_keywords"){
-        for(const link of pane.querySelectorAll('a[href^="/settings/muted_keywords/"],a[href^="/settings/edit_muted_keyword/"]')){
-          const id=link.getAttribute("href")?.split("/").pop();
-          const title=link.querySelector("span")?.textContent?.trim();
-          if(id && /^\d{1,24}$/.test(id) && title)rows.set(id,{id,title:title.slice(0,160)});
-        }
+        for(const row of words(doc))rows.set(row.id,row);
       }else{
         for(const person of people(doc))rows.set(person.id,{id:person.id,title:person.name,detail:"@"+person.handle,path:"/"+person.handle});
       }
-      const empty=!!pane.querySelector('[data-testid=emptyState]') || [...pane.querySelectorAll('h1,h2,span,[role=heading]')].some(el=>/^(?:you.{1,10}(?:muted|blocked|muting|blocking)|no (?:muted|blocked)|nothing (?:to see|here)|when you (?:mute|block)|mute words and phrases)/i.test(el.textContent?.trim()??""));
+      const empty=!!pane.querySelector('[data-testid=emptyState]') ||
+        key==="settings-muted-all"&&/(?:posts|tweets) from muted accounts|you (?:aren.t|are not) muting|you haven.t muted/i.test(pane.textContent??"") ||
+        [...pane.querySelectorAll('h1,h2,span,div,p,[role=heading]')].some(el=>!el.children.length&&/^(?:(?:posts|tweets) from muted accounts|(?:block|mute) (?:unwanted |other )?(?:accounts|words)|when you (?:mute|block)|you.{1,10}(?:muted|blocked|muting|blocking)|no (?:muted|blocked)|nothing (?:to see|here)|when you (?:mute|block)|mute words and phrases)/i.test(el.textContent?.trim()??""));
       return {rows:[...rows.values()],empty};
     }
     if (key==="settings-languages") {
@@ -163,6 +162,7 @@ function activityRows(doc:Document,handle?:string){
 }
 export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
   bindMessages(viewer);
+  enableWords(viewer);
   let watched:ParentNode|undefined;
   const changes=new MutationObserver(()=>batch.schedule());
   const previous=new Map<string,string>();

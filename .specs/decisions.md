@@ -198,3 +198,7 @@ Read only the public profile text controls X offers in the verified owner’s ed
 ### Missing video variants
 
 A DOM poster alone does not identify a stream. Only after Play, use the serialized secondary context to read X’s own detail feed. Match both the post id and the media poster path, and share the result across inline and full screen for this account only.
+
+### Muted words
+
+Read the keyword list only on the matching settings page. A new phrase uses X’s own editor defaults, and removing a phrase requires the exact row and confirmation. Do not infer success from a timeout or auto-repeat a change.

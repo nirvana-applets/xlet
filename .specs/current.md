@@ -1236,3 +1236,9 @@ Edit profile reads and saves name, bio, location and website where X offers the 
 Composer suggests matching handles from the current account’s loaded Home authors and reply target. Selecting a suggestion only changes the draft.
 
 A poster-only video can resolve through a read of the same post in the secondary context on Play. No match within 9.5 seconds offers Retry. The same poster may have different image format suffixes.
+
+### Mute and block settings
+
+The settings list reads X’s empty text and account rows. Muted words reads both the edit-link and button layouts, adds a phrase using the website’s default choices and confirms removal from that phrase’s row. It times out to Retry instead of showing a permanent skeleton. A missing verified lease sends the editor back to account verification.
+
+Phone revision 265 showed the muted accounts and muted words empty states. A temporary keyword appeared after 963 ms. X removed it after confirmation, but the command timed out after 5506 ms. A new list read and a separate website read confirmed no muted words. No retry. Blocked accounts was empty on revision 261. Log out stopped at Cancel in the applet dialog on revision 259. Neither account switching nor signing out was exercised.

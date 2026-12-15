@@ -1,3 +1,4 @@
+import {Word} from "./Word";
 import {Quiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
 import {useState} from "react";
@@ -54,6 +55,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     } catch {show({text:"Couldn’t erase local data"});}
     finally {wait(false);open("");}
   };
+  if(page==="add_muted_keyword")return <Word/>;
   return <>
     {!page&&<div className="search-entry"><form onSubmit={e=>e.preventDefault()}>
       <input type="search" placeholder="Search settings" aria-label="Search settings" value={search} onChange={e=>find(e.target.value)}/>
@@ -64,6 +66,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     {local&&matches("Appearance font size theme")&&<SettingRow icon="sun" label="Appearance" value={theme} detail="On this device" onPress={appearance}/>}
     {!page&&(entries.length?entries.map(item):<p className="notice">No matching settings</p>)}
     {page==="about"&&Object.keys(resources).map(label=><SettingRow key={label} label={label} detail="Outside link" onPress={()=>void openBrowser(client,resources[label]).then(ok=>{if(!ok)open(label);})}/>)}
+    {page==="muted_keywords"&&<SettingRow label="Add muted word" icon="plus" onPress={()=>go("/settings/add_muted_keyword")}/>}
     {page==="account"&&<SettingRow label="Edit profile" onPress={()=>go("/settings/profile")}/>}
     {page==="security_and_account_access"&&<SettingRow label="Security on X" detail="Opens website" onPress={()=>go("/settings/security")}/>}
     {sheet==="logout"&&<Panel title="Log out" kind="dialog" close={()=>open("")}>

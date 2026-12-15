@@ -1,3 +1,4 @@
+import {Word} from "../settings/Word";
 import {acquire,kept} from "../../data";
 import {RecoveryContext} from "../settings/Recovery";
 import {useToast} from "../../ui/feedback";
@@ -66,6 +67,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     if (!key) return;
     const store=acquire<Entry>(client,lease,"sections",key);
     const fail=()=>set(old=>({...old,error:"failed"}));
+    const deadline=key.startsWith("settings-")?setTimeout(()=>set(old=>old.rows.length||old.empty?old:{...old,error:"failed"}),10500):undefined;
     const route=client.context("primary").subscribe(()=>{if(client.context("primary").state.error)fail();});
     function read(){
       if (lease.signal.aborted) return;
@@ -83,7 +85,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       set({...blank<Entry>(),rows:next.items,empty:!next.items.length});
     }
     const stop=store.subscribe(read);read();
-    return ()=>{route();stop();store.close();};
+    return ()=>{clearTimeout(deadline);route();stop();store.close();};
   },[lease,key,revision,client]);
   if (!key) return <Notice title="This page isn’t available"/>;
   if (!positions.has(lease)) positions.set(lease,new Map());
@@ -103,7 +105,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
         onClick={()=>navigate({url:label==="All"?"/notifications":"/notifications/"+label.toLowerCase(),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>}
     <FeedList key={key} feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
       label={label} busy={false} refresh={refresh} reveal={()=>{}}
-      render={row=>row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>
+      render={row=>key==="settings-muted_keywords"?<Word row={row}/>:row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>
         <span>{row.title}{saving===row.id&&<small>Checking…</small>}</span><i className={"sw"+(row.enabled?" on":"")}/>
       </button>:<div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
         {!list?<NotificationRow row={row} open={()=>row.path?go(row.path):show(row)}/>:<button className="row" style={!row.path && !row.people?.length?{opacity:1}:undefined} disabled={!row.path && !row.people?.length}
