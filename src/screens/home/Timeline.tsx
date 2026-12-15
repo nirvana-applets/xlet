@@ -26,7 +26,7 @@ export function Timeline({search,postId,surface,header,empty}:Surface) {
   },[lease]);
   if (!lease) return expired ? <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
   if (!sessions.has(lease)) sessions.set(lease,session());
-  return <Reader search={search} key={lease.generation} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
+  return <Reader search={search} key={lease.generation+":"+(surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
 }
 function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Lease}) {
   const engagement=useEngagement(lease);

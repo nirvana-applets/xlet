@@ -91,6 +91,6 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
     <div className="profile-tabs" role="tablist">{[...new Set(["Posts","Replies",...info.tabs,"Media"])].filter(t=>own || t!=="Likes").map(label=>
       <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>go(base+tabs[label])}>{label}</button>)}</div>
   </section>;
-  if (info.state) return <>{header}<Notice title={info.state}/></>;
-  return <Timeline surface={filter} header={header}/>;
+  if (info.state) return <div className="feed">{header}<Notice title={info.state}/></div>;
+  return <Timeline empty={path.endsWith("/media")?"No media to show":undefined} surface={filter} header={header}/>;
 }

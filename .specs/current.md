@@ -493,7 +493,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | COMPOSE-8 | P1 | A4b | partial, local text drafts only | phone observed |
 | COMPOSE-9 | P1 | A4b | blocked, Post all unproven | static |
 | COMPOSE-10 | P0 | A4b | blocked, audience and reply selectors unproven | static |
-| COMPOSE-11 | P0 | A4b | partial, reply visible, quote unknown, no matched receipts | phone observed |
+| COMPOSE-11 | P0 | A4b | partial, reply visible, text quote confirmed, image quote unknown | phone observed |
 | COMPOSE-12 | P1 | A4b | blocked, suggestions unproven | static |
 | COMPOSE-13 | P0 | A4b | partial, pending editor, recovery incomplete | static |
 | SEARCH-1 | P0 | A4d | partial, repeated people suggestions and recents verified, topics open | phone observed |
@@ -520,7 +520,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | DM-10 | P1 | A4g | blocked, no unlocked session | static |
 | DM-11 | P0 | A4g | gated, native lock and unavailable state | WebView lock only |
 | PROF-1 | P0 | A4c | partial, header and counts | phone observed |
-| PROF-2 | P0 | A4c | partial, Posts and tabs | phone observed |
+| PROF-2 | P0 | A4c | partial, Posts, tabs and explicit Media empty | phone observed |
 | PROF-3 | P0 | A4c | partial, retry and state labels | static |
 | PROF-4 | P0 | A4c | blocked, protected profile unproven | static |
 | PROF-5 | P0 | A4c | blocked, controls unproven | static |
@@ -832,3 +832,10 @@ A4h partial. Applet check, typecheck, build, install passed. Revision 125 gzip U
 Live writes on 2026-12-15 IST. 10:12 Increase color contrast on, direct reload showed On but lacked independent viewer proof. 10:13 verified visit showed On, journal check only. 10:13:43 restored Off, reload showed Off. 10:14 new verified visit showed Off and confirmed the receipt. No replay. Direct Settings reload hides the account menu, so writes remain disabled until viewer verification returns. No other settings writes. No logout, erase, credential step, payment, report or block. Live sign-out and return, second account and signed-in GeckoView not verified, needs the developer.
 
 Missing or unproven: joined feed, Community filters, rules and membership, Premium tiers, Creator Studio features, complete account, security, privacy and notification values and changes, safety flows and logout. Only the three named accessibility switches have guarded write paths. Read-only projections and native unavailable states cover other destinations. Full frame comparisons and the complete theme matrix remain outstanding.
+
+### isolate Media and open the original post from quote recovery
+
+- Goal. Check the uncertain image quote without replay.
+- Changes. Remount timelines per filter. Read media placements and grid links. Recognize X’s Videos heading on /media and the explicit missing page. Recovery opens the original post without submitting.
+- Evidence. WebView light showed zero photos and videos, the earlier target said the page does not exist. The image quote remains unknown. At 10:30 IST on 15 December a new text quote of another test post was submitted once, matched, opened and independently seen on the profile. At 10:31 Delete was dispatched once, receipt unknown. No retry.
+- Verification. Check, typecheck, build and install passed. Revision 129 including pending deletion changes, gzip UI/page 131266/45895 bytes. Media showed No media to show. Populated grid, dark themes and official app comparison unverified.

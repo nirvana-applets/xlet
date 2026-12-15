@@ -40,6 +40,18 @@ export function people(doc:Document) {
   }
   return [...rows.values()];
 }
+function mediaTiles(doc:Document,handle:string) {
+  const tiles=new Map<string,ReturnType<typeof articles>[number]>();
+  for (const link of [...doc.querySelectorAll('main a[href*="/status/"],[role=main] a[href*="/status/"]')].slice(0,100)) {
+    const target=link.getAttribute("href")?.match(/^\/(\w{1,15})\/status\/(\d{1,20})(?:\/(photo|video)\/\d+)?$/);
+    if (!target || target[1].toLowerCase()!==handle || link.closest("article,nav,aside")) continue;
+    const image=link.querySelector("img"),poster=imageUrl(image?.src);
+    if (!poster || !/^\/(media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//.test(new URL(poster).pathname)) continue;
+    const id=target[2];
+    tiles.set(id,{id,author:{handle,name:handle},text:"",media:[{poster,alt:image?.alt??"",kind:target[3]==="video"?"video":"image"}]});
+  }
+  return [...tiles.values()];
+}
 function decode(user:Record<string,any>):Profile|undefined {
   const legacy=user?.legacy??{},core=user?.core??{};
   const handle=core.screen_name??legacy.screen_name;
@@ -119,17 +131,23 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
     const profile=profiles.get(handle);
     if (!profile && !name && !state) return;
     const info:Profile={...(profile??{id:handle,handle,name:handle}),tabs,state};
+    if (path.endsWith("/media") && tabs.includes("Videos")) info.tabs=tabs.map(t=>t==="Videos"?"Media":t);
     const header=profileButtons(doc,handle);
     info.relationship=header.map(b=>relationshipLabel(b,handle)).find(Boolean);
     const response=pending.get(key);
-    const rows=(response?.rows.length?response.rows:articles(doc)).filter(row=>
+    const media=path.endsWith("/media");
+    const selected=doc.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim();
+    const onMedia=!selected || selected==="Media" || selected==="Videos";
+    const candidates=response?.rows.length?response.rows:media?onMedia?[...mediaTiles(doc,handle),...articles(doc)]:[]:articles(doc);
+    const rows=candidates.filter(row=>!media || !!row.media?.length).filter(row=>
       row.author.handle.toLowerCase()===handle || !!row.repostedBy || path.endsWith("/likes") && !!response);
-    const empty=[...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article") && /hasn.t posted|hasn.t reposted|no posts yet|hasn.t liked|hasn.t shared/i.test(n.textContent??""));
+    const empty=media ? [...doc.querySelectorAll('span,h1,h2,[role=heading]')].some(n=>!n.closest('article') && /^(?:you haven.t posted videos yet|photos and videos you post|when you post photos|you haven.t (?:posted|shared) any (?:media|photos)|no media yet)/i.test(n.textContent?.trim()??'')) : [...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article") && /hasn.t posted|hasn.t reposted|no posts yet|hasn.t liked|hasn.t shared/i.test(n.textContent??""));
+    if (media && empty && !rows.length) info.state='No media to show';
     const next=JSON.stringify([scope,info,rows,empty]);
     if (next===signature) return;
     signature=next;
     page.feed("profile",scope).set(info);
-    if (rows.length || response?.end || empty) page.feed("articles",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false,...(response?.end || empty)?{complete:true}:{}});
+    if (rows.length || response?.end || empty) page.feed("articles",scope).publish(rows.map(value=>({key:value.id,value})),{replace:empty && !rows.length,...(response?.end || empty)?{complete:true}:{}});
   });
   page.net.tap(["/update_profile.json","/UpdateProfile"],r=>{
     if (r.status!==200 || r.method!=="POST" || !["https://x.com","https://api.x.com"].includes(new URL(r.url).origin)) return;
@@ -165,13 +183,24 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
     try {
       const data=JSON.parse(r.body).data;
       const user=data?.user_result_by_screen_name?.result??data?.user?.result;
+      const media=/\/UserMedia/.test(new URL(r.url).pathname);
       const info=decode(user);
+      if (media && user) {
+        const instructions=user.timeline_v2?.timeline?.instructions??user.timeline?.timeline?.instructions??user.timeline?.instructions;
+        const result=timeline({threaded_conversation_with_injections_v2:{instructions}});
+        const key=profileScope(page.location.pathname);
+        if (key?.endsWith("-media") && (result.rows.some(row=>key==="user-"+row.author.handle.toLowerCase()+"-media") || (info && key==="user-"+info.handle.toLowerCase()+"-media"))) {
+          if (pending.size>=8) pending.clear();
+          pending.set(key,result);
+          batch.schedule();
+        }
+      }
       if (!info) return;
       if (profiles.size>=12) profiles.clear();
       profiles.set(info.handle.toLowerCase(),info);
       const key=profileScope(page.location.pathname);
       const instructions=user.timeline_v2?.timeline?.instructions??user.timeline?.timeline?.instructions??user.timeline?.instructions;
-      if (key && key.startsWith("user-"+info.handle.toLowerCase()+"-") && instructions) {
+      if (!media && key && !key.endsWith("-media") && key.startsWith("user-"+info.handle.toLowerCase()+"-") && instructions) {
         if (pending.size>=8) pending.clear();
         pending.set(key,timeline({threaded_conversation_with_injections_v2:{instructions}}));
       }

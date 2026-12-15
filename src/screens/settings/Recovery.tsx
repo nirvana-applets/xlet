@@ -1,3 +1,4 @@
+import {useRouter} from "hacklet/sdk/react";
 import { reconcile } from "../../data/engagement";
 import { Button } from "../../ui/Controls";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { useToast } from "../../ui/feedback";
 
 export const RecoveryContext = createContext<Journal | null>(null);
 export function Recovery() {
+  const {navigate}=useRouter();
   const {boundary,lease} = useAccount();
   const journal = useContext(RecoveryContext)!;
   const [revision,refresh] = useState(0);
@@ -41,6 +43,7 @@ export function Recovery() {
     }}>Undo confirmed {confirmed.action} · {confirmed.target}</button>}
     {result.rows.map(a => <div key={a.id} className="row">
       <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
+      {a.action==="quote" && /^\d{1,20}$/.test(a.target) && <button className="button secondary" onClick={()=>navigate({url:"/i/web/status/"+a.target,sameDocument:true})}>Original post</button>}
       <Button label="Check" working="Checking" variant="secondary" disabled={!!busy} run={async () => {
         checking(a.id);
         const outcome = await journal.check(lease,a);

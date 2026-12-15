@@ -86,6 +86,13 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
       page.feed("articles",owner+"-"+key).publish(rows.map(value=>({key:value.id,value})),{replace:empty,complete:empty});
       return;
     }
+    if (/^\d+$/.test(key) && !doc.querySelector("article") && [...doc.querySelectorAll('main span,[role=main] span')].some(n=>/^Hmm\.{3}this page doesn.t exist\. Try searching for something else\.$/.test(n.textContent?.trim()??""))) {
+      if (last.get(key)!=="missing") {
+        last.set(key,"missing");
+        page.feed("articles",owner+"-"+key).publish([],{replace:true,complete:true});
+      }
+      return;
+    }
     const response=pending.get(key);
     if (!response && page.net.supported && (seen.has(key) || !/^\d+$/.test(key))) return;
     // Before the thread arrives X may still show the profile containing
