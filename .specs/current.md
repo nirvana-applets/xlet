@@ -1343,3 +1343,4 @@ SDK frames over 50 ms / frames, rounded peak. Each run used 1040-pixel swipes wi
 
 Previously an unresolved read could leave only a skeleton. Pending screens now show Retry after ten seconds or offline and retry on reconnect. Premium and Subscription entries are omitted while plan reading is unreliable. Back should restore the same Home rows and settings position. See decision-0037.
 Revision 300 displayed a conversation bubble on Android 11. Read-only panels retain the Send guard.
+Startup profiling on 304 reached menu at 3280 ms, handle 3457, navigation 3479, profile 5333, verified 5428 and Home 5609 after open. Earlier drawer activation on 305 failed verification and was discarded.

@@ -71,6 +71,7 @@ export function createBoundary(client: Hacklet) {
     publish({state:"unavailable",lease:null});
   }
   async function inspectMenu(generation:number) {
+    client.debug("proof.stage",{stage:"menu"});
     attempted = generation;
     const result = await primary.invoke("openViewer");
     // X ignores Escape during the drawer entrance. Identity is delivered
@@ -84,9 +85,11 @@ export function createBoundary(client: Hacklet) {
     const act=client.context("act"), signal=lifetime.signal;
     const previous=act.state.generation;
     const warm=!fresh && act.state.bound && act.state.url==="https://x.com/settings";
+    client.debug("proof.stage",{stage:"handle",warm});
     const watch=act.watch<{handle:string;id:string}>(fresh?"account-profile-fresh":"account-profile",{reader:"profileIdentity"},{persist:false});
     try {
       await act.navigate("https://x.com/"+handle,{sameDocument:warm,mode:"replace"});
+      client.debug("proof.stage",{stage:"navigation"});
       await new Promise<void>((resolve,reject)=>{
         const timer=setTimeout(()=>finish(false),warm?4500:12000);
         const stop=watch.subscribe(check);
@@ -100,6 +103,7 @@ export function createBoundary(client: Hacklet) {
           if (signal.aborted || gen!==primary.state.generation || client.website.state.shown) return cancel();
           if ((!warm && act.state.generation===previous) || act.state.url?.toLowerCase()!=="https://x.com/"+handle || event.stale || !event.bound || event.status!=="ready" ||
               event.value?.handle!==handle || !/^[1-9][0-9]{0,19}$/.test(event.value.id)) return;
+          client.debug("proof.stage",{stage:"profile"});
           warmSettings(client,"x_"+event.value.id,signal);
           void primary.invoke("bindViewer",event.value).catch(()=>unavailable(gen));
           finish(true);
