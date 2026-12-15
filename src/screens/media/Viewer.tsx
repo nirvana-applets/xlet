@@ -9,6 +9,12 @@ import type {Lease} from "../../account/boundary";
 import {SavePanel} from "./Save";
 import "./media.css";
 
+// Keep playback positions only for this account and the lifetime of the UI.
+const playheads=new WeakMap<Lease,Map<string,number>>();
+function positions(lease:Lease){
+  if(!playheads.has(lease))playheads.set(lease,new Map());
+  return playheads.get(lease)!;
+}
 export function Player({item,id,inline=false,auto=false}:{item:Media;id:string;inline?:boolean;auto?:boolean}){
   const {lease}=useAccount(),client=useHacklet();
   const [resolved,set]=useState<Media|null>();
@@ -21,9 +27,9 @@ export function Player({item,id,inline=false,auto=false}:{item:Media;id:string;i
     return ()=>{active=false;};
   },[client,lease,id,item,ready,attempt,auto]);
   if(!ready&&!resolved)return resolved===null?<button onClick={()=>{set(undefined);retry(n=>n+1);}}>Playback failed · Retry</button>:<p role="status">Loading video…</p>;
-  return <Stream key={id+item.poster} item={ready?item:resolved!} inline={inline} auto={auto}/>;
+  return <Stream mediaKey={id+":"+item.poster} lease={lease} key={id+item.poster} item={ready?item:resolved!} inline={inline} auto={auto}/>;
 }
-function Stream({item,inline,auto}:{item:Media;inline:boolean;auto:boolean}){
+function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:string;item:Media;inline:boolean;auto:boolean}){
   const ref=useRef<HTMLVideoElement>(null);
   const variants=item.variants??[];
   const connection=(navigator as Navigator & {connection?:{saveData?:boolean;downlink?:number}}).connection;
@@ -33,7 +39,18 @@ function Stream({item,inline,auto}:{item:Media;inline:boolean;auto:boolean}){
   const [failed,fail]=useState(false),[retry,reload]=useState(0);
   const [playing,play]=useState(false),[muted,mute]=useState(inline||item.kind==="gif");
   const [time,tick]=useState(0),[duration,length]=useState(0);
-  const position=useRef(0),rate=useRef(1);
+  const memory=lease&&item.kind==="video"?positions(lease):undefined;
+  const position=useRef(memory?.get(mediaKey)??0),rate=useRef(1);
+  function remember(node:HTMLVideoElement){
+    if(!memory||lease?.signal.aborted||!node.readyState)return;
+    memory.delete(mediaKey);
+    if(!node.ended&&node.currentTime>0)memory.set(mediaKey,node.currentTime);
+    if(memory.size>48)memory.delete(memory.keys().next().value!);
+  }
+  function restore(node:HTMLVideoElement){
+    const saved=memory?.get(mediaKey);
+    if(saved&&Number.isFinite(node.duration)&&saved<node.duration&&Math.abs(node.currentTime-saved)>.5)node.currentTime=saved;
+  }
   const hls=videoUrl(item.hls,true);
   const url=videoUrl(variants[quality]?.url)??(hls && document.createElement("video").canPlayType("application/vnd.apple.mpegurl")?hls:undefined);
   useLayoutEffect(()=>{
@@ -61,17 +78,19 @@ function Stream({item,inline,auto}:{item:Media;inline:boolean;auto:boolean}){
   if(failed)return <button onClick={()=>{fail(false);reload(n=>n+1);}}>Playback failed · Retry</button>;
   const clock=(s:number)=>Math.floor(s/60)+":"+String(Math.floor(s)%60).padStart(2,"0");
   return <><div className="movie"><video key={url+retry} ref={ref} playsInline preload={auto?"none":"metadata"} muted={muted} loop={item.kind==="gif"}
-    onPlaying={()=>play(true)} onPause={()=>play(false)} onTimeUpdate={e=>tick(e.currentTarget.currentTime)}
+    onPlaying={()=>play(true)} onPause={e=>{play(false);remember(e.currentTarget);}}
+    onTimeUpdate={e=>{const node=e.currentTarget;tick(node.currentTime);if(!node.paused&&!node.seeking)remember(node);}}
+    onEnded={e=>remember(e.currentTarget)}
     src={url} poster={imageUrl(item.poster)} onError={()=>fail(true)} onLoadedMetadata={e=>{
       const node=e.currentTarget;
       length(Number.isFinite(node.duration)?node.duration:0);
       node.playbackRate=rate.current;
-      if(position.current)node.currentTime=position.current;
+      if(position.current&&position.current<node.duration)node.currentTime=position.current;
     }}/>
     <div className="transport">
-      <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node)node.paused?void node.play().catch(()=>{}):node.pause();}}>{playing?"Ⅱ":"▶"}</button>
+      <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node){if(node.paused){restore(node);void node.play().catch(()=>{});}else node.pause();}}}>{playing?"Ⅱ":"▶"}</button>
       <small>{clock(time)} / {clock(duration)}</small>
-      <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current)ref.current.currentTime=Number(e.target.value);}}/>
+      <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current){ref.current.currentTime=Number(e.target.value);remember(ref.current);}}}/>
       {item.kind!=="gif"&&<button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}>{muted?"Unmute":"Mute"}</button>}
     </div></div>
     {!inline&&<div className="player-options">
