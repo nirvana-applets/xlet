@@ -66,15 +66,30 @@ export const changeWord:Command=({document:doc},a:Word)=>{
   if(!button)return blocked;
   const before=new Set(doc.querySelectorAll(dialog+" button"));
   let opened=false;
+  let confirmation:Element|undefined;
+  function removed(){
+    if(!confirmation||confirmation.isConnected||!owns()||doc.location.pathname!==list)return false;
+    const pane=[...doc.querySelectorAll(dialog)].at(-1)??doc.querySelector("main,[role=main]");
+    if(!pane||pane.querySelector('[role=progressbar],[aria-busy=true]'))return false;
+    const remaining=words(doc);
+    if(remaining.some(row=>row.title===a.word)||[...pane.querySelectorAll(unmute)].some(el=>el.getAttribute("aria-label")==="Unmute "+a.word))return false;
+    // Only accept a populated list or its explicit empty state. The add
+    // control can be an icon without an accessible name on mobile.
+    return remaining.length>0||!!pane.querySelector('[data-testid=emptyState]')||
+      [...pane.querySelectorAll("h1,h2,span,div,p,[role=heading]")].some(el=>!el.children.length&&
+        /^(?:mute words and phrases|you haven.t muted|no muted words|when you mute words|you aren.t muting)/i.test(el.textContent?.trim()??""));
+  }
   function confirm(el:Element,index:number){
     if(!index)return opened=verified()&&el===button;
     const pane=el.closest(dialog);
     if(!opened||!pane||before.has(el)||!owns()||doc.location.pathname!==list)return false;
     const choices=[...pane.querySelectorAll("button")].filter(node=>!before.has(node));
-    return choices.some(node=>node.textContent?.trim()==="Cancel")&&el.textContent?.trim()==="Unmute";
+    if(!choices.some(node=>node.textContent?.trim()==="Cancel")||el.textContent?.trim()!=="Unmute")return false;
+    confirmation=el;
+    return true;
   }
   return {steps:[{op:"click",target:{css,nth:[...doc.querySelectorAll(css)].indexOf(button)}},
     {op:"click",target:{css:dialog+" button",text:"Unmute",exact:true,strict:true},timeoutMs:2200}],
     guard:confirm,
-    until:()=>owns()&&doc.location.pathname===list&&!words(doc).some(row=>row.title===a.word)&&!button.isConnected&&!!doc.querySelector('[aria-label="Add muted word"]')&&!doc.querySelector('[role=progressbar]'),deadlineMs:5500};
+    until:removed,deadlineMs:5500};
 };
