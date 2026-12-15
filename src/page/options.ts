@@ -202,7 +202,12 @@ let report:{owner:string;target:string;attempt?:string}|undefined;
 function reportPath(doc:Document) {
   return /^\/i\/safety\/report[_a-z]*$/.test(doc.location.pathname);
 }
+export const dismissReport:Command=(_,a:Attempt)=>{
+  if (report?.owner===a.owner && report.target===a.target) report=undefined;
+  return {satisfied:true};
+};
 export const openReport:Command=({document:doc},a:Attempt)=>{
+  report=undefined;
   const button=item(doc,"report");
   if (!button || !current(doc,a) || !viewerHandle() || viewerHandle()===opened?.handle.toLowerCase()) return {blocked:true};
   return {steps:[{op:"click",target:{css:selector,nth:[...doc.querySelectorAll(selector)].indexOf(button)}}],

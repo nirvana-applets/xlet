@@ -28,6 +28,11 @@ export function Report({lease}:{lease:Lease}){
     void read().catch(()=>{if(live)fail("Couldn’t read this report step.");});
     return ()=>{live=false;};
   },[lease,client,revision]);
+  const target=useRef("");
+  if(step)target.current=step.target;
+  useEffect(()=>()=> {
+    if(target.current)void client.context("primary").invoke("dismissReport",{owner:lease.owner,target:target.current}).catch(()=>{});
+  },[client,lease]);
   function close(){
     if(locked.current)return;
     setLeaveGuard(null);
