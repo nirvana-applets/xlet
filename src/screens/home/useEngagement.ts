@@ -1,3 +1,4 @@
+import {invalidateHistory} from "../../data";
 import { engagementStore } from "../../data/engagement";
 import { useHacklet, useRouterActions } from "hacklet/sdk/react";
 import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
@@ -56,6 +57,7 @@ export function useEngagement(lease:Lease) {
       if (lease.signal.aborted) return;
       client.debug("engagement.elapsed",{action,on,check,result,ms:Math.round(performance.now()-event.timeStamp)});
       if (result==="observed") {
+        invalidateHistory(lease,action);
         store.set(key,on?"on":"off",on);
         if (action==="bookmark") show({text:on?"Added to your Bookmarks":"Bookmark removed",
           action:on?{label:"View",run:()=>navigate({url:"/i/history"})}:undefined});

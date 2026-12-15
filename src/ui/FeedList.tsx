@@ -11,20 +11,6 @@ type Props<T> = {
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
-function useSkeleton(loading:boolean) {
-  const [visible,set] = useState(false);
-  const until = useRef(0);
-  useEffect(() => {
-    if (loading === visible) return;
-    const timer = setTimeout(() => {
-      if (loading) until.current = Date.now()+500;
-      set(loading);
-    },loading ? 250 : Math.max(0,until.current-Date.now()));
-    return () => clearTimeout(timer);
-  },[loading,visible]);
-  return visible;
-}
-
 export function FeedList<T extends Row>({estimate,label="posts",header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
   const port = useRef<HTMLDivElement>(null);
   const head=useRef<HTMLDivElement>(null);
@@ -69,7 +55,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     observer.observe(port.current!);
     return () => observer.disconnect();
   },[]);
-  const skeleton = useSkeleton(!feed.rows.length && !feed.empty && !feed.error);
+  const skeleton = !feed.rows.length && !feed.empty && !feed.error;
   useLayoutEffect(()=>{
     if (!head.current) return;
     const watch=new ResizeObserver(([entry])=>setInset(entry.contentRect.height));
@@ -125,7 +111,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
       clearTimeout(timer);
       timer=window.setTimeout(settle,150);
       memory.top = node.scrollTop;
-      if (Math.abs(memory.top-anchor) >= Math.max(1,viewport/4)) {
+      if (Math.abs(memory.top-anchor) >= Math.max(1,viewport/2)) {
         anchor=memory.top;
         const next=anchor;
         startTransition(()=>scroll(next));

@@ -1,3 +1,4 @@
+import {acquire,kept} from "../../data";
 import { bioEdits } from "../../write/relationship";
 import {useContext} from "react";
 import {RecoveryContext} from "../settings/Recovery";
@@ -5,7 +6,6 @@ import {Panel} from "../../sheets/Panel";
 import {useToast} from "../../ui/feedback";
 import {useEffect,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
-import {feedStore} from "hacklet/sdk/data";
 import type {Lease} from "../../account/boundary";
 import {profileScope,type Person,type Profile} from "../../shared/profile";
 import {Notice,Skeleton} from "../../ui/states";
@@ -23,41 +23,42 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
   const [confirm,ask]=useState(false);
   const [busy,work]=useState(false);
   const [unknown,lock]=useState(false);
-  const [info,set]=useState<Profile>();
-  const [rows,people]=useState<readonly Person[]>([]);
+  const filter=profileScope(path);
+  const cached=filter?kept<Person,Profile>(lease,list?"people":"profile",filter):undefined;
+  const [info,set]=useState<Profile|undefined>(cached?.value??undefined);
+  const [rows,people]=useState<readonly Person[]>(cached?.items??[]);
   const [failed,fail]=useState(false);
   const [revision,refresh]=useState(0);
   const [memory]=useState(position);
-  const [ready,loaded]=useState(false),[paging,page]=useState(false),[ended,end]=useState(false),[moreError,miss]=useState(false);
+  const [ready,loaded]=useState(!!cached?.items.length || !!cached?.complete),[paging,page]=useState(false),[ended,end]=useState(false),[moreError,miss]=useState(false);
   const [scope,scopeTo]=useState(path);
   if(scope!==path){
-    scopeTo(path);people([]);loaded(false);end(false);miss(false);page(false);
-    if(info?.state)set({...info,state:undefined});
+    scopeTo(path);people(cached?.items??[]);loaded(!!cached?.items.length || !!cached?.complete);end(false);miss(false);page(false);
+    set(cached?.value??undefined);
   }
-  const filter=profileScope(path);
   const base="/"+path.split("/")[1];
   const go=(url:string)=>navigate({url,sameDocument:true});
-  const retry=()=>{refresh(n=>n+1);go(path);};
+  const retry=()=>{refresh(n=>n+1);void client.context("primary").reload().catch(()=>fail(true));};
   useEffect(()=>{
     if (!filter) return;
     fail(false);
-    const store=feedStore<Person,Profile>(client.context("primary"),list?"people":"profile",{key:lease.owner.slice(2)+"-"+filter,id:"profile-view",persist:false});
-    const timer=setTimeout(()=>fail(true),12000);
+    const store=acquire<Person,Profile>(client,lease,list?"people":"profile",filter);
+    const route=client.context("primary").subscribe(()=>{if(client.context("primary").state.error)fail(true);});
     function read() {
       if (lease.signal.aborted) return;
       const value=store.getSnapshot();
       if (value.status==="error") fail(true);
       if (value.status!=="ready" || !store.watch.get().bound) return;
       if (list && (value.items.length || value.complete)) {
-        people(value.items);loaded(true);end(value.complete || value.items.length>=100);
+        people(value.items);loaded(true);end(value.complete || value.items.length>=160);
         page(false);miss(false);
       }
       else if (value.value?.handle?.toLowerCase()===base.slice(1).toLowerCase()) set(value.value);
       else return;
-      clearTimeout(timer);fail(false);
+      fail(false);
     }
     const stop=store.subscribe(read);read();
-    return ()=>{clearTimeout(timer);stop();store.close();};
+    return ()=>{route();stop();store.close();};
   },[lease,client,filter,list,base,revision]);
   const loading=failed?<Notice title={list?"Couldn’t load accounts":"Couldn’t load this profile"}><button className="button secondary" onClick={retry}>Retry</button></Notice>:<Skeleton label="Loading profile"/>;
   if (list) return <>

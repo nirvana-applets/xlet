@@ -1,8 +1,8 @@
+import {acquire,kept} from "../../data";
 import {RecoveryContext} from "../settings/Recovery";
 import {useToast} from "../../ui/feedback";
 import {useContext,useEffect,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
-import {feedStore} from "hacklet/sdk/data";
 import type {Lease} from "../../account/boundary";
 import {section,type Entry} from "../../shared/sections";
 import {blank,type Feed} from "../../data/feed";
@@ -31,9 +31,13 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     } catch {toast({text:"Couldn’t check this setting"});}
     finally {save("");}
   }
-  const [feed,set]=useState<Feed<Entry>>(blank);
+  function initial():Feed<Entry>{
+    const saved=key?kept<Entry>(lease,"sections",key):undefined;
+    return {...blank<Entry>(),rows:saved?.items??[],empty:!!saved?.complete&&!saved.items.length};
+  }
+  const [feed,set]=useState(initial);
   const [scope,scopeTo]=useState(key);
-  if(scope!==key){scopeTo(key);set(blank());}
+  if(scope!==key){scopeTo(key);set(initial());}
   const verified=path==="/settings/accessibility" && feed.rows.some(row=>row.setting);
   useEffect(()=>{
     if (!verified || lease.signal.aborted) return;
@@ -52,15 +56,14 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   const go=(url:string)=>navigate({url,sameDocument:true,skipGuard:!!group});
   useEffect(()=>{
     if (!key) return;
-    const store=feedStore<Entry>(client.context("primary"),"sections",{id:"section-"+key,key:lease.owner.slice(2)+"-"+key,persist:false});
+    const store=acquire<Entry>(client,lease,"sections",key);
     const fail=()=>set(old=>({...old,error:"failed"}));
-    const timer=setTimeout(fail,12000);
+    const route=client.context("primary").subscribe(()=>{if(client.context("primary").state.error)fail();});
     function read(){
       if (lease.signal.aborted) return;
       const next=store.getSnapshot();
       if (next.status==="error") fail();
       if (next.status!=="ready" || !store.watch.get().bound || (!next.items.length&&!next.complete)) return;
-      clearTimeout(timer);
       if (key?.startsWith("lists-") && !key.endsWith("-members") && !key.endsWith("-followers")) {
         if (!titles.has(lease)) titles.set(lease,new Map());
         const names=titles.get(lease)!;
@@ -72,7 +75,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       set({...blank<Entry>(),rows:next.items,empty:!next.items.length});
     }
     const stop=store.subscribe(read);read();
-    return ()=>{clearTimeout(timer);stop();store.close();};
+    return ()=>{route();stop();store.close();};
   },[lease,key,revision,client]);
   if (!key) return <Notice title="This page isn’t available"/>;
   if (!positions.has(lease)) positions.set(lease,new Map());
@@ -81,6 +84,8 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     if (cache.size>=24) cache.delete(cache.keys().next().value!);
     cache.set(key,position());
   }
+  const refresh=()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();};
+  if(key==="settings-languages" && feed.empty)return <Notice title="Couldn’t verify language settings"><button className="button secondary" onClick={refresh}>Retry</button></Notice>;
   const list=!key.startsWith("alerts-");
   const settings=key.startsWith("settings-"),community=key.startsWith("communities-");
   const label=key.startsWith("post-")?"post activity":settings?"settings":community?"Communities":key==="premium"?"Premium":list?"Lists":"notifications";
@@ -89,7 +94,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
         onClick={()=>navigate({url:label==="All"?"/notifications":"/notifications/"+label.toLowerCase(),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>}
     <FeedList key={key} feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
-      label={label} busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
+      label={label} busy={false} refresh={refresh} reveal={()=>{}}
       render={row=>row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>
         <span>{row.title}{saving===row.id&&<small>Checking…</small>}</span><i className={"sw"+(row.enabled?" on":"")}/>
       </button>:<div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>

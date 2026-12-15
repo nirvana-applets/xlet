@@ -8,10 +8,9 @@ import {openBrowser} from "../../ui/Outside";
 import { PostMenu,type Menu } from "./PostMenu";
 import { useEngagement } from "./useEngagement";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { useHacklet, useRouterActions } from "hacklet/sdk/react";
+import { useHacklet, useRouter, useRouterActions } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
-import { articleStore } from "../../data/articles";
-import { blank } from "../../data/feed";
+import { articleStore,retainedArticles } from "../../data/articles";
 import { position, FeedList } from "../../ui/FeedList";
 import {Brief} from "../../ai/Tools";
 import {settings as aiSettings} from "../../ai/provider";
@@ -31,14 +30,10 @@ function session() { return {tab:"for-you",positions:new Map<string,ReturnType<t
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
 type Surface={search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
 export function Timeline({search,postId,surface,header,empty}:Surface) {
-  const {lease}=useAccount();
-  const {reload}=useRouterActions();
-  const [expired,set]=useState(false);
-  useEffect(()=>{
-    set(false);
-    if (!lease) { const timer=setTimeout(()=>set(true),13000); return ()=>clearTimeout(timer); }
-  },[lease]);
-  if (!lease) return expired ? <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
+  const {lease,state}=useAccount();
+  const {reload,state:route}=useRouter();
+  if (!lease) return route.contexts.primary.page.status==="error" || state==="unavailable" || state==="clear-failed" || state==="signed-out" || state==="changed" ?
+    <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
   if (!sessions.has(lease)) sessions.set(lease,session());
   return <Reader search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
 }
@@ -127,11 +122,11 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     positions.set(filter,position());
   }
   const memory=positions.get(filter)!;
-  const [feed,set]=useState(blank<Post>);
+  const [feed,set]=useState(()=>retainedArticles(lease,filter));
   const [request,start]=useState({kind:"open",count:0});
   const [busy,working]=useState(false);
   const [scope,scopeTo]=useState(filter);
-  if(scope!==filter){scopeTo(filter);set(blank());start({kind:"open",count:0});}
+  if(scope!==filter){scopeTo(filter);set(retainedArticles(lease,filter));start({kind:"open",count:0});}
   const detail=/^\d+$/.test(filter);
   useEffect(()=>{
     let active=true;
@@ -142,18 +137,18 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (!active || lease.signal.aborted) return;
       set(old=>({...old,error:more?"more":"failed"})); working(false);
     };
-    const timer=setTimeout(fail,12000);
+    const route=ctx.subscribe(()=>{if(ctx.state.error)fail();});
     const read=()=>{
       if (!active || lease.signal.aborted) return;
       const next=store.getSnapshot();
       if (!next.rows.length && !next.empty && !next.error) return;
       if (detail && !next.empty && !next.rows.some(p=>p.id===filter || p.focalAlias===filter)) return;
       if (more && next.rows.length<=request.count && !next.end && !next.limited) return;
-      clearTimeout(timer); working(false); set(next);
+      working(false); set(next);
     };
     const stop=store.subscribe(read);
     if (request.kind==="open") read();
-    if (more || (!detail && !header)) void boundary.ready().then(()=>{ if (!active || lease.signal.aborted) return; return ctx.invoke(more?"morePosts":"selectTimeline",{filter,refresh:request.kind==="refresh"}); }).then(result=>{
+    if (more || (request.kind==="open" && (filter==="for-you" || filter==="following"))) void boundary.ready().then(()=>{ if (!active || lease.signal.aborted) return; return ctx.invoke(more?"morePosts":"selectTimeline",{filter,refresh:request.kind==="refresh"}); }).then(result=>{
       if (!result || !active) return;
       if (result.outcome!=="observed" || (result.value as {blocked?:boolean})?.blocked) {
         // A restored feed may arrive before the site remounts its tab strip.
@@ -161,10 +156,15 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       }
     }).catch(fail);
     else if (request.kind==="refresh") {
-      if (header && ctx.state.url) void ctx.navigate(ctx.state.url,{sameDocument:true,mode:"replace"}).catch(fail);
-      else void ctx.reload().catch(fail);
+      void ctx.reload().then(async()=>{
+        if(filter!=="following" && filter!=="for-you") return;
+        await ctx.wait({target:{css:'[role=tab][aria-selected=true]'},state:"attached"},10000);
+        if(!active || lease.signal.aborted)return;
+        const result=await ctx.invoke<{blocked?:boolean}>("selectTimeline",{filter});
+        if(result.outcome!=="observed" || result.value?.blocked)fail();
+      }).catch(fail);
     }
-    return ()=>{active=false;clearTimeout(timer);stop();store.close();};
+    return ()=>{active=false;route();stop();store.close();};
   },[client,ctx,lease,filter,request,detail,memory]);
   const [threadError,threadFail]=useState("");
   const [choices,available]=useState<string[]>([]);

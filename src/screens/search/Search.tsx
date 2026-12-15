@@ -1,3 +1,4 @@
+import {acquire,kept} from "../../data";
 import {useEffect,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {feedStore} from "hacklet/sdk/data";
@@ -93,27 +94,30 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   const explore=url.pathname.startsWith("/explore");
   const active=explore?url.pathname.split("/")[3]??"for-you":url.searchParams.get("f")||"top";
   const showPosts=!explore && ["top","live","media"].includes(active);
-  const [feed,set]=useState<Feed<Result>>(blank);
+  function initial():Feed<Result>{
+    const saved=key?kept<Result>(lease,"discovery",key):undefined;
+    return {...blank<Result>(),rows:saved?.items??[],empty:!!saved?.complete&&!saved.items.length};
+  }
+  const [feed,set]=useState(initial);
   const [scope,scopeTo]=useState(key);
-  if(scope!==key){scopeTo(key);set(blank());}
+  if(scope!==key){scopeTo(key);set(initial());}
   const [revision,refresh]=useState(0);
   const go=(url:string)=>navigate({url,sameDocument:true});
-  function retry(){set(old=>({...old,error:undefined}));refresh(n=>n+1);go(url.href);}
+  function retry(){set(old=>({...old,error:undefined}));refresh(n=>n+1);void client.context("primary").reload().catch(()=>set(old=>({...old,error:"failed"})));}
   useEffect(()=>{
     if (!key || showPosts) return;
-    const store=feedStore<Result>(client.context("primary"),"discovery",{key:lease.owner.slice(2)+"-"+key,id:"discover-list",persist:false});
+    const store=acquire<Result>(client,lease,"discovery",key);
     function failed(){set(old=>({...old,error:"failed"}));}
-    const timer=setTimeout(failed,12000);
+    const route=client.context("primary").subscribe(()=>{if(client.context("primary").state.error)failed();});
     function read(){
       if (lease.signal.aborted) return;
       const next=store.getSnapshot();
       if (next.status==="error") failed();
       if (next.status!=="ready" || !store.watch.get().bound || (!next.items.length&&!next.complete)) return;
-      clearTimeout(timer);
       set({...blank<Result>(),rows:next.items,empty:!next.items.length});
     }
     const stop=store.subscribe(read);read();
-    return ()=>{clearTimeout(timer);stop();store.close();};
+    return ()=>{route();stop();store.close();};
   },[lease,client,key,revision,showPosts]);
   if (!key) return <Notice title="This search isn’t available"/>;
   const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
