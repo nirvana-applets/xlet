@@ -4,7 +4,7 @@ import {Sections} from "./Sections";
 import {Timeline} from "../home/Timeline";
 import {Notice} from "../../ui/states";
 export function Overview({path,lease}:{path:string;lease:Lease}) {
-  const {navigate}=useRouter();
+  const {navigate,viewWebsite}=useRouter();
   const match=path.match(/^\/i\/communities\/(\d{1,20})(?:\/(about|members))?$/);
   if (path==="/i/premium_sign_up" || path==="/i/communities/suggested") return <>
     <h2 style={{paddingInline:"var(--edge)"}}>{path.endsWith("suggested")?"Explore Communities":"Plans and benefits"}</h2>
@@ -13,6 +13,7 @@ export function Overview({path,lease}:{path:string;lease:Lease}) {
   if (!match) return <Notice title="Community unavailable"/>;
   const base="/i/communities/"+match[1];
   return <>
+    <button className="row" onClick={()=>{if(!lease.signal.aborted)viewWebsite("primary");}}>Manage membership on X ↗︎ opens website</button>
     <div className="timelines" role="tablist">{["Posts","About","Members"].map(label=>{
       const url=base+(label==="Posts"?"":"/"+label.toLowerCase());
       return <button key={url} role="tab" aria-selected={url===path} onClick={()=>navigate({url,sameDocument:true})}>{label}</button>;

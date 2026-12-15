@@ -5,10 +5,13 @@ import {historyKey} from "../../shared/sections";
 import type {Lease} from "../../account/boundary";
 import {Timeline} from "../home/Timeline";
 import {Sections} from "./Sections";
-import {Notice} from "../../ui/states";
+
 const kept=new WeakSet<Lease>();
 export function Library({lease,path}:{lease:Lease;path:string}) {
-  const {navigate}=useRouter();
+  const {navigate,viewWebsite,state}=useRouter();
+  const manage=(label:string)=><button className="row" onClick={()=>{
+    if(!lease.signal.aborted&&new URL(state.contexts.primary.url??"https://x.com").pathname===path)viewWebsite("primary");
+  }}>{label} ↗︎ opens website</button>;
   const go=(url:string)=>navigate({url,sameDocument:true,mode:"replace"});
   const [term,search]=useState("");
   const [local,select]=useState(kept.has(lease)||pendingImport.has(lease));
@@ -31,12 +34,15 @@ export function Library({lease,path}:{lease:Lease;path:string}) {
   </>;
   if (/^\/\w{1,15}\/lists(?:\/memberships)?$/.test(path)) {
     const base=path.split("/memberships")[0];
-    return <>{tabs({Lists:base,"Member of":base+"/memberships"})}<Sections key={path} path={path} lease={lease}/></>;
+    return <>{base.toLowerCase()==="/"+lease.handle?.toLowerCase()+"/lists"&&path===base&&
+      <button className="row" onClick={()=>navigate({url:"/i/lists/create",sameDocument:true})}>Create List</button>}
+      {tabs({Lists:base,"Member of":base+"/memberships"})}<Sections key={path} path={path} lease={lease}/></>;
   }
   const list=path.match(/^\/i\/lists\/(\d{1,20})(?:\/(members|followers))?$/);
-  if (!list) return <Notice title="List editing is unavailable"/>;
+  if (!list) return manage(path==="/i/lists/create"?"Create List on X":"Manage List on X");
   const base="/i/lists/"+list[1];
   return <>
+    {manage(list[2]==="members"?"Manage members on X":"List options on X")}
     {tabs({Posts:base,Members:base+"/members",Followers:base+"/followers"})}
     {list[2]?<Sections key={path} path={path} lease={lease}/>:<Timeline surface={"list-"+list[1]} header={<></>} empty="No posts in this List"/>}
   </>;
