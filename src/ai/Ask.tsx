@@ -270,7 +270,10 @@ export function Ask({
         {!data && !error ? (
           <Skeleton label="Loading providers" />
         ) : !p ? (
-          <>{error && <p role="alert">{error}</p>}<AddProvider lease={l} done={load}/></>
+          <>{error && <p role="alert">{error}</p>}<AddProvider lease={l} done={load} pending={question.trim()&&!resume&&!draft?{
+            preview:provider=>payload(provider,question,included,history).body,
+            send:provider=>void start(provider,payload(provider,question,included,history))
+          }:undefined}/></>
         ) : (
           <>
             {posts.length > 1 && !resume && !chat && (

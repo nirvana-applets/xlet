@@ -59,14 +59,14 @@ export function Check({
       task.current?.abort();
     };
   }, [text, scope, retry, l]);
-  async function run() {
-    if (!provider || !key || task.current) return;
+  async function run(selected=provider) {
+    if (!selected || !key || task.current) return;
     const a = new AbortController();
     task.current = a;
     wait(true);
     report("");
     try {
-      const r = { ...(await check(c, l, provider, text, a.signal)), at: Date.now(), key };
+      const r = { ...(await check(c, l, selected, text, a.signal)), at: Date.now(), key };
       if (a.signal.aborted) return;
       show(r);
       count(c, l, "checked");
@@ -112,7 +112,9 @@ export function Check({
             <p>Loading…</p>
           )
         ) : !provider ? (
-          <AddProvider check lease={l} done={()=>refresh(retry+1)}/>
+          <AddProvider check lease={l} done={()=>refresh(retry+1)} pending={enough(text)?{
+            preview:()=>bodyFor(text),send:selected=>{set(selected);void run(selected);}
+          }:undefined}/>
         ) : !enough(text) ? (
           <p>Too short to check reliably · 50 words minimum</p>
         ) : (

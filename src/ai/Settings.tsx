@@ -32,18 +32,19 @@ import {
   type Settings,
 } from "./provider";
 import "./ai.css";
-export function AddProvider({lease, done, check=false}:{lease:Lease;done():void;check?:boolean}) {
+type Pending={preview(p:Provider):string;send(p:Provider):void};
+export function AddProvider({lease, done, check=false,pending}:{lease:Lease;done():void;check?:boolean;pending?:Pending}) {
   const [adding,open]=useState(false);
   return <>
     <p>{check?"Check needs a Pangram key.":"Choose an AI provider or try Demo offline."}</p>
     <button className="button primary" onClick={()=>open(true)}>Add a provider</button>
     {adding && <Panel kind="sheet" title="AI providers" close={()=>open(false)}>
-      <AISettings lease={lease} initial={check?"pangram":""} saved={()=>{open(false);done();}}/>
+      <AISettings pending={pending} lease={lease} initial={check?"pangram":""} saved={()=>{open(false);done();}}/>
       <button className="row" onClick={()=>open(false)}>Back</button>
     </Panel>}
   </>;
 }
-export function AISettings({ lease: l, initial="", saved }: { lease: Lease; initial?:string; saved?:()=>void }) {
+export function AISettings({ lease: l, initial="", saved,pending }: { pending?:Pending;lease: Lease; initial?:string; saved?:()=>void }) {
   const { boundary } = useAccount();
   const erasing=useRef(false);
   const [eraseState,markErase]=useState<"idle"|"busy"|"failed">("idle");
@@ -204,7 +205,7 @@ export function AISettings({ lease: l, initial="", saved }: { lease: Lease; init
       )}
       </>}
       {entry && (
-        <Editor saved={saved} key={entry.id} region={open}
+        <Editor pending={pending} saved={saved} key={entry.id} region={open}
           lease={l}
           ready={ready || panel==="demo"}
           id={entry.id}
@@ -248,7 +249,7 @@ export function AISettings({ lease: l, initial="", saved }: { lease: Lease; init
   );
 }
 function Editor({
-  saved,
+  pending,saved,
   region,
   lease: l,
   ready,
@@ -257,6 +258,7 @@ function Editor({
   close,
 }: {
   lease: Lease;
+  pending?:Pending;
   saved?:()=>void;
   region(id:string):void;
   ready: boolean;
@@ -279,6 +281,14 @@ function Editor({
     [instructions, edit] = useState(previous?.instructions ?? "");
   const [rate, price] = useState(String(previous?.rate ?? "")),
     [limit, cap] = useState(String(previous?.limit ?? ""));
+  const [consent,approve]=useState("");
+  let preview="";
+  if(pending && model.trim() && id!=="demo"){
+    try{
+      const dest=originOf(origin.trim());
+      preview=dest+" · "+model.trim()+"\n"+pending.preview({id,origin:dest,model:model.trim(),instructions,binding:""});
+    }catch{/* Invalid inputs must be corrected before reviewing. */}
+  }
   const key = binding(l.owner, id);
   const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
@@ -391,7 +401,10 @@ function Editor({
               : [...others, { ...s.providers.find((x) => x.id === id), ...item }],
         };
       });
-      if(mounted.current)(saved??close)();
+      if(mounted.current){
+        (saved??close)();
+        if(action==="key"&&preview&&consent===preview&&!l.signal.aborted)pending?.send(item);
+      }
     } catch (e) {
       report(
         e instanceof Error && e.name === "Error"
@@ -480,6 +493,9 @@ function Editor({
               : (previous ? "•••••••• · " : "") + "Keys stay in Hacklet’s secure storage on this phone."}
         </p>
         <p role="status">{busy ? "Working…" : note}</p>
+        {preview && <><details><summary>Review pending request</summary><pre>{preview}</pre></details>
+          <label><input type="checkbox" checked={consent===preview} disabled={busy}
+            onChange={e=>approve(e.target.checked?preview:"")}/> Send this request to {origin} after saving. Provider charges may apply.</label></>}
         <button className="button primary" disabled={busy || !ready} onClick={() => void run("key")}>
           {id === "keyless" ? "Confirm destination" : previous ? "Replace key" : "Enter key"}
         </button>
