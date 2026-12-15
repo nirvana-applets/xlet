@@ -401,7 +401,7 @@ Phone, development revisions 23–27, 15 December 2026. Observed means a respons
 | Probe | Result |
 | --- | --- |
 | Home and selection | Observed. Following showed `HomeLatestTimelineQuery`, selecting For you produced `HomeTimeline`, then Following was selected again. `data.home.home_timeline_urt.instructions[]`, `[role=tab][aria-selected=true]`, `article`, status anchors and id suffixes `-author`, `-text`, `-counts`. No reliance on a tweet test id. |
-| Identity | Observed. `viewerQuery.data.viewer.user_results.result.rest_id` on Chat routes. Home showed an account menu and badge query but no verified viewer id on the cold read. An author or account-menu label is insufficient. Do not visit Chat just to obtain identity. |
+| Identity | Observed on WebView. Chat has viewerQuery.data.viewer.user_results.result.rest_id. Home supplied no usable id or bootstrap. After the badge response, opening Account menu produced a dialog with one Profile path and matching duplicate handle labels. Close can be absent. Escape worked after the entrance animation. The page never visits Chat for identity. See decision-0022. |
 | Search | Observed. Filling the Explore combobox triggered `globalSearchTypeaheadQuery.viewer`. Suggestion matching and obsolete-result rejection unproven. |
 | Notifications | Observed badge operation `fetchNotificationBadgeCountsQuery`. Blocked timeline. Opening it can mark items read. |
 | Messages | Blocked. Inbox, requests and compose were opened. `GetUsersByIdsForXChat.get_member_results` and `viewerQuery` do not establish message data. Requests produced `GetMessageRequestsPageQuery.get_message_requests_page` and `DmSettingsQuery.dm_settings`. Enter Passcode appeared. No passcode entry or outgoing action. DM-1 inbox, DM-2 state coverage, DM-3 requests, DM-4 conversation and older pages, DM-5 delivery, DM-6 recipient picker, DM-7 info, DM-8 lock recurrence, DM-9 inbox actions, DM-10 groups and DM-11 end-to-end proof remain open. |
@@ -427,7 +427,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | --- | --- | --- | --- | --- |
 | SYS-1 | P0 | A2a | built | static |
 | SYS-2 | P0 | A2a | built | phone observed, partial |
-| SYS-3 | P0 | A2a | blocked, verified viewer missing on Home | static |
+| SYS-3 | P0 | A2a | partial, tab geometry and scrolling still open | phone observed |
 | SYS-4 | P0 | A2c | built, integration blocked on owner | static |
 | SYS-5 | P0 | A2c | built, integration blocked on owner | static |
 | SYS-6 | P0 | A2a | built, variants unverified | static |
@@ -441,8 +441,8 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | THEME-2 | P0 | A2a | built | phone observed, partial |
 | THEME-3 | P1 | A2a | built | phone observed, preview only |
 | SHELL-1 | P0 | A2a | built | phone observed, partial |
-| SHELL-2 | P0 | A2a | blocked, verified viewer missing on Home | static |
-| SHELL-3 | P1 | A2a | blocked, verified viewer missing on Home | static |
+| SHELL-2 | P0 | A2a | partial, drawer profile and counts missing | phone observed |
+| SHELL-3 | P1 | A2a | blocked, switch and logout not implemented | phone observed, verified status only |
 | SHELL-4 | P1 | A2a | built | static |
 | SHELL-5 | P0 | A2a | built | phone observed, partial |
 | SHELL-6 | P0 | A2a | built, inline entity integration pending | synthetic |
@@ -560,10 +560,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SET-12 | P0 | A4h | not started | static |
 | SET-13 | P1 | A4h | not started | static |
 | SET-14 | P1 | A4h | not started | static |
-| AUTH-1 | P0 | A2b | blocked, verified viewer missing on Home | static |
-| AUTH-2 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
-| AUTH-3 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
-| AUTH-4 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
+| AUTH-1 | P0 | A2b | partial, Home verified but sign-in return untested | phone observed |
+| AUTH-2 | P0 | A2b | partial, revocation and local journal built, live expiry and return blocked | synthetic, phone observed on re-entry |
+| AUTH-3 | P0 | A2b | blocked, no native logout or live return | synthetic |
+| AUTH-4 | P0 | A2b | partial, separate owner keys and journal, durable stores and second account unverified | synthetic, phone observed with one account |
 | STATE-1 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-2 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-3 | P0 | A2c | built, integration blocked on owner | static |
@@ -703,8 +703,8 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | S0 diagnostics shell | Verified on phone | Revision 21 stalled at Opening X. Revision 22 reported first layout, displayed diagnostics and listed enabled capabilities on tap. Normal build excludes the marker. |
 | A1 routing and scaffold | Built | Static checks passed. Revision 28 opened the native unavailable page on the signed-out redirect. |
 | A2a shell | Partial | Revisions 29–31. Home, Chat, Explore, Android Back, appearance, drawer, three palettes and Dim reopen observed. Badges, profile, scrolling, system bars and full route matrix unverified. |
-| A2b account | Blocked on Home identity | WebView on revisions 32 and 33 gave no verified viewer. No sign-out or second account. Synthetic generation, cancellation, cache and erase checks passed. |
+| A2b account | Home verified, live sign-out and return blocked | Revisions 54–55 on Android 11. Accounts showed verified in Light, Dim and Lights out. Explore and Back from Settings cleared the old lease on document replacement and Home verified again. Sign-out, second account and GeckoView signed-in checks remain open. Synthetic checks covered conflicting handles, invalid bootstrap ids, sign-out and cancellation. |
 | A2c feeds | Components built, integration blocked | Synthetic merge checks and phone appearance preview. No verified private timeline, scroll timing or end proof. |
-| A2d recovery | Contract built, no live driver | Revision 36 locked Unconfirmed actions on an unverified page. Synthetic receipt and no-replay checks passed. Phone storage durability unverified. |
+| A2d recovery | Contract built, no live driver | Revision 54 locked recovery after loading X Settings. Revision 55 keeps Appearance and Unconfirmed actions local over Home. The empty journal opened in System (light), Dim and Lights out. Back returned through Settings to Home. No pending record or restart verified live. |
 | A2e hand-off | Partial | Revisions 37 and 38. Cancel and Android Back closed the sign-in confirmation. Synthetic matching reached 108 registered paths. No credentials entered or live challenge tested. |
 | A2 controls | Built | Revision 39 showed the selected theme in Settings, opened locked recovery, and returned via Back. Other row variants static only. |

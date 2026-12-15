@@ -132,3 +132,9 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 - Date and origin: 2026-12-15; the user, answering the plan's open questions.
 - Choice and rationale: (1) The account on the phone is a test account: any action needed to test may be performed on it, reversible or not, except terminal ones such as deleting the account. This replaces the narrower live-write authority of decision-0010. Actions that affect other people (reports, blocks, messages to strangers) are still only prepared, an agent's caution within that authority. (2) Reader-initiated snapshots are allowed, and the platform guidance is extended for them (decision-0013's gate is lifted). (3) The 0.6.0 test files are removed with the code they tested; no new tests are written. (4) The manifest schema number stays 6 on the branch; the release numbering is decided at release.
 - Evidence and supersession: Supersedes the live-write part of decision-0010 and the gate in decision-0013.
+
+## decision-0022: Verify the viewer from the current X document
+
+- Date and origin: 2026-12-15, orchestrator ruling after Home verification failed.
+- Prefer the numeric viewer id, then the bootstrap session id with its matching user. Otherwise accept one lower-case handle from signed-in Profile navigation or the account menu. Numeric handles have a separate namespace. Correlate the two forms only within the same document. Conflicting evidence invalidates that document.
+- Home on mobile exposes the handle inside the account dialog. Read it through X's Account menu and Close controls. Never use an author or open another destination to infer identity. This extends the evidence for decision-0011 without changing retention.

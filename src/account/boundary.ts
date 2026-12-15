@@ -1,6 +1,6 @@
 import type { Hacklet } from "hacklet/sdk";
 
-export type Identity = {state:"verified"; id:string} | {state:"unverified" | "signed-out" | "changed"};
+export type Identity = {state:"verified"; id:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
 export type Lease = { owner:string; generation:number; signal: AbortSignal };
 type Snapshot = { lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" };
 type Store = { clear(): void; erase?(owner:string): Promise<void> };
@@ -14,6 +14,7 @@ export function createBoundary(client: Hacklet) {
   const primary = client.context("primary");
   const viewer = primary.watch<Identity>("account-viewer", {reader:"viewer"}, {persist:false});
   function publish(next: Snapshot) {
+    client.debug("viewer.state",{state:next.state});
     snapshot = next;
     listeners.forEach(fn => fn());
   }
@@ -34,11 +35,24 @@ export function createBoundary(client: Hacklet) {
     const results = await Promise.allSettled(client.contextIds.map(id => client.forgetCached(id)));
     publish({state: failed || results.some(r => r.status === "rejected") ? "clear-failed" : next, lease:null});
   }
+  let attempted = -1;
+  async function inspectMenu(generation:number) {
+    attempted = generation;
+    const result = await primary.invoke("openViewer");
+    // X ignores Escape during the drawer entrance. Identity is delivered
+    // independently while it animates. Never dismiss a different document.
+    if (result.noop || (result.outcome !== "observed" && result.completedSteps !== 1)) return;
+    await new Promise(resolve => setTimeout(resolve,500));
+    if (primary.state.generation === generation && !client.website.state.shown)
+      await primary.invoke("closeViewer");
+  }
   function read() {
     if (snapshot.state === "clearing" || snapshot.state === "clear-failed") return;
     const event = viewer.get();
     const value = event.bound && !event.stale && event.status === "ready" ? event.value : null;
-    const owner = value?.state === "verified" && /^[1-9][0-9]{0,19}$/.test(value.id) ? "x_" + value.id : null;
+    if (value?.state === "menu" && !snapshot.lease && attempted !== primary.state.generation && !client.website.state.shown)
+      void inspectMenu(primary.state.generation);
+    const owner = value?.state === "verified" && /^(?:[1-9][0-9]{0,19}|handle_[a-z0-9_]{1,15})$/.test(value.id) ? "x_" + value.id : null;
     if (snapshot.lease) {
       if (snapshot.lease.owner !== owner) void clear(value?.state === "signed-out" ? "signed-out" : "unverified");
       return;

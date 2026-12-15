@@ -51,7 +51,9 @@ export function Shell() {
   }
   function go(label: string, url?: string) {
     dismiss();
-    if (url) navigate({url});
+    // Appearance and recovery are local. Keep the verified page underneath.
+    if (url === "/settings") navigate({screen:"local-settings"});
+    else if (url) navigate({url});
     else navigate({screen:"gap", params:{label}});
   }
   function choose([key,, ,url]: typeof tabs[number]) {
@@ -74,7 +76,7 @@ export function Shell() {
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
-        : <strong className="ttl">{tab?.[1] ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl">{tab?.[1] ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>
     <main key={screen.key} ref={scroll} className="screen" onScroll={e => {
@@ -91,7 +93,7 @@ export function Shell() {
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
         : id === "recovery-journal" ? <Recovery/>
-        : id === "settings" ? <>
+        : id === "settings" || id === "local-settings" ? <>
           <SettingRow icon="sun" label="Appearance" value={labels[choice.theme]} onPress={() => open("Appearance")}/>
           <SettingRow icon="clock" label="Unconfirmed actions" onPress={() => navigate({screen:"recovery-journal"})}/>
         </>

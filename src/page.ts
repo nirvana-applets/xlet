@@ -1,6 +1,6 @@
 import { definePageModule, feed, value, type PageRuntime } from "hacklet/sdk/page";
 
-import { observeViewer } from "./page/viewer";
+import { observeViewer, openViewer, closeViewer } from "./page/viewer";
 
 declare const __HACKLET_DEBUG__: boolean;
 
@@ -75,6 +75,7 @@ export default definePageModule({
     observeViewer(page);
     if (__HACKLET_DEBUG__) observe(page);
   },
+  commands:{openViewer,closeViewer},
   readers: __HACKLET_DEBUG__
     ? { articles: feed({keyed:true,max:40}), viewer: feed({shape:"value"}), siteCensus: value(inspect),
         feedPhoto: value((doc: Document) => {
