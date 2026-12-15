@@ -1,7 +1,7 @@
 import type { Lease } from "../account/boundary";
 export type Row = {id:string};
 export type Batch<T> = {
-  rows:readonly T[]; kind:"refresh"|"append"|"partial"; end?:boolean; empty?:boolean;
+  rows:readonly T[]; kind:"refresh"|"append"|"partial"; end?:boolean; empty?:boolean; rolling?:boolean;
 };
 export type Feed<T> = {
   rows: readonly T[]; stale:ReadonlySet<string>; incoming:readonly T[];
@@ -32,7 +32,7 @@ export function merge<T extends Row>(old:Feed<T>, batch:Batch<T>, reading=false)
   }
   const rows = append ? new Map([...previous,...fresh]) : new Map(fresh);
   if (!append) for (const [id,row] of previous) if (!rows.has(id)) rows.set(id,row);
-  const bounded=[...rows.values()].slice(0,120);
+  const bounded=batch.rolling && append?[...rows.values()].slice(-120):[...rows.values()].slice(0,120);
   const kept=new Set(bounded.map(row=>row.id));
   return {rows:bounded,stale:new Set([...stale].filter(id=>kept.has(id))),incoming:append ? old.incoming : [],empty:false,end:batch.kind !== "partial" && batch.end === true};
 }

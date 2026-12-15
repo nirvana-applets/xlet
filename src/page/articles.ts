@@ -189,7 +189,7 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
       result.append=!!vars.cursor || (home && seen.has(key) && !refreshing);
       if (prior && home && !refreshing) {
         const merged=new Map([...prior.rows,...result.rows].map(post=>[post.id,post]));
-        result.rows=[...merged.values()].slice(0,120);
+        result.rows=[...merged.values()].slice(-120);
         result.append=prior.append;
       }
       pending.delete(key);

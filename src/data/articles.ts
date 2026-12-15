@@ -27,8 +27,7 @@ export function articleStore(client:Hacklet, lease:Lease, filter:string, reading
       const rolling=home && snapshot.truncated && !!feed.rows.length;
       if(filter.startsWith("search-") || filter.startsWith("history-"))feed=blank<Post>();
       feed = merge(feed,{kind:rolling || feed.rows.length && snapshot.items.length>feed.rows.length &&
-        feed.rows.every((row,i)=>row.id===snapshot.items[i].id)?"append":"refresh",rows:snapshot.items,end:snapshot.complete && (home || !snapshot.truncated),empty:!snapshot.items.length && snapshot.complete},reading() && !!feed.rows.length);
-      if (home && feed.rows.length>=120) feed={...feed,limited:true};
+        feed.rows.every((row,i)=>row.id===snapshot.items[i].id)?"append":"refresh",rolling:home,rows:snapshot.items,end:snapshot.complete && (home || !snapshot.truncated),empty:!snapshot.items.length && snapshot.complete},reading() && !!feed.rows.length);
       retained?.set(filter,{generation:source.state.generation,feed});
     } else if (snapshot.status === "error" || snapshot.error)
       feed = {...feed,error:"failed"};

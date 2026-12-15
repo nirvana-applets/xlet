@@ -19,7 +19,8 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   const indicator=useRef<HTMLDivElement>(null);
   const sentinel=useRef<HTMLDivElement>(null);
   const scrolled=useRef(false);
-  const requested=useRef(-1);
+  const tail=feed.rows.at(-1)?.id;
+  const requested=useRef<string|undefined>(undefined);
   const draw=useCallback((distance:number)=>{
     const el=indicator.current;
     if(!el)return;
@@ -29,7 +30,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   const loadNext=useRef(more);
   loadNext.current=more;
   useEffect(()=>{
-    requested.current=-1;
+    requested.current=undefined;
     scrolled.current=false;
   },[memory]);
   useEffect(()=>{
@@ -37,8 +38,8 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     if(!node || !target || !more || busy || feed.error || feed.end || feed.limited || !feed.rows.length)return;
     let near=false;
     const check=()=>{
-      if(!near || !scrolled.current || requested.current===feed.rows.length)return;
-      requested.current=feed.rows.length;
+      if(!near || !scrolled.current || requested.current===tail)return;
+      requested.current=tail;
       loadNext.current?.();
     };
     const observer=new IntersectionObserver(([entry])=>{near=entry.isIntersecting;check();},{root:node,rootMargin:"0px 0px 400px"});
@@ -46,7 +47,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     const move=()=>{if(!scrolled.current && node.scrollTop>0){scrolled.current=true;check();}};
     node.addEventListener("scroll",move,{passive:true});
     return ()=>{observer.disconnect();node.removeEventListener("scroll",move);};
-  },[memory,feed.rows.length,!!more,busy,feed.error,feed.end,feed.limited]);
+  },[memory,tail,feed.rows.length,!!more,busy,feed.error,feed.end,feed.limited]);
   const [,measure] = useState(0);
   const gesture = usePullGesture(busy, draw, refresh);
   const [viewport,resize] = useState(window.innerHeight);
@@ -84,6 +85,23 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   // Text and attachment estimates depend on the feed, not scroll position.
   // Measured heights still take precedence as rows enter the window.
   const estimates = useMemo(() => estimate && feed.rows.map(row => estimate(row)), [feed.rows,estimate]);
+  // Keep the first surviving row at the same viewport coordinate on eviction.
+  const previous=useRef({rows:feed.rows,estimates,memory});
+  useLayoutEffect(()=>{
+    const before=previous.current;
+    previous.current={rows:feed.rows,estimates,memory};
+    if(before.memory!==memory || before.rows===feed.rows)return;
+    const count=before.rows.findIndex(row=>row.id===feed.rows[0]?.id);
+    if(count>0 && tail!==before.rows.at(-1)?.id && feed.rows.length===120){
+      let removed=0;
+      for(let i=0;i<count;i++)removed+=memory.heights.get(before.rows[i].id)??before.estimates?.[i]??100;
+      memory.top=Math.max(0,memory.top-removed);
+      port.current!.scrollTop=memory.top;
+      scroll(memory.top);
+    }
+    const retained=new Set(feed.rows.map(row=>row.id));
+    for(const id of memory.heights.keys())if(!retained.has(id))memory.heights.delete(id);
+  },[memory,feed.rows,estimates,tail]);
   const visible: ReactNode[] = [];
   let y = 0;
   for (let index=0; index<feed.rows.length; index++) {
@@ -161,7 +179,6 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
     {!!feed.rows.length && footer}
     {feed.error === "more" ? <button className="row" onClick={more}>Couldn't load more. Retry</button>
-      : feed.limited ? <p role="status">Timeline limit reached. Refresh for newer posts.</p>
       : feed.end && feed.rows.length ? <p role="status">End of feed</p>
       : more && feed.rows.length > 0 && <div style={{height:1}} ref={sentinel}/>}
   </div>;
