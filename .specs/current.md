@@ -496,7 +496,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | COMPOSE-11 | P0 | A4b | partial, reply visible, quote unknown, no matched receipts | phone observed |
 | COMPOSE-12 | P1 | A4b | blocked, suggestions unproven | static |
 | COMPOSE-13 | P0 | A4b | partial, pending editor, recovery incomplete | static |
-| SEARCH-1 | P0 | A4d | partial, people suggestions and local recents, repeat and topic gaps | phone observed |
+| SEARCH-1 | P0 | A4d | partial, repeated people suggestions and recents verified, topics open | phone observed |
 | SEARCH-2 | P0 | A4d | built, five populated tabs, result links partly unverified | phone observed |
 | SEARCH-3 | P0 | A4d | partial, empty result evidence unverified | static |
 | SEARCH-4 | P1 | A4d | blocked, filtered and saved search proof missing | static |
@@ -808,3 +808,7 @@ Check, typecheck, build and install passed. Revision 107 gzip bytes 126260 UI an
 ### keep row observers and isolate scrolling from shell renders
 
 Reuse the row observer across virtual windows, contain layout and paint, reuse date formatting and change chrome visibility without rendering the shell on scroll. Check, typecheck, build and install passed. WebView System light revision 108 gzip bytes 126365 UI and 42563 page. Two four-fling Home samples, alternating direction, 500 ms pause. 1/190 over 50 ms, max 84 ms, then 2/192 max 100 ms. The second sample included 81 and 62 ms long frames with zero attributed scripts and 0 and 1 ms layout. One Home to post transition logged a 61 ms event listener frame with 3 ms forced layout at +125 ms. Back returned Home. Budgets failed. The log cannot attribute the remaining gaps to a particular process. No screen.shown events from this shell, no ten-run paint or cold series, no dark comparison. Different rows prevent a controlled comparison. No live writes.
+
+### keep exact suggestion matches across repeated input
+
+The entry cleared its only result on every edit, even when an identical value would produce no feed update. Read the initial bound snapshot and reuse at most twelve exact query matches for two minutes in the current viewer lease. Late values update only their own key. No durable suggestion storage. Check, typecheck, build and install passed. Revision 109 gzip bytes 126468 UI and 42563 page. WebView System light returned matching people, then the same results after clear and retype. Topic suggestions, dark themes and website cache behavior not verified. No live writes.

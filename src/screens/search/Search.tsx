@@ -9,6 +9,9 @@ import {Timeline} from "../home/Timeline";
 import {Notice} from "../../ui/states";
 import {Icon} from "../../ui/Icon";
 import "./search.css";
+// X can serve a repeated query without another network response. Keep
+// exact matches briefly in memory, scoped to this viewer lease.
+const matches=new WeakMap<Lease,Map<string,{value:Suggestions;time:number}>>();
 const positions=new WeakMap<Lease,Map<string,Position>>();
 function memory(lease:Lease,key:string) {
   if (!positions.has(lease)) positions.set(lease,new Map());
@@ -25,22 +28,32 @@ export function SearchEntry({lease,initial}:{lease:Lease;initial:string}) {
   const [value,change]=useState(initial);
   const [recent,remember]=useState<string[]>([]);
   const [error,fail]=useState("");
-  const [suggestions,set]=useState<Suggestions>();
+  const [,redraw]=useState(0);
+  if (!matches.has(lease)) matches.set(lease,new Map());
+  const cache=matches.get(lease)!;
   const query=value.trim();
+  const match=cache.get(query);
+  const suggestions=match && Date.now()-match.time<120000?match.value:undefined;
   useEffect(()=>{
     let live=true;
     void client.storage.get<string[]>("searches",lease.owner).then(r=>{
       if (live && !lease.signal.aborted) remember(r.document?.value??[]);
     }).catch(()=>fail("Couldn’t load recent searches"));
     const store=feedStore<never,Suggestions>(client.context("primary"),"suggestions",{persist:false});
-    const stop=store.subscribe(()=>{
+    const read=()=>{
       const s=store.getSnapshot();
-      if (!lease.signal.aborted && s.status==="ready" && s.value?.owner===lease.owner) set(s.value);
-    });
+      if (!live || lease.signal.aborted || s.status!=="ready" || !store.watch.get().bound || s.value?.owner!==lease.owner) return;
+      const result=s.value;
+      cache.delete(result.query);
+      if (cache.size>=12) cache.delete(cache.keys().next().value!);
+      cache.set(result.query,{value:result,time:Date.now()});
+      redraw(n=>n+1);
+    };
+    const stop=store.subscribe(read);
+    read();
     return ()=>{live=false;stop();store.close();};
-  },[lease,client]);
+  },[lease,client,cache]);
   useEffect(()=>{
-    set(undefined);
     if (!query || query.length>100) return;
     const timer=setTimeout(()=>{
       if (!lease.signal.aborted) void client.context("primary").invoke("suggest",{owner:lease.owner,query}).catch(()=>{});
