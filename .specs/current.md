@@ -1338,3 +1338,7 @@ AI history includes completed pairs only. Truncation preserves subsequent usage 
 SDK frames over 50 ms / frames, rounded peak. Each run used 1040-pixel swipes with 500 ms pauses. The sustained runs include all scroll windows between gesture batches. Both fail the zero-miss budget. On 294 five process relaunches took 17374, 7946, 7327, 7587 and 16454 ms from applet.open to first Home rows, median 7946 ms. Viewer proof took 17053, 7598, 7138, 7243 and 16038 ms. The six-second goal remains unmet. Performance was not repeated after the budget and composer fixes in 295.
 
 **Unverified.** No live account switch or unlock, message send, report step, full theme walkthrough, long-window position audit, live notification, PNG image check, paid provider, Gecko session, idle measurement or comprehensive navigation budget check.
+
+### Flow review · 2026-12-16
+
+Previously an unresolved read could leave only a skeleton. Pending screens now show Retry after ten seconds or offline and retry on reconnect. Premium and Subscription entries are omitted while plan reading is unreliable. Back should restore the same Home rows and settings position. See decision-0037.

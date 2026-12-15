@@ -56,7 +56,7 @@ export function Edit() {
     const stop=onConfirmLeave(()=>{if (!busy) confirm(true);});
     return ()=>{stop();setLeaveGuard(null);};
   },[dirty,busy,ask]);
-  if(!lease?.handle||!original)return error?<Notice title={error}><button className="row" onClick={()=>{set("");retry(n=>n+1);}}>Retry</button></Notice>:<Skeleton label="Opening profile editor"/>;
+  if(!lease?.handle||!original)return error?<Notice title={error}><button className="row" onClick={()=>{set("");retry(n=>n+1);}}>Retry</button></Notice>:<Skeleton retry={()=>retry(n=>n+1)} label="Opening profile editor"/>;
   return <div style={{padding:16,overflowY:"auto"}}><h2>Edit profile</h2>
     <div className="profile-previews">
       {["Profile photo","Banner"].map(kind=><button className="button secondary" key={kind} disabled={busy||unknown} onClick={()=>void pick(kind)}>Preview {kind.toLowerCase()}</button>)}

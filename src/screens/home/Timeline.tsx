@@ -40,7 +40,7 @@ export function Timeline({search,postId,surface,header,empty}:Surface) {
   if (!lease) return route.contexts.primary.page.status==="error" || state==="unavailable" || state==="clear-failed" || state==="signed-out" || state==="changed" ?
     <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <>
       {!postId && !surface && <div className="timelines" aria-hidden="true"><button disabled>For you</button><button disabled>Following</button></div>}
-      <Skeleton label="Loading posts"/>
+      <Skeleton retry={()=>reload()} label="Loading posts"/>
     </>;
   if (!sessions.has(lease)) sessions.set(lease,session());
   return <Reader search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
@@ -160,6 +160,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     if (restored && request.kind==="open") return;
     if (visit && request.kind==="refresh") searches.delete(visit);
     const more=request.kind==="more";
+    if(request.kind==="refresh")set(old=>({...old,error:undefined}));
     working(request.kind!=="open");
     loadingMore.current=more;
     const store=storeRef.current!;

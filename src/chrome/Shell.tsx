@@ -41,7 +41,7 @@ export const tabs = [
   ["messages","Messages","chat","/i/chat"],
 ] as const;
 const rows: [Glyph,string,string?][] = [
-  ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls","/i/calls"],
+  ["person","Profile"], ["phone","Calls","/i/calls"],
   ["community","Communities","/i/communities/suggested"], ["clock","History","/i/history"],
   ["list","Lists"], ["bookmark","Keep"], ["spaces","Spaces","/i/spaces"],
   ["gear","Settings and privacy","/settings"], ["chat","Grok"],

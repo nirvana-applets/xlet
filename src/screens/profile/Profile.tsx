@@ -79,7 +79,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
     const stop=store.subscribe(read);read();
     return ()=>{route();stop();store.close();};
   },[lease,client,filter,list,base,revision]);
-  const loading=failed?<Notice title={list?"Couldn’t load accounts":"Couldn’t load this profile"}><button className="button secondary" onClick={retry}>Retry</button></Notice>:<Skeleton label="Loading profile"/>;
+  const loading=failed?<Notice title={list?"Couldn’t load accounts":"Couldn’t load this profile"}><button className="button secondary" onClick={retry}>Retry</button></Notice>:<Skeleton retry={retry} label="Loading profile"/>;
   if (list) return <>
     <div className="profile-tabs" role="tablist">{Object.entries(lists).map(([label,value])=><button key={value} role="tab" aria-selected={path.endsWith("/"+value)} onClick={()=>navigate({url:base+"/"+value,sameDocument:true,mode:"replace"})}>{label}</button>)}</div>
     {ready?<FeedList key={path} feed={{...blank<Person>(),rows,empty:!rows.length,end:ended,error:moreError?"more":undefined}} memory={memory}

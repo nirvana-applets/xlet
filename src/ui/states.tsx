@@ -1,11 +1,38 @@
 // src/ui/states.tsx
-import { useRef, type ReactNode } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useRouter } from "hacklet/sdk/react";
 import type { ErrorBody } from "hacklet/sdk";
 import { RetryButton } from "./feedback";
 
 /** A list placeholder: avatar and text rows. Build other shapes from the same .sk classes. */
-export function Skeleton({ label, rows = 7, avatar = true }: { label: string; rows?: number; avatar?: boolean }) {
+export function Skeleton({ label, retry, rows = 7, avatar = true }: { label: string; retry?:()=>void; rows?: number; avatar?: boolean }) {
+  const [offline,setOffline]=useState(!navigator.onLine);
+  const [expired,expire]=useState(false);
+  const [attempt,restart]=useState(0);
+  const action=useRef(retry);
+  action.current=retry;
+  function again(){
+    if (!navigator.onLine) return;
+    setOffline(false);
+    expire(false);
+    restart(n=>n+1);
+    if(action.current) action.current();
+    else window.location.reload();
+  }
+  useEffect(()=>{
+    const timer=setTimeout(()=>expire(true),10000);
+    const lost=()=>setOffline(true);
+    window.addEventListener("offline",lost);
+    window.addEventListener("online",again);
+    return ()=>{
+      clearTimeout(timer);
+      window.removeEventListener("offline",lost);
+      window.removeEventListener("online",again);
+    };
+  },[attempt,label]);
+  if(offline||expired)return <Notice role="alert" title={offline?"You’re offline":"This is taking too long"}>
+    <button className="button secondary" onClick={again}>Retry</button>
+  </Notice>;
   return <div className="skeleton" role="status" aria-busy="true" aria-label={label}>
     {Array.from({ length: rows }, (_, index) => <div key={index} className="skeleton-row" aria-hidden="true">
       {avatar && <span className="sk sk-avatar" />}

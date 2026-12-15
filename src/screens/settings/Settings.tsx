@@ -30,7 +30,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
   const rows=Object.entries(tree).filter(([id])=>visible(id)).filter(([,v])=>term?matches(v.title):(v.parent??"")===page);
   const go=(url:string)=>navigate({url,sameDocument:true});
   const local=page==="accessibility";
-  const menu=["account","security_and_account_access","privacy_and_safety","notifications","Subscription","direct_messages","explore","spaces","accessibility","Appearance","languages","data","AI and integrations","Bookmarks","Stats","Diagnostics","about","Unconfirmed actions","Erase Keep","Erase searches and drafts","Log out"];
+  const menu=["account","security_and_account_access","privacy_and_safety","notifications","direct_messages","explore","spaces","accessibility","Appearance","languages","data","AI and integrations","Bookmarks","Stats","Diagnostics","about","Unconfirmed actions","Erase Keep","Erase searches and drafts","Log out"];
   const entries=(term?[...new Set([...menu,...Object.keys(tree).filter(visible)])]:menu).filter(id=>matches(tree[id]?.title??id));
   function item(id:string){
     const node=tree[id];
@@ -39,7 +39,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     if(id==="Stats")return <SettingRow key={id} label={id} icon="views" onPress={()=>navigate({screen:"stats",params:{label:id}})}/>;
     if(id==="AI and integrations")return <SettingRow key={id} icon="chat" label={id} onPress={()=>navigate({screen:"ai-settings",params:{label:id}})}/>;
     if(id==="Appearance") return <SettingRow key={id} icon="sun" label={id} value={theme} detail="On this device" onPress={appearance}/>;
-    if(id==="Subscription") return <SettingRow key={id} icon="verified" label={id} onPress={()=>go("/i/premium_sign_up")}/>;
+
     if(id==="Bookmarks") return <SettingRow key={id} icon="bookmark" label={id} onPress={()=>navigate({screen:"keep",params:{label:"Keep"}})}/>;
     if(id==="Unconfirmed actions") return <SettingRow key={id} icon="clock" label={id} onPress={()=>navigate({screen:"recovery-journal"})}/>;
     if(id==="Erase Keep")return <SettingRow key={id} icon="bookmark" label={id} disabled={!lease} onPress={()=>open("erase-keep")}/>;

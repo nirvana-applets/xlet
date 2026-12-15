@@ -29,16 +29,16 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
     if(!key){set([]);return;}
     const store=feedStore<Entry>(client.context("primary"),"sections",{id:"chat-"+crypto.randomUUID(),key:lease.owner.slice(2)+"-"+key,persist:false});
     let active=true;
-    const timer=setTimeout(()=>{if(active)set([]);},12000);
+
     function read(){
       const snap=store.getSnapshot();
       if (!active || lease.signal.aborted || !store.watch.get().bound || snap.status!=="ready" || (!snap.items.length&&!snap.complete)) return;
-      clearTimeout(timer);
+
       set(snap.items.length?snap.items:[{id:"empty",title:key==="messages-requests"?"No message requests":"No messages yet"}]);
     }
     const stop=store.subscribe(read);
     read();
-    return ()=>{active=false;clearTimeout(timer);stop();store.close();};
+    return ()=>{active=false;stop();store.close();};
   },[lease,client,attempt,key]);
   const act=async(kind:ChatAction["kind"],id?:string,text?:string)=>{
     if(sending.current||lease.signal.aborted||!key)return;
@@ -75,7 +75,7 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
     finally{sending.current=false;wait(false);}
   };
   const unlock=()=>{if(!lease.signal.aborted && chatPage(router.contexts.primary.url)){beginUnlock();viewWebsite("primary");}};
-  if(!rows && !composing)return <Skeleton label="Checking Messages"/>;
+  if(!rows && !composing)return <Skeleton retry={()=>{retry(n=>n+1);void client.context("primary").reload();}} label="Checking Messages"/>;
   const locked=rows?.some(row=>row.id==="locked");
   if(locked||(!composing&&!rows?.length))return <section className="unavailable">
     <Icon name="mail" size={40}/><h2>{locked?"Unlock Messages":"Check Messages on X"}</h2>

@@ -67,7 +67,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     if (!key) return;
     const store=acquire<Entry>(client,lease,"sections",key);
     const fail=()=>set(old=>({...old,error:"failed"}));
-    const deadline=key.startsWith("settings-")?setTimeout(()=>set(old=>old.rows.length||old.empty?old:{...old,error:"failed"}),10500):undefined;
+
     const route=client.context("primary").subscribe(()=>{if(client.context("primary").state.error)fail();});
     function read(){
       if (lease.signal.aborted) return;
@@ -85,7 +85,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       set({...blank<Entry>(),rows:next.items,empty:!next.items.length});
     }
     const stop=store.subscribe(read);read();
-    return ()=>{clearTimeout(deadline);route();stop();store.close();};
+    return ()=>{route();stop();store.close();};
   },[lease,key,revision,client]);
   if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
   if (!positions.has(lease)) positions.set(lease,new Map());

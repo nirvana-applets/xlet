@@ -224,3 +224,7 @@ Implementation choice for the requested local tools. Settings backup is shareabl
 The review request makes the second context eager at the settings index and starts local service health checks alongside Home. This changes the lazy startup in decisions 0003 and 0032. Read owner settings, including mutes, after numeric profile proof while the primary binding finishes. Preserve decision 0011 and keep feeds in memory. Every website return needs fresh proof, even after unlock.
 
 The requested monthly limit blocks new sends at recorded spend. Estimates cannot guarantee a provider invoice. Keep the archive immutable under decision 0025. PNG export can reuse a decoded poster held by the current lease without fetching or archiving its URL. See the review fixes section of the current spec for checks and remaining limits.
+
+## decision-0037 · 2026-12-16 · Flow review
+
+The owner wants a bounded wait on every X read. Replace pending skeletons after ten seconds or offline, retry reads on reconnect and preserve loaded rows. Omit unresolved subscription links. Back must retain Home and settings position within the current lease. A delayed write may trigger a fresh observation only. Never repeat the action. Preserve Dim alongside the official light and dark treatments.

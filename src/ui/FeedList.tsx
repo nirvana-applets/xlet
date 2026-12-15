@@ -167,6 +167,11 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     attached.current.forEach(el=>observer.observe(el));
     return () => {cancelAnimationFrame(frame);measuring.current=null;observer.disconnect();};
   },[memory,inset]);
+  useEffect(()=>{
+    if (!feed.error || feed.error==="more" || feed.rows.length) return;
+    window.addEventListener("online",refresh);
+    return ()=>window.removeEventListener("online",refresh);
+  },[feed.error,feed.rows.length,refresh]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh "+label;
   return <div className="feed" role="region" aria-label={feed.rows.length+" "+label} ref={port} {...gesture}>
 
@@ -175,7 +180,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     {busy && <div role="status" className="feed-busy">Loading…</div>}
     {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
-    {skeleton && <Skeleton label={"Loading "+label}/>}
+    {skeleton && <Skeleton retry={refresh} label={"Loading "+label}/>}
     {!skeleton && feed.empty && <Notice title={empty}/>}
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
     {!!feed.rows.length && footer}
