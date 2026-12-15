@@ -82,6 +82,7 @@ export function createJournal(client:Hacklet,boundary:Boundary) {
       try {
         if (!matches(a,await driver.locate(a)) || !boundary.current(ticket)) return "cancelled";
         await update(ticket, rows => {
+          if (rows.length>=100) throw Error("Check unresolved actions first");
           if (rows.some(row => row.action === a.action && row.target === a.target)) throw new Error("Check the earlier action");
           return [...rows,a];
         });

@@ -4,7 +4,11 @@ import {signedOut,numeric} from "./identity";
 
 type Input=Attempt & {text:string;files:number;receipt?:string};
 let viewer:()=>string|null=()=>null;
-let prepared:{owner:string;target:string;action:string}|undefined;
+let prepared:{owner:string;target:string;action:string;dialog:Element}|undefined;
+export function retireComposer() {
+  if (!prepared?.dialog.isConnected) prepared=undefined;
+}
+const canonical=(s:string)=>s.replace(/\r\n?/g,"\n").normalize("NFC");
 let submission:{a:Input;time:number;post?:string}|undefined;
 const editor='[role="dialog"] textarea:not([aria-hidden=true]),[role="dialog"] [contenteditable=true][role=textbox]';
 function owns(doc:Document,a:Attempt) {
@@ -13,6 +17,7 @@ function owns(doc:Document,a:Attempt) {
 export const composeOwner:Command=({document:doc},a:Attempt)=>({verified:owns(doc,a),fields:doc.querySelectorAll(editor).length,dialog:doc.querySelectorAll('[role=dialog]').length,textarea:doc.querySelectorAll('textarea').length,editable:doc.querySelectorAll('[contenteditable=true]').length,compose:doc.location.pathname==="/compose/post",post: [...doc.querySelectorAll('button')].filter(b=>b.textContent?.trim()==="Post").length,links:doc.querySelectorAll('a[href="/compose/post"]').length,buttons:doc.querySelectorAll('button[aria-label="Post"]').length});
 export const composeOpen:Command=({document:doc},a:Attempt)=>{
   if (!owns(doc,a) || doc.querySelector('[role="dialog"]')) return {blocked:true};
+  prepared=undefined;
   const standalone=a.action==="post";
   if (!standalone && (!numeric(a.target) || !["reply","quote"].includes(a.action))) return {blocked:true};
   const label=a.action==="reply"?"Reply":"Repost";
@@ -31,9 +36,14 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
   if (a.action==="quote") steps.push({op:"click",target:{css:'[role=menuitem],[role=dialog] button',text:"Quote",exact:true,strict:true},timeoutMs:3000});
   return {steps,guard:(el:Element,index:number)=>{
     if (!owns(doc,a) || !target() || !opener.isConnected || (index?el?.textContent?.trim()!=="Quote":el!==opener)) return false;
-    if (index===steps.length-1) prepared={owner:a.owner,action:a.action,target:a.target};
     return true;
-  },until:()=>doc.querySelectorAll(editor).length===1,deadlineMs:5500};
+  },until:()=>{
+    const fields=doc.querySelectorAll(editor);
+    const dialog=fields[0]?.closest('[role="dialog"]');
+    if (!dialog || fields.length!==1 || !owns(doc,a)) return false;
+    prepared={owner:a.owner,action:a.action,target:a.target,dialog};
+    return true;
+  },deadlineMs:5500};
 };
 function ready(doc:Document,a:Input) {
   if (!owns(doc,a)) return;
@@ -45,9 +55,11 @@ function ready(doc:Document,a:Input) {
   const field=fields[0] as HTMLElement;
   const text=field.tagName==="TEXTAREA"?(field as HTMLTextAreaElement).value:field.innerText;
   const dialog=field.closest('[role="dialog"]')!;
+  if (a.action!=="post" && (dialog!==prepared?.dialog ||
+      !dialog.querySelector('a[href$="/status/'+a.target+'"]'))) return;
   const label=a.action==="reply"?"Reply":"Post";
   const buttons=[...dialog.querySelectorAll("button")].filter(b=>b.textContent?.trim()===label && !b.matches(":disabled,[aria-disabled=true]"));
-  if (text!==a.text || buttons.length!==1 || (!text.trim() && !a.files)) return;
+  if (canonical(text)!==canonical(a.text) || buttons.length!==1 || (!text.trim() && !a.files)) return;
   const previews=dialog.querySelectorAll('img[src^="blob:"],video[src^="blob:"]');
   const removals=dialog.querySelectorAll('button[aria-label^="Remove media"],button[aria-label="Remove"],button[aria-label="Remove photo"],button[aria-label="Remove image"]');
   if (a.files && Math.max(previews.length,removals.length)!==a.files) return;
@@ -62,6 +74,7 @@ export const composeSend:Command=({document:doc},a:Input)=>{
   return {steps:[{op:"click",target:{css,nth:[...doc.querySelectorAll(css)].indexOf(button)}}],
     guard:(el:Element)=>{
       if (el!==button || ready(doc,a)!==el) return false;
+      prepared=undefined;
       submission={a,time:Date.now()};
       return true;
     },until:()=>submission?.a.id===a.id && !!submission.post,deadlineMs:9500};
@@ -85,7 +98,7 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       const quote=legacy.quoted_status_id_str??result.quoted_tweet_results?.result?.rest_id??result.quoted_status_result?.result?.rest_id;
       if ((parent??null)!==(a.action==="reply"?a.target:null) || (quote??null)!==(a.action==="quote"?a.target:null)) return;
       const text=legacy.full_text??result.details?.full_text;
-      if (typeof text!=="string" || (text!==a.text && !((a.action==="quote" || a.files>0) && text.replace(/(?: https:\/\/t\.co\/\w+){1,2}$/,"")===a.text))) return;
+      if (typeof text!=="string" || (canonical(text)!==canonical(a.text) && !((a.action==="quote" || a.files>0) && text.replace(/(?: https:\/\/t\.co\/\w+){1,2}$/,"")===a.text))) return;
       if ((result.media_entities2?.length??legacy.extended_entities?.media?.length??legacy.entities?.media?.length??0)!==a.files) return;
       slot.post=result.rest_id;
     } catch { /* Unrecognized receipt stays unknown. */ }

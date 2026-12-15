@@ -7,7 +7,7 @@ import { observeSearch } from "./search";
 import { observeEdit } from "./edit";
 import { observeRelationship } from "./relationship";
 import { observeProfile } from "./profile";
-import { observeCompose } from "./compose";
+import { observeCompose, retireComposer } from "./compose";
 import { observeOptions } from "./options";
 import { observeEngagement } from "./engagement";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
@@ -97,6 +97,7 @@ export function observeViewer(page: PageRuntime) {
   const observer = new MutationObserver(records => {
     if (retired) return;
     if (records.some(r => r.target === page.document.body)) watchRoots(page.document);
+    retireComposer();
     dispatch();
     // Capture the menu before the foreground closes it. Ignore timeline churn.
     if (requested && !owner) inspect();

@@ -37,6 +37,8 @@ export async function prepareComposer(client:Hacklet,lease:Lease,action:Kind,tar
     await pause(400);
   }
   verify();
+  if (lease.handle) await ctx.invoke("bindViewer",{handle:lease.handle,id:lease.owner.slice(2)});
+  verify();
   const owner=await ctx.invoke<{verified:boolean;links:number;buttons:number}>("composeOwner",a);
   client.debug("compose.owner",owner.value??{missing:true});
   if (!owner.value?.verified) throw Error("Viewer unavailable");
