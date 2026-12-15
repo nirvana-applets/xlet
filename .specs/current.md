@@ -1267,3 +1267,32 @@ The earlier 67 slow frames covered a wider run. Both endpoints failed this workl
 Static. Typecheck, applet check and production build passed without warnings. Gzip bytes for UI JavaScript, CSS and page module were 177000, 9661 and 58089 respectively. Synthetic. Thirteen inline assertions checked small, original and query-bearing URLs across four poster paths and rejected a foreign host. These checks do not prove a CDN response or playback. No live account writes.
 
 Phone repeat. After returning to the top of the loaded Following feed on 272, the same twelve forward flings produced 22/205 over 50 ms, peak 67 ms. No evidence of a repeatable pass. Back restoration, startup, engagement, other screens and themes were not reverified in this pass.
+
+## Daily use verification · 2026-12-16 · dev revisions 272–285
+
+The installed build is 285. This pass covers nine journeys under decision-0035. It does not establish full parity.
+
+| Journey | Phone evidence | Remaining work |
+| --- | --- | --- |
+| Messages | 272 failed to open a row. 285 opened the same journey through the site link with a separate watch id. Requests showed no message requests. A conversation shell and composer appeared and Android Back restored the inbox. | X exposed no readable message nodes in that panel. No live bubbles, times, sends, reactions or new conversations verified. The shell alone cannot authorize writes. |
+| Composer | 279 opened the two Android pickers, cancelled both and returned. | No designated shareable fixture. Reply options were not visible. No image, GIF or limited-replies post or deletion. Audience, scheduling and location unverified. |
+| Profile | 280 needed one Retry. Both preview pickers opened and cancelled. | Images are local previews only. No live four-field save or restoration. |
+| Lists and communities | 281 reached the X list editor and one community from eight choices. | Site management is an explicit handoff. Privacy state and recovery were not established. No list or membership writes. |
+| Muted words | 282 observed add in 1,445 ms and removal in 1,229 ms. Rechecked absence. | Passed for a single temporary phrase. |
+| Menus | 283 opened engagement tabs, dismissed Copy and cancelled Share. 285 showed Delete and Pin on the owner menu. | No clipboard inspection, pin cycle or exhaustive menu test. Not interested, list assignment, conversation mute and reply changes remain hidden. No report action. |
+| Playback | 284 played one 29-second video inline and full screen. Mute state changed. Time advanced from 17 to 25 seconds. Back restored inline controls. | Pause inconclusive. No scrub, audible output, Quiet matrix, remaining four videos or two GIFs verified. |
+| Links | 284 opened one shortened body link in Chrome. Back restored the same controls and link references. | Pixel position, card and profile paths were not measured. |
+| Appearance | Compared the live official Home, Explore and Chat controls in the active theme. 285 showed the Chat controls and Home shortcut. | No three-theme or pixel comparison. Pinned Home lists, detail Follow availability, profile notifications, drawer numbers and remaining screens need verification. |
+
+Menu audit. Removed GIF library and Create a Space from quick compose and retired the gap route. Replaced the list editing stub, unsupported search, section, community, activity and settings screens, generic X fallback and truncated detail notice with explicit website visits or navigation. Copy failure no longer starts Share.
+
+Final phone regression on 285. Times are website command durations in ms, ordered on/off. All twelve activations were observed and returned to off. Follow and Unfollow in People were observed at 906 and 1,174 ms. Automatic approval review rejected the reply submission. The local text was discarded without sending. No outstanding remote change from this run. The earlier report incident remains unchanged.
+
+| Surface | Like | Bookmark | Repost |
+| --- | --- | --- | --- |
+| Home | 1487 / 1344 | 1187 / 1421 | 1649 / 1360 |
+| Detail | 779 / 965 | 1342 / 1103 | 947 / 976 |
+
+Static. Typecheck, check and production build passed. Gzip bytes were 178519 for UI JavaScript, 9888 for CSS and 59064 for the page module. Schema 6 unchanged.
+
+Synthetic. Nine inline assertions covered timestamp and sender projection, mismatched owners on three chat commands and a word change, and HTTP, unsafe scheme and credential-bearing card URLs. No new test files. No new synthetic proof of successful message sending or reaction.
