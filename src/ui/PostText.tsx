@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Post } from "../shared/post";
 import type { PostEvents } from "./PostCell";
 
-const entity=/(https?:\/\/[^\s<>]+|(?<![\w@])@[a-z0-9_]{1,15}\b|(?<![\p{L}\d_])[#$][\p{L}\d_]+)/giu;
+const entity=/(https?:\/\/[^\s<>]+|(?<![\w@])@[a-z0-9_]{1,15}\b|(?<![\p{L}\d_])(?:#[\p{L}\d_]+|\$[a-z]{1,6}(?![\p{L}\d_])))/giu;
 export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:boolean}) {
   const {viewWebsite}=useRouterActions();
   const [expanded,set]=useState(false);
