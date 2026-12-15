@@ -90,9 +90,10 @@ export function normalize(input:Json, nested=false):Post|undefined {
   if (Array.isArray(values)) {
     const fields = new Map(values.map(v=>[v.key,v.value?.string_value]));
     const options = [1,2,3,4].map(i=>string(fields.get("choice"+i+"_label"))).filter(Boolean);
-    const link=string(fields.get("card_url")??fields.get("vanity_url")??result.card.legacy.url);
+    const link=[fields.get("card_url"),result.card.legacy.url,fields.get("vanity_url")].map(value=>string(value))
+      .find(value=>/^https?:\/\//i.test(value)&&URL.canParse(value)&&!new URL(value).username&&!new URL(value).password);
     const title=string(fields.get("title")).slice(0,180);
-    if (title && /^https:\/\//i.test(link) && URL.canParse(link)) {
+    if (title && link) {
       const url=new URL(link);
       const image=imageUrl(values.find(v=>["summary_photo_image_large","thumbnail_image_original"].includes(v.key))?.value?.image_value?.url);
       if (!url.username && !url.password) post.card={title,url:url.href,image};

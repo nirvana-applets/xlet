@@ -8,7 +8,10 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
   const {viewWebsite}=useRouterActions();
   const [expanded,set]=useState(false);
   const shorten=!expanded && !focal && post.text.length>420;
-  const parts=(shorten?post.text.slice(0,420)+"…":post.text).split(entity);
+  // Never turn the visible prefix of a link into a different destination.
+  const boundary=shorten?Array.from(post.text.matchAll(entity)).find(match=>
+    match.index<420&&match.index+match[0].length>420):undefined;
+  const parts=(shorten?post.text.slice(0,boundary?.index??420):post.text).split(entity);
   return <div className="tx" dir="auto">
     {parts.map((part,i)=>{
       if (!part) return null;
@@ -23,6 +26,7 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
         else if (URL.canParse(url,"https://x.com")) events.link(url);
       }}>{label}</a>;
     })}
+    {shorten&&"…"}
     {(shorten || (!focal && post.truncated)) && <button className="showmore" onClick={()=>shorten?set(true):events.open(post)}> Show more</button>}
     {focal && post.truncated && <button className="lk" onClick={()=>viewWebsite("primary")}>Read on X ↗︎ opens website</button>}
     {!post.text && !focal && <button className="lk" onClick={()=>events.open(post)}>Open post</button>}
