@@ -1,5 +1,5 @@
 import type { Provider } from "./provider";
-import { base } from "./provider";
+import { base, bedrock, converse } from "./provider";
 import type { Post, Quoted } from "../shared/post";
 export function postLink(raw: string) {
   return /^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([1-9][0-9]{0,19})\/?(?:[?#][^\s]*)?$/.exec(
@@ -32,7 +32,11 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
       : question,
   });
   const anthropic = p.id === "anthropic";
-  const body = JSON.stringify({
+  const aws = bedrock(p.id);
+  const body = JSON.stringify(aws ? {
+    system:[{text:system}], inferenceConfig:{maxTokens:4096},
+    messages:messages.map(({role,content})=>({role,content:[{text:content}]}))
+  } : {
     model: p.model,
     stream: true,
     ...(anthropic
@@ -46,13 +50,13 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     throw Error("Too much context. Start a shorter chat.");
   return {
     method: "POST" as const,
-    path: base(p.id) + (anthropic ? "messages" : "chat/completions"),
-    accept: "text/event-stream" as const,
+    path: aws ? converse(p.model) : base(p.id) + (anthropic ? "messages" : "chat/completions"),
+    accept: aws ? "application/json" as const : "text/event-stream" as const,
     contentType: "application/json" as const,
     body,
   };
 }
-export function decoder() {
+export function decoder(id="") {
   let buffer = "",
     answer = "",
     done = false,
@@ -96,13 +100,21 @@ export function decoder() {
     truncated: () => truncated,
     push(s: string) {
       buffer += s;
+      if (bedrock(id)) return "";
       const lines = buffer.split("\n");
       buffer = lines.pop()!;
       for (const item of lines) line(item);
       return answer;
     },
     finish() {
-      if (buffer) line(buffer);
+      if (bedrock(id)) {
+        const response = JSON.parse(buffer);
+        const parts=response.output?.message?.content;
+        if (!Array.isArray(parts)) throw Error("Invalid Bedrock answer.");
+        const text=parts.map(part=>typeof part?.text==="string"?part.text:"").join("");
+        line("data: "+JSON.stringify({choices:[{delta:{content:text},finish_reason:response.stopReason==="max_tokens"?"length":"stop"}],usage:{total_tokens:response.usage?.totalTokens}}));
+        done=true;
+      } else if (buffer) line(buffer);
       if ((!done && !truncated) || !answer.trim()) throw Error("The answer was interrupted.");
       return { answer, tokens };
     },

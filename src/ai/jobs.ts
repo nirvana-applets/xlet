@@ -135,7 +135,7 @@ function create(c: Hacklet, l: Lease) {
       }
       attempts++;
       await checkpoint("running");
-      const stream = decoder();
+      const stream = decoder(p.id);
       update("Thinking…", true);
       timer = setInterval(() => {
         if (!dirty) return;

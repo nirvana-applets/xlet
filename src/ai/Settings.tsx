@@ -1,3 +1,4 @@
+import { payload, decoder } from "./stream";
 import { Mutes } from "./Tools";
 import { Prompts } from "./Setup";
 import { jobs } from "./jobs";
@@ -9,6 +10,7 @@ import { SettingRow } from "../ui/Controls";
 import { Skeleton } from "../ui/states";
 import { Panel } from "../sheets/Panel";
 import {
+  bedrock, regions, awsModels,
   spent,
   available,
   unavailable,
@@ -81,12 +83,13 @@ export function AISettings({ lease: l }: { lease: Lease }) {
         phone. Only Hacklet can read your saved key.
       </p>
       {!ready && <p role="status">{unavailable}</p>}
-      {catalog.map((p) => {
+      {catalog.filter(p=>!bedrock(p.id)||p===regions[0]).map((row) => {
+        const p=bedrock(row.id)?regions.find(r=>data.providers.some(x=>x.id===r.id))??row:row;
         const item = data.providers.find((x) => x.id === p.id);
         return (
           <SettingRow
             key={p.id}
-            label={p.label}
+            label={bedrock(p.id)?"Amazon Bedrock":p.label}
             detail={
               item
                 ? item.origin +
@@ -180,7 +183,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
         </Panel>
       )}
       {entry && (
-        <Editor
+        <Editor key={entry.id} region={open}
           lease={l}
           ready={ready || panel==="demo"}
           id={entry.id}
@@ -224,6 +227,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
   );
 }
 function Editor({
+  region,
   lease: l,
   ready,
   id,
@@ -231,6 +235,7 @@ function Editor({
   close,
 }: {
   lease: Lease;
+  region(id:string):void;
   ready: boolean;
   id: string;
   previous?: Provider;
@@ -241,12 +246,13 @@ function Editor({
   const [origin, url] = useState(previous?.origin ?? entry.origin ?? ""),
     [model, choose] = useState(
       previous?.model ??
+        (bedrock(id)?awsModels[0]:undefined) ??
         ({ pangram: "Pangram" } as Record<string, string>)[id] ??
         "",
     );
   const [note, report] = useState(""),
     [busy, wait] = useState(false),
-    [models, list] = useState<string[]>([]),
+    [models, list] = useState<string[]>(bedrock(id)?awsModels:[]),
     [instructions, edit] = useState(previous?.instructions ?? "");
   const [rate, price] = useState(String(previous?.rate ?? "")),
     [limit, cap] = useState(String(previous?.limit ?? ""));
@@ -279,6 +285,14 @@ function Editor({
       if ((!model.trim() && action!=="key" && action!=="test") || new TextEncoder().encode(model).length > 128) throw Error("Enter a model name.");
       if (action === "test" && previous) {
         const start = performance.now();
+        if (bedrock(id)) {
+          const stream=decoder(id);
+          const test={...previous,model:model.trim()};
+          await send(c,l,test,payload(test,"Reply OK",[]),s=>stream.push(s));
+          stream.finish();
+          report("Connected");
+          return;
+        }
         let body = "";
         await send(
           c,
@@ -384,6 +398,12 @@ function Editor({
     >
       <div className="ai">
         <h2>{label(id)}</h2>
+        {bedrock(id) && <>
+          <p>Use a Bedrock bearer API key. Access keys and SigV4 signing are unsupported. Converse returns the complete answer without streaming. Model availability varies by region. Remove this key before changing regions.</p>
+          <label>Region<select disabled={busy||!!previous} value={id} onChange={e=>region(e.target.value)}>
+            {regions.map(r=><option key={r.id} value={r.id}>{r.id.slice(8)}</option>)}
+          </select></label>
+        </>}
         <label>
           HTTPS origin
           <input
@@ -396,7 +416,7 @@ function Editor({
         {id !== "pangram" && (
           <>
             <label>
-              Model · enter a name or save the key first, then load models
+              {bedrock(id)?"Model ID · pick a suggestion or enter your own":"Model · enter a name or save the key first, then load models"}
               <input list="models" value={model} maxLength={128} onChange={(e) => choose(e.target.value)} />
             </label>
             <datalist id="models">
@@ -437,7 +457,7 @@ function Editor({
         {previous && (
           <>
             <button className="row" disabled={busy || !ready} onClick={() => void run("test")}>
-              {id === "pangram" ? "Test with sample text · may use quota" : "Test connection and load models"}
+              {bedrock(id) ? "Test model · may use quota" : id === "pangram" ? "Test with sample text · may use quota" : "Test connection and load models"}
             </button>
             {id !== "pangram" && (
               <>

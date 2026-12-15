@@ -155,6 +155,126 @@
         ],
         "headers": {},
         "stream": true
+      },
+      {
+        "id": "bedrock-us-east-1",
+        "label": "Amazon Bedrock us-east-1",
+        "origin": "https://bedrock-runtime.us-east-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-us-east-2",
+        "label": "Amazon Bedrock us-east-2",
+        "origin": "https://bedrock-runtime.us-east-2.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-us-west-2",
+        "label": "Amazon Bedrock us-west-2",
+        "origin": "https://bedrock-runtime.us-west-2.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-eu-west-1",
+        "label": "Amazon Bedrock eu-west-1",
+        "origin": "https://bedrock-runtime.eu-west-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-eu-central-1",
+        "label": "Amazon Bedrock eu-central-1",
+        "origin": "https://bedrock-runtime.eu-central-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-ap-south-1",
+        "label": "Amazon Bedrock ap-south-1",
+        "origin": "https://bedrock-runtime.ap-south-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-ap-southeast-1",
+        "label": "Amazon Bedrock ap-southeast-1",
+        "origin": "https://bedrock-runtime.ap-southeast-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-ap-northeast-1",
+        "label": "Amazon Bedrock ap-northeast-1",
+        "origin": "https://bedrock-runtime.ap-northeast-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
       }
     ],
     "mediaSave": {

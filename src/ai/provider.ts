@@ -4,6 +4,13 @@ import manifest from "../../applet.json";
 
 export const destinations = manifest.capabilities.outbound;
 export const catalog = [...destinations, {id:"demo",label:"Demo · offline",origin:"https://demo.invalid"}];
+export const bedrock = (id:string) => id.startsWith("bedrock-");
+export const regions = destinations.filter(p=>bedrock(p.id));
+export const awsModels = ["amazon.nova-lite-v1:0","amazon.nova-micro-v1:0","amazon.nova-pro-v1:0"];
+export function converse(model:string) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}(:[0-9]+)?$/.test(model)) throw Error("Enter a Bedrock model ID.");
+  return "/model/"+model+"/converse";
+}
 export type Provider = {
   id: string;
   origin: string;
@@ -123,7 +130,8 @@ export async function send(
   log = true,
 ) {
   const path=base(p.id);
-  const allowed=p.id==="pangram"
+  const allowed=bedrock(p.id) ? input.method==="POST" && input.path===converse(p.model)
+    : p.id==="pangram"
     ? input.method==="POST" ? input.path==="/task" : /^\/task\/[\w-]{1,100}$/.test(input.path)
     : input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":"chat/completions");
   if (!allowed) throw Error("Unexpected provider endpoint.");

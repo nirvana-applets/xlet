@@ -56,7 +56,7 @@ export function Suggest({
     wait(true);
     fail("");
     try {
-      const d = decoder();
+      const d = decoder(p.id);
       await send(c, lease, p, request, (s) => d.push(s), a.signal);
       const number = d.finish().answer.trim();
       if (!/^[1-9]\d{0,2}$/.test(number) || !folders[+number - 1]) throw Error("No clear suggestion.");
