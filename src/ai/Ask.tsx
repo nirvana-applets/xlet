@@ -86,7 +86,7 @@ export function PrivateRow({
         )}
         {!!post.text.trim() && (
           <button disabled={!enough(post.text)} onClick={() => open("check")}>
-            Check{!enough(post.text) && <small>Too short to check reliably</small>}
+            Check{" "}{!enough(post.text) && <small>Too short to check reliably</small>}
           </button>
         )}
         {!!post.media?.length && <button onClick={() => events.media(post, 0, true)}>Download</button>}
@@ -249,7 +249,7 @@ export function Ask({
           <Skeleton label="Loading providers" />
         ) : !p ? (
           <>
-            <p>{error || "Add a provider to ask about a post."}</p>
+            <p>{error || "Add a provider to start a chat."}</p>
             <button className="button primary" onClick={configure}>
               {draft ? "Back to draft" : "Provider settings"}
             </button>

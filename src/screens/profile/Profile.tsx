@@ -61,7 +61,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
   },[lease,client,filter,list,base,revision]);
   const loading=failed?<Notice title={list?"Couldn’t load accounts":"Couldn’t load this profile"}><button className="button secondary" onClick={retry}>Retry</button></Notice>:<Skeleton label="Loading profile"/>;
   if (list) return <>
-    <div className="profile-tabs" role="tablist">{Object.entries(lists).map(([label,value])=><button key={value} role="tab" aria-selected={path.endsWith("/"+value)} onClick={()=>go(base+"/"+value)}>{label}</button>)}</div>
+    <div className="profile-tabs" role="tablist">{Object.entries(lists).map(([label,value])=><button key={value} role="tab" aria-selected={path.endsWith("/"+value)} onClick={()=>navigate({url:base+"/"+value,sameDocument:true,mode:"replace"})}>{label}</button>)}</div>
     {ready?<FeedList key={path} feed={{...blank<Person>(),rows,empty:!rows.length,end:ended,error:moreError?"more":undefined}} memory={memory}
       more={ended?undefined:async()=>{
         page(true);miss(false);
@@ -109,7 +109,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
         <button onClick={()=>go(base+"/followers")}><b>{info.followers?.toLocaleString()}</b> Followers</button></div>
     </div>
     <div className="profile-tabs" role="tablist">{[...new Set(["Posts","Replies",...info.tabs,"Media"])].filter(t=>own || t!=="Likes").map(label=>
-      <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>go(base+tabs[label])}>{label}</button>)}</div>
+      <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>navigate({url:base+tabs[label],sameDocument:true,mode:"replace"})}>{label}</button>)}</div>
   </section>;
   if (info.state) return <div className="feed">{header}<Notice title={info.state}/></div>;
   return <Timeline empty={path.endsWith("/media")?"No media to show":undefined} surface={filter} header={header}/>;

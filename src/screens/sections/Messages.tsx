@@ -6,9 +6,9 @@ import {Icon} from "../../ui/Icon";
 import type {Lease} from "../../account/boundary";
 import type {Entry} from "../../shared/sections";
 
-export function Messages({lease}:{lease:Lease}) {
+export function Messages({lease,cancel}:{lease:Lease;cancel:()=>void}) {
   const client=useHacklet();
-  const {reload,navigate}=useRouter();
+  const {reload}=useRouter();
   const [state,set]=useState<"loading"|"locked"|"unavailable">("loading");
   const [attempt,retry]=useState(0);
   const current=useRef(0);
@@ -31,6 +31,6 @@ export function Messages({lease}:{lease:Lease}) {
     <h2>{state==="locked"?"Unlock Messages":"Messages are unavailable"}</h2>
     <p>{state==="locked"?"X requires a passcode. Only enter it on X. The inbox can’t open here until X offers a separate unlock page.":"We couldn’t load your inbox. Try checking again later."}</p>
     <button className="button primary" onClick={()=>{set("loading");retry(++current.current);reload();}}>Check again</button>
-    <button className="button secondary" onClick={()=>navigate({url:"/home",mode:"replace",sameDocument:true})}>Return Home</button>
+    <button className="button secondary" onClick={cancel}>Cancel</button>
   </section>;
 }

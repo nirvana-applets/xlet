@@ -15,9 +15,9 @@ import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
 
-let bind:(id:string,handle:string,avatar?:string)=>void=()=>{};
-export const bindViewer:Command=({document:doc},{id,handle,avatar})=>{
-  if (!signedOut(doc) && numeric(id)) bind(id,handle,imageUrl(avatar));
+let bind:(id:string,handle:string,avatar?:string,displayName?:string)=>void=()=>{};
+export const bindViewer:Command=({document:doc},{id,handle,avatar,displayName})=>{
+  if (!signedOut(doc) && numeric(id)) bind(id,handle,imageUrl(avatar),displayName);
   return {satisfied:true};
 };
 
@@ -74,12 +74,12 @@ export function observeViewer(page: PageRuntime) {
   const scanSearch=observeSearch(page,reader);
   const scanProfile=observeProfile(page,reader,()=>name);
   const scan = observeArticles(page, reader);
-  let avatar:string|undefined;
-  bind=(key,handle,photo)=>{
-    if (name && name===handle) {avatar=photo??avatar;accept(key,name);}
+  let avatar:string|undefined,displayName:string|undefined;
+  bind=(key,handle,photo,label)=>{
+    if (name && name===handle) {avatar=photo??avatar;displayName=label;accept(key,name);}
   };
   // A public profile resolves a verified handle. It never proves the viewer.
-  let profile:{handle:string;id:string;avatar?:string}|undefined;
+  let profile:{handle:string;id:string;displayName?:string;avatar?:string}|undefined;
   function matchProfile() {
     if (!profile || retired || signedOut(page.document) || page.location.pathname.toLowerCase()!=="/"+profile.handle ||
         !page.document.querySelector('[data-testid="editProfileButton"],button[aria-label="Edit profile"]')) return;
@@ -100,7 +100,7 @@ export function observeViewer(page: PageRuntime) {
       const handle=(user?.core?.screen_name??user?.legacy?.screen_name??vars.screen_name??vars.screenName)?.toLowerCase();
       const id=numeric(user?.rest_id)??numeric(user?.id)??numeric(atob(user?.id??"").match(/^User:(\d+)$/)?.[1]);
       if (!errors?.length && id && typeof handle==="string" && /^\w{1,15}$/.test(handle)) {
-        profile={handle,id,avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
+        profile={handle,id,displayName:String(user.core?.name??user.legacy?.name??handle).slice(0,80),avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
         matchProfile();
       }
     } catch { /* No mapping. */ }
@@ -151,7 +151,7 @@ export function observeViewer(page: PageRuntime) {
     if (!id && name) viewer.set({state:"handle",handle:name});
     if (id) {
       owner=id;
-      viewer.set({state:"verified",id,avatar,...(name?{handle:name}:{})});
+      viewer.set({state:"verified",id,avatar,displayName,...(name?{handle:name}:{})});
       scan();scanProfile();scanSearch();scanSections();
     }
   }

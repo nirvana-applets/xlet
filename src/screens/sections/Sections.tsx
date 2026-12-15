@@ -11,6 +11,8 @@ import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
 import {Notice} from "../../ui/states";
 
+const titles=new WeakMap<Lease,Map<string,string>>();
+export const listTitle=(lease:Lease|null,id:string)=>lease && titles.get(lease)?.get("/i/lists/"+id);
 const positions=new WeakMap<Lease,Map<string,Position>>();
 export function Sections({lease,path}:{lease:Lease;path:string}) {
   const {navigate,reload}=useRouter();
@@ -59,6 +61,14 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       if (next.status==="error") fail();
       if (next.status!=="ready" || !store.watch.get().bound || (!next.items.length&&!next.complete)) return;
       clearTimeout(timer);
+      if (key?.startsWith("lists-") && !key.endsWith("-members") && !key.endsWith("-followers")) {
+        if (!titles.has(lease)) titles.set(lease,new Map());
+        const names=titles.get(lease)!;
+        for (const row of next.items) if (row.path?.startsWith("/i/lists/")) {
+          if (names.size>=160) names.delete(names.keys().next().value!);
+          names.set(row.path,row.title);
+        }
+      }
       set({...blank<Entry>(),rows:next.items,empty:!next.items.length});
     }
     const stop=store.subscribe(read);read();
@@ -77,7 +87,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   return <>
     {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
-        onClick={()=>go(label==="All"?"/notifications":"/notifications/"+label.toLowerCase())}>{label}</button>)}</div>}
+        onClick={()=>navigate({url:label==="All"?"/notifications":"/notifications/"+label.toLowerCase(),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>}
     <FeedList key={key} feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
       label={label} busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
       render={row=>row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>

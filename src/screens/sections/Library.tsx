@@ -9,7 +9,7 @@ import {Notice} from "../../ui/states";
 const kept=new WeakSet<Lease>();
 export function Library({lease,path}:{lease:Lease;path:string}) {
   const {navigate}=useRouter();
-  const go=(url:string)=>navigate({url,sameDocument:true});
+  const go=(url:string)=>navigate({url,sameDocument:true,mode:"replace"});
   const [term,search]=useState("");
   const [local,select]=useState(kept.has(lease)||pendingImport.has(lease));
   function show(on:boolean){select(on);if(on)kept.add(lease);else kept.delete(lease);}

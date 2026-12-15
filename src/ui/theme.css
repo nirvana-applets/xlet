@@ -349,6 +349,9 @@ button, .button, input { min-height:var(--touch); min-width:var(--touch) }
 .button.secondary { border:1px solid var(--line); color:var(--ink) }
 .button:not(.secondary,.primary) { color:var(--accent-text) }
 .floating { display:flex; flex-direction:column; align-items:end; gap:var(--gap); padding:var(--edge); position:relative; height:0; overflow:visible; justify-content:end; pointer-events:none; z-index:6 }
+.home-feed > .floating { bottom:calc(var(--nav) + env(safe-area-inset-bottom)) }
+.screen:has(> .search-entry) { scroll-padding-bottom:80px }
+.screen > .row:last-child { margin-bottom:64px }
 .floating .fab, .floating .toast-region { position:static; flex:none; pointer-events:auto }
 .floating .toast-region { width:100%; pointer-events:none }
 dialog { border:0; padding:0; max-height:calc(100% - 64px); background:var(--surface); color:var(--ink); box-shadow:var(--shadow); overflow:auto; overscroll-behavior:contain; border-radius:var(--radius); max-width:min(92%,480px) }

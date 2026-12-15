@@ -130,12 +130,12 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       {active&&button("Ask · "+Math.min(50,rows.length)+" loaded",()=>{select(rows.slice(0,50));open("Ask")},!rows.length)}
       {active&&button("Edit folder",()=>manage(active))}
       {button(next?"Export loaded ("+rows.length+")":"Export",()=>{select(rows);open("Export");},!rows.length)}
-      {button("Import from X",importFromX)}{!history&&button("X Bookmarks",visitHistory)}
+      {button("Import from X",importFromX)}{!history&&button("History",visitHistory)}
     </>}</div>
   </div>;
   return <section className="keep">
     {controls}
-    {error?<Notice role="alert" title={error}><button className="row" onClick={refresh}>Retry</button><button className="row" onClick={visitHistory}>X Bookmarks</button></Notice>:
+    {error?<Notice role="alert" title={error}><button className="row" onClick={refresh}>Retry</button><button className="row" onClick={visitHistory}>History</button></Notice>:
       loading?<Skeleton label="Loading Keep"/>:
       <FeedList key={key} memory={cache.get(key)!} feed={{...blank<Saved & {id:string}>(),rows:rows.map(i=>({...i,id:i.itemId})),empty:!rows.length}}
         busy={busy} refresh={refresh} more={next?more:undefined} label="saved copies" reveal={()=>{}} empty={query?"No matching saved posts":"No saved posts yet"}

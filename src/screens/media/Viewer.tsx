@@ -1,3 +1,4 @@
+import {useHacklet} from "hacklet/sdk/react";
 import {useEffect,useRef,useState} from "react";
 import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
@@ -63,6 +64,15 @@ function Photo({item,move,close}:{item:Media;move:(by:number)=>void;close:()=>vo
 export type Selection={post:Quoted;index:number;download?:boolean};
 export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease:Lease}){
   const {post}=value;
+  const client=useHacklet();
+  useEffect(()=>{
+    const bars=(color:string)=>void client.shell.setBars({status:color,navigation:color,darkIcons:color==="#ffffff"}).catch(()=>{});
+    bars("#000000");
+    return ()=>{
+      const theme=document.documentElement.dataset.theme;
+      bars(theme==="light"?"#ffffff":theme==="dim"?"#15202b":"#000000");
+    };
+  },[client]);
   useEffect(()=>{
     for (const node of document.querySelectorAll<HTMLVideoElement>(".ph video")) node.pause();
   },[]);

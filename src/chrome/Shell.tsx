@@ -1,3 +1,4 @@
+import {listTitle} from "../screens/sections/Sections";
 import {Setup,Statistics} from "../ai/Setup";
 import {ChatScreen,Pill} from "../ai/Chat";
 import {AISettings} from "../ai/Settings";
@@ -68,21 +69,41 @@ export function Shell() {
   const hide=(hidden:boolean)=>scroll.current?.parentElement?.classList.toggle("scrolled",hidden);
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
+  const previousTab=useRef<string>("/home");
+  const returnFromMessages=()=>{
+    if (previousTab.current==="chat") navigate({screen:"chat",mode:"root"});
+    else navigate({url:previousTab.current,mode:"replace",sameDocument:true});
+  };
+  useLayoutEffect(()=>client.onBack(()=>{
+    if (!screen || screen.overlay || state.leaveGuard || layer || step) return false;
+    const route=destination(screen);
+    if (route==="messages" || protectedStep(state.contexts.primary.url)==="passcode") {
+      returnFromMessages();
+      return true;
+    }
+    if (route==="home" || state.contexts.primary.index>0) return false;
+    navigate({url:"/home",mode:"replace",sameDocument:true});
+    return true;
+  }),[client,screen,state,navigate,layer,step]);
   useLayoutEffect(()=>{ last.current=0; hide(false); },[screen?.key]);
   useLayoutEffect(()=>{
     const node=scroll.current;
     if(!node || !node.parentElement?.classList.contains("home-feed"))return;
+    let userScroll=false;
+    const begin=()=>{userScroll=true;};
+    node.addEventListener("touchstart",begin,{passive:true});
     function moved(event:Event) {
       const feed=event.target;
       if(!(feed instanceof HTMLElement) || !feed.classList.contains("feed"))return;
       const top=feed.scrollTop;
+      if (!userScroll) {last.current=top;return;}
       if(Math.abs(top-last.current)>8 || top<=0) {
         hide(top>55 && top>last.current);
         last.current=top;
       }
     }
     node.addEventListener("scroll",moved,{passive:true,capture:true});
-    return ()=>node.removeEventListener("scroll",moved,true);
+    return ()=>{node.removeEventListener("scroll",moved,true);node.removeEventListener("touchstart",begin);};
   },[screen?.key]);
   const hold = useLongPress(() => open("Compose"));
   useLayoutEffect(()=>{
@@ -113,6 +134,7 @@ export function Shell() {
     hide(false);
     if (client.limits.haptics) void client.haptics.tick({kind:"selection"});
     if (key === id) { (scroll.current?.querySelector(".feed") ?? scroll.current)?.scrollTo({top:0}); return; }
+    if (key==="messages") previousTab.current=id==="chat"?"chat":currentUrl.pathname+currentUrl.search;
     if (key === "chat") navigate({screen:key, mode:"root"});
     else navigate({url, mode:"replace", context:"primary",sameDocument:true});
   }
@@ -127,7 +149,7 @@ export function Shell() {
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
-        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={["profile","follow-lists","bookmarks","history","lists","list","community","notifications","search","explore"].includes(id)
@@ -137,8 +159,8 @@ export function Shell() {
           {protectedPage==="passcode" && <Icon name="mail" size={40}/>}
           <h2>{protectedPage === "passcode" ? "Unlock Messages" : "Continue on X"}</h2>
           {protectedPage==="passcode" && <p>X requires a passcode to unlock your messages. Enter it only on X.</p>}
-          <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗ opens website</button>
-          <button className="button secondary" onClick={() => back()}>Cancel</button>
+          <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗︎ opens website</button>
+          <button className="button secondary" onClick={protectedPage==="passcode"?returnFromMessages:()=>back()}>Cancel</button>
         </section>
         : !account.lease && ["notifications","compose","drafts","profile","edit-profile","follow-lists","explore","search","search-entry"].includes(id) ? <WaitingForAccount/>
         : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
@@ -146,7 +168,7 @@ export function Shell() {
         : (id==="explore" || id==="search") && account.lease ? <Discovery lease={account.lease} url={currentUrl}/>
         : id==="post-lists"?account.lease?<Engagements key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : id==="edit-profile" ? <Edit/>
-        : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
+        : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages cancel={returnFromMessages} key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>
         : id==="notifications" && account.lease ? <Sections path={currentUrl.pathname} lease={account.lease}/>
         : id==="home" ? <Timeline/>
@@ -175,18 +197,18 @@ export function Shell() {
     {layer && <Panel title={layer} close={() => open(layer === "Accounts" || layer === "Outside link" ? "Account" : null)}
       kind={layer === "Account" ? "drawer" : layer === "Compose" ? "menu" : "sheet"}>
       {layer === "Account" && <>
-        <button className="row" onClick={() => open("Accounts")}><span className="avatar"><Icon name="person"/></span>Accounts<Icon name="more-h"/></button>
+        <button className="row" onClick={() => open("Accounts")}><span className="avatar">{account.lease?.avatar?<img className="portrait" width={40} height={40} referrerPolicy="no-referrer" src={account.lease.avatar} alt=""/>:<Icon name="person"/>}</span><span>{account.lease?.displayName??"Accounts"}{account.lease?.handle&&<small>@{account.lease.handle}</small>}</span><Icon name="more-h"/></button>
         <hr/>
-        {rows.map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
-          <Icon name={icon}/><span>{label}{!url && label!=="Keep" && !((label==="Profile"||label==="Lists") && account.lease?.handle) && <small>Not available in this app yet</small>}</span></button>)}
-        <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
+        {rows.filter(([,label,url])=>url || label==="Keep" || (["Profile","Lists"].includes(label)&&account.lease?.handle)).map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
+          <Icon name={icon}/><span>{label}</span></button>)}
+        <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗︎ Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}
       {layer === "Accounts" && <><h2>Accounts</h2>
         <p role="status">{account.lease ? "Account verified" : account.state === "signed-out" ? "Signed out"
           : account.state === "clear-failed" ? "Couldn’t clear saved pages" : "Couldn’t verify your account on this page"}</p>
         {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}<p>Account switching isn't available in this app yet.</p>
-        <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account ↗ opens website</button></>}
+        <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account ↗︎ opens website</button></>}
       {layer === "Outside link" && <><h2>Browser unavailable</h2><p>{help}</p>
         <button className="row" onClick={async () => {
           try { await navigator.clipboard.writeText(help); dismiss(); show({text:"Link copied"}); }

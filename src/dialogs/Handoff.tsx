@@ -52,7 +52,7 @@ export function Handoff({step,cancel}:{step:Step;cancel():void}) {
       step === "passcode" ? "Enter your passcode only on X to unlock encrypted messages." :
       "Continue on x.com. Only X handles your sign-in details."}</p>
     <p>Choose Done to return. We’ll check your account again.</p>
-    <button className="button primary" disabled={waiting} onClick={proceed}>{waiting ? "Opening…" : "Continue ↗ opens website"}</button>
+    <button className="button primary" disabled={waiting} onClick={proceed}>{waiting ? "Opening…" : "Continue ↗︎ opens website"}</button>
     <button className="button secondary" onClick={dismiss}>Cancel</button>
   </Panel>;
 }
@@ -83,8 +83,8 @@ export function useWebsiteReturn() {
 export function SignedOut({request}:{request(step:Step):void}) {
   return <section className="signed-out"><Icon name="x" size={48}/>
     <h1>See what’s happening in the world right now.</h1>
-    <button className="button primary" onClick={() => request("login")}>Sign in ↗ opens website</button>
-    <button className="button secondary" onClick={() => request("signup")}>Create account ↗ opens website</button>
+    <button className="button primary" onClick={() => request("login")}>Sign in ↗︎ opens website</button>
+    <button className="button secondary" onClick={() => request("signup")}>Create account ↗︎ opens website</button>
     <p>Sign-in happens on x.com.</p>
   </section>;
 }

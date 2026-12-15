@@ -117,7 +117,7 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   },[lease,client,key,revision,showPosts]);
   if (!key) return <Notice title="This search isn’t available"/>;
   const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
-    <button key={id} role="tab" aria-selected={id===active} onClick={()=>go(explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id))}>{label}</button>)}</div>;
+    <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>;
 
   return <>{tabs}{showPosts?<Timeline surface={key} header={<></>} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
     refresh={retry} reveal={()=>{}} busy={false} render={row=><button className="row trend" onClick={()=>go(row.url)}>
