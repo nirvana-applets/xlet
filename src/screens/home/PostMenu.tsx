@@ -23,6 +23,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   const own=lease?.handle===post.author.handle.toLowerCase();
   const journal=useContext(RecoveryContext)!;
   const [options,setOptions]=useState<string[]>();
+  const [attempt,retry]=useState(0);
   const [confirm,ask]=useState("");
   const [busy,setBusy]=useState(false);
   const [unknown,setUnknown]=useState(false);
@@ -37,9 +38,12 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       if (result.outcome!=="observed" || lease.signal.aborted) return [];
       return (await ctx.invoke<string[]>("optionList",args)).value??[];
     }).catch(()=>[]);
-    void task.then(list=>{if (live) setOptions(list);});
-    return ()=>{live=false;void task.then(closeSite);};
-  },[kind,own,lease,post.id,post.author.handle,client]);
+    void task.then(async list=>{
+      if (!list.length) await closeSite();
+      if (live) setOptions(list);
+    });
+    return ()=>{live=false;void task.then(list=>list.length?closeSite():undefined);};
+  },[kind,own,lease,post.id,post.author.handle,client,attempt]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
   const close=()=>{if (!busy) change();};
   const compose=(action:"quote")=>{
@@ -74,9 +78,13 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       {menu.events&&<PrivateRow post={post} events={menu.events} related={menu.related??[post]}/>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
+      {!options && <p role="status">{own?"Loading post actions…":"Loading account actions…"}</p>}
+      {options && !options.length && <button className="row" onClick={()=>{setOptions(undefined);retry(n=>n+1);}}>
+        <Icon name="alert"/>Couldn’t load {own?"post":"account"} actions · Retry
+      </button>}
       {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
       <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/quotes",sameDocument:true,skipGuard:true});}}><Icon name="chart"/>View post engagements</button>
-      {!options && <p role="status">Checking available actions…</p>}
+
       {confirm ? <>
         <h2>{confirm==="delete"?"Delete this post?":confirm==="pin"?"Pin to your profile?":"Unpin from your profile?"}</h2>
         <p>{confirm==="delete"?"This can’t be undone.":"This changes the post shown at the top of your profile."}</p>
