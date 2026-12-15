@@ -218,3 +218,9 @@ The owner requested offline Demo, provider recovery and the earlier local featur
 ### x-rebuild-local-transfer · 2026-12-16
 
 Implementation choice for the requested local tools. Settings backup is shareable text because the installed file picker returns handles without a general byte reader. Reconstruct only the selected preference fields on export and restore. Keep migration uses the verified handle and a namespace revision checkpoint. Existing copies win. PNG cards use local text and initials because the rebuilt snapshot omits image URLs. Android notifications use generic text and only existing feeds, avoiding speculative visits that mark activity read. Phone and synthetic evidence is separated in the current spec.
+
+## decision-0036 · 2026-12-16 · Startup, evidence and local limits
+
+The review request makes the second context eager at the settings index and starts local service health checks alongside Home. This changes the lazy startup in decisions 0003 and 0032. Read owner settings, including mutes, after numeric profile proof while the primary binding finishes. Preserve decision 0011 and keep feeds in memory. Every website return needs fresh proof, even after unlock.
+
+The requested monthly limit blocks new sends at recorded spend. Estimates cannot guarantee a provider invoice. Keep the archive immutable under decision 0025. PNG export can reuse a decoded poster held by the current lease without fetching or archiving its URL. See the review fixes section of the current spec for checks and remaining limits.

@@ -12,8 +12,8 @@ Supporting records: [official app inventory](investigation-official-app.md) and 
 | --- | --- |
 | Name and applet id | X, `x-bookmarks` (kept, so the installed applet updates in place) |
 | Origin | `https://x.com` |
-| Contexts | `primary` (starts at `/home`) and `act` (lazy, for writes whose target no open page shows). No third context: decision-0003 |
-| Service | The shared bookmarks servelet (`applets/servelets/bookmarks`), started on the first folder or bookmark-store action, never at launch; and the applet's own chats servelet (`servelets/chats`), started on the first chat action |
+| Contexts | `primary` (starts at `/home`) and `act` (eager at `/settings` for viewer proof, then used for writes). No third context. See decision-0036 |
+| Service | The shared bookmarks servelet (`applets/servelets/bookmarks`), and the applet’s chats servelet (`servelets/chats`). Both receive a health check at launch |
 | Manifest schema, bundle format, protocol, page control API | 6, 3, 2, 1 today. Any change needs the user's approval |
 | `hacklet` | 0.0.3 in the 0.6.0 applet; the rebuild uses the version this branch of `hacklet` publishes. Unknown until the plan |
 
@@ -947,7 +947,7 @@ Health, check, types and build passed, UI/page gzip 159250/46973 bytes. Revision
 
 ### watch answers in place and warn about estimated spend
 
-Remember Stay in account preferences. Display the matching job only. Estimate spend using a reader-supplied blended rate per million tokens and reported usage. Use request bytes plus a 4096-token allowance for an advisory warning. Reset monthly totals at UTC month changes. Responses without token data remain excluded.
+Remember Stay in account preferences. Display the matching job only. Estimate spend using a reader-supplied blended rate per million tokens and reported usage. Warn at 80% and when the estimate using request bytes plus 4096 tokens approaches the limit. Block provider sends at the recorded limit until it is raised, removed or the month changes. Reset monthly totals at UTC month changes. Responses without token data remain excluded.
 
 Health, applet check, types and build passed. UI/page gzip 160226/46973 bytes, revision 159 installed. Synthetic near-limit, month rollover, streamed token totals and split events passed. T3 launch blocked phone journeys and typography checks.
 
@@ -1315,3 +1315,26 @@ Demo produces canned streamed answers locally. It requires neither network nor a
 **Phone.** Development revisions 287–291 exercised no-key Chat, Ask, Check, the post menu, Brief, suggested questions, native key entry cancelled, provider Back, Bedrock region selection, Demo streaming, aside, Stop, Regenerate and chat export preparation. Keep checks included bookmark and undo, long press, folder lifecycle and order, note search, importing one new copy, batch Add, Move and Remove with one selected copy, and file preparation including PNG. Temporary folders, copies and Demo chats were removed. Stats opened. Display changed to Dusk and back. Video mode changed and was restored. One media download reported saved to gallery. A same-settings restore and all three self-tests passed. Mentions were enabled, a local test was accepted, then Mentions were disabled. Android 11 did not prompt.
 
 **Limits.** Real calls not verified: needs the owner's key. No phone proof of real refusal, post-save transmission, the old library copy, every palette, multi-item batch changes, a full import, final export delivery, a live notification or Android 13 permission prompt. No new startup, frame or idle measurements.
+
+### Review fixes · 2026-12-16 · revisions 292–295
+
+The current build is 295. A website return, including Messages unlock, revokes the old lease and waits for page-cache clearing before a fresh primary load. Account data needs a new viewer proof. Missing timing cannot confirm an engagement from a response. Check can independently verify the state. Report dismissal clears the page attempt, while an unknown report still requires explicit journal dismissal. A failed message fill can only be cleared from the same unsubmitted editor. No automated write retries.
+
+Home retains a rolling window of 120 posts per timeline. The last post ID drives pagination. Eviction adjusts the scroll position and removes obsolete measurements. No feeds are saved to disk. The viewer shares the appearance bar map. Media text stays white. The restored palettes use matching fills for buttons and toasts.
+
+AI history includes completed pairs only. Truncation preserves subsequent usage events. Limits apply to recorded monthly spend at the configured rate. A single request can cross the threshold and unreported usage remains unknown. Bedrock uses documented geographic profiles for the suggested Nova models and recognized Claude models. Explicit profile IDs pass through. A 403 prompts a permissions and region check because the host provides no error body. Model lists take priority when loaded. Reasoning models use the provider’s default output allowance. Alerts require structural type evidence and a new prefix before a known head. PNG cards use a UTC date, first-letter text direction and an optional recently loaded, non-sensitive poster from this lease. Archived copies contain no image URL.
+
+**Static.** TypeScript, applet check, production build and diff checks passed. Gzip bytes on 295 were 190156 for UI JavaScript, 11379 for CSS and 59659 for the page module. Schema 6. The 12 restored palettes passed 4.5:1 checks for primary ink on canvas, secondary ink on surface, accent text on canvas, and both button foregrounds on their fills. The composer preparation queue has one screen caller and no nested serial job.
+
+**Synthetic.** In-memory checks covered a late engagement response, current target matching, 1000 rolling items, equal object retention, stopped and orphan history, token totals after truncation and Bedrock JSON, regional profile selection, 403 handling, an 80% warning, blocked dispatch at the limit and reasoning payload shape. No paid provider calls.
+
+**Phone.** Physical Android 11, developer APK, WebView. Revision 292 observed matching bodies and inverse controls for Like, Bookmark and Repost. Repost removal matched directly. Like and Bookmark removal required an explicit Check and were confirmed off. A separate earlier Like was unknown and checked off. On 294, Follow and Unfollow both matched with inverse controls. Editor preparation twice encountered a replaced control. On 295, the reply to an owner post matched the request body, deletion observed both steps, and the fixture was absent from the visible Replies rows. No outstanding test write known.
+
+| Workload | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| For you, 292, six alternating flings | 3/308, 117 ms | 1/318, 50 ms | 1/313, 50 ms |
+| Following, 294, twelve forward flings | 48/364, 100 ms | 40/435, 84 ms | 36/387, 150 ms |
+
+SDK frames over 50 ms / frames, rounded peak. Each run used 1040-pixel swipes with 500 ms pauses. The sustained runs include all scroll windows between gesture batches. Both fail the zero-miss budget. On 294 five process relaunches took 17374, 7946, 7327, 7587 and 16454 ms from applet.open to first Home rows, median 7946 ms. Viewer proof took 17053, 7598, 7138, 7243 and 16038 ms. The six-second goal remains unmet. Performance was not repeated after the budget and composer fixes in 295.
+
+**Unverified.** No live account switch or unlock, message send, report step, full theme walkthrough, long-window position audit, live notification, PNG image check, paid provider, Gecko session, idle measurement or comprehensive navigation budget check.
