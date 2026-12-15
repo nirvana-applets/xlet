@@ -7,7 +7,25 @@ export const catalog = [...destinations, {id:"demo",label:"Demo · offline",orig
 export const bedrock = (id:string) => id.startsWith("bedrock-");
 export const regions = destinations.filter(p=>bedrock(p.id));
 export const awsModels = ["amazon.nova-lite-v1:0","amazon.nova-micro-v1:0","amazon.nova-pro-v1:0"];
-export function converse(model:string) {
+// AWS model cards list regional availability per family, including
+// country-specific profiles. Never upgrade a geography to global routing.
+export function inferenceModel(id:string,model:string) {
+  const region=id.slice("bedrock-".length);
+  const geo=region.startsWith("us-")?"us":region.startsWith("eu-")?"eu":"apac";
+  if(awsModels.includes(model)){
+    if(region==="us-east-1" || (model===awsModels[0] && (geo==="us" || region==="ap-northeast-1")))return model;
+    return geo+"."+model;
+  }
+  if(["anthropic.claude-sonnet-4-6","anthropic.claude-sonnet-4-5-20250929-v1:0","anthropic.claude-haiku-4-5-20251001-v1:0"].includes(model)){
+    if(geo!=="apac")return geo+"."+model;
+    if(region==="ap-northeast-1")return "jp."+model;
+    if(region==="ap-south-1" && model.includes("haiku"))return "in."+model;
+    throw Error("No regional profile for this model. Choose another region or model.");
+  }
+  return model;
+}
+export function converse(model:string,id="") {
+  if(id)model=inferenceModel(id,model);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}(:[0-9]+)?$/.test(model)) throw Error("Enter a Bedrock model ID.");
   return "/model/"+model+"/converse";
 }
@@ -135,6 +153,7 @@ export function revoke(p: Provider) {
 }
 export class ProviderError extends Error {}
 export function refusal(id: string, status?: number, reason?: string) {
+  if(bedrock(id) && status===403)return "Bedrock denied access. Check model permissions and region before replacing your key.";
   return status === 401 || status === 403
     ? label(id) + " refused this key. Replace it and try again."
     : status===402 ? "No credit left. Add funds with your provider or choose another provider."
@@ -161,7 +180,7 @@ export async function send(
   log = true,
 ) {
   const path=base(p.id);
-  const allowed=bedrock(p.id) ? input.method==="POST" && input.path===converse(p.model)
+  const allowed=bedrock(p.id) ? input.method==="POST" && input.path===converse(p.model,p.id)
     : p.id==="pangram"
     ? input.method==="POST" ? input.path==="/task" : /^\/task\/[\w-]{1,100}$/.test(input.path)
     : (p.id==="openrouter" && input.method==="GET" && input.path==="/api/v1/key") || input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":p.id==="xai"?"responses":"chat/completions");
@@ -255,7 +274,7 @@ export async function send(
         c.outbound.onError((e) =>
           receive(e.requestId, () => {
             meta.outcome = e.status ? String(e.status) : e.reason;
-            if (e.status===401 || e.status===403)
+            if (e.status===401 || (e.status===403 && !bedrock(p.id)))
               void save(c,l,s=>({...s,providers:s.providers.map(x=>x.binding===p.binding?{...x,refused:true}:x)})).catch(()=>{});
             reject(Error(refusal(p.id, e.status, e.reason)));
           }),

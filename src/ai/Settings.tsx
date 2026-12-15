@@ -205,7 +205,7 @@ export function AISettings({ lease: l, initial="", saved,pending }: { pending?:P
       )}
       </>}
       {entry && (
-        <Editor pending={pending} saved={saved} key={entry.id} region={open}
+        <Editor pending={pending} saved={saved} key={bedrock(entry.id)?"bedrock":entry.id} region={open}
           lease={l}
           ready={ready || panel==="demo"}
           id={entry.id}
@@ -268,13 +268,14 @@ function Editor({
 }) {
   const c = useHacklet(),
     entry = catalog.find((x) => x.id === id)!;
-  const [origin, url] = useState(previous?.origin ?? entry.origin ?? ""),
+  const [customOrigin, url] = useState(previous?.origin ?? entry.origin ?? ""),
     [model, choose] = useState(
       previous?.model ??
         (bedrock(id)?awsModels[0]:undefined) ??
         ({ openai:"gpt-4.1-mini",anthropic:"claude-sonnet-4-6",xai:"grok-4.7",openrouter:"openrouter/auto", pangram: "Pangram" } as Record<string, string>)[id] ??
         "",
     );
+  const origin=entry.origin||customOrigin;
   const [note, report] = useState(""),
     [busy, wait] = useState(false),
     [models, list] = useState<string[]>(bedrock(id)?awsModels:[]),
@@ -295,6 +296,7 @@ function Editor({
   const [present,markPresent]=useState(false);
   useEffect(()=>{
     let active=true;
+    markPresent(false);approve("");report("");
     if (id!=="keyless" && id!=="demo") void c.secrets.has(binding(l.owner,id)).then(r=>{
       if (active && "present" in r && r.present) markPresent(true);
     }).catch(()=>{});
@@ -441,7 +443,7 @@ function Editor({
       <div className="ai">
         <h2>{label(id)}</h2>
         {bedrock(id) && <>
-          <p>Use a Bedrock bearer API key. Access keys and SigV4 signing are unsupported. Converse returns the complete answer without streaming. Model availability varies by region. Remove this key before changing regions.</p>
+          <p>Use a Bedrock bearer API key. Access keys and SigV4 signing are unsupported. Converse returns the complete answer without streaming. Some models route across regions within the selected geography. Model availability varies by region. Remove this key before changing regions.</p>
           <label>Region<select disabled={busy||!!previous} value={id} onChange={e=>region(e.target.value)}>
             {regions.map(r=><option key={r.id} value={r.id}>{r.id.slice(8)}</option>)}
           </select></label>

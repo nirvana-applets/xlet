@@ -67,7 +67,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     throw Error("Too much context. Start a shorter chat.");
   return {
     method: "POST" as const,
-    path: aws ? converse(p.model) : base(p.id) + (anthropic ? "messages" : p.id==="xai"?"responses":"chat/completions"),
+    path: aws ? converse(p.model,p.id) : base(p.id) + (anthropic ? "messages" : p.id==="xai"?"responses":"chat/completions"),
     accept: aws ? "application/json" as const : "text/event-stream" as const,
     contentType: "application/json" as const,
     body,

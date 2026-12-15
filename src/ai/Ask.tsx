@@ -210,8 +210,8 @@ export function Ask({
   try {
     if (p && !p.model.trim()) problem="Choose a model in provider settings or enter one for this question.";
     else if (p && question.trim()) input = payload(p, question, included, history);
-  } catch {
-    problem = "Too much context. Use a shorter question or fewer posts.";
+  } catch (error) {
+    problem = error instanceof Error?error.message:"Check your model and request size.";
   }
   async function start(provider: Provider, request: ReturnType<typeof payload>) {
     if (control.current || l.signal.aborted) return;
