@@ -8,7 +8,7 @@ import {useQuiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
 import { PostMenu,type Menu } from "./PostMenu";
 import { useEngagement } from "./useEngagement";
-import { useCallback, useEffect, useState, useMemo, useRef } from "react";
+import { useLayoutEffect, useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { useHacklet, useRouter, useRouterActions } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
 import { articleStore,retainedArticles } from "../../data/articles";
@@ -31,7 +31,7 @@ function estimatePost(post:Post) {
   return 107+lines*20+media+(post.repostedBy?24:0)+(post.quote?100:0)+
     (post.card?64+(post.card.image?width/1.91:0):0)+(post.poll?.length??0)*48+(post.note?60:0);
 }
-function session() { return {searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
+function session() { return {home:new Map<string,Feed<Post>>(),searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
 type Surface={search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
 export function Timeline({search,postId,surface,header,empty}:Surface) {
@@ -133,8 +133,13 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     positions.set(positionKey,position());
   }
   const memory=positions.get(positionKey)!;
-  const [restored]=useState(()=>searches.get(visit));
+  const homeFeeds=sessions.get(lease)!.home;
+  const isHome=filter==="for-you"||filter==="following";
+  const [restored]=useState(()=>isHome?homeFeeds.get(filter):searches.get(visit));
   const [feed,set]=useState(()=>restored??retainedArticles(lease,filter));
+  useLayoutEffect(()=>{
+    if(isHome && feed.rows.length && !lease.signal.aborted)homeFeeds.set(filter,feed);
+  },[homeFeeds,isHome,lease,filter,feed]);
   // Keep the ordered result set for this history entry. A new SearchTimeline
   // response on Back can rank the very same query differently.
   useEffect(()=>{
@@ -157,7 +162,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const detail=/^\d+$/.test(filter);
   useEffect(()=>{
     let active=true;
-    if (restored && request.kind==="open") return;
+    if (restored && !isHome && request.kind==="open") return;
     if (visit && request.kind==="refresh") searches.delete(visit);
     const more=request.kind==="more";
     if(request.kind==="refresh")set(old=>({...old,error:undefined}));
@@ -177,7 +182,14 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (more && next.rows.length<=request.count && next.rows.at(-1)?.id===request.tail && !next.end && !next.limited) return;
       loadingMore.current=false;
       working(false);
-      if (visit && more) {
+      if(isHome && restored && request.kind==="open"){
+        // Back can trigger a differently ranked response. Keep the viewport
+        // and offer unseen rows separately until the reader refreshes.
+        const byId=new Map(next.rows.map(row=>[row.id,row]));
+        const known=new Set(restored.rows.map(row=>row.id));
+        set({...restored,rows:restored.rows.map(row=>byId.get(row.id)??row),
+          incoming:next.rows.filter(row=>!known.has(row.id))});
+      } else if (visit && more) {
         set(old=>({...next,rows:[...new Map([...old.rows,...next.rows].map(p=>[p.id,p])).values()].slice(0,120)}));
       } else set(next);
     };

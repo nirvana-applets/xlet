@@ -141,7 +141,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
         startTransition(()=>scroll(next));
       }
     };
-    const moved=()=>{if (!frame) frame=requestAnimationFrame(updateWindow);};
+    const moved=()=>{memory.top=node.scrollTop;if (!frame) frame=requestAnimationFrame(updateWindow);};
     node.addEventListener("scroll",moved,{passive:true});
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); moving.current=false; correction.current=0; node.removeEventListener("scroll",moved); };
   },[memory,skeleton,!!feed.rows.length,viewport]);
