@@ -3,7 +3,7 @@ import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut,numeric} from "./identity";
 
-type Input=Attempt & {poll?:string[];second?:string;text:string;files:number;receipt?:string};
+type Input=Attempt & {replyRule?:string;poll?:string[];second?:string;text:string;files:number;receipt?:string};
 let viewer:()=>string|null=()=>null;
 let prepared:{owner:string;target:string;action:string;dialog:Element;field:Element;url:string}|undefined;
 export function retireComposer() {
@@ -86,8 +86,32 @@ export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
     guard:(el:Element)=>el===button && !!valid(),
     until:()=>owns(doc,a) && (a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2),deadlineMs:4000};
 };
+const replyControl='[role=dialog] :is(button,[role=button])';
+const replyOptions='[role=menuitem],[role=menuitemradio],[role=radio]';
+function replyLabel(el:Element){
+  return (el.textContent?.trim()||el.getAttribute("aria-label")||"").trim();
+}
+function replyButton(doc:Document){
+  const found=[...doc.querySelectorAll(replyControl)].filter(el=>/^(everyone|verified accounts|accounts you follow|people you follow|only accounts you mention|only people you mention|accounts you mention) can reply$/i.test(replyLabel(el)));
+  return found.length===1?found[0]:undefined;
+}
+export const composeReplies:Command=({document:doc},a:Input & {choice?:string;open?:boolean})=>{
+  const valid=()=>owns(doc,a)&&doc.location.pathname==="/compose/post"&&!doc.location.search&&doc.querySelectorAll(editor).length===1;
+  if(!valid())return null;
+  const button=replyButton(doc);
+  const options=()=>[...doc.querySelectorAll(replyOptions)].filter(el=>/^(everyone|verified accounts|accounts you follow|people you follow|only accounts you mention|only people you mention)$/i.test(replyLabel(el)));
+  if(!a.open&&!a.choice)return {label:button?replyLabel(button):"",options:options().map(replyLabel)};
+  const css=a.open?replyControl:replyOptions;
+  const matches=options().filter(n=>replyLabel(n)===a.choice);
+  const el=a.open?button:matches.length===1?matches[0]:undefined;
+  if(!el||a.open&&options().length)return {blocked:true};
+  return {steps:[{op:"click",target:{css,nth:[...doc.querySelectorAll(css)].indexOf(el)}}],
+    guard:(node:Element)=>valid()&&node===el&&(a.open?replyButton(doc)===el:options().includes(el)&&replyLabel(el)===a.choice),
+    until:()=>valid()&&(a.open?options().length>0:!options().length&&!!replyButton(doc)),deadlineMs:2500};
+};
 function ready(doc:Document,a:Input) {
   if (!owns(doc,a)) return;
+  if(a.replyRule){const button=replyButton(doc);if(!button||replyLabel(button)!==a.replyRule)return;}
   if (a.action==="post") {
     if (doc.location.pathname!=="/compose/post" || doc.location.search || a.target!=="new") return;
   } else if (prepared?.owner!==a.owner || prepared.action!==a.action || prepared.target!==a.target) return;

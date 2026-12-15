@@ -36,6 +36,24 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   const [unknown,lock]=useState(false);
   const [generation,ready]=useState<number>();
   const [attempt,retry]=useState(0);
+  const [rule,setRule]=useState("");
+  const [options,setOptions]=useState<string[]>([]);
+  async function replies(gen:number,change?:{open?:boolean;choice?:string}){
+    const ctx=client.context("act");
+    const current=()=>!lease.signal.aborted&&ctx.state.generation===gen;
+    if(!current())return;
+    if(change)work(true);
+    try{
+      if(change)await ctx.invoke("composeReplies",{owner:lease.owner,...change});
+      if(!current())return;
+      const result=await ctx.invoke<{label:string;options:string[]}>("composeReplies",{owner:lease.owner});
+      if(!current()||!result.value)return;
+      setRule(result.value.label);
+      setOptions(result.value.options);
+      if(change?.open&&!result.value.options.length){ready(undefined);fail("Couldn’t read reply options. Reopen the editor to continue.");}
+    }catch{if(current()&&change){ready(undefined);fail("Check the reply settings before posting.");}}
+    finally{if(change)work(false);}
+  }
   const dirty=!!(text || files.length || second!==undefined || poll);
   const incomplete=!!poll && poll.some(c=>!c.trim() || c.length>25) ||
     second!==undefined && (!second.trim() || lengthOf(second)>280);
@@ -66,9 +84,9 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   },[panel,lease,client]);
   useEffect(()=>{
     let live=true;
-    ready(undefined);
+    ready(undefined);setRule("");setOptions([]);
     void prepareComposer(client,lease,action,parent?.id??"new").then(gen=>{
-      if (live && !lease.signal.aborted) ready(gen);
+      if (live && !lease.signal.aborted){ready(gen);if(!parent)void replies(gen);}
     }).catch(()=>{if (live) fail("Couldn’t open X’s editor");});
     return ()=>{live=false;};
   },[lease,client,action,parent,attempt]);
@@ -106,13 +124,13 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     held.current=next;attach(next);
   }
   async function submit(event:Event) {
-    if (busy || unknown || incomplete || lease.signal.aborted) return;
+    if (busy || unknown || options.length>0 || incomplete || lease.signal.aborted) return;
     const ctx=client.context("act");
     if (!ctx.state.bound || generation!==ctx.state.generation) {
       fail("X’s editor closed. Reopen it to continue.");ready(undefined);return;
     }
     work(true);fail("");
-    const {result,id:post}=await sendDraft(journal,event,lease,{action,target:parent?.id??"new",text,files,poll,second});
+    const {result,id:post}=await sendDraft(journal,event,lease,{action,target:parent?.id??"new",text,files,poll,second,replyRule:rule});
     if (lease.signal.aborted) return;
     work(false);
     if (result==="observed" && post) {
@@ -131,7 +149,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   return <section className="composer">
     <div className="compose-head"><button aria-label="Cancel" className="icon-button" disabled={busy} onClick={cancel}><Icon name="close"/></button>
       {!parent && <button disabled={dirty||busy} onClick={()=>open("drafts")}>Drafts</button>}
-      <button className="button primary" disabled={busy || unknown || generation===undefined || incomplete || (!text.trim()&&!files.length) || count>280}
+      <button className="button primary" disabled={busy || unknown || generation===undefined || options.length>0 || incomplete || (!text.trim()&&!files.length) || count>280}
         onClick={e=>void submit(e.nativeEvent)}>{busy?"Sending…":action==="reply"?"Reply":second!==undefined?"Post all":"Post"}</button></div>
     <div className="compose-body">
       {parent && <div className="qc"><b>{action==="reply"?"Replying to":"Quoting"} @{parent.author.handle}</b><p>{parent.text}</p></div>}
@@ -160,7 +178,8 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       {error?<p role="alert">{error} {!unknown && <button className="button secondary" onClick={()=>{fail("");retry(n=>n+1);}}>Retry</button>}</p>:
         generation===undefined && <p role="status">Opening X’s editor…</p>}
     </div>
-    {!parent && <div className="reply-setting">Audience and reply settings follow X defaults</div>}
+    {!parent&&generation!==undefined&&rule&&<button className="reply-setting" disabled={busy||unknown||!!options.length} onClick={()=>void replies(generation,{open:true})}>{rule}</button>}
+    {generation!==undefined&&options.map(choice=><button className="row" key={choice} disabled={busy} onClick={()=>void replies(generation,{choice})}>{choice}</button>)}
     <div className="compose-tools"><button className="icon-button" disabled={busy||unknown||!!poll||second!==undefined} aria-label="Add media" onClick={()=>void pick().catch(()=>fail("Couldn’t open the picker"))}><Icon name="image"/></button>
       <button className="icon-button" aria-label="Add a GIF" disabled={busy||unknown||!!poll||second!==undefined||!!files.length}
         onClick={()=>void pick(true).catch(()=>fail("Couldn’t open the GIF picker"))}><Icon name="gif"/></button>

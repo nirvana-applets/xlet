@@ -5,7 +5,7 @@ import type {Lease,Boundary} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
 import type {Post} from "../shared/post";
 type Kind="post"|"reply"|"quote";
-type Draft={poll?:string[];second?:string;action:Kind;target:string;text:string;files:readonly PickedFile[]};
+type Draft={replyRule?:string;poll?:string[];second?:string;action:Kind;target:string;text:string;files:readonly PickedFile[]};
 const drafts=new WeakMap<Lease,Draft>();
 const results=new WeakMap<Lease,string>();
 const targets=new WeakMap<Lease,{action:Kind;post:Post}>();
@@ -86,7 +86,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
     const lease=boundary.get().lease;
     const draft=lease && drafts.get(lease);
     return draft && lease?.owner===a.owner && draft.target===a.target && draft.action===a.action?
-      {...a,text:draft.text,poll:draft.poll,second:draft.second,files:draft.files.length}:null;
+      {...a,replyRule:draft.replyRule,text:draft.text,poll:draft.poll,second:draft.second,files:draft.files.length}:null;
   };
   const validate:Driver["validate"]=async a=>{
     const input=payload(a);
