@@ -9,6 +9,7 @@ import type { Lease } from "../account/boundary";
 import { jobs } from "./jobs";
 import { Queue } from "./Queue";
 import { Ask, Recovery } from "./Ask";
+import {completedHistory} from "./stream";
 import { chats, type Chat, type Page, type Message } from "./chats";
 import type { Attachment } from "./stream";
 import { Panel } from "../sheets/Panel";
@@ -384,7 +385,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           posts={attachments}
           post={current?.post || attachments[0]?.id}
           chat={id}
-          history={(before ?? messages).slice(-20)}
+          history={completedHistory(before ?? messages).slice(-20)}
           initial={initial}
           close={close}
         />
