@@ -73,16 +73,21 @@ export const activateOption:Command=({document:doc},a:Attempt & {receipt:string}
       if (el===first || el.textContent?.trim()!==confirm || !el.closest('[role=alertdialog],[role=dialog]')) return false;
       active={attempt:a,time:Date.now(),ack:false};
       return true;
-    },until:()=>active?.attempt.id===a.id && active.ack && !doc.querySelector(dialog),deadlineMs:6500};
+    },until:()=>{
+      if (active?.attempt.id!==a.id || !valid(doc,a) || doc.querySelector(dialog)) return false;
+      if (active.ack) return true;
+      return a.action==="delete" && !article(doc,a.target) && [...doc.querySelectorAll('[role=status],[role=alert],[data-testid=toast]')]
+        .some(el=>!el.closest("article") && /^(?:Your post was deleted|Post deleted|Your post has been deleted)\.?$/i.test(el.textContent?.trim()??""));
+    },deadlineMs:6500};
 };
 export function observeOptions(page:PageRuntime,owner:()=>string|null) {
   viewer=owner;
-  page.net.tap(["/DeleteTweet","/PinTweet","/UnpinTweet"],r=>{
+  page.net.tap(["/DeleteTweet","/deleteTweet","/PinTweet","/UnpinTweet"],r=>{
     const slot=active;
     if (!slot || r.method!=="POST" || r.status!==200 || Date.now()-slot.time>6500) return;
     const a=slot.attempt,url=new URL(r.url);
     if (!valid(page.document,a) || !["https://x.com","https://api.x.com"].includes(url.origin) ||
-      !url.pathname.endsWith("/"+({delete:"DeleteTweet",pin:"PinTweet",unpin:"UnpinTweet"} as Record<string,string>)[a.action])) return;
+      !(a.action==="delete"?/\/(?:DeleteTweet|deleteTweetMutation|deleteTweet)$/.test(url.pathname):url.pathname.endsWith(a.action==="pin"?"/PinTweet":"/UnpinTweet"))) return;
     try {
       const {data,errors}=JSON.parse(r.body);
       const result=data?.[a.action+"_tweet"];

@@ -12,6 +12,7 @@ export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,
       const owns=()=>!!lease && boundary.current(lease) && lease.owner===a.owner;
       const result=await client.actions.perform(a.owner,"post:"+a.target+":"+a.action,true,owns,async receipt=>{
         const response=await ctx.invoke<{blocked?:boolean}>("activateOption",{...a,receipt},{deadlineMs:8500});
+        client.debug("post.option",{steps:response.completedSteps??0,observed:response.outcome==="observed"});
         if (response.value?.blocked || (response.outcome==="failed" && response.completedSteps===0)) return "reject";
         if (!owns()) return "unknown";
         if (response.outcome==="observed") return "confirm";

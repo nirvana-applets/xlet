@@ -235,7 +235,7 @@ Planned verification levels (decision-0010, authority updated by decision-0021):
 | Post, reply, quote, poll, community post, with media | Composer | `act` at `/compose/post` | CreateTweet returning a post whose parent id or quoted id equals the target | Unknown → Check by reading the own timeline | V-live | COMPOSE-1–13 | Blocked. Composer dialog and textarea observed. Parent, quote, poll, community and attachment targets unverified. |
 | Thread | Composer | `act` | X's own Post all, one submission; each returned post matched to its part | Unconfirmed parts kept (`S-compose-thread-partial`), never replayed | V-live | COMPOSE-9, ACT-7 | Blocked. No prepared thread or Post all target. |
 | Schedule, save draft, delete draft | Composer, Unsent posts | `act` | The scheduled or drafts list re-read shows (or no longer shows) the item | Draft revision kept until confirmed | V-live | COMPOSE-7, 8 | Blocked. Schedule post button observed. No dated draft or scheduled item matched. |
-| Delete post, pin, unpin | `SH-post-overflow-own` | Post URL | DeleteTweet / PinTweet / UnpinTweet for that id, and a re-read | Unknown → Check | V-live (own posts) | POST-7, 8 | Blocked. No verified own post for delete or pin. |
+| Delete post, pin, unpin | `SH-post-overflow-own` | Post URL | DeleteTweet / PinTweet / UnpinTweet for that id, and a re-read | Unknown → Check | V-live (own posts) | POST-7, 8 | Delete checked on a fresh read. Pin unverified. |
 | Change who can reply | `SH-reply-settings` | Post URL | The post's reply setting, re-read | Unknown → Check | V-live (own posts) | POST-8 | Blocked. No verified own post for reply settings. |
 | Poll vote | Post cell, post detail | Post URL | This viewer's own vote on that poll, observed; totals prove nothing | Unknown → Check | V-locate | POST-10 | Blocked. No eligible poll and viewer vote evidence. |
 | Not interested, show fewer, trend feedback | Overflow sheets | The open page | The feedback response for that entry | Unknown → no replay | V-locate | HOME-6, ACT-5, EXPL-3 | Blocked. No entry-specific feedback target. |
@@ -466,7 +466,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | POST-5 | P1 | A3a | not started | static |
 | POST-6 | P1 | A3a | not started | static |
 | POST-7 | P0 | A4a | partial, menu observed, moderation not verified | phone observed |
-| POST-8 | P0 | A4a | blocked, guarded delete and pin need live owner and receipt proof | static |
+| POST-8 | P0 | A4a | partial, Delete checked on fresh document, pin unverified | phone observed |
 | POST-9 | P0 | A4a | partial, Messages unavailable | phone observed |
 | POST-10 | P0 | A3a | not started | static |
 | POST-11 | P0 | A3a | built in part, see A3a | phone observed |
@@ -839,3 +839,10 @@ Missing or unproven: joined feed, Community filters, rules and membership, Premi
 - Changes. Remount timelines per filter. Read media placements and grid links. Recognize X’s Videos heading on /media and the explicit missing page. Recovery opens the original post without submitting.
 - Evidence. WebView light showed zero photos and videos, the earlier target said the page does not exist. The image quote remains unknown. At 10:30 IST on 15 December a new text quote of another test post was submitted once, matched, opened and independently seen on the profile. At 10:31 Delete was dispatched once, receipt unknown. No retry.
 - Verification. Check, typecheck, build and install passed. Revision 129 including pending deletion changes, gzip UI/page 131266/45895 bytes. Media showed No media to show. Populated grid, dark themes and official app comparison unverified.
+
+### check a deleted post in a fresh verified document
+
+- Goal. Resolve uncertain own-post deletes without dispatching another write.
+- Changes. Read X’s missing-page explanation across adjacent text nodes on the target URL and require no article. Verify the viewer again in the same document. Recognize additional mutation names and deletion status messages after a guarded confirmation.
+- Decision. A missing article alone proves nothing. The journal checks the desired absence, not which client removed the post.
+- Verification. Check, typecheck, build and install passed. Revision 132 gzip UI/page 131305/45979 bytes including membership work. WebView Check confirmed the 10:31, 09:29 and 09:23 deletions. No replay. Image quote and reply send receipts remain unknown. Automatic check immediately after dispatch, alternate mutations and pin unverified.

@@ -36,7 +36,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       if (old===gen || !current()) return null;
       // Wait for X to hydrate its links before clicking Home. A full load
       // instead of in-page navigation invalidates the evidence below.
-      await pause(2200);
+      await pause(a.action==="delete"?5200:2200);
       const state=(await act.invoke<State>("postState",a)).value;
       client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired[a.action]});
       if (!current() || state?.on==null) return null;
