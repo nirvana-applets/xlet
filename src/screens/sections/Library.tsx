@@ -1,4 +1,4 @@
-import {KeepScreen} from "../keep/Keep";
+import {KeepScreen,pendingImport} from "../keep/Keep";
 import {useState} from "react";
 import {useRouter} from "hacklet/sdk/react";
 import {historyKey} from "../../shared/sections";
@@ -11,9 +11,10 @@ export function Library({lease,path}:{lease:Lease;path:string}) {
   const {navigate}=useRouter();
   const go=(url:string)=>navigate({url,sameDocument:true});
   const [term,search]=useState("");
-  const [local,select]=useState(kept.has(lease));
+  const [local,select]=useState(kept.has(lease)||pendingImport.has(lease));
   function show(on:boolean){select(on);if(on)kept.add(lease);else kept.delete(lease);}
   const key=historyKey(path);
+  if(key==="history-bookmarks" && pendingImport.has(lease) && !local)show(true);
   const tabs=(items:Record<string,string>)=><div className="timelines" role="tablist">{Object.entries(items).map(([label,url])=>
     <button key={label} role="tab" aria-selected={path===url || path==="/i/bookmarks"&&label==="Bookmarks"} onClick={()=>go(url)}>{label}</button>)}</div>;
   if (key) return <>

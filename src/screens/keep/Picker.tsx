@@ -21,7 +21,7 @@ export function Picker({post,items,lease,mode,close,done}:{post?:Post;items?:Sav
       const recent=(await store.preferences())?.value.recent??[];
       const rank=(f:Folder)=>recent.includes(f.id)?recent.indexOf(f.id):100;
       if(!active||lease.signal.aborted)return;
-      set(lib.folders.sort((a,b)=>rank(a)-rank(b)));read(item);
+      set([...lib.folders].sort((a,b)=>rank(a)-rank(b)));read(item);
       choose(mode==="File"?item?.folderIds??[]:[]);
     }).catch(()=>{if(active)fail("Couldn’t load your folders");});
     return ()=>{active=false;};

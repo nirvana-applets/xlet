@@ -71,7 +71,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     {sheet==="media"&&lease&&<Panel kind="sheet" title="Media" close={()=>open("")}><Quiet/><button className="row" onClick={()=>open("")}>Done</button></Panel>}
     {sheet==="erase-keep"&&lease&&<Panel kind="dialog" title="Erase Keep" close={()=>{if(!busy)open("");}}>
       <h2>Erase Keep?</h2><p>This deletes all saved copies, notes and folders for this account on this device. X bookmarks stay unchanged.</p>
-      <button className="row" disabled={busy} onClick={async()=>{wait(true);try{const failed=await boundary.erase(lease,["keep"]);show({text:failed.length?"Couldn’t erase Keep":"Keep erased"});open("");reload();}finally{wait(false);}}}>Erase Keep</button>
+      <button className="row" disabled={busy} onClick={async()=>{wait(true);try{const failed=await boundary.erase(lease,["keep"]);show({text:failed.length?"Couldn’t erase Keep":"Keep erased"});open("");reload();}catch{show({text:"Couldn’t erase Keep. Refresh to check."});}finally{wait(false);}}}>Erase Keep</button>
       <button className="row" disabled={busy} onClick={()=>open("")}>Cancel</button></Panel>}
     {sheet&&sheet!=="media"&&sheet!=="erase-keep"&&<Panel title={sheet==="erase"?"Erase local data":sheet} kind="dialog" close={()=>{if(!busy)open("")}}>
       {sheet==="erase"?<><h2>Erase searches and drafts?</h2><p>This permanently removes this account’s recent searches and drafts saved in the app on this device. X and your action history stay unchanged.</p>

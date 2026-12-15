@@ -61,7 +61,7 @@ export function format(
   return entries
     .map((i) =>
       [
-        "- [@" + escape(i.snapshot.handle) + "](" + i.url + ") · " + i.status + " · " + i.saved,
+        "- [@" + escape(i.snapshot.handle) + "](" + i.url.replace(/[()<>\\\s]/g, c=>"%"+c.charCodeAt(0).toString(16)) + ") · " + i.status + " · " + i.saved,
         "  " + escape(i.snapshot.text),
         i.folders.length ? "  Folders · " + escape(i.folders.join(", ")) : "",
         i.note ? "  Note · " + escape(i.note) : "",
@@ -106,6 +106,7 @@ export function Export({
     [busy, wait] = useState(false),
     [ready, set] = useState(false);
   const task = useRef<{ id?: number; stop?: () => void; cancelled: boolean }>({ cancelled: false });
+  const prepared=useRef<Uint8Array|null>(null);
   function cancel() {
     const t = task.current;
     t.cancelled = true;
@@ -114,15 +115,16 @@ export function Export({
     t.id = undefined;
   }
   useEffect(() => cancel, []);
-  async function prepare() {
-    if (busy || (!rows.length && !chats?.length) || lease.signal.aborted) return;
+  async function prepare(reuse?:Uint8Array) {
+    if ((!reuse && busy) || (!rows.length && !chats?.length) || lease.signal.aborted) return;
     wait(true);
     report("Preparing…");
     const t: typeof task.current = { cancelled: false };
     task.current = t;
     try {
       if (rows.length > 500) throw Error();
-      const data = new TextEncoder().encode(await contents());
+      const data = reuse??new TextEncoder().encode(await contents());
+      prepared.current=data;
       if (data.length > 16 * 1024 * 1024) throw Error();
       const [ext, mime] = formats[kind];
       const result = await client.files.begin({
@@ -139,7 +141,10 @@ export function Export({
       }
       for (let at = 0, seq = 0; at < data.length; at += 49152, seq++) {
         if (t.cancelled || lease.signal.aborted) return;
-        const chunk = btoa(String.fromCharCode(...data.subarray(at, at + 49152)));
+        let binary="";
+        const end=Math.min(data.length,at+49152);
+        for(let i=at;i<end;i+=4096)binary+=String.fromCharCode(...data.subarray(i,Math.min(end,i+4096)));
+        const chunk=btoa(binary);
         if (await client.files.chunk({ ...result, seq, data: chunk })) throw Error();
         report(Math.min(100, Math.round((100 * (at + 49152)) / data.length)) + "%");
       }
@@ -160,6 +165,16 @@ export function Export({
     wait(true);
     try {
       const result = await client.files[share ? "share" : "save"]({ transferId: t.id });
+      if("saved" in result && !result.saved){
+        // Android consumes the transfer even when its picker is cancelled.
+        // Re-stage the exact bytes. Delivery still needs another tap.
+        if(t.cancelled || lease.signal.aborted || !prepared.current)return;
+        cancel();set(false);
+        await prepare(prepared.current);
+        return;
+      }
+      cancel();
+      set(false);
       report(
         "opened" in result
           ? "Share sheet opened"
@@ -170,10 +185,8 @@ export function Export({
             : "File action unavailable",
       );
     } catch {
-      report("Couldn’t deliver file");
+      cancel();set(false);report("Couldn’t deliver file");
     } finally {
-      cancel();
-      set(false);
       wait(false);
     }
   }
@@ -225,11 +238,11 @@ export function Export({
       {!client.limits.fileTransfer ? (
         <button
           className="row"
-          onClick={() =>
-            void client
-              .share({ text: chats ? transcript(chats, kind) : format(rows, folders, kind, notes) })
-              .catch(() => report("Couldn’t share. Choose fewer items."))
-          }
+          onClick={() => {
+            const text=chats?transcript(chats,kind):format(rows,folders,kind,notes);
+            if(text.length>4000)return report("Share up to 4,000 characters. Choose fewer items.");
+            void client.share({text}).catch(()=>report("Couldn’t share. Choose fewer items."));
+          }}
         >
           Share text
         </button>

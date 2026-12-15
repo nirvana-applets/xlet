@@ -1058,3 +1058,7 @@ Phone log, IST click time reconstructed from completion minus elapsed millisecon
 ### timeline-interactions
 
 Revision 186, WebView System light. Check, typecheck, build and install passed. JS/CSS/page gzip 164779/8467/48232. A left-edge post tap reached detail. Back, drawer, Profile and Media showed the profile controls and selected tab. No live follow changes. Empty follow lists, second-page accounts, nested hardware Back and hashtag redirects not verified live. C11 keeps setup and chat-thread because Setup, Settings and Chat navigate there. Connect, article, post analytics and user communities have no verified adapter and fall through to Unavailable.
+
+### keep-and-recovery
+
+Revision 187, WebView System light. Keep → Export → Prepare → Save file → Android Back returned to Save file. Close and Select worked. No delivery, erasure, live import or batch changes tested. Check/typecheck/build passed. JS/CSS/page gzip 165273/8493/48232. Import and deleting a folder still refresh the collection because membership changes outside the selection. Other edits patch loaded rows.

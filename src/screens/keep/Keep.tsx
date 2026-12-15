@@ -1,3 +1,4 @@
+import {Icon} from "../../ui/Icon";
 import {Ask} from "../../ai/Ask";
 import {useEffect,useMemo,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
@@ -13,6 +14,7 @@ import {Import} from "./Import";
 import "./keep.css";
 
 type Modal="Ask"|"File"|"Add"|"Move"|"Export"|"Note"|"Remove"|"New"|"Edit"|"Delete"|"Import"|"Erase"|"Options";
+export const pendingImport=new WeakSet<Lease>();
 const positions=new WeakMap<Lease,Map<string,ReturnType<typeof position>>>();
 export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean}){
   const client=useHacklet(),{navigate}=useRouter();
@@ -22,22 +24,47 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
   const [revision,reload]=useState(0),[busy,wait]=useState(false),[loading,load]=useState(true),[error,fail]=useState("");
   const [modal,open]=useState<Modal>(),[selected,select]=useState<Saved[]>([]),[multi,selecting]=useState(false);
   const [value,edit]=useState(""),[color,paint]=useState(""),[also,sync]=useState(true);
+  useEffect(()=>{
+    if(history && pendingImport.delete(lease))open("Import");
+  },[history,lease]);
+  function importFromX(){
+    if(history)open("Import");
+    else {pendingImport.add(lease);navigate({url:"/i/history",sameDocument:true,skipGuard:true});}
+  }
   const [message,warn]=useState("");
   const active=lib?.folders.find(f=>f.id===folder);
   const refresh=()=>reload(n=>n+1);
   const reset=()=>{select([]);selecting(false);};
   const close=()=>{if(!busy){open(undefined);warn("");}};
-  const done=()=>{open(undefined);warn("");reset();refresh();};
+  async function done(){
+    open(undefined);warn("");reset();
+    if(modal==="Import" || modal==="Delete"){refresh();return;}
+    try {
+      const info=await store.library();
+      read(info);
+      if(modal==="Options")sync((await store.preferences())?.value.also??true);
+      if(!selected.length)return;
+      const changes=new Map<string,Saved|undefined>();
+      for(const item of selected)changes.set(item.itemId,modal==="Erase"?undefined:await store.existing(item.itemId));
+      set(old=>old.flatMap(item=>{
+        if(!changes.has(item.itemId))return [item];
+        const fresh=changes.get(item.itemId);
+        return fresh && (!folder || (folder==="unfiled"?!fresh.folderIds.length:fresh.folderIds.includes(folder)))?[fresh]:[];
+      }));
+    }catch{fail("Couldn’t refresh your changes. Refresh Keep to check.");}
+  }
   const target=selected[0];
   if(!positions.has(lease))positions.set(lease,new Map());
   const cache=positions.get(lease)!;
   const key=folder+"|"+query;
+  const [scope,scopeTo]=useState(key);
+  if(scope!==key){scopeTo(key);set([]);cursor(null);load(true);reset();}
   if(!cache.has(key)){if(cache.size>=20)cache.delete(cache.keys().next().value!);cache.set(key,position());}
   useEffect(()=>{
     const t=setTimeout(()=>search(term.trim()),250);return ()=>clearTimeout(t);
   },[term]);
   useEffect(()=>{
-    let current=true;load(true);fail("");reset();set([]);cursor(null);
+    let current=true;load(!rows.length);fail("");reset();cursor(null);
     void store.library().then(async info=>{
       if(!current)return;
       read(info);
@@ -53,7 +80,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
   async function change(action:()=>Promise<unknown>){
     if(busy)return;
     wait(true);warn("");
-    try{await action();if(!lease.signal.aborted)done();}
+    try{await action();if(!lease.signal.aborted)await done();}
     catch{warn("Couldn’t save. Check the limits or close and refresh.");}
     finally{wait(false);}
   }
@@ -93,7 +120,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       {button("Ask selected",()=>open("Ask"),!selected.length||selected.length>50)}
       {button("Done · "+selected.length,reset)}
       {button("Remove",()=>open("Erase"),!selected.length)}
-      {button("Select loaded",()=>select(rows.slice(0,100)),!rows.length||rows.length>100)}
+      {button(rows.length>100?"Select first 100":"Select loaded",()=>select(rows.slice(0,100)),!rows.length)}
       {button("Add",()=>open("Add"),!selected.length)}
       {button("Move",()=>open("Move"),!selected.length)}
       {active&&button("Unfile",()=>open("Remove"),!selected.length)}
@@ -103,7 +130,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       {active&&button("Ask · "+Math.min(50,rows.length)+" loaded",()=>{select(rows.slice(0,50));open("Ask")},!rows.length)}
       {active&&button("Edit folder",()=>manage(active))}
       {button(next?"Export loaded ("+rows.length+")":"Export",()=>{select(rows);open("Export");},!rows.length)}
-      {history?button("Import from X",()=>open("Import")):button("X Bookmarks",visitHistory)}
+      {button("Import from X",importFromX)}{!history&&button("X Bookmarks",visitHistory)}
     </>}</div>
   </div>;
   return <section className="keep">
@@ -115,7 +142,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
         render={item=><article className="keep-row">
           <button className="keep-copy" aria-pressed={multi?selected.some(i=>i.itemId===item.itemId):undefined}
             onClick={()=>{if(multi)pick(item);else navigate({url:item.url,sameDocument:true});}}>
-            <b>{multi&&(selected.some(i=>i.itemId===item.itemId)?"✓ ":"○ ")}{item.snapshot.name}</b> <span>@{item.snapshot.handle}</span>
+            <b>{multi&&<span className="keep-check" aria-hidden="true">{selected.some(i=>i.itemId===item.itemId)&&<Icon name="check" size={16}/>}</span>}{item.snapshot.name}</b> <span>@{item.snapshot.handle}</span>
             <small>Saved copy · {new Date(item.savedAtMs).toLocaleDateString()} · Current status unknown</small>
             <p dir="auto">{item.snapshot.text}{item.snapshot.truncated?"…":""}</p>
             {item.snapshot.media?.map((m,i)=><small key={i}>{m.kind==="image"?"Photo":m.kind==="gif"?"GIF":"Video"} {m.alt?.toLowerCase()!==m.kind&&m.alt}</small>)}
@@ -135,13 +162,13 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
         <button className="row setting" role="switch" aria-checked={also} disabled={!lib||busy} onClick={()=>void change(()=>store.update({also:!also}))}>
           <span>Also bookmark on X</span><i className={"sw"+(also?" on":"")}/></button>
         <p>Filing only changes your library. Tap a saved copy to open the live post.</p>
-        {next&&<p>Export includes loaded copies only. Load more first for a larger selection.</p>}
-        {!history&&<button className="row" onClick={()=>{close();visitHistory();}}>Import from History → Keep</button>}
+        {next&&<p>Export includes loaded copies only. Scroll for a larger selection.</p>}
+        <button className="row" onClick={importFromX}>Import from X</button>
       </>}
       {(modal==="New"||modal==="Edit")&&<>
         <h2>{modal} folder</h2>
         <input className="keep-input" aria-label="Folder name" maxLength={80} value={value} onChange={e=>edit(e.target.value)}/>
-        <div className="keep-rail">{colors.map(c=><button key={c} aria-label={c||"No colour"} aria-pressed={c===color} onClick={()=>paint(c)}><span style={{color:c||undefined}}>●</span>{c||"None"}</button>)}</div>
+        <div className="keep-rail">{colors.map(c=><button key={c} aria-label={c?"Folder colour "+c:"No folder colour"} aria-pressed={c===color} onClick={()=>paint(c)}><span style={{color:c||undefined}}>●</span>{c||"None"}</button>)}</div>
         <button className="button primary" disabled={busy||!value.trim()} onClick={()=>void change(()=>modal==="Edit"&&active?
           store.request("/folders/"+active.id,"PUT",{name:value,color,revision:active.revision}):store.create(value,color))}>Save folder</button>
         {modal==="Edit"&&active&&<>

@@ -33,22 +33,23 @@ export function Recovery() {
     {!result.rows.length && <Notice title="No unconfirmed actions"/>}
     {confirmed?.owner===lease.owner && <button className="row" disabled={!!busy} onClick={async e=>{
       checking(confirmed.id);
+      try {
       const result=await journal.submit(e.nativeEvent,lease,{action:confirmed.action,target:confirmed.target,desired:{[confirmed.action]:false}});
-      checking("");
       if (!boundary.current(lease)) return;
       if (result==="observed" || result==="unknown") remember(undefined);
       if (result==="observed") reconcile(lease,confirmed.target,confirmed.action,false);
       show({text:result==="observed"?"Action undone":result==="unknown"?"Couldn’t confirm. Check the action.":"Couldn’t undo the action"});
       refresh(n=>n+1);
+      }catch{show({text:"Couldn’t confirm Undo. Check before continuing."});}finally{checking("");}
     }}>Undo confirmed {confirmed.action} · {confirmed.target}</button>}
     {result.rows.map(a => <div key={a.id} className="row">
       <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
       {a.action==="quote" && /^\d{1,20}$/.test(a.target) && <button className="button secondary" onClick={()=>navigate({url:"/i/web/status/"+a.target,sameDocument:true})}>Original post</button>}
       <Button label="Check" working="Checking" variant="secondary" disabled={!!busy} run={async () => {
         checking(a.id);
+        try {
         const outcome = await journal.check(lease,a);
-        checking("");
-        if (!boundary.current(lease)) return;
+          if (!boundary.current(lease)) return;
         if (outcome!=="unknown" && ["like","bookmark","repost"].includes(a.action)) {
           const on=!!a.desired[a.action];
           reconcile(lease,a.target,a.action,outcome==="observed"?on:!on);
@@ -56,6 +57,7 @@ export function Recovery() {
         }
         show({text:outcome === "observed" ? "Confirmed" : outcome === "failed" ? "Action failed" : "Couldn’t confirm this action"});
         refresh(n=>n+1);
+        }catch{show({text:"Couldn’t check this action"});}finally{checking("");}
       }}/>
     </div>)}
   </section>;
