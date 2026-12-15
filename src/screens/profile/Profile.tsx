@@ -28,6 +28,12 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
   const [failed,fail]=useState(false);
   const [revision,refresh]=useState(0);
   const [memory]=useState(position);
+  const [ready,loaded]=useState(false),[paging,page]=useState(false),[ended,end]=useState(false),[moreError,miss]=useState(false);
+  const [scope,scopeTo]=useState(path);
+  if(scope!==path){
+    scopeTo(path);people([]);loaded(false);end(false);miss(false);page(false);
+    if(info?.state)set({...info,state:undefined});
+  }
   const filter=profileScope(path);
   const base="/"+path.split("/")[1];
   const go=(url:string)=>navigate({url,sameDocument:true});
@@ -42,7 +48,10 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
       const value=store.getSnapshot();
       if (value.status==="error") fail(true);
       if (value.status!=="ready" || !store.watch.get().bound) return;
-      if (list && value.items.length) people(value.items);
+      if (list && (value.items.length || value.complete)) {
+        people(value.items);loaded(true);end(value.complete || value.items.length>=100);
+        page(false);miss(false);
+      }
       else if (value.value?.handle?.toLowerCase()===base.slice(1).toLowerCase()) set(value.value);
       else return;
       clearTimeout(timer);fail(false);
@@ -53,7 +62,14 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
   const loading=failed?<Notice title={list?"Couldn’t load accounts":"Couldn’t load this profile"}><button className="button secondary" onClick={retry}>Retry</button></Notice>:<Skeleton label="Loading profile"/>;
   if (list) return <>
     <div className="profile-tabs" role="tablist">{Object.entries(lists).map(([label,value])=><button key={value} role="tab" aria-selected={path.endsWith("/"+value)} onClick={()=>go(base+"/"+value)}>{label}</button>)}</div>
-    {rows.length?<FeedList feed={{...blank<Person>(),rows}} memory={memory} refresh={retry} reveal={()=>{}} empty="No accounts" busy={false}
+    {ready?<FeedList key={path} feed={{...blank<Person>(),rows,empty:!rows.length,end:ended,error:moreError?"more":undefined}} memory={memory}
+      more={ended?undefined:async()=>{
+        page(true);miss(false);
+        try {
+          const result=await client.context("primary").invoke<{blocked?:boolean}>("morePosts",{people:true,filter});
+          if(result.outcome!=="observed" || result.value?.blocked)miss(true);
+        }catch{miss(true);}finally{page(false);}
+      }} refresh={retry} reveal={()=>{}} empty="No accounts" busy={paging}
       render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>{person.avatar&&<img className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
   </>;
   if (!info || !filter) return loading;
@@ -63,12 +79,15 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
     if (!info || busy) return;
     ask(false);work(true);
     const target=info.handle.toLowerCase();
+    try {
     const previous=unknown && (await journal.list(lease)).find(a=>a.action==="follow" && a.target===target);
     const result=unknown?previous?await journal.check(lease,previous):"unknown":
       await journal.submit(event,lease,{action:"follow",target,desired:{follow}});
     if (lease.signal.aborted) return;
-    work(false);lock(result==="unknown");
+    lock(result==="unknown");
     if (result!=="observed") show({text:result==="unknown"?"Couldn’t confirm. Check before continuing.":"Couldn’t update this account."});
+    } catch {lock(true);show({text:"Couldn’t confirm. Check before continuing."});}
+    finally {work(false);}
   }
   const header=<section className="profile-head">
     <div className="cover">{info.banner&&<img alt="" src={info.banner} referrerPolicy="no-referrer"/>}</div>
@@ -77,6 +96,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
         {own && info.bio!==undefined && <button className="button secondary" onClick={()=>{
           bioEdits.set(lease,{original:info.bio!,value:info.bio!});go("/settings/profile");
         }}>Edit profile</button>}
+        {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
         {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
           <button className="button secondary" disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
             {busy?"Updating…":unknown?"Check":info.relationship}</button>}

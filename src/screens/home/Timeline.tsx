@@ -39,12 +39,13 @@ export function Timeline({search,postId,surface,header,empty}:Surface) {
   },[lease]);
   if (!lease) return expired ? <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
   if (!sessions.has(lease)) sessions.set(lease,session());
-  return <Reader search={search} key={lease.generation+":"+(surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
+  return <Reader search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
 }
 function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Lease}) {
   const engagement=useEngagement(lease);
   const memory=sessions.get(lease)!;
-  const [filter,select]=useState(surface ?? postId ?? memory.tab);
+  const [tab,select]=useState(memory.tab);
+  const filter=surface??postId??tab;
   const [menu,change]=useState<Menu>();
   const [filing,file]=useState<Post>();
   const [selection,view]=useState<Selection>();
@@ -95,7 +96,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   return <>
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
-    <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
+    <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
     {selection && <Viewer lease={lease} value={selection} close={()=>view(undefined)}/>}
@@ -120,6 +121,8 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const [feed,set]=useState(blank<Post>);
   const [request,start]=useState({kind:"open",count:0});
   const [busy,working]=useState(false);
+  const [scope,scopeTo]=useState(filter);
+  if(scope!==filter){scopeTo(filter);set(blank());start({kind:"open",count:0});}
   const detail=/^\d+$/.test(filter);
   useEffect(()=>{
     let active=true;

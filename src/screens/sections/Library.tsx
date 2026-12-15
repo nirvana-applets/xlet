@@ -6,11 +6,13 @@ import type {Lease} from "../../account/boundary";
 import {Timeline} from "../home/Timeline";
 import {Sections} from "./Sections";
 import {Notice} from "../../ui/states";
+const kept=new WeakSet<Lease>();
 export function Library({lease,path}:{lease:Lease;path:string}) {
   const {navigate}=useRouter();
   const go=(url:string)=>navigate({url,sameDocument:true});
   const [term,search]=useState("");
-  const [local,show]=useState(false);
+  const [local,select]=useState(kept.has(lease));
+  function show(on:boolean){select(on);if(on)kept.add(lease);else kept.delete(lease);}
   const key=historyKey(path);
   const tabs=(items:Record<string,string>)=><div className="timelines" role="tablist">{Object.entries(items).map(([label,url])=>
     <button key={label} role="tab" aria-selected={path===url || path==="/i/bookmarks"&&label==="Bookmarks"} onClick={()=>go(url)}>{label}</button>)}</div>;
@@ -28,13 +30,13 @@ export function Library({lease,path}:{lease:Lease;path:string}) {
   </>;
   if (/^\/\w{1,15}\/lists(?:\/memberships)?$/.test(path)) {
     const base=path.split("/memberships")[0];
-    return <>{tabs({Lists:base,"Member of":base+"/memberships"})}<Sections path={path} lease={lease}/></>;
+    return <>{tabs({Lists:base,"Member of":base+"/memberships"})}<Sections key={path} path={path} lease={lease}/></>;
   }
   const list=path.match(/^\/i\/lists\/(\d{1,20})(?:\/(members|followers))?$/);
   if (!list) return <Notice title="List editing is unavailable"/>;
   const base="/i/lists/"+list[1];
   return <>
     {tabs({Posts:base,Members:base+"/members",Followers:base+"/followers"})}
-    {list[2]?<Sections path={path} lease={lease}/>:<Timeline surface={"list-"+list[1]} header={<></>} empty="No posts in this List"/>}
+    {list[2]?<Sections key={path} path={path} lease={lease}/>:<Timeline surface={"list-"+list[1]} header={<></>} empty="No posts in this List"/>}
   </>;
 }

@@ -30,7 +30,37 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   const head=useRef<HTMLDivElement>(null);
   const [inset,setInset]=useState(0);
   const [offset,scroll] = useState(memory.top);
-  const [pull,draw] = useState(0);
+  const indicator=useRef<HTMLDivElement>(null);
+  const sentinel=useRef<HTMLDivElement>(null);
+  const scrolled=useRef(false);
+  const requested=useRef(-1);
+  const draw=useCallback((distance:number)=>{
+    const el=indicator.current;
+    if(!el)return;
+    el.style.transform="translateY("+Math.max(0,distance)+"px)";
+    el.style.opacity=distance>0?"1":"0";
+  },[]);
+  const loadNext=useRef(more);
+  loadNext.current=more;
+  useEffect(()=>{
+    requested.current=-1;
+    scrolled.current=false;
+  },[memory]);
+  useEffect(()=>{
+    const target=sentinel.current,node=port.current;
+    if(!node || !target || !more || busy || feed.error || feed.end || feed.limited || !feed.rows.length)return;
+    let near=false;
+    const check=()=>{
+      if(!near || !scrolled.current || requested.current===feed.rows.length)return;
+      requested.current=feed.rows.length;
+      loadNext.current?.();
+    };
+    const observer=new IntersectionObserver(([entry])=>{near=entry.isIntersecting;check();},{root:node,rootMargin:"0px 0px 400px"});
+    observer.observe(target);
+    const move=()=>{if(node.scrollTop>0){scrolled.current=true;check();}};
+    node.addEventListener("scroll",move,{passive:true});
+    return ()=>{observer.disconnect();node.removeEventListener("scroll",move);};
+  },[memory,feed.rows.length,!!more,busy,feed.error,feed.end,feed.limited]);
   const [,measure] = useState(0);
   const gesture = usePullGesture(busy, draw, refresh);
   const [viewport,resize] = useState(window.innerHeight);
@@ -129,7 +159,8 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   return <div className="feed" ref={port} {...gesture}>
 
     {header && <div ref={head}>{header}</div>}
-    {(pull > 0 || busy) && <div role="status" style={{paddingTop:pull}}>Loading…</div>}
+    <div ref={indicator} aria-hidden="true" className="pull-indicator">↓</div>
+    {busy && <div role="status" className="feed-busy">Loading…</div>}
     {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
     {skeleton && <Skeleton label={"Loading "+label}/>}
@@ -139,6 +170,6 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     {feed.error === "more" ? <button className="row" onClick={more}>Couldn't load more. Retry</button>
       : feed.limited ? <p role="status">Timeline limit reached. Refresh for newer posts.</p>
       : feed.end && feed.rows.length ? <p role="status">End of feed</p>
-      : more && feed.rows.length > 0 && <button className="row" disabled={busy} onClick={more}>Load more</button>}
+      : more && feed.rows.length > 0 && <div style={{height:1}} ref={sentinel}/>}
   </div>;
 }

@@ -30,6 +30,8 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     finally {save("");}
   }
   const [feed,set]=useState<Feed<Entry>>(blank);
+  const [scope,scopeTo]=useState(key);
+  if(scope!==key){scopeTo(key);set(blank());}
   const verified=path==="/settings/accessibility" && feed.rows.some(row=>row.setting);
   useEffect(()=>{
     if (!verified || lease.signal.aborted) return;
@@ -76,7 +78,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
         onClick={()=>go(label==="All"?"/notifications":"/notifications/"+label.toLowerCase())}>{label}</button>)}</div>}
-    <FeedList feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
+    <FeedList key={key} feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
       label={label} busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
       render={row=>row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>
         <span>{row.title}{saving===row.id&&<small>Checking…</small>}</span><i className={"sw"+(row.enabled?" on":"")}/>

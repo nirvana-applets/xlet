@@ -94,6 +94,8 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   const active=explore?url.pathname.split("/")[3]??"for-you":url.searchParams.get("f")||"top";
   const showPosts=!explore && ["top","live","media"].includes(active);
   const [feed,set]=useState<Feed<Result>>(blank);
+  const [scope,scopeTo]=useState(key);
+  if(scope!==key){scopeTo(key);set(blank());}
   const [revision,refresh]=useState(0);
   const go=(url:string)=>navigate({url,sameDocument:true});
   function retry(){set(old=>({...old,error:undefined}));refresh(n=>n+1);go(url.href);}
@@ -116,8 +118,8 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   if (!key) return <Notice title="This search isn’t available"/>;
   const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
     <button key={id} role="tab" aria-selected={id===active} onClick={()=>go(explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id))}>{label}</button>)}</div>;
-  if (showPosts) return <Timeline surface={key} header={tabs} empty={"No results for “"+query+"”"}/>;
-  return <>{tabs}<FeedList feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
+
+  return <>{tabs}{showPosts?<Timeline surface={key} header={<></>} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
     refresh={retry} reveal={()=>{}} busy={false} render={row=><button className="row trend" onClick={()=>go(row.url)}>
-      <span><b>{row.title}</b>{row.caption&&<small>{row.caption}</small>}</span></button>}/></>;
+      <span><b>{row.title}</b>{row.caption&&<small>{row.caption}</small>}</span></button>}/>}</>;
 }

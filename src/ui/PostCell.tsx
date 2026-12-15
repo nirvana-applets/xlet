@@ -42,7 +42,9 @@ export const PostCell = memo(function PostCell({post,events,focal=false,related}
   const {author,quote,card} = post;
   const avatar = imageUrl(author.avatar);
   const link = card && /^https:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
-  return <article className={"post"+(focal ? " focal" : "")}>
+  return <article className={"post"+(focal ? " focal" : "")} onClick={e=>{
+    if(!focal && !(e.target as Element).closest("button,a,input,video,details,[role=button]")) events.open(post);
+  }}>
     <button className="icon-button" aria-label={"Profile of "+author.name} onClick={() => events.profile(author.handle)}>
       {avatar ? <img decoding="async" className="portrait" referrerPolicy="no-referrer" loading="lazy" src={avatar} alt=""/> : <Icon name="person"/>}
     </button>

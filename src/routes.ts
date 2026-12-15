@@ -41,7 +41,7 @@ add("list-edit", "/i/lists/create /i/lists/:id/edit /i/lists/:id/members/suggest
 add("list", "/i/lists/:id /i/lists/:id/members /i/lists/:id/followers");
 add("communities", "/i/communities/suggested");
 add("community", "/i/communities/:id /i/communities/:id/about /i/communities/:id/members");
-add("connect", "/i/connect_people");
+
 add("status-short", "/i/web/status/:id");
 add("premium", "/i/premium_sign_up");
 add("calls", "/i/calls");
@@ -62,11 +62,11 @@ const settings = [
 add("settings", ["/settings", ...settings.map(name => "/settings/" + name)].join(" "));
 add("post", "/:handle/status/:id /:handle/status/:id/photo/:n /:handle/status/:id/video/:n");
 add("post-lists", ["quotes", "retweets", "likes", "hidden", "history"].map(s => "/:handle/status/:id/" + s).join(" "));
-add("post-analytics", "/:handle/status/:id/analytics");
-add("article", "/:handle/article/:id");
+
+
 add("follow-lists", "/:handle/followers /:handle/following /:handle/verified_followers /:handle/followers_you_follow");
 add("lists", "/:handle/lists /:handle/lists/memberships");
-add("user-communities", "/:handle/communities");
+
 add("profile", "/:handle /:handle/with_replies /:handle/highlights /:handle/articles /:handle/media /:handle/likes /:handle/reposts /:handle/videos");
 add("unavailable", "/*");
 
@@ -77,6 +77,6 @@ export function limitWebsite(value:boolean) { limitedPin = value; }
 export const options: RouterOptions = {
   routes, decide: context => context.pin === "user" &&
     (!limitedPin || protectedStep(context.url)) ? "website" : "custom",
-  screens: ["setup","stats","ai-settings","keep","chat", "chat-thread", "compose", "media", "report", "local-settings",
-    "recovery-journal", "export", "plain-mutes", "notif-people", "search-entry", "gap"],
+  screens: ["setup","stats","ai-settings","keep","chat", "chat-thread", "compose", "local-settings",
+    "recovery-journal", "search-entry", "gap"],
 };

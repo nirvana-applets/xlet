@@ -85,6 +85,9 @@ export function Shell() {
     return ()=>node.removeEventListener("scroll",moved,true);
   },[screen?.key]);
   const hold = useLongPress(() => open("Compose"));
+  useLayoutEffect(()=>{
+    if(screen && destination(screen)==="hashtag")navigate({url:"/search?q="+encodeURIComponent("#"+screen.params.tag),sameDocument:true,mode:"replace"});
+  },[screen?.key,navigate]);
   if (!screen) return <p role="status">Opening X…</p>;
   const id = destination(screen);
   const currentUrl=new URL(state.contexts.primary.url||"https://x.com/");
@@ -127,7 +130,8 @@ export function Shell() {
         : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
-    <main key={screen.key} ref={scroll} className="screen">
+    <main key={["profile","follow-lists","bookmarks","history","lists","list","community","notifications","search","explore"].includes(id)
+      ? [account.lease?.generation,id,screen.params.handle,screen.params.id,query].join("/") : screen.key} ref={scroll} className="screen">
       {signedOut ? <SignedOut request={request}/>
         : id === "handoff" && protectedPage ? <section className="unavailable">
           {protectedPage==="passcode" && <Icon name="mail" size={40}/>}
@@ -139,12 +143,12 @@ export function Shell() {
         : !account.lease && ["notifications","compose","drafts","profile","edit-profile","follow-lists","explore","search","search-entry"].includes(id) ? <WaitingForAccount/>
         : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
         : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
-        : (id==="explore" || id==="search") && account.lease ? <Discovery key={currentUrl.href} lease={account.lease} url={currentUrl}/>
+        : (id==="explore" || id==="search") && account.lease ? <Discovery lease={account.lease} url={currentUrl}/>
         : id==="post-lists"?account.lease?<Engagements key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : id==="edit-profile" ? <Edit/>
         : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
-        : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library key={currentUrl.pathname} lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>
-        : id==="notifications" && account.lease ? <Sections key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>
+        : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>
+        : id==="notifications" && account.lease ? <Sections path={currentUrl.pathname} lease={account.lease}/>
         : id==="home" ? <Timeline/>
         : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>
         : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
@@ -153,6 +157,7 @@ export function Shell() {
         : id==="chat"||id==="chat-thread"?account.lease?<ChatScreen key={account.lease.generation} lease={account.lease} id={screen.params.id} post={screen.params.post}/>:<WaitingForAccount/>
         : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id === "recovery-journal" ? <Recovery/>
+        : id==="hashtag"?<Skeleton label="Opening search"/>
         : id==="gap" || ["grok","calls","spaces"].includes(id) ? <Gap label={screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
         : id==="settings" || id==="local-settings" ? <Settings key={screen.key} path={id==="settings"?currentUrl.pathname:"/settings"} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
         : ["communities","community","premium"].includes(id) ? account.lease?<Overview path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>

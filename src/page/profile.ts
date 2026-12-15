@@ -119,10 +119,13 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
       const href=selected.getAttribute("href");
       if (href && profileScope(new URL(href,doc.location.origin).pathname)!==key) return;
       const rows=relationshipRows(doc);
-      const signature=JSON.stringify([scope,rows]);
+      const empty=!rows.length && [...doc.querySelectorAll('main [role=heading],main h2,[role=main] [role=heading]')].some(n=>
+        !n.closest("article") && /^(?:No (?:verified )?followers(?: yet)?|You aren.t following anyone yet|@\w+ (?:isn.t following anyone|doesn.t have any followers)(?: yet)?|Looking for followers\?)$/i.test(n.textContent?.trim()??""));
+      const signature=JSON.stringify([scope,rows,empty]);
       if (signature===listSignature) return;
       listSignature=signature;
-      if (rows.length) page.feed("people",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false});
+      if(empty) page.feed("people",scope).publish([],{replace:true,complete:true});
+      else if (rows.length) page.feed("people",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false});
       return;
     }
     const tabs=[...doc.querySelectorAll('[role=tab]')].map(t=>t.textContent?.trim()??"").filter(t=>/^(Posts|Replies|Media|Articles|Highlights|Reposts|Videos|Likes)$/.test(t));

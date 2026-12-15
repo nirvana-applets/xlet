@@ -63,6 +63,11 @@ export const selectTimeline:Command = ({document:doc},args) => {
 };
 export const morePosts:Command = ({document:doc},args) => {
   const guard=()=>postList(doc.location.pathname)?.key===args.filter || searchScope(new URL(doc.location.href))===args.filter || scope(doc)===args.filter || profileScope(doc.location.pathname)===args.filter;
+  if(args.people && profileScope(doc.location.pathname)===args.filter && /-(following|followers|verified_followers|followers_you_follow)$/.test(args.filter)) {
+    const last=()=>Array.from(doc.querySelectorAll('[data-testid="UserCell"],[role="link"]')).at(-1);
+    const before=last();
+    return {steps:[{op:"scroll",to:"end"}],guard,until:()=>last()!==before,deadlineMs:8000};
+  }
   const last=Array.from(doc.querySelectorAll("article")).at(-1);
   if (!guard() || !last) return {blocked:true};
   const y=Math.round(last.getBoundingClientRect().bottom+(doc.defaultView?.scrollY ?? 0));

@@ -113,3 +113,10 @@
 
 .activity-links{display:flex;align-items:center;gap:16px;overflow:auto;scrollbar-width:none;border-bottom:1px solid var(--divider)}
 .activity-links button{font-size:14px;font-weight:700;white-space:nowrap;min-height:48px;min-width:48px;color:var(--ink-2)}
+
+.pull-indicator,.feed-busy { position:absolute; inset-inline:0; text-align:center; z-index:3; pointer-events:none; color:var(--accent-text) }
+.pull-indicator { opacity:0; top:-20px }
+.feed-busy { top:8px }
+.post:not(.focal):active:not(:has(button:active,a:active,details:active)), .actions button:active,
+[role=tab]:active,.keep button:active,.reply-bar:active,.profile-actions button:active,.post .tx button:active { background-color:var(--press) }
+.fab:active { background:var(--accent-press); transform:scale(.96) }

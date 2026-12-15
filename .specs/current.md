@@ -1054,3 +1054,7 @@ Phone log, IST click time reconstructed from completion minus elapsed millisecon
 |184 passive scroll, transitions, theme-only bars|0/297, 34, 3|0/302, 34, 2|0/300, 0/301|67 34 67 50 34|2/264|
 
 184 met the zero over50 fling requirement in this series. Missed zero over33 and no long frames in 500 ms after navigation. First open had a 58 ms listener frame with 38 ms script, 3 ms forced layout. Third had a 56 ms frame with no attributed script followed by 50 ms with 32 ms script. A Back listener forced 18 ms layout. No proof of a platform cause. No screen.shown first-frame evidence, so the 100 ms navigation requirement is unverified. Probe removed and redundant zero scrollTop restoration skipped on 185. Check, typecheck, build passed, gzip JS/CSS/page 163932/8346/48046. Normal revision 185 For you recheck had 3/300 over50, 69 ms peak, 5 over33. The scrolling result is not repeatably within budget.
+
+### timeline-interactions
+
+Revision 186, WebView System light. Check, typecheck, build and install passed. JS/CSS/page gzip 164779/8467/48232. A left-edge post tap reached detail. Back, drawer, Profile and Media showed the profile controls and selected tab. No live follow changes. Empty follow lists, second-page accounts, nested hardware Back and hashtag redirects not verified live. C11 keeps setup and chat-thread because Setup, Settings and Chat navigate there. Connect, article, post analytics and user communities have no verified adapter and fall through to Unavailable.
