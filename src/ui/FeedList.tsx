@@ -82,7 +82,7 @@ export function FeedList<T extends Row>({label="posts",header,footer,feed, memor
     scroll(anchor);
     const moved = () => {
       memory.top = node.scrollTop;
-      if (Math.abs(memory.top-anchor) >= Math.max(1,viewport/3)) {
+      if (Math.abs(memory.top-anchor) >= Math.max(1,viewport/2)) {
         anchor=memory.top;
         scroll(anchor);
       }
@@ -98,7 +98,7 @@ export function FeedList<T extends Row>({label="posts",header,footer,feed, memor
         const child = entry.target as HTMLElement;
         const id = child.dataset.row!;
         const h = entry.contentRect.height, old = memory.heights.get(id) ?? 156;
-        if (!h || h === old) continue;
+        if (!h || Math.abs(h-old)<0.5) continue;
         if (inset + parseFloat(child.style.top) + old <= memory.top) delta += h - old;
         memory.heights.set(id,h);
         changed = true;

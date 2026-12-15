@@ -5,6 +5,7 @@ import { imageUrl, type Post, type Action, type Quoted } from "../shared/post";
 import { Icon } from "./Icon";
 
 const actions: Action[] = ["reply","repost","like","views","bookmark","share"];
+const shortDate=new Intl.DateTimeFormat('en',{month:'short',day:'numeric'});
 const postDate=new Intl.DateTimeFormat("en",{timeStyle:"short",dateStyle:"medium"});
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
@@ -30,20 +31,20 @@ function MediaGrid({post,events}:{post:Quoted;events:PostEvents}) {
   const media = post.media.slice(0,4);
   return <div className={"md mg m"+media.length}>{media.map((m,index) => <button key={index} className="ph"
     aria-label={m.alt || m.kind} onClick={() => events.media(post,index)}>
-    {imageUrl(m.poster) && <img loading="lazy" referrerPolicy="no-referrer" alt={m.alt} src={imageUrl(m.poster)}/>}
+    {imageUrl(m.poster) && <img decoding="async" loading="lazy" referrerPolicy="no-referrer" alt={m.alt} src={imageUrl(m.poster)}/>}
     {m.kind !== "image" && <span className="play"><Icon name="play"/></span>}
     {m.kind === "gif" ? <span className="gifb">GIF</span> : m.duration && <span className="dur">{m.duration}</span>}
   </button>)}</div>;
 }
 export const PostCell = memo(function PostCell({post,events,focal=false}:{post:Post;events:PostEvents;focal?:boolean}) {
   const age=(Date.now()-(post.created??0))/60000;
-  const time=post.created ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":new Date(post.created).toLocaleDateString("en",{month:"short",day:"numeric"}) : post.time;
+  const time=post.created ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":shortDate.format(post.created) : post.time;
   const {author,quote,card} = post;
   const avatar = imageUrl(author.avatar);
   const link = card && /^https:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
   return <article className={"post"+(focal ? " focal" : "")}>
     <button className="icon-button" aria-label={"Profile of "+author.name} onClick={() => events.profile(author.handle)}>
-      {avatar ? <img className="portrait" referrerPolicy="no-referrer" loading="lazy" src={avatar} alt=""/> : <Icon name="person"/>}
+      {avatar ? <img decoding="async" className="portrait" referrerPolicy="no-referrer" loading="lazy" src={avatar} alt=""/> : <Icon name="person"/>}
     </button>
     <div className="ccol">
       {post.pinned && <div className="ctx"><Icon name="pin" size={16}/>Pinned</div>}
@@ -61,7 +62,7 @@ export const PostCell = memo(function PostCell({post,events,focal=false}:{post:P
         <div className="bar" style={{width:Math.min(100,Math.max(0,o.percent ?? 0))+"%"}}/>
         <span>{o.label}{o.selected && " ✓"}</span>{o.percent != null && <span className="pc">{o.percent}%</span>}</div>)}</div>}
       {card && link && !link.username && !link.password && <button className="lc" onClick={() => events.link(link.href)}>
-        {imageUrl(card.image) && <img src={imageUrl(card.image)} alt="" loading="lazy" referrerPolicy="no-referrer"/>}
+        {imageUrl(card.image) && <img decoding="async" src={imageUrl(card.image)} alt="" loading="lazy" referrerPolicy="no-referrer"/>}
         {card.title}<small>{link.hostname}</small></button>}
       {quote && <section className="qc"><button onClick={() => events.open(quote)}><b>{quote.author.name}</b> @{quote.author.handle}
         <span className="tx">{quote.text}</span></button><MediaGrid post={quote} events={events}/></section>}

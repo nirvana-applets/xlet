@@ -438,7 +438,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SYS-5 | P0 | A2c | built, integration blocked on owner | static |
 | SYS-6 | P0 | A2a | built, variants unverified | static |
 | SYS-7 | P0 | A2a | built | static |
-| SYS-8 | P0 | A2c | partial, Home fling budget missed | phone observed |
+| SYS-8 | P0 | A2c | partial, 2/490 sampled intervals over 50.5 ms, budget missed | phone observed |
 | SYS-9 | P0 | A2a | built, integration blocked on owner | static |
 | SYS-10 | P0 | A2e | built | phone observed, sign-in cue |
 | SYS-11 | P0 | A2a | blocked, combined keyboard and progress layout unverified | static |
@@ -853,3 +853,10 @@ Missing or unproven: joined feed, Community filters, rules and membership, Premi
 - Changes. Require the membership heading and use the site’s dialog or main region. Recognize its explicit empty sentence and project it to the membership tab. Exclude the discovery surface and preserve errors when the site gives no evidence.
 - Decision. A zero count of links never proves emptiness. No List write and no inferred ownership.
 - Verification. Applet check, typecheck, build and install passed. WebView revision 130 showed the empty state and Back in System light, Dim and Lights out. Profile Media empty also passed all three. Restored System. Revision 132 gzip UI/page 131305/45979 bytes. Nonempty memberships and pixel comparison remain unverified.
+
+### reuse date formatters and reduce virtual window updates
+
+- Goal. Attribute Home stalls and cut work during flings.
+- Changes. Request asynchronous image decoding, reuse short dates and shift the virtual window each half viewport. Ignore subpixel resize noise.
+- Phone. WebView, four alternating flings 500 ms apart. Revision 133 rAF gaps above 50.5 ms 6/236 and 4/235, maxima 101/84 ms. Six of ten long animation frames had no attributed script, layout tails 0–2 ms, no feed merges or window messages. One 72 ms frame had 61 ms script. Post open 1/82, 67 ms max, 82 ms long frame with 43 ms event listener, two updates, 11 ms measured render and merge work.
+- Limits. Revision 134 1/247 and 1/243, maxima 67/57 ms. Different content. Image load counts cannot prove decode time. Native bridge, GPU and scheduling unresolved. Budget missed. No ten-run series. Removed probes, check/typecheck/build/install passed, revision 135 UI/page 131321/45979 gzip bytes.
