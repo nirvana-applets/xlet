@@ -194,3 +194,7 @@ Read mute and block rows from the selected X settings pane. The account menu and
 ### Profile text edits
 
 Read only the public profile text controls X offers in the verified owner’s editor. Compare every original before filling and each new value before the single Save. Keep the payload in memory and require the returned profile to match all changed values.
+
+### Missing video variants
+
+A DOM poster alone does not identify a stream. Only after Play, use the serialized secondary context to read X’s own detail feed. Match both the post id and the media poster path, and share the result across inline and full screen for this account only.

@@ -1234,3 +1234,5 @@ Revision 252 returned from the website to the same document. Revision 256 showed
 Edit profile reads and saves name, bio, location and website where X offers the corresponding controls. The recovery action retains its earlier bio key for compatibility. Birthday and media editing remain unfinished.
 
 Composer suggests matching handles from the current account’s loaded Home authors and reply target. Selecting a suggestion only changes the draft.
+
+A poster-only video can resolve through a read of the same post in the secondary context on Play. No match within 9.5 seconds offers Retry. The same poster may have different image format suffixes.

@@ -1,3 +1,5 @@
+import {resolveMedia} from "./resolve";
+import {useAccount} from "../../account/Account";
 import {useHacklet} from "hacklet/sdk/react";
 import {useLayoutEffect,useEffect,useRef,useState} from "react";
 import {Panel} from "../../sheets/Panel";
@@ -7,7 +9,21 @@ import type {Lease} from "../../account/boundary";
 import {SavePanel} from "./Save";
 import "./media.css";
 
-export function Player({item,inline=false,auto=false}:{item:Media;inline?:boolean;auto?:boolean}){
+export function Player({item,id,inline=false,auto=false}:{item:Media;id:string;inline?:boolean;auto?:boolean}){
+  const {lease}=useAccount(),client=useHacklet();
+  const [resolved,set]=useState<Media|null>();
+  const [attempt,retry]=useState(0);
+  const ready=item.variants?.length||item.hls;
+  useEffect(()=>{
+    if(ready||!lease||auto)return;
+    let active=true;
+    void resolveMedia(client,lease,id,item).then(media=>{if(active)set(media);},()=>{if(active)set(null);});
+    return ()=>{active=false;};
+  },[client,lease,id,item,ready,attempt,auto]);
+  if(!ready&&!resolved)return resolved===null?<button onClick={()=>{set(undefined);retry(n=>n+1);}}>Playback failed · Retry</button>:<p role="status">Loading video…</p>;
+  return <Stream key={id+item.poster} item={ready?item:resolved!} inline={inline} auto={auto}/>;
+}
+function Stream({item,inline,auto}:{item:Media;inline:boolean;auto:boolean}){
   const ref=useRef<HTMLVideoElement>(null);
   const variants=item.variants??[];
   const connection=(navigator as Navigator & {connection?:{saveData?:boolean;downlink?:number}}).connection;
@@ -114,7 +130,7 @@ export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease
     <div className="viewer-head"><button aria-label="Close" onClick={close}><Icon name="close"/></button>
       <b>{index+1} / {items.length}</b><button aria-label="Download" onClick={()=>set(!save)}><Icon name="download"/></button></div>
     <div className="media-stage" key={index}>
-      {item.kind==="image"?<Photo item={item} move={move} close={close}/>:<Player item={item}/>}
+      {item.kind==="image"?<Photo item={item} move={move} close={close}/>:<Player key={item.poster} item={item} id={post.id}/>}
     </div>
     {save?<SavePanel key={index} lease={lease} post={post} index={index}/>:<div className="media-caption">
       <button disabled={!index} onClick={()=>move(-1)} aria-label="Previous"><Icon name="back"/></button>
