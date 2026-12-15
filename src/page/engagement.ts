@@ -116,6 +116,17 @@ export const postState:Command=({document:doc},a:Attempt)=>{
   const no=match && !!control(doc,a,false);
   return {own:allowed(doc,a),on:yes===no?null:yes};
 };
+// Only the final guard arms the write. A failed opener or missing
+// confirmation before that point cannot have submitted a repost.
+export const cancelRepost:Command=({document:doc},a:Attempt)=>{
+  const safe=()=>a.action==="repost" && !pending.has(a.id) && "x_"+viewer()===a.owner && !signedOut(doc);
+  if(!safe())return {armed:true};
+  const css='[role="menu"],[role="menuitem"]';
+  const menu=doc.querySelector(css);
+  if(!menu)return {armed:false};
+  return {steps:[{op:"press",key:"Escape",target:{css,nth:0}}],
+    guard:(el:Element)=>safe() && el===menu,until:()=>!menu.isConnected,deadlineMs:1500};
+};
 export const engagementReceipt:Command=({document:doc},a:Attempt)=>{
   const slot=pending.get(a.id);
   pending.delete(a.id);
