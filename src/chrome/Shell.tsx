@@ -48,9 +48,9 @@ type Layer = "Media" | "Account" | "Appearance" | "Outside link" | "Compose" | "
 const previewOnly = () => {};
 const help = "https://help.x.com/";
 function WaitingForAccount() {
-  const {navigate}=useRouter();
-  const [failed,fail]=useState(false);
-  useEffect(()=>{const timer=setTimeout(()=>fail(true),12000);return ()=>clearTimeout(timer);},[]);
+  const {navigate,state}=useRouter();
+  const account=useAccount();
+  const failed=state.contexts.primary.page.status==="error" || account.state==="clear-failed" || account.state==="changed" || account.state==="unavailable";
   return failed?<Notice title="Couldn’t verify this account"><button className="button secondary" onClick={()=>navigate({url:"/home",mode:"replace"})}>Return Home</button></Notice>:<Skeleton label="Checking account"/>;
 }
 export function Shell() {
@@ -109,7 +109,7 @@ export function Shell() {
   useLayoutEffect(()=>{
     if(screen && destination(screen)==="hashtag")navigate({url:"/search?q="+encodeURIComponent("#"+screen.params.tag),sameDocument:true,mode:"replace"});
   },[screen?.key,navigate]);
-  if (!screen) return <p role="status">Opening X…</p>;
+  if (!screen) return <Skeleton label="Opening X"/>;
   const id = destination(screen);
   const currentUrl=new URL(state.contexts.primary.url||"https://x.com/");
   const query=currentUrl.searchParams.get("q")??"";
@@ -126,7 +126,6 @@ export function Shell() {
     if (label==="Keep") navigate({screen:"keep",params:{label:"Keep"},skipGuard:true});
     else if (label==="Profile" && account.lease?.handle) navigate({url:"/"+account.lease.handle,sameDocument:true});
     else if (label==="Lists" && account.lease?.handle) navigate({url:"/"+account.lease.handle+"/lists",sameDocument:true});
-    else if (url === "/settings") navigate({screen:"local-settings"});
     else if (url) navigate({url,sameDocument:true});
     else navigate({screen:"gap", params:{label}});
   }
@@ -136,7 +135,7 @@ export function Shell() {
     if (key === id) { (scroll.current?.querySelector(".feed") ?? scroll.current)?.scrollTo({top:0}); return; }
     if (key==="messages") previousTab.current=id==="chat"?"chat":currentUrl.pathname+currentUrl.search;
     if (key === "chat") navigate({screen:key, mode:"root"});
-    else navigate({url, mode:"replace", context:"primary",sameDocument:true});
+    else navigate({url,context:"primary",sameDocument:true});
   }
   async function outside() {
     if (await openBrowser(client,help)) {dismiss();return;}
@@ -149,7 +148,7 @@ export function Shell() {
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
-        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={["profile","follow-lists","bookmarks","history","lists","list","community","notifications","search","explore"].includes(id)
@@ -181,7 +180,7 @@ export function Shell() {
         : id === "recovery-journal" ? <Recovery/>
         : id==="hashtag"?<Skeleton label="Opening search"/>
         : id==="gap" || ["grok","calls","spaces"].includes(id) ? <Gap label={screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
-        : id==="settings" || id==="local-settings" ? <Settings key={screen.key} path={id==="settings"?currentUrl.pathname:"/settings"} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
+        : id==="settings" ? <Settings key={screen.key} path={currentUrl.pathname} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
         : ["communities","community","premium"].includes(id) ? account.lease?<Overview path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
     </main>

@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/states";
 import {installKeep} from "./data/keep";
 import { installRelationship } from "./write/relationship";
 import { installCompose } from "./write/compose";
@@ -25,7 +26,7 @@ referrer.name="referrer";
 referrer.content="no-referrer";
 document.head.append(referrer);
 const root = createRoot(document.getElementById("root")!);
-root.render(<p role="status">Opening X…</p>);
+root.render(<Skeleton label="Opening X"/>);
 connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);

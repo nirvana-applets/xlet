@@ -60,7 +60,7 @@ export const PostCell = memo(function PostCell({post,events,focal=false,related}
         <span className="nm">{author.name}</span>
         {author.badge && <span aria-label="Verified" className={author.badge}><Icon name="verified" size={18}/></span>}
         <span className="hn">@{author.handle}</span></button>
-        {!focal && time && <small>{time}</small>}{post.ad && <strong>Ad</strong>}
+        {!focal && time && <small><button aria-label="Open post" onClick={()=>events.open(post)}>{time}</button></small>}{post.ad && <strong>Ad</strong>}
         <button aria-label="More" className="icon-button" onClick={() => events.menu(post)}><Icon name="more-h" size={18}/></button>
       </div>
       <PostText post={post} events={events} focal={focal}/>
