@@ -115,9 +115,15 @@ export function observeOptions(page:PageRuntime,owner:()=>string|null,handle:()=
     try {
       const {data,errors}=JSON.parse(r.body);
       const result=data?.[a.action+"_tweet"];
-      if (!errors?.length && result && (result.tweet_id===a.target || result.tweet_results?.result?.rest_id===a.target)) slot.ack=true;
+      if (errors || !result)return;
+      const id=result.tweet_id??result.tweet_results?.result?.rest_id;
+      if(id===a.target)slot.ack=true;
+      else if(!id && a.action==="delete" && r.requestBody){
+        const vars=JSON.parse(r.requestBody).variables;
+        if((vars?.tweet_id??vars?.tweetId)===a.target)slot.ack=true;
+      }
     } catch { /* No receipt. */ }
-  });
+  },{requestBody:true});
 }
 export const threadChoices:Command=({document:doc},a:Attempt)=>{
   if (!valid(doc,a) || !doc.location.pathname.endsWith("/status/"+a.target)) return [];

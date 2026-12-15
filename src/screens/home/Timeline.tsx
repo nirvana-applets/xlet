@@ -1,3 +1,4 @@
+import {wasDeleted} from "../../write/options";
 import {setTarget} from "../../write/compose";
 import {postList} from "../../shared/sections";
 import {Picker} from "../keep/Picker";
@@ -219,9 +220,9 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const {prefs}=useQuiet();
   const hide=!detail && prefs.hideVideo;
   const visible=hide?feed.rows.filter(p=>p.text.trim()||p.quote||p.card||!p.media?.length||!p.media.every(m=>m.kind==="video")):feed.rows;
-  const rows=term?visible.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):visible;
-  const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
-  const focal=detail && feed.rows.find(post=>post.id===filter || post.focalAlias===filter);
+  const rows=visible.filter(p=>!wasDeleted(lease,p.id) && (!term || [p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))));
+  const filtered=(hide||term||rows.length!==feed.rows.length) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
+  const focal=detail && rows.find(post=>post.id===filter || post.focalAlias===filter);
   return <><FeedList estimate={estimatePost} header={header??(["for-you","following"].includes(filter)?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined)} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}

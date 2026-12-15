@@ -2,6 +2,17 @@ import type { Hacklet } from "hacklet/sdk";
 import type { Boundary,Lease } from "../account/boundary";
 import type { Attempt, Driver, Journal } from "./journal";
 
+// A retained profile or search result can outlive X’s deletion acknowledgement.
+const removed=new WeakMap<Lease,Set<string>>();
+export function wasDeleted(lease:Lease,id:string){
+  return removed.get(lease)?.has(id)??false;
+}
+function forgetPost(lease:Lease,id:string){
+  const ids=removed.get(lease)??new Set<string>();
+  if(ids.size>=256)ids.delete(ids.values().next().value!);
+  ids.add(id);
+  removed.set(lease,ids);
+}
 export const reportChoices=new WeakMap<Lease,string[]>();
 export const menuScopes=new WeakMap<Lease,Map<string,string>>();
 export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,verifyPost:Driver["read"]) {
@@ -71,11 +82,18 @@ export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,
         return "unknown";
       },state=>state);
       if (result.state==="reject") return {...a,fields:{},rejected:[a.action]};
-      if (result.state==="confirm") return {...a,fields:{[a.action]:true}};
+      if (result.state==="confirm"){
+        if(a.action==="delete" && lease && owns())forgetPost(lease,a.target);
+        return {...a,fields:{[a.action]:true}};
+      }
       return null;
     },
     async read(a) {
-      if (a.action==="delete") return verifyPost(a);
+      if (a.action==="delete"){
+        const lease=boundary.get().lease,proof=await verifyPost(a);
+        if(lease && lease.owner===a.owner && boundary.current(lease) && proof?.fields.delete===true)forgetPost(lease,a.target);
+        return proof;
+      }
       const options=(await ctx.invoke<string[]>("optionList",a)).value;
       if (!options?.includes(a.action==="pin"?"unpin":"pin")) return null;
       return {...a,fields:{[a.action]:true}};
