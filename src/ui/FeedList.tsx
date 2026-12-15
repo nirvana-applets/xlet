@@ -7,7 +7,7 @@ import { Skeleton, Notice } from "./states";
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
 type Props<T> = {
-  header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
+  label?:string;header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
@@ -25,7 +25,7 @@ function useSkeleton(loading:boolean) {
   return visible;
 }
 
-export function FeedList<T extends Row>({header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
+export function FeedList<T extends Row>({label="posts",header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
   const port = useRef<HTMLDivElement>(null);
   const head=useRef<HTMLDivElement>(null);
   const [inset,setInset]=useState(0);
@@ -110,14 +110,14 @@ export function FeedList<T extends Row>({header,footer,feed, memory, render, emp
     attached.current.forEach(el=>observer.observe(el));
     return () => {measuring.current=null;observer.disconnect();};
   },[memory,inset]);
-  const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh posts";
+  const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh "+label;
   return <div className="feed" ref={port} {...gesture}>
 
     {header && <div ref={head}>{header}</div>}
     {(pull > 0 || busy) && <div role="status" style={{paddingTop:pull}}>Loading…</div>}
     {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
-    {skeleton && <Skeleton label="Loading posts"/>}
+    {skeleton && <Skeleton label={"Loading "+label}/>}
     {!skeleton && feed.empty && <Notice title={empty}/>}
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
     {!!feed.rows.length && footer}

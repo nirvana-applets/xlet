@@ -1,0 +1,63 @@
+import {useEffect,useState} from "react";
+import {useHacklet,useRouter} from "hacklet/sdk/react";
+import {feedStore} from "hacklet/sdk/data";
+import type {Lease} from "../../account/boundary";
+import {section,type Entry} from "../../shared/sections";
+import {blank,type Feed} from "../../data/feed";
+import {FeedList,position,type Position} from "../../ui/FeedList";
+import {Panel} from "../../sheets/Panel";
+import {Icon} from "../../ui/Icon";
+import {Notice} from "../../ui/states";
+
+const positions=new WeakMap<Lease,Map<string,Position>>();
+export function Sections({lease,path}:{lease:Lease;path:string}) {
+  const {navigate,reload}=useRouter();
+  const client=useHacklet();
+  const key=section(path);
+  const [feed,set]=useState<Feed<Entry>>(blank);
+  const [revision,retry]=useState(0);
+  const [group,show]=useState<Entry>();
+  const go=(url:string)=>navigate({url,sameDocument:true,skipGuard:!!group});
+  useEffect(()=>{
+    if (!key) return;
+    const store=feedStore<Entry>(client.context("primary"),"sections",{key:lease.owner.slice(2)+"-"+key,persist:false});
+    const fail=()=>set(old=>({...old,error:"failed"}));
+    const timer=setTimeout(fail,12000);
+    function read(){
+      if (lease.signal.aborted) return;
+      const next=store.getSnapshot();
+      if (next.status==="error") fail();
+      if (next.status!=="ready" || !store.watch.get().bound || (!next.items.length&&!next.complete)) return;
+      clearTimeout(timer);
+      set({...blank<Entry>(),rows:next.items,empty:!next.items.length});
+    }
+    const stop=store.subscribe(read);read();
+    return ()=>{clearTimeout(timer);stop();store.close();};
+  },[lease,key,revision,client]);
+  if (!key) return <Notice title="This page isn’t available"/>;
+  if (!positions.has(lease)) positions.set(lease,new Map());
+  const cache=positions.get(lease)!;
+  if (!cache.has(key)) {
+    if (cache.size>=24) cache.delete(cache.keys().next().value!);
+    cache.set(key,position());
+  }
+  return <>
+    <div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
+      <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
+        onClick={()=>go(label==="All"?"/notifications":"/notifications/"+label.toLowerCase())}>{label}</button>)}</div>
+    <FeedList feed={feed} memory={cache.get(key)!} empty={key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
+      label="notifications" busy={false} refresh={()=>{retry(n=>n+1);set(old=>({...old,error:undefined}));reload();}} reveal={()=>{}}
+      render={row=><div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
+        <button className="row" disabled={!row.path && !row.people?.length}
+          onClick={()=>row.path?go(row.path):show(row)}>
+          <Icon name={/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
+          <span style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
+        </button>
+        {(row.people?.length??0)>1&&<button className="row" onClick={()=>show(row)}>View people</button>}
+      </div>}/>
+    {group&&<Panel kind="sheet" title="People" close={()=>show(undefined)}>
+      <h2>People</h2>{group.people?.map(handle=><button key={handle} className="row" onClick={()=>go("/"+handle)}>@{handle}</button>)}
+      <button className="button secondary" onClick={()=>show(undefined)}>Close</button>
+    </Panel>}
+  </>;
+}

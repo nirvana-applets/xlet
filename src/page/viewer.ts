@@ -1,3 +1,4 @@
+import { observeSections } from "./sections";
 import { observeSearch } from "./search";
 import { observeEdit } from "./edit";
 import { observeRelationship } from "./relationship";
@@ -60,13 +61,14 @@ export function observeViewer(page: PageRuntime) {
   observeOptions(page,()=>owner);
   let inherited:string|null=null;
   const reader=()=>owner??inherited;
+  const scanSections=observeSections(page,reader);
   const scanSearch=observeSearch(page,reader);
   const scanProfile=observeProfile(page,reader);
   const scan = observeArticles(page, reader);
   scope=key=>{
     if (retired || owner || inherited) return;
     inherited=key;
-    scan();scanProfile();scanSearch();
+    scan();scanProfile();scanSearch();scanSections();
   };
   const batch = readBatch(inspect);
   const observer = new MutationObserver(records => {
@@ -102,7 +104,7 @@ export function observeViewer(page: PageRuntime) {
     if (!owner && (id || name)) {
       owner = id ?? "handle_" + name;
       viewer.set({state:"verified",id:owner});
-      scan();scanProfile();scanSearch();
+      scan();scanProfile();scanSearch();scanSections();
     }
   }
   page.net.tap(["/viewerQuery", "/fetchNotificationBadgeCountsQuery", "/HomeTimeline", "/HomeLatestTimelineQuery"], response => {

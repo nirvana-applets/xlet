@@ -83,7 +83,7 @@ Handle validation: a `:handle` is 1–15 letters, digits or underscores and is n
 | 3 | `explore` | `/explore`, `/explore/tabs/:tab` | Explore | `S-explore*`, `S-videos-off-explore` | ExplorePage and the tab timelines | EXPL-1–3 | Observed. explorePageQuery.explore_page, genericTimelineQuery.timeline and combobox. Individual tabs assumed. |
 | 4 | `search` | `/search` with the query parsed apart: `q` required, `f` optional (`top`, `live`, `user`, `media`, `list`); no `q` opens `search-entry` | Search results | `S-search-top`, `-latest`, `-people`, `-media`, `-lists`, `-empty`, `S-videos-off-search` | SearchTimeline | SEARCH-2–4 | Observed. SearchBox_Search_Input, combobox and articles. SearchTimeline unconfirmed. |
 | 5 | `hashtag` | `/hashtag/:tag` | Search results for `#tag` (encoded) | `S-search-top` | SearchTimeline | POST-14 | Assumed. Search result layout, no hashtag-specific proof. |
-| 6 | `notifications` | `/notifications`, `/notifications/verified`, `/notifications/mentions` | Notifications | `S-notif-*` | NotificationsTimeline. Opening marks them read, as on X; never visited speculatively | NOTIF-1–3 | Blocked. Badge query only. No speculative visit. |
+| 6 | `notifications` | `/notifications`, `/notifications/verified`, `/notifications/mentions` | Notifications | `S-notif-*` | NotificationsTimeline. Opening marks them read, as on X; never visited speculatively | NOTIF-1–3 | Partial. All and Mentions observed on explicit visits. Verified redirected. |
 | 7 | `message-new` | `/i/chat/compose` (before `/i/chat/:id`) | New message | `S-dm-new`, `-new-group` | People typeahead | DM-6 | Blocked. Compose landing and viewerQuery, no recipient proof. |
 | 8 | `message-requests` | `/i/chat/requests` | Requests | `S-dm-requests`, `S-dm-request-view`, `S-dm-request-other` | Requests response; unconfirmed | DM-3, DM-9 | Observed. GetMessageRequestsPageQuery.get_message_requests_page. Blocked on passcode, no validated rows. |
 | 9 | `messages` | `/messages` (alias), `/i/chat` | Inbox | `S-dm-inbox*`, `S-dm-passcode`, `S-dm-search`, `S-dm-unavailable` | Inbox response; unconfirmed. Census gate first (DM-11) | DM-1, 2, 8, 9, 11 | Blocked. Viewer and member queries do not establish an inbox. |
@@ -403,7 +403,7 @@ Phone, development revisions 23–27, 15 December 2026. Observed means a respons
 | Home and selection | Observed. Following showed `HomeLatestTimelineQuery`, selecting For you produced `HomeTimeline`, then Following was selected again. `data.home.home_timeline_urt.instructions[]`, `[role=tab][aria-selected=true]`, `article`, status anchors and id suffixes `-author`, `-text`, `-counts`. No reliance on a tweet test id. |
 | Identity | Observed on WebView. Chat has viewerQuery.data.viewer.user_results.result.rest_id. Home supplied no usable id or bootstrap. After the badge response, opening Account menu produced a dialog with one Profile path and matching duplicate handle labels. Close can be absent. Escape worked after the entrance animation. The page never visits Chat for identity. See decision-0022. |
 | Search | Observed. Filling the Explore combobox triggered `globalSearchTypeaheadQuery.viewer`. Suggestion matching and obsolete-result rejection unproven. |
-| Notifications | Observed badge operation `fetchNotificationBadgeCountsQuery`. Blocked timeline. Opening it can mark items read. |
+| Notifications | Observed badge operation `fetchNotificationBadgeCountsQuery`. All linked article and Mentions empty observed. Verified returned to All. Opening can mark items read. |
 | Messages | Blocked. Inbox, requests and compose were opened. `GetUsersByIdsForXChat.get_member_results` and `viewerQuery` do not establish message data. Requests produced `GetMessageRequestsPageQuery.get_message_requests_page` and `DmSettingsQuery.dm_settings`. Enter Passcode appeared. No passcode entry or outgoing action. DM-1 inbox, DM-2 state coverage, DM-3 requests, DM-4 conversation and older pages, DM-5 delivery, DM-6 recipient picker, DM-7 info, DM-8 lock recurrence, DM-9 inbox actions, DM-10 groups and DM-11 end-to-end proof remain open. |
 | Settings switches | Observed dialog with switch and aria-checked on accessibility, content_you_see, contacts, audience_and_tagging, data, explore, your_tweets, spaces, notifications/filters and notifications/advanced_filters. The last also returned `advanced_filters`. Radio on display, switch and radio on add_muted_keyword. No per-key or all-device readback. |
 | Settings navigation | Observed dialogs on account, privacy_and_safety, direct_messages, muted_keywords, notifications, security_and_account_access, languages, mute_and_block, blocked/all, muted/all, sessions, connected_accounts, about, about_your_account and screen_name. Muted keywords returned `list`. Username availability ran on landing, no username supplied or saved. Direct message settings lack confirmed per-row values. |
@@ -504,9 +504,9 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | EXPL-2 | P0 | A4d | partial, retry and trend rows observed | phone observed |
 | EXPL-3 | P1 | A4d | blocked, no feedback receipt | static |
 | EXPL-4 | P1 | A4d | blocked, no location and preference evidence | static |
-| NOTIF-1 | P0 | A4e | not started | static |
-| NOTIF-2 | P0 | A4e | not started | static |
-| NOTIF-3 | P1 | A4e | not started | static |
+| NOTIF-1 | P0 | A4e | partial, All and Mentions, Verified redirects | phone observed |
+| NOTIF-2 | P0 | A4e | built, loading, empty and Retry | phone observed |
+| NOTIF-3 | P1 | A4e | partial, grouped links unproven, options absent | static |
 | NOTIF-4 | P2 | A4e | not started | static |
 | DM-1 | P0 | A4g | blocked, no unlocked session | static |
 | DM-2 | P0 | A4g | blocked, no unlocked session | static |
@@ -812,3 +812,7 @@ Reuse the row observer across virtual windows, contain layout and paint, reuse d
 ### keep exact suggestion matches across repeated input
 
 The entry cleared its only result on every edit, even when an identical value would produce no feed update. Read the initial bound snapshot and reuse at most twelve exact query matches for two minutes in the current viewer lease. Late values update only their own key. No durable suggestion storage. Check, typecheck, build and install passed. Revision 109 gzip bytes 126468 UI and 42563 page. WebView System light returned matching people, then the same results after clear and retype. Topic suggestions, dark themes and website cache behavior not verified. No live writes.
+
+### read selected notification tabs and linked people
+
+A4e. Subscribe only after opening Notifications. Project linked rows, grouped handles and explicit empty headings through scoped virtual lists. Check, typecheck, build and install passed, revision 111 gzip bytes 127194 UI and 43280 page. Synthetic tab isolation passed. WebView 09:45–09:48 IST, opening Notifications may mark items read. All showed an author link in System light, Dim and Lights out, then restored System. Compared header and tabs to the frames. Body text missing on the live row. Mentions reached Retry in 110 and explicit empty in 111. Verified returned to All twice. Grouped people, unread state and row options unverified, no badge or push support. No explicit site writes.
