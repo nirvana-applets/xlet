@@ -1242,3 +1242,7 @@ A poster-only video can resolve through a read of the same post in the secondary
 The settings list reads X’s empty text and account rows. Muted words reads both the edit-link and button layouts, adds a phrase using the website’s default choices and confirms removal from that phrase’s row. It times out to Retry instead of showing a permanent skeleton. A missing verified lease sends the editor back to account verification.
 
 Phone revision 265 showed the muted accounts and muted words empty states. A temporary keyword appeared after 963 ms. X removed it after confirmation, but the command timed out after 5506 ms. A new list read and a separate website read confirmed no muted words. No retry. Blocked accounts was empty on revision 261. Log out stopped at Cancel in the applet dialog on revision 259. Neither account switching nor signing out was exercised.
+
+### Phone verification at revision 265
+
+Home and detail confirmed every Like, Bookmark and Repost change and reversal. Follow and its reversal and the test account’s reply and deletion were observed. The fresh launch took 8017 ms from applet open to Home rows, including 7572 ms to verify the account. The full run logged 67 frames above 50 ms, maximum 162 ms. The applet remains over the startup and frame budgets. The complete media, links, themes, remaining menu choices, image posting, composer controls, profile editing, lists, communities and messaging workflows still need work. See the change record for the earlier revision checks and their limits.
