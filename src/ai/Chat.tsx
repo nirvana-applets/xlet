@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { LinkPicker } from "./Link";
 import { count } from "./stats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -116,9 +117,14 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
               pinned: panel === "pin" ? !current.pinned : !!current.pinned,
             },
       );
-      close();
-      if (remove) back();
-      else await load();
+      if (remove) {
+        // Unmount the confirmation and its leave guard before popping the thread.
+        flushSync(close);
+        back();
+      } else {
+        close();
+        await load();
+      }
     } catch {
       close();
       fail("Chat changed. Refresh before editing.");

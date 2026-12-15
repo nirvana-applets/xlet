@@ -630,7 +630,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | E4 | P0 | A7 | blocked, PNG cards absent | static |
 | E5 | P1 | A7 | partial, text Markdown only | synthetic |
 | E6 | P0 | A7 | partial, JSON and Markdown for loaded chats | synthetic |
-| E7 | P1 | A7 | waiting for Chat | static |
+| E7 | P1 | A7 | partial, Markdown and JSON saved from one conversation | phone observed |
 | E8 | P0 | A7 | partial, foreground transfer and cancel, no archive | phone observed |
 | E9 | P0 | A7 | blocked, no image cards | static |
 | E10 | P0 | A7 | saved copy status, no live overlay | synthetic |
@@ -647,7 +647,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
 | C1 | P0 | A8 | partial, virtual messages and code blocks, limited Markdown | synthetic |
 | C2 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| C3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C3 | P0 | A8 | partial, generated titles and confirmed deletion in Light | phone observed |
 | C4 | P0 | A8 | partial, link validation and Keep picker, fresh act landing unverified | synthetic |
 | C5 | P1 | A8 | blocked, images and notifications unavailable | static |
 | C6 | P1 | A8 | partial, local chat and pill, device journeys unverified | static |
@@ -667,7 +667,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K12 | P2 | A8 | blocked, images and notifications unavailable | static |
 | K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | PILL-1 | P0 | A8 | partial, thinking and refusal pill, sheet to settings in Light | phone observed |
-| V1 | P0 | A8f | partial, native key and test, quota unavailable | static |
+| V1 | P0 | A8f | partial, native setup and sample refusal, quota unverified | phone observed |
 | V2 | P0 | A8f | built, bounded author context and local results | synthetic |
 | V3 | P0 | A8f | built, bounded author context and local results | synthetic |
 | V4 | P0 | A8f | built, bounded author context and local results | synthetic |
@@ -682,11 +682,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | PRIV-2 | P0 | A8 | built, media and folder holds | static |
 | PRIV-3 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
 | PRIV-4 | P0 | A8 | built, connection and storage journeys unverified | static |
-| SETUP-1 | P0 | A8 | built, phone acceptance pending | static |
+| SETUP-1 | P0 | A8 | partial, Home invitation and setup choices in Light | phone observed |
 | SETUP-2 | P0 | A8 | built, phone acceptance pending | static |
 | AISET-1 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
 | AISET-2 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
-| STATS-1 | P1 | A9 | partial, counts and separately estimated usage, bytes unknown | synthetic |
+| STATS-1 | P1 | A9 | partial, local counts screen in Light | phone observed |
 | SUG-1 | P1 | A9 | built, user review required | static |
 | SEM-1 | P1 | A9 | deferred, no meaning index | static |
 | ASKF-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
@@ -694,7 +694,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | BRIEF-1 | P2 | A9 | partial, loaded fields and posts only, no since-last-open cursor | static |
 | VTT-1 | P2 | A9 | blocked, no verified caption track | static |
 | ACARD-1 | P2 | A9 | partial, loaded fields and posts only, no since-last-open cursor | static |
-| PMUTE-1 | P2 | A9 | built, user review required | static |
+| PMUTE-1 | P2 | A9 | partial, reviewed, saved and removed a local phrase | phone observed |
 | DRAFT-1 | P3 | A9 | built, user review required | static |
 
 ## Current work and verification
@@ -972,3 +972,10 @@ Health, applet check, types and build passed. Installed revision 163. CLI gzip 1
 ### Refusal recovery on Android 11
 
 Revisions 163–166, Light. Hacklet listed chats and library. Chat showed empty Recents before setup. Native entry identified the provider and destination. A dummy key produced a refusal after explicit review. Saved questions and retry counts survived relaunch. A failed request no longer reads as an interruption. The floating answer dialog now accepts taps and opened provider settings. Successful answers, interrupted streaming and offline behavior remain unverified. Applet check, types, build and install passed, foreground and page JavaScript gzip 161844 and 46973 bytes.
+
+### fix/(chat): leave the conversation after confirmed deletion
+
+- Goal. Return to Recents after deleting a conversation.
+- Changes. Unmount the confirmation before asking the router to go back. Otherwise its leave guard consumes Back and leaves deleted text visible.
+- Decisions. Preserve the caller and existing confirmation. Only pop after the service accepts deletion.
+- Verification. Revision 166 kept the deleted thread onscreen. Revision 167 returned directly to empty Recents after deleting the remaining test chat. Android reported both Markdown and JSON saves for a generic conversation on revision 166. Applet check, types, build and install passed. JavaScript gzip 161857 and 46973 bytes. No assistant answer verified.
