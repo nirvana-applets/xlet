@@ -96,7 +96,7 @@ export function observeEngagement(page:PageRuntime,owner:()=>string|null) {
         if (target!==a.target) continue;
         slot.count=(slot.count??0)+1;
         const {data,errors}=JSON.parse(r.body);
-        if (Array.isArray(errors) && errors.length) slot.rejected=true;
+        if (Array.isArray(errors)) slot.rejected=true;
         else if (r.status===200 && data && !errors) slot.targeted=true;
       } catch { /* Missing evidence requires an independent read. */ }
     }
