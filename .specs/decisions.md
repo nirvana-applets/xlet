@@ -143,3 +143,8 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 
 - 2026-12-15, orchestrator ruling. The verified WebView viewer plus synthetic revocation and account-change checks allow engagement verification. Live sign-out and return still need the developer. Never sign out to test.
 - Set both Android bars on theme and surface changes even when the development host advertises no bars support. An unavailable answer leaves the host default.
+
+## decision-0024: Keep the verified session across ordinary X navigation
+
+- 2026-12-15, requested navigation fix. Opening a relationship row can replace the document. A missing menu on the destination gives no evidence of sign-out. Retain the verified session for reading on internal routes until contrary evidence, and let a replacement page scope its reads to that session. Commands that change the site still need independent page proof. A website handoff invalidates the session on return as before.
+- Extends decision-0022 for reads only. Cold starts have no inherited session.

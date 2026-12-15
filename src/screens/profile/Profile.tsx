@@ -54,7 +54,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
   if (list) return <>
     <div className="profile-tabs" role="tablist">{Object.entries(lists).map(([label,value])=><button key={value} role="tab" aria-selected={path.endsWith("/"+value)} onClick={()=>go(base+"/"+value)}>{label}</button>)}</div>
     {rows.length?<FeedList feed={{...blank<Person>(),rows}} memory={memory} refresh={retry} reveal={()=>{}} empty="No accounts" busy={false}
-      render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true,linkHint:"absent"})}>{person.avatar&&<img className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
+      render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>{person.avatar&&<img className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
   </>;
   if (!info || !filter) return loading;
   const own=lease.owner==="x_handle_"+info.handle.toLowerCase();

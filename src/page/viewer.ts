@@ -1,15 +1,20 @@
 import { observeSearch } from "./search";
-import { searchScope } from "../shared/search";
 import { observeEdit } from "./edit";
 import { observeRelationship } from "./relationship";
 import { observeProfile } from "./profile";
-import { profileScope } from "../shared/profile";
 import { observeCompose } from "./compose";
 import { observeOptions } from "./options";
 import { observeEngagement } from "./engagement";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
+
+let scope:(owner:string)=>void=()=>{};
+export const scopeReads:Command=({document:doc},{owner}:{owner:string})=>{
+  if (doc.location.origin==="https://x.com" && !signedOut(doc) &&
+      /^x_(?:handle_[a-z0-9_]{1,15}|[1-9][0-9]{0,19})$/.test(owner)) scope(owner.slice(2));
+  return {satisfied:true};
+};
 
 let proofFromMenu:(name:string)=>void=()=>{};
 export const openViewer:Command = ({document:doc}) => {
@@ -46,7 +51,6 @@ export function observeViewer(page: PageRuntime) {
   let retired = false;
   let requested = false;
   let interactive = false;
-  let hadControls = false;
   let parsed = false;
   observeEngagement(page,()=>owner);
   proofFromMenu=name=>accept(undefined,name);
@@ -54,9 +58,16 @@ export function observeViewer(page: PageRuntime) {
   observeRelationship(page,()=>owner);
   observeCompose(page,()=>owner);
   observeOptions(page,()=>owner);
-  const scanSearch=observeSearch(page,()=>owner);
-  const scanProfile=observeProfile(page,()=>owner);
-  const scan = observeArticles(page, () => owner);
+  let inherited:string|null=null;
+  const reader=()=>owner??inherited;
+  const scanSearch=observeSearch(page,reader);
+  const scanProfile=observeProfile(page,reader);
+  const scan = observeArticles(page, reader);
+  scope=key=>{
+    if (retired || owner || inherited) return;
+    inherited=key;
+    scan();scanProfile();scanSearch();
+  };
   const batch = readBatch(inspect);
   const observer = new MutationObserver(records => {
     if (retired) return;
@@ -74,7 +85,7 @@ export function observeViewer(page: PageRuntime) {
   }
   function retire(state:"changed"|"signed-out") {
     retired = true;
-    owner = null;
+    owner = inherited = null;
     observer.disconnect();
     batch.cancel();
     viewer.set({state});
@@ -119,11 +130,9 @@ export function observeViewer(page: PageRuntime) {
     const button = doc.querySelector(menu);
     const dialog = button && requested && accountDialog(doc);
     if (dialog && dialog.name) names.add(dialog.name);
-    // X replaces the Home account button with Back inside a thread.
-    // Only a verified, still-live document can carry its identity there.
-    const thread=!!searchScope(new URL(page.location.href)) || page.location.pathname==="/search" || page.location.pathname==="/settings/profile" || !!profileScope(page.location.pathname) || page.location.pathname==="/compose/post" || /^\/\w{1,15}\/status\/\d+/.test(page.location.pathname);
-    if (names.size > 1 || (hadControls && !button && !names.size && owner && !thread)) return retire("changed");
-    hadControls = !thread && (!!button || names.size > 0);
+    // Back, detail and tab transitions can all remove the menu. Only
+    // contradictory viewer evidence invalidates this document.
+    if (names.size > 1) return retire("changed");
     if (names.size) accept(undefined, [...names][0]);
     if (!retired && !owner && !requested && button && (interactive || doc.querySelector("article")) && !doc.querySelector('[role="dialog"]')) {
       requested = true;

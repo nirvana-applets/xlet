@@ -8,8 +8,7 @@ type Store = { clear(): void; erase?(owner:string): Promise<void> };
 export function createBoundary(client: Hacklet) {
   let snapshot: Snapshot = { lease:null, state:"unverified" };
   let generation = 0;
-  let paused:Lease|null=null;
-  let documentGeneration=-1;
+  let scoped=-1;
   let lifetime = new AbortController();
   const stores = new Map<string,Store>();
   const listeners = new Set<() => void>();
@@ -30,7 +29,7 @@ export function createBoundary(client: Hacklet) {
   }
   async function clear(next: "signed-out" | "unverified" = "unverified") {
     if (snapshot.state === "clearing") return;
-    paused=null;
+    scoped=-1;
     generation++;
     publish({state:"clearing", lease:null});
     lifetime.abort();
@@ -58,33 +57,20 @@ export function createBoundary(client: Hacklet) {
   function read() {
     if (snapshot.state === "clearing" || snapshot.state === "clear-failed") return;
     const event = viewer.get();
-    // The SDK briefly unbinds every watch during same-document navigation.
-    // Freeze rendering and submission until that document delivers fresh proof.
-    if ((snapshot.lease || paused) && primary.state.generation===documentGeneration &&
-        (event.status==="loading" || !event.bound || event.stale) && !event.error) {
-      if (snapshot.lease) {
-        paused=snapshot.lease;
-        publish({state:"unverified",lease:null});
+    if (event.status!=="ready" || !event.bound || event.stale) return;
+    const value=event.value;
+    if (value?.state === "menu" && attempted !== primary.state.generation && !client.website.state.shown)
+      ready=inspectMenu(primary.state.generation).catch(()=>{});
+    const owner = value?.state === "verified" && /^(?:[1-9][0-9]{0,19}|handle_[a-z0-9_]{1,15})$/.test(value.id) ? "x_" + value.id : null;
+    if (snapshot.lease) {
+      if (value?.state==="changed" || value?.state==="signed-out" || (owner && owner!==snapshot.lease.owner)) {
+        void clear(value?.state==="signed-out"?"signed-out":"unverified");
+      } else if (value?.state==="unverified" && scoped!==primary.state.generation && !client.website.state.shown) {
+        scoped=primary.state.generation;
+        void primary.invoke("scopeReads",{owner:snapshot.lease.owner}).catch(()=>{});
       }
       return;
     }
-    const value = event.bound && !event.stale && event.status === "ready" ? event.value : null;
-    if (value?.state === "menu" && !snapshot.lease && attempted !== primary.state.generation && !client.website.state.shown)
-      ready=inspectMenu(primary.state.generation).catch(()=>{});
-    const owner = value?.state === "verified" && /^(?:[1-9][0-9]{0,19}|handle_[a-z0-9_]{1,15})$/.test(value.id) ? "x_" + value.id : null;
-    if (paused) {
-      const ticket=paused;
-      paused=null;
-      if (owner===ticket.owner && primary.state.generation===documentGeneration)
-        publish({state:"verified",lease:ticket});
-      else void clear(value?.state==="signed-out"?"signed-out":"unverified");
-      return;
-    }
-    if (snapshot.lease) {
-      if (snapshot.lease.owner !== owner) void clear(value?.state === "signed-out" ? "signed-out" : "unverified");
-      return;
-    }
-    documentGeneration=primary.state.generation;
     if (owner) publish({state:"verified", lease:{owner,generation:++generation,signal:lifetime.signal}});
     else {
       const state = value?.state === "signed-out" ? "signed-out" : "unverified";

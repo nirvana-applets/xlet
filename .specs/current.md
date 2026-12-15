@@ -567,7 +567,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SET-13 | P1 | A4h | not started | static |
 | SET-14 | P1 | A4h | not started | static |
 | AUTH-1 | P0 | A2b | partial, Home verified but sign-in return untested | phone observed |
-| AUTH-2 | P0 | A2b | partial, revocation and local journal built, live expiry and return blocked | synthetic, phone observed on re-entry |
+| AUTH-2 | P0 | A2b | partial, profile navigation retained, live expiry and sign-in return blocked | synthetic, phone observed on re-entry |
 | AUTH-3 | P0 | A2b | blocked, no native logout or live return | synthetic |
 | AUTH-4 | P0 | A2b | partial, separate owner keys and journal, durable stores and second account unverified | synthetic, phone observed with one account |
 | STATE-1 | P0 | A2c | built, integration blocked on owner | static |
@@ -788,3 +788,7 @@ Check, typecheck and build passed. Revision 94 installed, 126032 UI and 42062 pa
 Use the selected tab route instead of English tab copy. Match one handle to its profile link and skip ambiguous cells without a matching link. Construct the profile destination from that handle and request in-page history navigation.
 
 Check, typecheck, build and install passed. Revision 97, UI 126047 and page 42171 gzip bytes. Synthetic row checks excluded navigation, ambiguous names and extra mentions. WebView System light showed Following rows in 96 and 97. Opening a row lost viewer proof in 96. In 97 Posts appeared selected on the target. Android Back briefly showed Following before account verification failed. The visible controls differed from native controls during this transition, so native-only presentation is unverified. Return Home recovered the feed. Keep the viewer gate. Other lists, dark themes for this journey and relationship changes remain unverified. No live write.
+
+### retain viewer scope through profile navigation
+
+A missing menu and a temporary watch gap no longer revoke the session. Replacement documents can scope reads to the verified session. Site writes still need local viewer proof. Check, typecheck, build and install passed. Revision 99 gzip bytes 125988 UI and 42211 page. Synthetic watch gaps, document replacement, sign-out, change and conflicting id passed. WebView System light revision 98 lost verification on opening a Following row. Revision 99 showed the profile posts and Android Back restored Following. Header avatar and counts missing on the other profile. No matching new test post on own visible rows and no live writes. Dark variants unverified. Live sign-out and return, second account and signed-in GeckoView not verified, needs the developer.

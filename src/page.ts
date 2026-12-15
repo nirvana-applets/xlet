@@ -7,7 +7,7 @@ import { engagementReceipt,postState,locateEngagement,activateEngagement } from 
 import { selectTimeline, morePosts } from "./page/articles";
 import { definePageModule, feed, value, type PageRuntime } from "hacklet/sdk/page";
 
-import { observeViewer, openViewer, closeViewer } from "./page/viewer";
+import { scopeReads, observeViewer, openViewer, closeViewer } from "./page/viewer";
 
 declare const __HACKLET_DEBUG__: boolean;
 
@@ -82,7 +82,7 @@ export default definePageModule({
     observeViewer(page);
     if (__HACKLET_DEBUG__) observe(page);
   },
-  commands:{suggest,editReceipt,editLocate,editSave,relationshipLocate,relationshipRead,relationshipChange,composeOwner,composeOpen,composeLocate,composeSend,composeReceipt,prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl,engagementReceipt,postState,locateEngagement,activateEngagement,selectTimeline,morePosts,openViewer,closeViewer},
+  commands:{scopeReads,suggest,editReceipt,editLocate,editSave,relationshipLocate,relationshipRead,relationshipChange,composeOwner,composeOpen,composeLocate,composeSend,composeReceipt,prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl,engagementReceipt,postState,locateEngagement,activateEngagement,selectTimeline,morePosts,openViewer,closeViewer},
   readers: __HACKLET_DEBUG__
     ? { discovery: feed({keyed:true,max:60}), suggestions: feed({shape:"value"}), profile: feed({keyed:true,shape:"value"}), people: feed({keyed:true,max:100}), articles: feed({keyed:true,max:120}), viewer: feed({shape:"value"}), siteCensus: value(inspect),
         feedPhoto: value((doc: Document) => {
