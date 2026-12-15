@@ -76,6 +76,6 @@ export default definePageModule({
     if (__HACKLET_DEBUG__) observe(page);
   },
   readers: __HACKLET_DEBUG__
-    ? { viewer: feed({shape:"value"}), siteCensus: value(inspect) }
-    : { viewer: feed({shape:"value"}) },
+    ? { articles: feed({keyed:true,max:40}), viewer: feed({shape:"value"}), siteCensus: value(inspect) }
+    : { articles: feed({keyed:true,max:40}), viewer: feed({shape:"value"}) },
 });

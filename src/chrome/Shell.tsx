@@ -1,3 +1,4 @@
+import { PostCell } from "../ui/PostCell";
 import { useAccount } from "../account/Account";
 import { useRef, useState } from "react";
 import { useHacklet, useLongPress, useRouter } from "hacklet/sdk/react";
@@ -20,6 +21,7 @@ const rows: [Glyph,string,string?][] = [
   ["gear","Settings and privacy","/settings"],
 ];
 type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
+const previewOnly = () => {};
 const help = "https://help.x.com/";
 export function Shell() {
   const account = useAccount();
@@ -116,7 +118,8 @@ export function Shell() {
           onClick={() => change({dark})}>{labels[dark]}{choice.dark === dark && <Icon name="check"/>}</button>)}
         <p>Color · Blue</p><label>Font size<input type="range" min="0" max="4" step="1" value={choice.size}
           onChange={e => change({size:e.target.valueAsNumber})}/></label>
-        <p className="preview">Your posts will look like this.</p>
+        <div inert className="preview"><PostCell post={{id:"preview",author:{name:"Display",handle:"preview"},text:"Your posts will look like this."}}
+          events={{open:previewOnly,profile:previewOnly,media:previewOnly,link:previewOnly,menu:previewOnly,action:previewOnly}}/></div>
       </>}
       {layer === "Compose" && <>
         <button className="row" onClick={() => go("Drafts","/compose/post/unsent/drafts")}><Icon name="drafts"/>Drafts</button>

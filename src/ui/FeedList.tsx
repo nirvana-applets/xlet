@@ -1,0 +1,90 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { usePullGesture } from "hacklet/sdk/react";
+import type { Feed, Row } from "../data/feed";
+import { Skeleton, Notice } from "./states";
+import { Icon } from "./Icon";
+
+export type Position = {top:number; heights:Map<string,number>};
+export function position(): Position { return {top:0,heights:new Map()}; }
+type Props<T> = {
+  feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
+  refresh():void; more?:()=>void; reveal():void; busy:boolean;
+};
+
+function useSkeleton(loading:boolean) {
+  const [visible,set] = useState(false);
+  const until = useRef(0);
+  useEffect(() => {
+    if (loading === visible) return;
+    const timer = setTimeout(() => {
+      if (loading) until.current = Date.now()+500;
+      set(loading);
+    },loading ? 250 : Math.max(0,until.current-Date.now()));
+    return () => clearTimeout(timer);
+  },[loading,visible]);
+  return visible;
+}
+
+export function FeedList<T extends Row>({feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
+  const port = useRef<HTMLDivElement>(null);
+  const [offset,scroll] = useState(memory.top);
+  const [pull,draw] = useState(0);
+  const [,measure] = useState(0);
+  const gesture = usePullGesture(busy, draw, refresh);
+  const viewport = port.current?.clientHeight || window.innerHeight;
+  const skeleton = useSkeleton(!feed.rows.length && !feed.empty && !feed.error);
+  const visible: ReactNode[] = [];
+  let y = 0;
+  for (const row of feed.rows) {
+    const height = memory.heights.get(row.id) ?? 156;
+    if (y + height >= offset - viewport && y <= offset + viewport * 2) {
+      visible.push(<div key={row.id} data-row={row.id} style={{position:"absolute",insetInline:0,top:y}}>
+        {feed.stale.has(row.id) && <small className="stale">Last saved view</small>}{render(row)}
+      </div>);
+    }
+    y += height;
+  }
+  useLayoutEffect(() => {
+    const node = port.current!;
+    node.scrollTop = memory.top;
+    let frame = 0;
+    const moved = () => {
+      memory.top = node.scrollTop;
+      if (!frame) frame = requestAnimationFrame(() => { frame=0; scroll(memory.top); });
+    };
+    node.addEventListener("scroll",moved,{passive:true});
+    return () => { node.removeEventListener("scroll",moved); cancelAnimationFrame(frame); };
+  },[memory]);
+  useLayoutEffect(() => {
+    const node = port.current!;
+    const observer = new ResizeObserver(entries => {
+      let delta = 0, changed = false;
+      for (const entry of entries) {
+        const child = entry.target as HTMLElement;
+        const id = child.dataset.row!;
+        const h = child.offsetHeight, old = memory.heights.get(id) ?? 156;
+        if (!h || h === old) continue;
+        if (child.offsetTop + old <= node.scrollTop) delta += h - old;
+        memory.heights.set(id,h);
+        changed = true;
+      }
+      if (delta) node.scrollTop += delta;
+      if (changed) measure(n => n+1);
+    });
+    node.querySelectorAll("[data-row]").forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  },[feed.rows,offset,viewport,memory,skeleton]);
+  const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh posts";
+  return <div className="feed" ref={port} {...gesture}>
+    <button className="icon-button" aria-label="Refresh" disabled={busy} onClick={refresh}><Icon name="refresh"/></button>
+    {(pull > 0 || busy) && <div role="status" style={{paddingTop:pull}}>Refreshing…</div>}
+    {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
+    {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
+    {skeleton && <Skeleton label="Loading posts"/>}
+    {!skeleton && feed.empty && <Notice title={empty}/>}
+    <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
+    {feed.error === "more" ? <button className="row" onClick={more}>Couldn't load more. Retry</button>
+      : feed.end && feed.rows.length ? <p role="status">End of feed</p>
+      : more && feed.rows.length > 0 && <button className="row" disabled={busy} onClick={more}>Load more</button>}
+  </div>;
+}

@@ -413,18 +413,18 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SYS-1 | P0 | A2a | built | static |
 | SYS-2 | P0 | A2a | built | phone observed, partial |
 | SYS-3 | P0 | A2a | blocked, verified viewer missing on Home | static |
-| SYS-4 | P0 | A2c | not started | static |
-| SYS-5 | P0 | A2c | not started | static |
+| SYS-4 | P0 | A2c | built, integration blocked on owner | static |
+| SYS-5 | P0 | A2c | built, integration blocked on owner | static |
 | SYS-6 | P0 | A2a | not started | static |
 | SYS-7 | P0 | A2a | built | static |
 | SYS-8 | P0 | A2c | not started | static |
-| SYS-9 | P0 | A2a | not started | static |
+| SYS-9 | P0 | A2a | built, integration blocked on owner | static |
 | SYS-10 | P0 | A2a | not started | static |
 | SYS-11 | P0 | A2a | blocked, combined keyboard and progress layout unverified | static |
 | SYS-12 | P0 | A2a | blocked, full contrast and target audit pending | static |
 | THEME-1 | P0 | A2a | built | phone observed, partial |
 | THEME-2 | P0 | A2a | built | phone observed, partial |
-| THEME-3 | P1 | A2a | not started | static |
+| THEME-3 | P1 | A2a | built | phone observed, preview only |
 | SHELL-1 | P0 | A2a | built | phone observed, partial |
 | SHELL-2 | P0 | A2a | blocked, verified viewer missing on Home | static |
 | SHELL-3 | P1 | A2a | blocked, verified viewer missing on Home | static |
@@ -549,10 +549,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | AUTH-2 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
 | AUTH-3 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
 | AUTH-4 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
-| STATE-1 | P0 | A2c | not started | static |
-| STATE-2 | P0 | A2c | not started | static |
-| STATE-3 | P0 | A2c | not started | static |
-| STATE-4 | P0 | A2c | not started | static |
+| STATE-1 | P0 | A2c | built, integration blocked on owner | static |
+| STATE-2 | P0 | A2c | built, integration blocked on owner | static |
+| STATE-3 | P0 | A2c | built, integration blocked on owner | static |
+| STATE-4 | P0 | A2c | built, integration blocked on owner | static |
 | STATE-5 | P0 | A2d | not started | static |
 | HAND-1 | P0 | A2e | not started | static |
 | HAND-2 | P0 | A2e | not started | static |
@@ -689,3 +689,4 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A1 routing and scaffold | Built | Static checks passed. Revision 28 opened the native unavailable page on the signed-out redirect. |
 | A2a shell | Partial | Revisions 29–31. Home, Chat, Explore, Android Back, appearance, drawer, three palettes and Dim reopen observed. Badges, profile, scrolling, system bars and full route matrix unverified. |
 | A2b account | Blocked on Home identity | WebView on revisions 32 and 33 gave no verified viewer. No sign-out or second account. Synthetic generation, cancellation, cache and erase checks passed. |
+| A2c feeds | Components built, integration blocked | Synthetic merge checks and phone appearance preview. No verified private timeline, scroll timing or end proof. |

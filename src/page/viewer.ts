@@ -1,3 +1,4 @@
+import { observeArticles } from "./articles";
 import type { PageRuntime } from "hacklet/sdk/page";
 
 // A post author, a menu label and a signed-in looking document cannot establish ownership.
@@ -5,6 +6,7 @@ export function observeViewer(page: PageRuntime) {
   const viewer = page.feed("viewer");
   let owner: string | null = null;
   let signedOut = false;
+  const scan = observeArticles(page, () => signedOut ? null : owner);
   page.net.tap(["/viewerQuery", "/fetchNotificationBadgeCountsQuery", "/HomeTimeline", "/HomeLatestTimelineQuery"], response => {
     const url = new URL(response.url);
     if (signedOut || !["https://x.com","https://api.x.com"].includes(url.origin)
@@ -19,6 +21,7 @@ export function observeViewer(page: PageRuntime) {
         return;
       }
       owner = id;
+      scan();
       viewer.set({state:"verified", id});
     } else if (url.pathname.endsWith("/viewerQuery") && data?.viewer === null) {
       signedOut = true;

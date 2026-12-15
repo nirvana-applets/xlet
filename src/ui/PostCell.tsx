@@ -1,0 +1,68 @@
+import "./posts.css";
+import { memo, useState } from "react";
+import { imageUrl, type Post, type Action, type Quoted } from "../shared/post";
+import { Icon } from "./Icon";
+
+const actions: Action[] = ["reply","repost","like","views","bookmark","share"];
+const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
+export type PostEvents = {
+  open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number):void;
+  link(url:string):void; menu(post:Post):void; action(post:Post,name:Action,check:boolean):void;
+};
+function ActionRow({post,events}:{post:Post;events:PostEvents}) {
+  return <div className="actions">{actions.map(name => {
+    const state = post.actions?.[name] ?? "off";
+    const count = post.counts?.[name];
+    const check = state === "unknown";
+    const label = check ? "Check " + name : state === "on" ? "Undo " + name : name;
+    return <button key={name} className={name+" "+state} aria-label={label+(count == null ? "" : ", "+count)+", "+state}
+      aria-busy={state === "pending"} disabled={state === "pending"} onClick={() => events.action(post,name,check)}>
+      <Icon name={name} size={18} filled={state==="on"}/>{check ? "Check" : count == null ? null : compact.format(count)}
+    </button>;
+  })}</div>;
+}
+function MediaGrid({post,events}:{post:Quoted;events:PostEvents}) {
+  const [show,set] = useState(false);
+  if (!post.media?.length) return null;
+  if (post.sensitive && !show) return <button className="row qc" onClick={() => set(true)}><Icon name="eye-off"/>Sensitive media · Show</button>;
+  const media = post.media.slice(0,4);
+  return <div className={"md mg m"+media.length}>{media.map((m,index) => <button key={index} className="ph"
+    aria-label={m.alt || m.kind} onClick={() => events.media(post,index)}>
+    {imageUrl(m.poster) && <img loading="lazy" referrerPolicy="no-referrer" alt={m.alt} src={imageUrl(m.poster)}/>}
+    {m.kind !== "image" && <span className="play"><Icon name="play"/></span>}
+    {m.kind === "gif" ? <span className="gifb">GIF</span> : m.duration && <span className="dur">{m.duration}</span>}
+  </button>)}</div>;
+}
+export const PostCell = memo(function PostCell({post,events,focal=false}:{post:Post;events:PostEvents;focal?:boolean}) {
+  const {author,quote,card} = post;
+  const avatar = imageUrl(author.avatar);
+  const link = card && /^https:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
+  return <article className={"post"+(focal ? " focal" : "")}>
+    <button className="icon-button" aria-label={"Profile of "+author.name} onClick={() => events.profile(author.handle)}>
+      {avatar ? <img className="portrait" referrerPolicy="no-referrer" loading="lazy" src={avatar} alt=""/> : <Icon name="person"/>}
+    </button>
+    <div className="ccol">
+      {post.pinned && <div className="ctx"><Icon name="pin" size={16}/>Pinned</div>}
+      {post.repostedBy && <div className="ctx"><Icon name="repost" size={16}/>{post.repostedBy} reposted</div>}
+      <div className="hd"><button className="identity" onClick={() => events.profile(author.handle)}>
+        <span className="nm">{author.name}</span>
+        {author.badge && <span aria-label="Verified" className={author.badge}><Icon name="verified" size={18}/></span>}
+        <span className="hn">@{author.handle}</span></button>
+        {post.time && <small>{post.time}</small>}{post.ad && <strong>Ad</strong>}
+        <button aria-label="More" className="icon-button" onClick={() => events.menu(post)}><Icon name="more-h" size={18}/></button>
+      </div>
+      <button className="tx" aria-label={post.text || "Open post"} onClick={() => events.open(post)}>{post.text}</button>
+      <MediaGrid post={post} events={events}/>
+      {post.poll && <div className="poll">{post.poll.map((o,i) => <div key={i} className="opt">
+        <div className="bar" style={{width:Math.min(100,Math.max(0,o.percent ?? 0))+"%"}}/>
+        <span>{o.label}{o.selected && " ✓"}</span>{o.percent != null && <span className="pc">{o.percent}%</span>}</div>)}</div>}
+      {card && link && !link.username && !link.password && <button className="lc" onClick={() => events.link(link.href)}>
+        {imageUrl(card.image) && <img src={imageUrl(card.image)} alt="" loading="lazy" referrerPolicy="no-referrer"/>}
+        {card.title}<small>{link.hostname}</small></button>}
+      {quote && <section className="qc"><button onClick={() => events.open(quote)}><b>{quote.author.name}</b> @{quote.author.handle}
+        <span className="tx">{quote.text}</span></button><MediaGrid post={quote} events={events}/></section>}
+      {post.note && <section className="cnote"><b className="cn-h">Community Notes</b><div className="cn-b">{post.note}</div></section>}
+      <ActionRow post={post} events={events}/>
+    </div>
+  </article>;
+});
