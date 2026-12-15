@@ -61,10 +61,10 @@ export function Handoff({step,cancel}:{step:Step;cancel():void}) {
 export function useWebsiteReturn() {
   const {revealed,done,state} = useRouter();
   const {lease} = useAccount();
-  const [visit,setVisit] = useState<{id:string;generation?:number;protected:boolean;unlock:boolean;document:number}|null>(null);
+  const [visit,setVisit] = useState<{id:string;generation?:number;protected:boolean;unlock:boolean}|null>(null);
   useEffect(() => {
     if (revealed && !visit) {
-      setVisit({id:revealed,generation:lease?.generation,document:state.contexts[revealed].generation,unlock:revealed==="primary" && unlocking() && chatPage(state.contexts[revealed].url),protected:unlocking() || !!protectedStep(state.contexts[revealed].url)});
+      setVisit({id:revealed,generation:lease?.generation,unlock:revealed==="primary" && unlocking() && chatPage(state.contexts[revealed].url),protected:unlocking() || !!protectedStep(state.contexts[revealed].url)});
     } else if (visit && revealed && visit.protected && (lease?.generation !== visit.generation || (visit.unlock && !chatPage(state.contexts[visit.id].url)))) {
       done(visit.id);
     } else if (visit && !revealed) {

@@ -42,7 +42,11 @@ export function createBoundary(client: Hacklet) {
   function current(ticket: Lease) {
     return !client.website.state.shown && ticket === snapshot.lease && !ticket.signal.aborted;
   }
-  async function clear(next: "signed-out" | "unverified" = "unverified") {
+  let clearing:Promise<void>|undefined;
+  function clear(next:"signed-out"|"unverified"="unverified"){
+    return clearing??=reset(next).finally(()=>{clearing=undefined;});
+  }
+  async function reset(next: "signed-out" | "unverified" = "unverified") {
     if (snapshot.state === "clearing") return;
     resolving=-1;
     attempted=-1;
