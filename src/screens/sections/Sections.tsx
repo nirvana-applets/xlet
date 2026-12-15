@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {Word} from "../settings/Word";
 import {acquire,kept} from "../../data";
 import {RecoveryContext} from "../settings/Recovery";
@@ -87,7 +88,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     const stop=store.subscribe(read);read();
     return ()=>{route();stop();store.close();};
   },[lease,key,revision,client]);
-  if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
+  if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>;
   if (!positions.has(lease)) positions.set(lease,new Map());
   const cache=positions.get(lease)!;
   if (!cache.has(key)) {

@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {beginUnlock,chatPage} from "../../routes";
 import {useEffect,useState,useRef} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
@@ -99,7 +100,7 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       {visible?.map(row=>row.id==="header"?<h2 className="chat-time" key={row.id}>{row.title}</h2>:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
         <div key={row.id}>{row.detail&&<time className="chat-time">{row.detail}</time>}
           <div role="group" aria-label="Message bubble" className={"chat-bubble"+(row.mine?" mine":"")}>
-          {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}>♡</button>}
+          {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}><Icon name="like" size={18}/></button>}
         </div></div>:<button className="row chat-row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>!composing&&row.path?go(row.path):void act(composing?"choose":"open",row.id,row.title)}>
           {row.avatars?.[0]&&<img alt="" width={56} height={56} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}
           <span id={"chat-"+row.id}><strong>{row.title}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread">●</span>}</button>)}
@@ -112,6 +113,6 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       try{await review();setReview(undefined);fail("Dismissed. Nothing was sent again.");}
       catch{fail("Couldn’t dismiss this action. Try again.");}
     }}>Dismiss unconfirmed action</button>}
-    <button className="row" onClick={unlock}>Open Chat on X ↗︎</button>
+    <button className="row" onClick={unlock}>Open Chat on X <WebsiteCue/></button>
   </>;
 }

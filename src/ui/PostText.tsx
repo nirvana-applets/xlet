@@ -1,3 +1,4 @@
+import {WebsiteCue} from "./states";
 import {useRouterActions} from "hacklet/sdk/react";
 import { useState } from "react";
 import type { Post } from "../shared/post";
@@ -28,7 +29,7 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
     })}
     {shorten&&"…"}
     {(shorten || (!focal && post.truncated)) && <button className="showmore" onClick={()=>shorten?set(true):events.open(post)}> Show more</button>}
-    {focal && post.truncated && <button className="lk" onClick={()=>viewWebsite("primary")}>Read on X ↗︎ opens website</button>}
+    {focal && post.truncated && <button className="lk" onClick={()=>viewWebsite("primary")}>Read on X <WebsiteCue/></button>}
     {!post.text && !focal && <button className="lk" onClick={()=>events.open(post)}>Open post</button>}
   </div>;
 }

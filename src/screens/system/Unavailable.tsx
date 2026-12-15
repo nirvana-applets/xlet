@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import { useRouterActions } from "hacklet/sdk/react";
 import { useToast } from "../../ui/feedback";
 
@@ -13,7 +14,7 @@ export function Unavailable({ url }: { url: string | null }) {
   }
   return <section className="unavailable">
     {page?.origin==="https://x.com"?
-      <button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>:
+      <button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>:
       <button className="button primary" onClick={()=>navigate({url:"/home",mode:"replace",sameDocument:true})}>Return Home</button>}
     <button className="button secondary" onClick={() => back()}>Back</button>
     {page?.origin === "https://x.com" && <button className="button" onClick={copy}>Copy link</button>}

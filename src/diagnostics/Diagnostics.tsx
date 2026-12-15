@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../ui/states";
 import { SelfTest } from "./SelfTest";
 import { Platform } from "./Platform";
 import { useState } from "react";
@@ -64,7 +65,7 @@ export function Diagnostics({ client, openSignIn }: { client: Hacklet; openSignI
     <button onClick={() => primary.scroll({ by: { y: 740 } }).catch(() => show("Scroll unavailable"))}>Scroll</button>
     {/^\/ taps .*sign-in-(link|control)/.test(report) && <button onClick={() => {
       if (new URL(primary.state.url).pathname === "/") openSignIn();
-    }}>Sign in ↗ opens website</button>}
+    }}>Sign in <WebsiteCue/></button>}
     <p role="status">{report}</p>
   </main>;
 }

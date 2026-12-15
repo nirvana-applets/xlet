@@ -138,6 +138,7 @@
 
 .pull-indicator,.feed-busy { position:absolute; inset-inline:0; text-align:center; z-index:3; pointer-events:none; color:var(--accent-text) }
 .pull-indicator { opacity:0; top:-20px }
+.pull-indicator svg { transform:rotate(180deg) }
 .feed-busy { position:sticky; top:8px; height:0 }
 .home-feed .feed-busy { top:calc(2 * var(--bar) + 8px) }
 .feed-busy i { display:inline-block; width:24px; height:24px; border-radius:50%; border:3px solid var(--line); border-top-color:currentColor; background:var(--canvas); animation:refresh-spin .8s linear infinite }

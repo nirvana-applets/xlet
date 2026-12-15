@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {SelfTest} from "../../diagnostics/SelfTest";
 import {Alerts} from "../../alerts";
 import {Word} from "./Word";
@@ -79,7 +80,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
       <button className="button secondary" onClick={()=>open("")}>Cancel</button>
     </Panel>}
     {page==="data"&&<p className="notice">Outside links open in your browser.</p>}
-    {page && !observed && !rows.length && !["about","account","security_and_account_access","direct_messages"].includes(page)&&<section className="unavailable"><button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button><button className="button secondary" onClick={()=>reload()}>Retry</button></section>}
+    {page && !observed && !rows.length && !["about","account","security_and_account_access","direct_messages"].includes(page)&&<section className="unavailable"><button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button><button className="button secondary" onClick={()=>reload()}>Retry</button></section>}
     </div>
     {observed&&lease&&<Sections key={path} path={path} lease={lease}/>}
     {sheet==="media"&&lease&&<Panel kind="sheet" title="Media" close={()=>open("")}><Quiet/><button className="row" onClick={()=>open("")}>Done</button></Panel>}

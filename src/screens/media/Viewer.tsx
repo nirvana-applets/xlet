@@ -89,10 +89,10 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
       if(position.current&&position.current<node.duration)node.currentTime=position.current;
     }}/>
     <div className="transport">
-      <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node){if(node.paused){restore(node);void node.play().catch(()=>{});}else node.pause();}}}>{playing?"Ⅱ":"▶"}</button>
+      <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node){if(node.paused){restore(node);void node.play().catch(()=>{});}else node.pause();}}}><Icon name={playing?"pause":"play"} size={20}/></button>
       <small>{clock(time)} / {clock(duration)}</small>
       <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current){ref.current.currentTime=Number(e.target.value);remember(ref.current);}}}/>
-      {item.kind!=="gif"&&<button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}>{muted?"Unmute":"Mute"}</button>}
+      {item.kind!=="gif"&&<button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}><Icon name={muted?"muted":"sound"} size={20}/></button>}
     </div></div>
     {!inline&&<div className="player-options">
       {!!variants.length&&<select aria-label="Quality" value={quality} onChange={e=>{position.current=ref.current?.currentTime??0;choose(+e.target.value);}}>

@@ -1,4 +1,8 @@
 const glyphs = {
+  pause:<path d="M8 5v14M16 5v14" strokeWidth="4"/>,
+  expand:<path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>,
+  muted:<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>,
+  sound:<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>,
   "home": <><path d="M4 10.2 12 4l8 6.2V20h-5.4v-5.8H9.4V20H4z"/></>,
   "search": <><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.4 15.4 20 20"/></>,
   "bell": <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 1.8H4.4zM10 21h4"/></>,

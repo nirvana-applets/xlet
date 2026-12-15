@@ -43,7 +43,7 @@ export function Tile({post,index,events}:{post:Quoted;index:number;events:PostEv
   if(video&&(auto||play))return <div className="ph" ref={host}>
     {auto&&!visible?poster:
     <Player key={post.id+item.poster} inline auto={auto} item={item} id={post.id}/>}
-    <button className="expand" aria-label="Open player" onClick={()=>flushSync(()=>events.media(post,index))}>⛶</button></div>;
+    <button className="expand" aria-label="Open player" onClick={()=>flushSync(()=>events.media(post,index))}><Icon name="expand" size={20}/></button></div>;
   return <button {...hold} className="ph" aria-label={video?(item.kind==="gif"?"Play GIF":"Play video"):item.alt||item.kind}
     onClick={()=>flushSync(()=>video?set(true):events.media(post,index))}>
     {poster}

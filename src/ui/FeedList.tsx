@@ -181,7 +181,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
   return <div className="feed" role="region" aria-label={feed.rows.length+" "+label} ref={port} {...gesture}>
 
     {header && <div ref={head}>{header}</div>}
-    <div ref={indicator} aria-hidden="true" className="pull-indicator">↓</div>
+    <div ref={indicator} aria-hidden="true" className="pull-indicator"><Icon name="arrow-up"/></div>
     {busy && <div role="status" aria-label="Refreshing" className="feed-busy"><i/></div>}
     {away && !!feed.incoming.length && <div className="posted"><button className="button primary" onClick={() => { reveal(); port.current!.scrollTop=0; }}>
       <Icon name="arrow-up" size={18}/>

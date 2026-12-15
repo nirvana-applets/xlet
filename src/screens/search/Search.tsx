@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {UserRow} from "../profile/UserRow";
 import {acquire,kept} from "../../data";
 import {useEffect,useState} from "react";
@@ -120,7 +121,7 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
     const stop=store.subscribe(read);read();
     return ()=>{route();stop();store.close();};
   },[lease,client,key,revision,showPosts]);
-  if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
+  if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>;
   const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
     <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{!explore&&active===id&&<Icon size={16} name={id==="user"?"people":id==="media"?"image":id==="list"?"list":id==="live"?"clock":"sparkle"}/>} {label}</button>)}</div>;
 

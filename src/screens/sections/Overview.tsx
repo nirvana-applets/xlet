@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {useRouter} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
 import {Sections} from "./Sections";
@@ -10,10 +11,10 @@ export function Overview({path,lease}:{path:string;lease:Lease}) {
     <h2 style={{paddingInline:"var(--edge)"}}>{path.endsWith("suggested")?"Explore Communities":"Plans and benefits"}</h2>
     <Sections key={path} path={path} lease={lease}/>
   </>;
-  if (!match) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
+  if (!match) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>;
   const base="/i/communities/"+match[1];
   return <>
-    <button className="row" onClick={()=>{if(!lease.signal.aborted)viewWebsite("primary");}}>Manage membership on X ↗︎ opens website</button>
+    <button className="row" onClick={()=>{if(!lease.signal.aborted)viewWebsite("primary");}}>Manage membership on X <WebsiteCue/></button>
     <div className="timelines" role="tablist">{["Posts","About","Members"].map(label=>{
       const url=base+(label==="Posts"?"":"/"+label.toLowerCase());
       return <button key={url} role="tab" aria-selected={url===path} onClick={()=>navigate({url,sameDocument:true})}>{label}</button>;

@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {useRouter} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
 import {postList} from "../../shared/sections";
@@ -8,7 +9,7 @@ import {Timeline} from "./Timeline";
 export function Engagements({path,lease}:{path:string;lease:Lease}){
   const list=postList(path);
   const {viewWebsite,navigate}=useRouter();
-  if(!list || (list.kind==="likes"&&lease.handle!==list.handle))return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
+  if(!list || (list.kind==="likes"&&lease.handle!==list.handle))return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>;
   const own=lease.handle===list.handle;
   const tabs=<div className="timelines" role="tablist">
     {Object.entries({quotes:"Quotes",retweets:"Reposts",...(own?{likes:"Likes"}:{})}).map(([kind,label])=>

@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../../ui/states";
 import {KeepScreen,pendingImport} from "../keep/Keep";
 import {useState} from "react";
 import {useRouter} from "hacklet/sdk/react";
@@ -11,7 +12,7 @@ export function Library({lease,path}:{lease:Lease;path:string}) {
   const {navigate,viewWebsite,state}=useRouter();
   const manage=(label:string)=><button className="row" onClick={()=>{
     if(!lease.signal.aborted&&new URL(state.contexts.primary.url??"https://x.com").pathname===path)viewWebsite("primary");
-  }}>{label} ↗︎ opens website</button>;
+  }}>{label} <WebsiteCue/></button>;
   const go=(url:string)=>navigate({url,sameDocument:true,mode:"replace"});
   const [term,search]=useState("");
   const [local,select]=useState(kept.has(lease)||pendingImport.has(lease));

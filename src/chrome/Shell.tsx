@@ -1,3 +1,4 @@
+import {WebsiteCue} from "../ui/states";
 import {useAlerts} from "../alerts";
 import {Report} from "../screens/profile/Report";
 import {listTitle} from "../screens/sections/Sections";
@@ -177,7 +178,7 @@ export function Shell() {
           {protectedPage==="passcode" && <Icon name="mail" size={40}/>}
           <h2>{protectedPage === "passcode" ? "Unlock Messages" : "Continue on X"}</h2>
           {protectedPage==="passcode" && <p>X requires a passcode to unlock your messages. Enter it only on X.</p>}
-          <button className="button primary" onClick={() => request(protectedPage)}>{protectedPage==="passcode"?"Unlock on X":"Continue ↗︎ opens website"}</button>
+          <button className="button primary" onClick={() => request(protectedPage)}>{protectedPage==="passcode"?"Unlock on X":<>Continue <WebsiteCue/></>}</button>
           <button className="button secondary" onClick={protectedPage==="passcode"?returnFromMessages:()=>back()}>Cancel</button>
         </section>
         : !account.lease && ["notifications","compose","drafts","profile","edit-profile","follow-lists","explore","search","search-entry"].includes(id) ? <WaitingForAccount/>
@@ -224,7 +225,7 @@ export function Shell() {
         <hr/>
         {rows.filter(([,label,url])=>url || label==="Keep" || (["Profile","Lists"].includes(label)&&account.lease?.handle)).map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
           <Icon name={icon}/><span>{label}</span></button>)}
-        <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗︎ Outside link</small></span></button>
+        <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small><WebsiteCue/> Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}
       {layer === "Accounts" && <><h2>Accounts</h2>
@@ -236,8 +237,8 @@ export function Shell() {
           dismiss();
           await client.context("primary").invoke("openViewer",{}).catch(()=>null);
           if(account.boundary.current(lease))viewWebsite("primary");
-        }}>Switch account ↗︎ opens website</button>}
-        <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account ↗︎ opens website</button></>}
+        }}>Switch account <WebsiteCue/></button>}
+        <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account <WebsiteCue/></button></>}
       {layer === "Outside link" && <><h2>Browser unavailable</h2><p>{help}</p>
         <button className="row" onClick={async () => {
           try { await navigator.clipboard.writeText(help); dismiss(); show({text:"Link copied"}); }
@@ -273,7 +274,7 @@ function SiteAction({label}:{label:string}) {
   const {back,viewWebsite}=useRouter();
   return <section className="unavailable">
     <h2>{label}</h2>
-    <button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>
+    <button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>
     <button className="button secondary" onClick={()=>back()}>Back</button>
   </section>;
 }
