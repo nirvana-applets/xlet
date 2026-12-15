@@ -1,0 +1,125 @@
+import { useRef, useState } from "react";
+import { useHacklet, useLongPress, useRouter } from "hacklet/sdk/react";
+import { destination } from "../routes";
+import { Icon, type Glyph } from "../ui/Icon";
+import { labels, useAppearance } from "../ui/appearance";
+import { ToastRegion, useToast } from "../ui/feedback";
+import { Panel } from "../sheets/Panel";
+import { Unavailable } from "../screens/system/Unavailable";
+
+const tabs = [
+  ["home","Home","home","/home"], ["explore","Explore","search","/explore"],
+  ["chat","Chat","chat",""], ["notifications","Notifications","bell","/notifications"],
+  ["messages","Messages","mail","/i/chat"],
+] as const;
+const rows: [Glyph,string,string?][] = [
+  ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls"],
+  ["community","Communities","/i/communities/suggested"], ["clock","History","/i/history"],
+  ["list","Lists"], ["spaces","Spaces"], ["briefcase","Creator Studio"], ["rocket","Automate work"],
+  ["gear","Settings and privacy","/settings"],
+];
+type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
+const help = "https://help.x.com/";
+export function Shell() {
+  const client = useHacklet();
+  const { screen, state, navigate, back, setLeaveGuard } = useRouter();
+  const { choice, change } = useAppearance();
+  const { show } = useToast();
+  const [layer, open] = useState<Layer | null>(null);
+  const [hidden, hide] = useState(false);
+  const scroll = useRef<HTMLElement>(null);
+  const last = useRef(0);
+  const hold = useLongPress(() => open("Compose"));
+  if (!screen) return <p role="status">Opening X…</p>;
+  const id = destination(screen);
+  const tab = tabs.find(([key]) => key === id);
+  function dismiss() {
+    setLeaveGuard(null);
+    open(null);
+  }
+  function go(label: string, url?: string) {
+    dismiss();
+    if (url) navigate({url});
+    else navigate({screen:"gap", params:{label}});
+  }
+  function choose([key,, ,url]: typeof tabs[number]) {
+    hide(false);
+    if (client.limits.haptics) void client.haptics.tick({kind:"selection"});
+    if (key === id) { scroll.current?.scrollTo({top:0}); return; }
+    if (key === "chat") navigate({screen:key, mode:"root"});
+    else navigate({url, mode:"replace", context:"primary"});
+  }
+  async function outside() {
+    if (client.limits.browser) {
+      const result = await client.browser.open({url:help}).catch(() => null);
+      if (result && "opened" in result && result.opened) { dismiss(); return; }
+    }
+    open("Outside link");
+  }
+  return <div className={'app' + (tab ? ' has-tabs' : '') + (tab && hidden ? ' scrolled' : '')}>
+    <header className="tb">
+      {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar"><Icon name="person" /></span></button>
+        : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
+      {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
+        : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
+        : <strong className="ttl">{tab?.[1] ?? screen.params.label ?? (id === "settings" ? "Settings" : "")}</strong>}
+      {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
+    </header>
+    <main key={screen.key} ref={scroll} className="screen" onScroll={e => {
+      const top = e.currentTarget.scrollTop;
+      if (Math.abs(top - last.current) > 8 || top <= 0) { hide(top > 55 && top > last.current); last.current = top; }
+    }}>
+      {id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
+        <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
+        <button className="button secondary" onClick={() => back()}>Back</button></section>
+        : id === "settings" ? <button className="row" onClick={() => open("Appearance")}><Icon name="sun"/>Appearance<Icon name="chev-right"/></button>
+        : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
+    </main>
+    <div className="floating">
+      <ToastRegion/>
+      {tab && id !== "chat" && <button {...hold} className="fab" aria-label={id === "messages" ? "New message" : "Compose post"}
+        onClick={() => id === "messages" ? go("New message","/i/chat/compose") : navigate({screen:"compose"})}>
+        <Icon name={id === "messages" ? "mail" : "plus"}/></button>}
+    </div>
+    {tab && <nav className="bn" aria-label="Sections">{tabs.map(t => <button key={t[0]} aria-label={t[1]}
+      aria-current={tab === t ? "page" : undefined} className="it icon-button" onClick={() => choose(t)}>
+      <Icon name={t[2]} filled={tab === t}/></button>)}</nav>}
+    {layer && <Panel title={layer} close={() => open(layer === "Accounts" || layer === "Outside link" ? "Account" : null)}
+      kind={layer === "Account" ? "drawer" : layer === "Compose" ? "menu" : "sheet"}>
+      {layer === "Account" && <>
+        <button className="row" onClick={() => open("Accounts")}><span className="avatar"><Icon name="person"/></span>Accounts<Icon name="more-h"/></button>
+        <hr/>
+        {rows.map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
+          <Icon name={icon}/><span>{label}{!url && <small>Not available in this app yet</small>}</span></button>)}
+        <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
+        <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
+      </>}
+      {layer === "Accounts" && <><h2>Accounts</h2><p>Account switching isn't available in this app yet.</p></>}
+      {layer === "Outside link" && <><h2>Outside link</h2><p>{help}</p>
+        <button className="row" onClick={async () => {
+          try { await navigator.clipboard.writeText(help); dismiss(); show({text:"Link copied"}); }
+          catch { dismiss(); show({text:"Couldn't copy the link"}); }
+        }}><Icon name="copy"/>Copy link</button>
+        <button className="row" onClick={() => { void client.share({url:help}).catch(() => show({text:"Couldn't share link"})); dismiss(); }}><Icon name="share"/>Share</button></>}
+      {layer === "Appearance" && <>
+        <h2>Appearance</h2>
+        {(Object.keys(labels) as (keyof typeof labels)[]).map(theme => <button className="row" key={theme}
+          aria-pressed={choice.theme === theme} onClick={() => change({theme})}>
+          <span className={'sample ' + theme}/>{labels[theme]}{choice.theme === theme && <Icon name="check"/>}</button>)}
+        <h3>Dark theme for System</h3>
+        {(["dim","lightsout"] as const).map(dark => <button className="row" key={dark} aria-pressed={choice.dark === dark}
+          onClick={() => change({dark})}>{labels[dark]}{choice.dark === dark && <Icon name="check"/>}</button>)}
+        <p>Color · Blue</p><label>Font size<input type="range" min="0" max="4" step="1" value={choice.size}
+          onChange={e => change({size:e.target.valueAsNumber})}/></label>
+        <p className="preview">Your posts will look like this.</p>
+      </>}
+      {layer === "Compose" && <>
+        <button className="row" onClick={() => go("Drafts","/compose/post/unsent/drafts")}><Icon name="drafts"/>Drafts</button>
+        <button className="row" onClick={() => go("GIF library")}><Icon name="gif"/>GIF library</button>
+        <button className="row" onClick={() => go("Create a Space")}><Icon name="spaces"/>Create a Space</button>
+        <button className="row" onClick={() => { dismiss(); navigate({screen:"compose"}); }}><Icon name="plus"/>Post</button>
+      </>}
+      <button className="button secondary" onClick={dismiss}>Close</button>
+    </Panel>}
+  </div>;
+}

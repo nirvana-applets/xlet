@@ -1,6 +1,6 @@
 # Current specification
 
-Problem id: `x-applet-rebuild` · 🦉 Owl · Status: diagnostics verified, census paused for GeckoView sign-in. Product screens remain planned.
+Problem id: `x-applet-rebuild` · 🦉 Owl · Status: diagnostics verified, census paused for GeckoView sign-in. The shell is in development.
 
 This file answers one question: what has to be built, and how the pieces fit, so that the 262 requirements in [the PRD](../PRD.md) and the 502 frames in [the designs](design-index.html) become one coherent app and not 502 separate screens. The PRD says what each feature does. The designs say how each frame looks. This file says which screen, layer, shared element, record and write each of them is built from. Frame ids (`S-`, `SH-`, `DLG-`, `MN-`, `TST-`, `FL-`, `C-`) and requirement ids are the PRD's.
 
@@ -47,7 +47,7 @@ Rules that keep the layers coherent:
 
 ## Navigation map
 
-One context carries all four website tabs. Home, Explore, Notifications and Messages are tab roots in `primary`: choosing a tab navigates the hidden page to the tab's URL with `mode: "root"`, and the screen draws at once from the tab's kept feed. Chat is an overlay root. A second or third always-on context was rejected for memory (about 300 MB each on a 4 GB phone).
+One context carries all four website tabs. Home, Explore, Notifications and Messages are tab roots in `primary`: choosing a tab navigates the hidden page to the tab's URL with `mode: "replace"` (the SDK reserves `root` for overlays), and the screen draws at once from the tab's kept feed. Chat is an overlay root. A second or third always-on context was rejected for memory (about 300 MB each on a 4 GB phone).
 
 ```text
 Bottom bar ── Home ─────────── For you | Following | pinned Lists and Communities
@@ -70,7 +70,7 @@ Reachability rules:
 
 ## Routes
 
-The router table will be in `src/routes.ts` with an explicit `decide`, matched top to bottom (decision-0008, SHELL-5, SHELL-6). Exact reserved paths and hand-offs come first, then parameter patterns, then one same-origin catch-all. The website shows only from `DLG-handoff` (or `DLG-challenge`) for the steps in PRD section 9, or from the shell's own View website command; an unmatched x.com address renders the native `S-unavailable-page`, never the website. Any route while signed out renders the signed-out screens. All routes use `primary` unless the row says otherwise. Every row is tested from a tap, a redirect, a shared link and a cold landing.
+The router table is in `src/routes.ts` with an explicit `decide`, matched top to bottom (decision-0008, SHELL-5, SHELL-6). Exact reserved paths and hand-offs come first, then parameter patterns, then one same-origin catch-all. The website shows only from `DLG-handoff` (or `DLG-challenge`) for the steps in PRD section 9, or from the shell's own View website command; an unmatched x.com address renders the native `S-unavailable-page`, never the website. Any route while signed out renders the signed-out screens. All routes use `primary` unless the row says otherwise. Every row is tested from a tap, a redirect, a shared link and a cold landing.
 
 The source column names the site's request or control the page module taps. Operation names come from the platform and site brief; every one is confirmed by the census before the code that depends on it (decision-0006), so the Census column records the evidence so far.
 
@@ -404,6 +404,275 @@ Phone, development revisions 23–27, 15 December 2026. Observed means a respons
 
 Local screens have no site landing. Local storage, Chat, media, recovery, export, settings and mute screens remain planned. Search entry has the Explore typeahead evidence above. Report and notification people remain blocked on their source records.
 
+## Requirements
+
+Evidence applies to the part built or the reason for the block. Static evidence for unstarted rows means only that the PRD assigns the work.
+
+| Id | Priority | Stage | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| SYS-1 | P0 | A2a | built | static |
+| SYS-2 | P0 | A2a | built | phone observed, partial |
+| SYS-3 | P0 | A2a | blocked, verified viewer missing on Home | static |
+| SYS-4 | P0 | A2c | not started | static |
+| SYS-5 | P0 | A2c | not started | static |
+| SYS-6 | P0 | A2a | not started | static |
+| SYS-7 | P0 | A2a | built | static |
+| SYS-8 | P0 | A2c | not started | static |
+| SYS-9 | P0 | A2a | not started | static |
+| SYS-10 | P0 | A2a | not started | static |
+| SYS-11 | P0 | A2a | blocked, combined keyboard and progress layout unverified | static |
+| SYS-12 | P0 | A2a | blocked, full contrast and target audit pending | static |
+| THEME-1 | P0 | A2a | built | phone observed, partial |
+| THEME-2 | P0 | A2a | built | phone observed, partial |
+| THEME-3 | P1 | A2a | not started | static |
+| SHELL-1 | P0 | A2a | built | phone observed, partial |
+| SHELL-2 | P0 | A2a | blocked, verified viewer missing on Home | static |
+| SHELL-3 | P1 | A2a | blocked, verified viewer missing on Home | static |
+| SHELL-4 | P1 | A2a | built | static |
+| SHELL-5 | P0 | A2a | built | phone observed, partial |
+| SHELL-6 | P0 | A2a | built | static |
+| HOME-1 | P0 | A3a | not started | static |
+| HOME-2 | P1 | A3a | not started | static |
+| HOME-3 | P0 | A3a | not started | static |
+| HOME-4 | P0 | A3a | not started | static |
+| HOME-5 | P1 | A3a | not started | static |
+| HOME-6 | P1 | A3a | not started | static |
+| HOME-7 | P0 | A3a | not started | static |
+| POST-1 | P0 | A3a | not started | static |
+| POST-2 | P0 | A3a | not started | static |
+| POST-3 | P1 | A3a | not started | static |
+| POST-4 | P0 | A3a | not started | static |
+| POST-5 | P1 | A3a | not started | static |
+| POST-6 | P1 | A3a | not started | static |
+| POST-7 | P0 | A3a | not started | static |
+| POST-8 | P0 | A3a | not started | static |
+| POST-9 | P0 | A3a | not started | static |
+| POST-10 | P0 | A3a | not started | static |
+| POST-11 | P0 | A3a | not started | static |
+| POST-12 | P1 | A3a | not started | static |
+| POST-13 | P1 | A3a | not started | static |
+| POST-14 | P0 | A3a | not started | static |
+| POST-15 | P2 | A3a | not started | static |
+| MEDIA-1 | P0 | A5 | not started | static |
+| MEDIA-2 | P0 | A5 | not started | static |
+| MEDIA-3 | P2 | A5 | not started | static |
+| MEDIA-4 | P0 | A5 | not started | static |
+| ACT-1 | P0 | A3b | not started | static |
+| ACT-2 | P0 | A4a | not started | static |
+| ACT-3 | P0 | A4a | not started | static |
+| ACT-4 | P0 | A2d | not started | static |
+| ACT-5 | P1 | A4a | not started | static |
+| ACT-6 | P0 | A2d | not started | static |
+| ACT-7 | P0 | A2d | not started | static |
+| COMPOSE-1 | P0 | A4b | not started | static |
+| COMPOSE-2 | P0 | A4b | not started | static |
+| COMPOSE-3 | P1 | A4b | not started | static |
+| COMPOSE-4 | P1 | A4b | not started | static |
+| COMPOSE-7 | P1 | A4b | not started | static |
+| COMPOSE-8 | P1 | A4b | not started | static |
+| COMPOSE-9 | P1 | A4b | not started | static |
+| COMPOSE-10 | P0 | A4b | not started | static |
+| COMPOSE-11 | P0 | A4b | not started | static |
+| COMPOSE-12 | P1 | A4b | not started | static |
+| COMPOSE-13 | P0 | A4b | not started | static |
+| SEARCH-1 | P0 | A4d | not started | static |
+| SEARCH-2 | P0 | A4d | not started | static |
+| SEARCH-3 | P0 | A4d | not started | static |
+| SEARCH-4 | P1 | A4d | not started | static |
+| EXPL-1 | P0 | A4d | not started | static |
+| EXPL-2 | P0 | A4d | not started | static |
+| EXPL-3 | P1 | A4d | not started | static |
+| EXPL-4 | P1 | A4d | not started | static |
+| NOTIF-1 | P0 | A4e | not started | static |
+| NOTIF-2 | P0 | A4e | not started | static |
+| NOTIF-3 | P1 | A4e | not started | static |
+| NOTIF-4 | P2 | A4e | not started | static |
+| DM-1 | P0 | A4g | blocked, no unlocked session | static |
+| DM-2 | P0 | A4g | blocked, no unlocked session | static |
+| DM-3 | P0 | A4g | blocked, no unlocked session | static |
+| DM-4 | P0 | A4g | blocked, no unlocked session | static |
+| DM-5 | P0 | A4g | blocked, no unlocked session | static |
+| DM-6 | P0 | A4g | blocked, no unlocked session | static |
+| DM-7 | P1 | A4g | blocked, no unlocked session | static |
+| DM-8 | P0 | A4g | blocked, no unlocked session | static |
+| DM-9 | P0 | A4g | blocked, no unlocked session | static |
+| DM-10 | P1 | A4g | blocked, no unlocked session | static |
+| DM-11 | P0 | A4g | blocked, no unlocked session | static |
+| PROF-1 | P0 | A4c | not started | static |
+| PROF-2 | P0 | A4c | not started | static |
+| PROF-3 | P0 | A4c | not started | static |
+| PROF-4 | P0 | A4c | not started | static |
+| PROF-5 | P0 | A4c | not started | static |
+| PROF-6 | P1 | A4c | not started | static |
+| PROF-7 | P1 | A4c | not started | static |
+| FOLLOW-1 | P0 | A4c | not started | static |
+| FOLLOW-2 | P0 | A4c | not started | static |
+| FOLLOW-3 | P1 | A4c | not started | static |
+| EDIT-1 | P0 | A4c | not started | static |
+| EDIT-2 | P1 | A4c | not started | static |
+| EDIT-3 | P0 | A4c | not started | static |
+| BOOK-1 | P0 | A4f | not started | static |
+| LIST-1 | P0 | A4f | not started | static |
+| LIST-2 | P0 | A4f | not started | static |
+| LIST-3 | P1 | A4f | not started | static |
+| LIST-4 | P0 | A4f | not started | static |
+| COMM-1 | P0 | A4h | not started | static |
+| COMM-2 | P0 | A4h | not started | static |
+| COMM-3 | P0 | A4h | not started | static |
+| COMM-4 | P0 | A4h | not started | static |
+| SPACE-1 | P1 | A4h | blocked, live audio unavailable | static |
+| SPACE-2 | P1 | A4h | not started | static |
+| SPACE-3 | P1 | A4h | blocked, live audio unavailable | static |
+| GROK-1 | P0 | A4h | built | phone observed, partial |
+| GROK-2 | P2 | A4h | not started | static |
+| PREM-1 | P0 | A4h | not started | static |
+| PREM-2 | P1 | A4h | not started | static |
+| SAFE-1 | P0 | A4h | not started | static |
+| SAFE-2 | P0 | A4h | not started | static |
+| SAFE-3 | P1 | A4h | not started | static |
+| SAFE-4 | P0 | A4h | not started | static |
+| SET-1 | P0 | A4h | not started | static |
+| SET-2 | P0 | A4h | not started | static |
+| SET-3 | P1 | A4h | not started | static |
+| SET-4 | P0 | A4h | not started | static |
+| SET-5 | P0 | A4h | not started | static |
+| SET-6 | P1 | A4h | not started | static |
+| SET-7 | P1 | A4h | not started | static |
+| SET-8 | P1 | A4h | not started | static |
+| SET-9 | P1 | A4h | not started | static |
+| SET-10 | P0 | A4h | not started | static |
+| SET-11 | P0 | A4h | not started | static |
+| SET-12 | P0 | A4h | not started | static |
+| SET-13 | P1 | A4h | not started | static |
+| SET-14 | P1 | A4h | not started | static |
+| AUTH-1 | P0 | A2b | blocked, verified viewer missing on Home | static |
+| AUTH-2 | P0 | A2b | blocked, verified viewer missing on Home | static |
+| AUTH-3 | P0 | A2b | blocked, verified viewer missing on Home | static |
+| AUTH-4 | P0 | A2b | blocked, verified viewer missing on Home | static |
+| STATE-1 | P0 | A2c | not started | static |
+| STATE-2 | P0 | A2c | not started | static |
+| STATE-3 | P0 | A2c | not started | static |
+| STATE-4 | P0 | A2c | not started | static |
+| STATE-5 | P0 | A2d | not started | static |
+| HAND-1 | P0 | A2e | not started | static |
+| HAND-2 | P0 | A2e | not started | static |
+| HAND-3 | P0 | A2e | not started | static |
+| HAND-4 | P0 | A2e | built | static |
+| FLOW-1 | P0 | A4b | not started | static |
+| FLOW-2 | P0 | A4b | not started | static |
+| FLOW-3 | P0 | A4b | not started | static |
+| FLOW-4 | P0 | A4a | not started | static |
+| FLOW-5 | P0 | A4c | not started | static |
+| FLOW-6 | P0 | A4d | not started | static |
+| FLOW-7 | P0 | A4g | not started | static |
+| FLOW-8 | P0 | A4c | not started | static |
+| FLOW-9 | P0 | A4h | not started | static |
+| FLOW-10 | P0 | A4h | not started | static |
+| FLOW-11 | P0 | A2e | not started | static |
+| Q1 | P0 | A5 | not started | static |
+| Q2 | P0 | A5 | not started | static |
+| Q3 | P0 | A5 | not started | static |
+| Q4 | P0 | A5 | not started | static |
+| Q5 | P0 | A5 | not started | static |
+| Q6 | P1 | A5 | not started | static |
+| Q7 | P1 | A5 | not started | static |
+| Q8 | P1 | A5 | not started | static |
+| Q9 | P0 | A5 | not started | static |
+| D1 | P0 | A7 | not started | static |
+| D2 | P0 | A7 | not started | static |
+| D3 | P0 | A7 | not started | static |
+| D4 | P0 | A7 | not started | static |
+| D5 | P0 | A7 | not started | static |
+| D6 | P0 | A7 | not started | static |
+| D7 | P1 | A7 | not started | static |
+| D8 | P1 | A7 | not started | static |
+| D9 | P2 | A7 | not started | static |
+| D10 | P0 | A7 | not started | static |
+| L1 | P0 | A7 | not started | static |
+| L2 | P0 | A7 | not started | static |
+| L3 | P0 | A7 | not started | static |
+| L4 | P0 | A7 | not started | static |
+| L5 | P0 | A7 | not started | static |
+| L6 | P0 | A7 | not started | static |
+| L7 | P0 | A7 | not started | static |
+| L8 | P0 | A7 | not started | static |
+| L9 | P1 | A7 | not started | static |
+| L10 | P2 | A7 | not started | static |
+| L11 | P0 | A7 | not started | static |
+| ARCH-1 | P0 | A7 | not started | static |
+| E1 | P0 | A7 | not started | static |
+| E2 | P0 | A7 | not started | static |
+| E3 | P0 | A7 | not started | static |
+| E4 | P0 | A7 | not started | static |
+| E5 | P1 | A7 | not started | static |
+| E6 | P0 | A7 | not started | static |
+| E7 | P1 | A7 | not started | static |
+| E8 | P0 | A7 | not started | static |
+| E9 | P0 | A7 | not started | static |
+| E10 | P0 | A7 | not started | static |
+| E11 | P1 | A7 | not started | static |
+| A1 | P0 | A8 | blocked, provider capabilities unavailable | static |
+| A2 | P0 | A8 | not started | static |
+| A3 | P0 | A8 | not started | static |
+| A4 | P0 | A8 | not started | static |
+| A5 | P0 | A8 | not started | static |
+| A6 | P0 | A8 | not started | static |
+| A7 | P1 | A8 | not started | static |
+| A8 | P1 | A8 | not started | static |
+| A9 | P0 | A8 | not started | static |
+| A10 | P0 | A8 | not started | static |
+| C1 | P0 | A8 | blocked, provider capabilities unavailable | static |
+| C2 | P0 | A8 | not started | static |
+| C3 | P0 | A8 | not started | static |
+| C4 | P0 | A8 | not started | static |
+| C5 | P1 | A8 | not started | static |
+| C6 | P1 | A8 | not started | static |
+| C7 | P1 | A8 | not started | static |
+| C8 | P0 | A8 | not started | static |
+| K1 | P0 | A8 | not started | static |
+| K2 | P0 | A8 | not started | static |
+| K3 | P0 | A8 | not started | static |
+| K4 | P0 | A8 | not started | static |
+| K5 | P0 | A8 | not started | static |
+| K6 | P0 | A8 | not started | static |
+| K7 | P0 | A8 | not started | static |
+| K8 | P0 | A8 | not started | static |
+| K9 | P0 | A8 | not started | static |
+| K10 | P1 | A8 | not started | static |
+| K11 | P1 | A8 | not started | static |
+| K12 | P2 | A8 | not started | static |
+| K13 | P1 | A8 | not started | static |
+| PILL-1 | P0 | A8 | not started | static |
+| V1 | P0 | A8f | blocked, provider capabilities unavailable | static |
+| V2 | P0 | A8f | not started | static |
+| V3 | P0 | A8f | not started | static |
+| V4 | P0 | A8f | not started | static |
+| V5 | P0 | A8f | not started | static |
+| V6 | P0 | A8f | not started | static |
+| V7 | P1 | A8f | not started | static |
+| V8 | P0 | A8f | not started | static |
+| V9 | P1 | A8f | not started | static |
+| V10 | P2 | A8f | not started | static |
+| V11 | P2 | A8f | not started | static |
+| PRIV-1 | P0 | A8 | not started | static |
+| PRIV-2 | P0 | A8 | not started | static |
+| PRIV-3 | P0 | A8 | not started | static |
+| PRIV-4 | P0 | A8 | not started | static |
+| SETUP-1 | P0 | A8 | blocked, provider capabilities unavailable | static |
+| SETUP-2 | P0 | A8 | not started | static |
+| AISET-1 | P0 | A8 | blocked, provider capabilities unavailable | static |
+| AISET-2 | P0 | A8 | not started | static |
+| STATS-1 | P1 | A9 | not started | static |
+| SUG-1 | P1 | A9 | not started | static |
+| SEM-1 | P1 | A9 | not started | static |
+| ASKF-1 | P1 | A9 | not started | static |
+| DIG-1 | P1 | A9 | not started | static |
+| BRIEF-1 | P2 | A9 | not started | static |
+| VTT-1 | P2 | A9 | not started | static |
+| ACARD-1 | P2 | A9 | not started | static |
+| PMUTE-1 | P2 | A9 | not started | static |
+| DRAFT-1 | P3 | A9 | not started | static |
+
 ## Current work and verification
 
 | Item | Status | Evidence |
@@ -415,6 +684,7 @@ Local screens have no site landing. Local storage, Chat, media, recovery, export
 | Review findings applied to the PRD, designs and these notes | done, not re-reviewed | Static: id and tag checks after the change |
 | A0 census | Partial, stopped at GeckoView sign-in | WebView route and control samples below. No live write receipt. |
 | Implementation plan | written, in review | Stages A0 to A9 follow "Order of work" above; platform steps: detection flags, G1, G2, G4, G3, G6, G9, G11, G7, G12, reader-archive guidance. Bookmarks servelet changes for remote sync and sub-folders are not in this build |
-| Everything in the tables above | planned | None |
+| Other screens and writes | planned or blocked | See Requirements |
 | S0 diagnostics shell | Verified on phone | Revision 21 stalled at Opening X. Revision 22 reported first layout, displayed diagnostics and listed enabled capabilities on tap. Normal build excludes the marker. |
 | A1 routing and scaffold | Built | Static checks passed. Revision 28 opened the native unavailable page on the signed-out redirect. |
+| A2a shell | Partial | Revisions 29–31. Home, Chat, Explore, Android Back, appearance, drawer, three palettes and Dim reopen observed. Badges, profile, scrolling, system bars and full route matrix unverified. |
