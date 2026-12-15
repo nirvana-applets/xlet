@@ -24,7 +24,7 @@ function memory(lease:Lease,key:string) {
   }
   return entries.get(key)!;
 }
-export function SearchEntry({lease,initial}:{lease:Lease;initial:string}) {
+export function SearchEntry({lease,initial,people=false}:{lease:Lease;initial:string;people?:boolean}) {
   const {navigate}=useRouter();
   const client=useHacklet();
   const [value,change]=useState(initial);
@@ -73,11 +73,11 @@ export function SearchEntry({lease,initial}:{lease:Lease;initial:string}) {
   function submit(q:string) {
     if (!q || lease.signal.aborted) return;
     void save(q).catch(()=>fail("Couldn’t save this search"));
-    navigate({url:resultsUrl(q),sameDocument:true});
+    navigate({url:resultsUrl(q,people?"user":"top"),sameDocument:true});
   }
   return <section className="search-entry">
     <form onSubmit={e=>{e.preventDefault();submit(query);}}><input aria-label="Search X" type="search" enterKeyHint="search" autoFocus
-      placeholder="Search X" maxLength={200} value={value} onChange={e=>change(e.target.value)}/>
+      placeholder={people?"Find people to follow":"Search X"} maxLength={200} value={value} onChange={e=>change(e.target.value)}/>
       <button aria-label="Search" className="icon-button" disabled={!query}><Icon name="search"/></button></form>
     {error&&<p role="alert">{error}</p>}
     {query?<><button className="row" onClick={()=>submit(query)}>Search for “{query}”</button>
@@ -122,7 +122,7 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   },[lease,client,key,revision,showPosts]);
   if (!key) return <Notice title="This search isn’t available"/>;
   const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
-    <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>;
+    <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{!explore&&active===id&&<Icon size={16} name={id==="user"?"people":id==="media"?"image":id==="list"?"list":id==="live"?"clock":"sparkle"}/>} {label}</button>)}</div>;
 
   return <>{tabs}{showPosts?<Timeline surface={key} header={<></>} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
     refresh={retry} reveal={()=>{}} busy={false} render={row=>active==="user"?<UserRow lease={lease} person={{id:row.id,handle:row.url.slice(1),name:row.title,avatar:row.avatar,bio:row.bio,isFollowing:row.isFollowing}}/>:<button className="row trend" onClick={()=>go(row.url)}>

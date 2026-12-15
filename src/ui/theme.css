@@ -366,6 +366,10 @@ dialog > div { padding:var(--edge); padding-bottom:calc(var(--edge) + env(safe-a
 dialog.drawer { margin:0; border-radius:0; height:100%; max-height:100%; width:min(87.5%,360px); animation:slide var(--dur-medium) var(--ease-out) }
 .drawer > div { padding:var(--edge) 0 }
 .drawer .row { min-height:56px; font-size:calc(20px * var(--scale)); font-weight:700; gap:var(--edge) }
+.drawer-counts { display:flex; gap:14px; padding-inline:var(--edge); color:var(--ink-2) }
+.drawer-counts button { min-height:40px }
+.drawer-counts b { color:var(--ink) }
+.profile-tabs button svg { vertical-align:middle; margin-right:3px }
 .drawer .button { margin-left:var(--edge) }
 .row small { display:block; color:var(--ink-2); font-weight:400; font-size:var(--fs-caption) }
 hr { border:none; border-top:1px solid var(--divider) }

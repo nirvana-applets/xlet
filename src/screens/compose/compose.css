@@ -1,6 +1,6 @@
 .composer { display:flex; flex-direction:column; flex:1; min-height:0; padding:0 16px; }
 .compose-head,.compose-line,.compose-tools { display:flex; align-items:center; gap:12px; color:var(--accent-text) }
-.compose-head { padding:6px var(--menu-corner) 6px 0; }
+.compose-head { padding:6px var(--menu-corner) 6px 0; margin-top:32px; }
 .compose-head .icon-button { margin-right:auto; color:var(--ink) }
 .compose-head .primary { min-height:34px; color:white; background:var(--accent); padding-inline:18px }
 .compose-body { overflow:auto; flex:1; padding:12px 0; }

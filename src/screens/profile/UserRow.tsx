@@ -1,4 +1,4 @@
-import {useContext,useState} from "react";
+import {useContext,useEffect,useState} from "react";
 import {useRouterActions} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
 import type {Person} from "../../shared/profile";
@@ -14,6 +14,7 @@ export function FollowButton({lease,handle,following}:{lease:Lease;handle:string
   const [unknown,check]=useState(false);
   const [on,set]=useState(following);
   const target=handle.toLowerCase();
+  useEffect(()=>set(following),[target,following]);
   if (!lease.handle || target===lease.handle || !/^\w{1,15}$/.test(target)) return null;
   async function change(event:Event) {
     if(busy || lease.signal.aborted)return;

@@ -15,9 +15,9 @@ import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
 
-let bind:(id:string,handle:string,avatar?:string,displayName?:string)=>void=()=>{};
-export const bindViewer:Command=({document:doc},{id,handle,avatar,displayName})=>{
-  if (!signedOut(doc) && numeric(id)) bind(id,handle,imageUrl(avatar),displayName);
+let bind:(id:string,handle:string,avatar?:string,displayName?:string,following?:number,followers?:number)=>void=()=>{};
+export const bindViewer:Command=({document:doc},{id,handle,avatar,displayName,following,followers})=>{
+  if (!signedOut(doc) && numeric(id)) bind(id,handle,imageUrl(avatar),displayName,following,followers);
   return {satisfied:true};
 };
 
@@ -77,14 +77,17 @@ export function observeViewer(page: PageRuntime) {
   const scanProfile=observeProfile(page,reader,()=>name);
   const scan = observeArticles(page, reader);
   let avatar:string|undefined,displayName:string|undefined;
-  bind=(key,handle,photo,label)=>{
+  let following:number|undefined,followers:number|undefined;
+  bind=(key,handle,photo,label,follows,fans)=>{
+    following=Number.isSafeInteger(follows)?follows:undefined;
+    followers=Number.isSafeInteger(fans)?fans:undefined;
     if (retired || typeof handle!=="string" || !/^\w{1,15}$/.test(handle)) return;
     avatar=photo??avatar;
     displayName=label;
     accept(key,handle);
   };
   // A public profile resolves a verified handle. It never proves the viewer.
-  let profile:{handle:string;id:string;displayName?:string;avatar?:string}|undefined;
+  let profile:{handle:string;id:string;displayName?:string;avatar?:string;following?:number;followers?:number}|undefined;
   function matchProfile() {
     if (!profile || retired || signedOut(page.document) || page.location.pathname.toLowerCase()!=="/"+profile.handle ||
         !page.document.querySelector('[data-testid="editProfileButton"],button[aria-label="Edit profile"]')) return;
@@ -107,7 +110,7 @@ export function observeViewer(page: PageRuntime) {
       if (!errors?.length && id && typeof handle==="string" && /^\w{1,15}$/.test(handle)) {
         if(userIds.size>=64)userIds.clear();
         userIds.set(handle,id);
-        profile={handle,id,displayName:String(user.core?.name??user.legacy?.name??handle).slice(0,80),avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
+        profile={handle,id,following:user.relationship_counts?.following??user.legacy?.friends_count,followers:user.relationship_counts?.followers??user.legacy?.followers_count,displayName:String(user.core?.name??user.legacy?.name??handle).slice(0,80),avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
         matchProfile();
       }
     } catch { /* No mapping. */ }
@@ -158,7 +161,7 @@ export function observeViewer(page: PageRuntime) {
     if (!id && name) viewer.set({state:"handle",handle:name});
     if (id) {
       owner=id;
-      viewer.set({state:"verified",id,avatar,displayName,...(name?{handle:name}:{})});
+      viewer.set({state:"verified",id,avatar,displayName,following,followers,...(name?{handle:name}:{})});
       scan();scanProfile();scanSearch();scanSections();
     }
   }

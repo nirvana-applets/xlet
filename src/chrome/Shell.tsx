@@ -159,7 +159,7 @@ export function Shell() {
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
         : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
-      {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
+      {id==="home" ? <button className="icon-button end" aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="people"/></button> : tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={["profile","follow-lists","bookmarks","history","lists","list","community","notifications","search","explore"].includes(id)
       ? [account.lease?.generation,id,screen.params.handle,screen.params.id,query].join("/") : screen.key} ref={scroll} className="screen">
@@ -173,7 +173,7 @@ export function Shell() {
         </section>
         : !account.lease && ["notifications","compose","drafts","profile","edit-profile","follow-lists","explore","search","search-entry"].includes(id) ? <WaitingForAccount/>
         : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
-        : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
+        : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""} people={screen.params.people==="yes"}/>
         : (id==="explore" || id==="search") && account.lease ? <Discovery lease={account.lease} url={currentUrl}/>
         : id==="post-lists"?account.lease?<Engagements key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : id==="report" && account.lease ? <Report lease={account.lease}/>
@@ -208,6 +208,10 @@ export function Shell() {
       kind={layer === "Account" ? "drawer" : layer === "Compose" ? "menu" : "sheet"}>
       {layer === "Account" && <>
         <button className="row" onClick={() => open("Accounts")}><span className="avatar">{account.lease?.avatar?<img className="portrait" width={40} height={40} referrerPolicy="no-referrer" src={account.lease.avatar} alt=""/>:<Icon name="person"/>}</span><span>{account.lease?.displayName??"Accounts"}{account.lease?.handle&&<small>@{account.lease.handle}</small>}</span><Icon name="more-h"/></button>
+        {account.lease?.handle && <div className="drawer-counts">
+          {account.lease.following!=null&&<button onClick={()=>go("Following","/"+account.lease!.handle+"/following")}><b>{account.lease.following.toLocaleString()}</b> Following</button>}
+          {account.lease.followers!=null&&<button onClick={()=>go("Followers","/"+account.lease!.handle+"/followers")}><b>{account.lease.followers.toLocaleString()}</b> Followers</button>}
+        </div>}
         <hr/>
         {rows.filter(([,label,url])=>url || label==="Keep" || (["Profile","Lists"].includes(label)&&account.lease?.handle)).map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
           <Icon name={icon}/><span>{label}</span></button>)}

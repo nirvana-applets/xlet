@@ -1,8 +1,8 @@
 import { catalog } from "../ai/provider";
 import type { Hacklet } from "hacklet/sdk";
 
-export type Identity = {state:"verified"; id:string;handle?:string;displayName?:string;avatar?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
-export type Lease = { owner:string; handle?:string; displayName?:string;avatar?:string; generation:number; signal: AbortSignal };
+export type Identity = {state:"verified"; id:string;handle?:string;displayName?:string;following?:number;followers?:number;avatar?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
+export type Lease = { owner:string; handle?:string; displayName?:string;following?:number;followers?:number;avatar?:string; generation:number; signal: AbortSignal };
 type Snapshot = { lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" | "unavailable" };
 type Store = { clear(): void; erase?(owner:string): Promise<void> };
 
@@ -168,7 +168,7 @@ export function createBoundary(client: Hacklet) {
       }
       return;
     }
-    if (owner) { publish({state:"verified", lease:{owner,handle,displayName:value?.state==="verified"?value.displayName:undefined,avatar:value?.state==="verified"?value.avatar:undefined,generation:++generation,signal:lifetime.signal}}); readSecondary(); }
+    if (owner) { publish({state:"verified", lease:{owner,handle,following:value?.state==="verified"?value.following:undefined,followers:value?.state==="verified"?value.followers:undefined,displayName:value?.state==="verified"?value.displayName:undefined,avatar:value?.state==="verified"?value.avatar:undefined,generation:++generation,signal:lifetime.signal}}); readSecondary(); }
     else {
       const state = value?.state === "signed-out" ? "signed-out" : "unverified";
       if (state !== snapshot.state) publish({state,lease:null});

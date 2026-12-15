@@ -53,7 +53,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   const {navigate}=useRouterActions();
   const {show}=useToast();
   const client=useHacklet();
-  const gap=()=>show({text:"Not available in this app yet"});
+
   function picker(post:Post){
     if(post.ad){show({text:"Can’t file an ad"});return;}
     file(post);
@@ -63,7 +63,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     try{
       const also=(await store.preferences())?.value.also??true;
       if(lease.signal.aborted)return;
-      if(post.ad){if(also)return engagement.toggle(post,"bookmark",event);return gap();}
+      if(post.ad){if(also)return engagement.toggle(post,"bookmark",event);return show({text:"Ads can’t be filed in Keep."});}
       if(also || post.actions?.bookmark==="unknown"){
         const result=await engagement.toggle(post,"bookmark",event);
         if(!result || lease.signal.aborted)return;
@@ -97,12 +97,13 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
         setTarget(lease,"reply",post);
         navigate({screen:"compose",skipGuard:true});
       } else if (action==="repost" || action==="share") change({post,kind:action});
-      else gap();
+
     },
   }),[lease,client,navigate,postId,show]);
   return <>
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
-      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
+      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}
+      {lease.handle&&<button onClick={()=>navigate({url:"/"+lease.handle+"/lists",sameDocument:true})}>Lists</button>}</div>}
     <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
