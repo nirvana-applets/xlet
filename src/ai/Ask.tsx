@@ -40,14 +40,14 @@ export function PrivateRow({
     [hint, tell] = useState(false);
   const c = useHacklet(),
     { navigate } = useRouter(),
-    [count, set] = useState(0);
+    [linked, set] = useState<Chat[]>([]);
   useEffect(() => {
     if (lease && !post.ad)
       void chats(
         c,
         lease,
       )<Page<Chat>>("/chats?post=" + post.id).then(
-        (r) => set(r.items.length),
+        (r) => set(r.items),
         () => {},
       );
   }, [lease, post.id, mode]);
@@ -79,9 +79,9 @@ export function PrivateRow({
       <div className="private-actions">
         <Icon name="lock" size={16} />
         <button onClick={() => open("ask")}>Ask</button>
-        {count > 0 && (
-          <button onClick={() => navigate({ screen: "chat", params: { post: post.id } })}>
-            {count} chats
+        {linked.length > 0 && (
+          <button onClick={() => navigate(linked.length===1 ? {screen:"chat-thread",params:{id:linked[0].id,label:"Chat"},skipGuard:true} : { screen: "chat", params: { post: post.id },skipGuard:true })}>
+            {linked.length===1?"1 chat":linked.length+" chats"}
           </button>
         )}
         {!!post.text.trim() && (
@@ -244,7 +244,7 @@ export function Ask({
             </button>
           )}
           <button className="row" onClick={close}>
-            Go aside
+            Hide
           </button>
         </div>
       </Panel>

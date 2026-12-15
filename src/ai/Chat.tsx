@@ -127,6 +127,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
             },
       );
       if (remove) {
+        for(const job of store.get())if(job.chat===id)store.dismiss(job.id);
         // Unmount the confirmation and its leave guard before popping the thread.
         flushSync(close);
         back();
