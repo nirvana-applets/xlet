@@ -103,7 +103,7 @@ export async function configured(c:Hacklet,l:Lease){
   const s=await settings(c,l);
   const usable=await Promise.all(s.providers.map(async p=>{
     if(p.id==="demo"||p.id==="keyless")return true;
-    const key=await c.secrets.has(binding(l.owner,p.id));
+    const key=await c.secrets.has(binding(l.owner,p.id)).catch(()=>({present:false}));
     return "present" in key && key.present;
   }));
   if(l.signal.aborted)throw Error("Account changed");

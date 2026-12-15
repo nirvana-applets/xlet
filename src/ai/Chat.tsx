@@ -1,7 +1,6 @@
 import {configured} from "./provider";
 import { AddProvider } from "./Settings";
 import { flushSync } from "react-dom";
-import { settings } from "./provider";
 import { LinkPicker } from "./Link";
 import { count } from "./stats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";

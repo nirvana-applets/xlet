@@ -424,10 +424,10 @@ function Editor({
         wait(true);
         try {
           const demo=previous ?? {id,model:"Demo",origin,binding:crypto.randomUUID()};
-          await save(c,l,s=>({...s,providers:[demo,...s.providers.filter(p=>p.id!==id)]}));
+          await save(c,l,s=>({...s,providers:saved?[...s.providers.filter(p=>p.id!==id),demo]:[demo,...s.providers.filter(p=>p.id!==id)]}));
           if(mounted.current)(saved??close)();
         } catch { report("Couldn’t save Demo."); } finally { wait(false); }
-      }}>Use Demo as default</button>
+      }}>{saved?"Use Demo":"Use Demo as default"}</button>
       {previous && <button className="row" disabled={busy} onClick={()=>void run("remove")}>Remove Demo</button>}
       <p role="status">{note}</p><button className="row" onClick={close}>Close</button>
     </div></Panel>;

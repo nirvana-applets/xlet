@@ -5,7 +5,7 @@ import { useHacklet } from "hacklet/sdk/react";
 import type { Lease } from "../account/boundary";
 import type { Post } from "../shared/post";
 import type { Folder } from "../data/keep";
-import { available, settings, save, send, unavailable, type Settings } from "./provider";
+import { available, save, send, type Settings } from "./provider";
 import { decoder, payload } from "./stream";
 import { Panel } from "../sheets/Panel";
 import { Ask } from "./Ask";
@@ -58,6 +58,7 @@ export function Suggest({
     wait(true);
     fail("");
     try {
+      if(p.id==="demo"){pick(folders[0].id);open(false);return;}
       const d = decoder(p.id);
       await send(c, lease, p, request, (s) => d.push(s), a.signal);
       const number = d.finish().answer.trim();
@@ -86,16 +87,16 @@ export function Suggest({
         </button>
       ) : review ? (
         <>
-          <p>
+          {p.id==="demo"?<p>Demo selects the first folder locally.</p>:<p>
             Send post text and folder names to {p.origin} using {p.model}? Check permission before sharing
             protected text.
-          </p>
+          </p>}
           <details>
             <summary>Preview request</summary>
             <pre>{request.body}</pre>
           </details>
           <button className="row" onClick={() => (busy ? task.current?.abort() : void run())}>
-            {busy ? "Stop" : "Send for suggestion"}
+            {busy ? "Stop" : "Ask for a folder suggestion"}
           </button>
         </>
       ) : (

@@ -20,8 +20,6 @@ import {
   available,
   defaults,
   label,
-  settings,
-  unavailable,
   type Settings,
   type Provider,
 } from "./provider";
@@ -271,7 +269,15 @@ export function Ask({
         {!data && !error ? (
           <Skeleton label="Loading providers" />
         ) : !p ? (
-          <>{error && <p role="alert">{error}</p>}<AddProvider lease={l} done={load} pending={question.trim()&&!resume&&!draft?{
+          <>
+          {error && <p role="alert">{error}</p>}
+          {!draft&&!resume&&<>
+            <div className="keep-rail">{(data?.prompts??defaults).slice(0,4).map(text=>
+              <button key={text} onClick={()=>{write(text);review(true);}}>{text}</button>)}</div>
+            <textarea aria-label="Question" placeholder="Ask anything" value={question} maxLength={3000}
+              onChange={e=>{write(e.target.value);review(!!e.target.value.trim());}}/>
+          </>}
+          <AddProvider lease={l} done={load} pending={question.trim()&&!resume&&!draft?{
             preview:provider=>payload(provider,question,included,history).body,
             send:provider=>{load();void start(provider,payload(provider,question,included,history));}
           }:undefined}/></>

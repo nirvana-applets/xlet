@@ -6,7 +6,7 @@ import { useHacklet, useRouter } from "hacklet/sdk/react";
 import { Panel } from "../sheets/Panel";
 import type { Lease } from "../account/boundary";
 import type { Post } from "../shared/post";
-import { available, change, read, settings, unavailable, type Provider } from "./provider";
+import { available, change, read, unavailable, type Provider } from "./provider";
 import { fingerprint, bodyFor, check, enough, type Result } from "./pangram";
 export function Check({
   post,
