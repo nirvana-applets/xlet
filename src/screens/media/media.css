@@ -29,3 +29,9 @@ dialog.viewer {width:100%;height:100%;max-width:none;max-height:none;background:
   .transport small { display:none }
   .transport input { grid-area:2 / 1 / 3 / 3; width:100%; margin:0; height:32px }
 }
+
+.media-results { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; padding-bottom:2px }
+.media-results .ph { position:relative; width:100%; aspect-ratio:1; overflow:hidden; display:grid; place-items:center; background:var(--surface-2); padding:0 }
+.media-results .ph > img,.media-results video { width:100%; height:100%; object-fit:cover }
+.media-results .ph > img,.media-results .movie { position:absolute; inset:0 }
+.media-results .expand { z-index:1 }
