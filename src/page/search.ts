@@ -112,7 +112,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
       const args=request.searchParams.has("variables")?JSON.parse(request.searchParams.get("variables")!):
         JSON.parse(r.requestBody??"{}").variables;
       const mode=live.searchParams.get("f")||"top";
-      if (!args.rawQuery || args.rawQuery!==live.searchParams.get("q") || !Object.hasOwn(resultTabs,args.product) || resultTabs[args.product]!==mode) return;
+      if (!args?.rawQuery || args.rawQuery!==live.searchParams.get("q") || !Object.hasOwn(resultTabs,args.product) || resultTabs[args.product]!==mode) return;
       const rows=new Map<string,Result>(),posts=new Map<string,Post>();
       const {data,errors}=JSON.parse(r.body);
       if (!data || errors?.length) return;
@@ -147,9 +147,11 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
         if (!seen.has(scope) && seen.size>=12) seen.delete(seen.keys().next().value!);
         const ids=replace?new Map<string,Post>():seen.get(scope)??new Map<string,Post>();
         for(const id of posts.keys()){
+          ids.delete(id);
           if(ids.size>=120)ids.delete(ids.keys().next().value!);
           ids.set(id,posts.get(id)!);
         }
+        seen.delete(scope);
         seen.set(scope,ids);
         if(replace)previous.delete(scope);
         if(posts.size || (replace && empty))page.feed("articles",scope).publish(
@@ -174,10 +176,14 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     if (explore) for (const [id,row] of responses.get(key)??trends(doc)) rows.set(id,row);
     else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,avatar:p.avatar,isFollowing:p.isFollowing,bio:p.bio,caption:"@"+p.handle,url:"/"+p.handle});
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
-    const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>seen.get(scope)?.has(post.id)):[];
+    const cached=seen.get(scope);
+    if(cached){seen.delete(scope);seen.set(scope,cached);}
+    const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>cached?.has(post.id)):[];
     for (const post of posts) {
-      const source=seen.get(scope)?.get(post.id);
+      const source=cached?.get(post.id);
       if (source) {
+        cached!.delete(post.id);
+        cached!.set(post.id,source);
         const ad=post.ad||source.ad;
         Object.assign(post,source,{ad});
       }
