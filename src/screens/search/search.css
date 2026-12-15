@@ -1,0 +1,6 @@
+.search-entry form,.recent { display:flex; gap:8px; align-items:center; padding:0 var(--edge); justify-content:space-between }
+.search-entry input { flex:1; min-width:0; border:1px solid var(--accent); border-radius:28px; padding:0 18px; background:var(--canvas); color:var(--ink) }
+.search-entry form button,.recent button { color:var(--accent-text) }
+.trend { min-height:78px; overflow-wrap:anywhere; padding-block:14px }
+.trend b { font-weight:750 }
+.trend small { display:block; margin-top:4px; color:var(--ink-2) }

@@ -13,6 +13,11 @@ export function createBoundary(client: Hacklet) {
   let lifetime = new AbortController();
   const stores = new Map<string,Store>();
   const listeners = new Set<() => void>();
+  stores.set("searches",{clear(){},async erase(owner){
+    const doc=(await client.storage.get("searches",owner)).document;
+    const key={collection:"searches",key:owner};
+    if (doc) await client.storage.commit({checks:[{...key,expectedRevision:doc.revision}],deletes:[key]});
+  }});
   const primary = client.context("primary");
   const viewer = primary.watch<Identity>("account-viewer", {reader:"viewer"}, {persist:false});
   function publish(next: Snapshot) {

@@ -1,0 +1,110 @@
+import {useEffect,useState} from "react";
+import {useHacklet,useRouter} from "hacklet/sdk/react";
+import {feedStore} from "hacklet/sdk/data";
+import type {Lease} from "../../account/boundary";
+import {searchScope,resultTabs,exploreTabs,resultsUrl,type Result,type Suggestions} from "../../shared/search";
+import {blank,type Feed} from "../../data/feed";
+import {FeedList,position,type Position} from "../../ui/FeedList";
+import {Timeline} from "../home/Timeline";
+import {Notice} from "../../ui/states";
+import {Icon} from "../../ui/Icon";
+import "./search.css";
+const positions=new WeakMap<Lease,Map<string,Position>>();
+function memory(lease:Lease,key:string) {
+  if (!positions.has(lease)) positions.set(lease,new Map());
+  const entries=positions.get(lease)!;
+  if (!entries.has(key)) {
+    if (entries.size>=24) entries.delete(entries.keys().next().value!);
+    entries.set(key,position());
+  }
+  return entries.get(key)!;
+}
+export function SearchEntry({lease,initial}:{lease:Lease;initial:string}) {
+  const {navigate}=useRouter();
+  const client=useHacklet();
+  const [value,change]=useState(initial);
+  const [recent,remember]=useState<string[]>([]);
+  const [error,fail]=useState("");
+  const [suggestions,set]=useState<Suggestions>();
+  const query=value.trim();
+  useEffect(()=>{
+    let live=true;
+    void client.storage.get<string[]>("searches",lease.owner).then(r=>{
+      if (live && !lease.signal.aborted) remember(r.document?.value??[]);
+    }).catch(()=>fail("Couldn’t load recent searches"));
+    const store=feedStore<never,Suggestions>(client.context("primary"),"suggestions",{persist:false});
+    const stop=store.subscribe(()=>{
+      const s=store.getSnapshot();
+      if (!lease.signal.aborted && s.status==="ready" && s.value?.owner===lease.owner) set(s.value);
+    });
+    return ()=>{live=false;stop();store.close();};
+  },[lease,client]);
+  useEffect(()=>{
+    set(undefined);
+    if (!query || query.length>100) return;
+    const timer=setTimeout(()=>{
+      if (!lease.signal.aborted) void client.context("primary").invoke("suggest",{owner:lease.owner,query}).catch(()=>{});
+    },300);
+    return ()=>clearTimeout(timer);
+  },[client,lease,query]);
+  async function save(term?:string) {
+    const key={collection:"searches",key:lease.owner};
+    const doc=(await client.storage.get<string[]>(key.collection,key.key)).document;
+    if (lease.signal.aborted) return;
+    const value=term?[term,...(doc?.value??[]).filter(s=>s!==term)].slice(0,20):[];
+    await client.storage.commit({checks:[{...key,expectedRevision:doc?.revision??null}],puts:[{...key,value}]});
+    if (!lease.signal.aborted) remember(value);
+  }
+  function submit(q:string) {
+    if (!q || lease.signal.aborted) return;
+    void save(q).catch(()=>fail("Couldn’t save this search"));
+    navigate({url:resultsUrl(q),sameDocument:true});
+  }
+  return <section className="search-entry">
+    <form onSubmit={e=>{e.preventDefault();submit(query);}}><input aria-label="Search X" type="search" enterKeyHint="search" autoFocus
+      placeholder="Search X" maxLength={200} value={value} onChange={e=>change(e.target.value)}/>
+      <button aria-label="Search" className="icon-button" disabled={!query}><Icon name="search"/></button></form>
+    {error&&<p role="alert">{error}</p>}
+    {query?<><button className="row" onClick={()=>submit(query)}>Search for “{query}”</button>
+      {suggestions?.query===query && suggestions.rows.map(row=><button className="row" key={row.id} onClick={()=>navigate({url:row.url,sameDocument:true})}>
+        <span>{row.title}<small>{row.caption}</small></span></button>)}</>:
+      <><div className="recent"><h2>Recent</h2>{recent.length>0&&<button onClick={()=>void save().catch(()=>fail("Couldn’t clear recent searches"))}>Clear all</button>}</div>
+        {recent.length?recent.map(q=><button key={q} className="row" onClick={()=>submit(q)}><Icon name="clock"/>{q}</button>):<Notice title="No recent searches"/>}</>}
+  </section>;
+}
+export function Discovery({lease,url}:{lease:Lease;url:URL}) {
+  const key=searchScope(url);
+  const {navigate}=useRouter();
+  const client=useHacklet();
+  const query=url.searchParams.get("q")??"";
+  const explore=url.pathname.startsWith("/explore");
+  const active=explore?url.pathname.split("/")[3]??"for-you":url.searchParams.get("f")||"top";
+  const showPosts=!explore && ["top","live","media"].includes(active);
+  const [feed,set]=useState<Feed<Result>>(blank);
+  const [revision,refresh]=useState(0);
+  const go=(url:string)=>navigate({url,sameDocument:true});
+  function retry(){set(old=>({...old,error:undefined}));refresh(n=>n+1);go(url.href);}
+  useEffect(()=>{
+    if (!key || showPosts) return;
+    const store=feedStore<Result>(client.context("primary"),"discovery",{key:lease.owner.slice(2)+"-"+key,id:"discover-list",persist:false});
+    function failed(){set(old=>({...old,error:"failed"}));}
+    const timer=setTimeout(failed,12000);
+    function read(){
+      if (lease.signal.aborted) return;
+      const next=store.getSnapshot();
+      if (next.status==="error") failed();
+      if (next.status!=="ready" || !store.watch.get().bound || (!next.items.length&&!next.complete)) return;
+      clearTimeout(timer);
+      set({...blank<Result>(),rows:next.items,empty:!next.items.length});
+    }
+    const stop=store.subscribe(read);read();
+    return ()=>{clearTimeout(timer);stop();store.close();};
+  },[lease,client,key,revision,showPosts]);
+  if (!key) return <Notice title="This search isn’t available"/>;
+  const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
+    <button key={id} role="tab" aria-selected={id===active} onClick={()=>go(explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id))}>{label}</button>)}</div>;
+  if (showPosts) return <Timeline surface={key} header={tabs} empty={"No results for “"+query+"”"}/>;
+  return <>{tabs}<FeedList feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
+    refresh={retry} reveal={()=>{}} busy={false} render={row=><button className="row trend" onClick={()=>go(row.url)}>
+      <span><b>{row.title}</b>{row.caption&&<small>{row.caption}</small>}</span></button>}/></>;
+}

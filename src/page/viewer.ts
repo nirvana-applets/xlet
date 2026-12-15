@@ -1,3 +1,5 @@
+import { observeSearch } from "./search";
+import { searchScope } from "../shared/search";
 import { observeEdit } from "./edit";
 import { observeRelationship } from "./relationship";
 import { observeProfile } from "./profile";
@@ -52,6 +54,7 @@ export function observeViewer(page: PageRuntime) {
   observeRelationship(page,()=>owner);
   observeCompose(page,()=>owner);
   observeOptions(page,()=>owner);
+  const scanSearch=observeSearch(page,()=>owner);
   const scanProfile=observeProfile(page,()=>owner);
   const scan = observeArticles(page, () => owner);
   const batch = readBatch(inspect);
@@ -88,7 +91,7 @@ export function observeViewer(page: PageRuntime) {
     if (!owner && (id || name)) {
       owner = id ?? "handle_" + name;
       viewer.set({state:"verified",id:owner});
-      scan();scanProfile();
+      scan();scanProfile();scanSearch();
     }
   }
   page.net.tap(["/viewerQuery", "/fetchNotificationBadgeCountsQuery", "/HomeTimeline", "/HomeLatestTimelineQuery"], response => {
@@ -118,7 +121,7 @@ export function observeViewer(page: PageRuntime) {
     if (dialog && dialog.name) names.add(dialog.name);
     // X replaces the Home account button with Back inside a thread.
     // Only a verified, still-live document can carry its identity there.
-    const thread=page.location.pathname==="/settings/profile" || !!profileScope(page.location.pathname) || page.location.pathname==="/compose/post" || /^\/\w{1,15}\/status\/\d+/.test(page.location.pathname);
+    const thread=!!searchScope(new URL(page.location.href)) || page.location.pathname==="/search" || page.location.pathname==="/settings/profile" || !!profileScope(page.location.pathname) || page.location.pathname==="/compose/post" || /^\/\w{1,15}\/status\/\d+/.test(page.location.pathname);
     if (names.size > 1 || (hadControls && !button && !names.size && owner && !thread)) return retire("changed");
     hadControls = !thread && (!!button || names.size > 0);
     if (names.size) accept(undefined, [...names][0]);

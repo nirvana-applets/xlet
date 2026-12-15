@@ -1,3 +1,6 @@
+import { Notice,Skeleton } from "../ui/states";
+import { useEffect } from "react";
+import { Discovery,SearchEntry } from "../screens/search/Search";
 import { Edit } from "../screens/profile/Edit";
 import { ProfileScreen } from "../screens/profile/Profile";
 import { Composer } from "../screens/compose/Composer";
@@ -30,6 +33,12 @@ const rows: [Glyph,string,string?][] = [
 type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
 const previewOnly = () => {};
 const help = "https://help.x.com/";
+function WaitingForAccount() {
+  const {navigate}=useRouter();
+  const [failed,fail]=useState(false);
+  useEffect(()=>{const timer=setTimeout(()=>fail(true),12000);return ()=>clearTimeout(timer);},[]);
+  return failed?<Notice title="Couldn’t verify this account"><button className="button secondary" onClick={()=>navigate({url:"/home",mode:"replace"})}>Return Home</button></Notice>:<Skeleton label="Checking account"/>;
+}
 export function Shell() {
   useWebsiteReturn();
   const [step,request] = useState<Step|null>(null);
@@ -48,6 +57,8 @@ export function Shell() {
   const hold = useLongPress(() => open("Compose"));
   if (!screen) return <p role="status">Opening X…</p>;
   const id = destination(screen);
+  const currentUrl=new URL(state.contexts.primary.url||"https://x.com/");
+  const query=currentUrl.searchParams.get("q")??"";
   const protectedPage = protectedStep(state.contexts.primary.url);
   const signedOut = account.state === "signed-out" && !protectedPage;
   const tab = signedOut ? undefined : tabs.find(([key]) => key === id);
@@ -68,7 +79,7 @@ export function Shell() {
     if (client.limits.haptics) void client.haptics.tick({kind:"selection"});
     if (key === id) { (scroll.current?.querySelector(".feed") ?? scroll.current)?.scrollTo({top:0}); return; }
     if (key === "chat") navigate({screen:key, mode:"root"});
-    else navigate({url, mode:"replace", context:"primary"});
+    else navigate({url, mode:"replace", context:"primary",sameDocument:key==="explore" || key==="home"});
   }
   async function outside() {
     if (client.limits.browser) {
@@ -83,6 +94,7 @@ export function Shell() {
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
+        : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
         : <strong className="ttl">{tab?.[1] ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
@@ -97,7 +109,10 @@ export function Shell() {
           <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗ opens website</button>
           <button className="button secondary" onClick={() => back()}>Cancel</button>
         </section>
+        : !account.lease && ["compose","drafts","profile","edit-profile","follow-lists","explore","search","search-entry"].includes(id) ? <WaitingForAccount/>
         : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
+        : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
+        : (id==="explore" || id==="search") && account.lease ? <Discovery key={currentUrl.href} lease={account.lease} url={currentUrl}/>
         : id==="edit-profile" ? <Edit/>
         : id==="home" ? <Timeline/>
         : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>

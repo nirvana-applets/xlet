@@ -1,3 +1,4 @@
+import { suggest } from "./page/search";
 import { editReceipt,editLocate,editSave } from "./page/edit";
 import { relationshipLocate,relationshipRead,relationshipChange } from "./page/relationship";
 import { composeOwner,composeOpen,composeLocate,composeSend,composeReceipt } from "./page/compose";
@@ -81,12 +82,12 @@ export default definePageModule({
     observeViewer(page);
     if (__HACKLET_DEBUG__) observe(page);
   },
-  commands:{editReceipt,editLocate,editSave,relationshipLocate,relationshipRead,relationshipChange,composeOwner,composeOpen,composeLocate,composeSend,composeReceipt,prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl,engagementReceipt,postState,locateEngagement,activateEngagement,selectTimeline,morePosts,openViewer,closeViewer},
+  commands:{suggest,editReceipt,editLocate,editSave,relationshipLocate,relationshipRead,relationshipChange,composeOwner,composeOpen,composeLocate,composeSend,composeReceipt,prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl,engagementReceipt,postState,locateEngagement,activateEngagement,selectTimeline,morePosts,openViewer,closeViewer},
   readers: __HACKLET_DEBUG__
-    ? { profile: feed({keyed:true,shape:"value"}), people: feed({keyed:true,max:100}), articles: feed({keyed:true,max:120}), viewer: feed({shape:"value"}), siteCensus: value(inspect),
+    ? { discovery: feed({keyed:true,max:60}), suggestions: feed({shape:"value"}), profile: feed({keyed:true,shape:"value"}), people: feed({keyed:true,max:100}), articles: feed({keyed:true,max:120}), viewer: feed({shape:"value"}), siteCensus: value(inspect),
         feedPhoto: value((doc: Document) => {
           const image = doc.querySelector<HTMLImageElement>('article img[src^="https://pbs.twimg.com/media/"]');
           return image?.src ?? "";
         }) }
-    : { profile: feed({keyed:true,shape:"value"}), people: feed({keyed:true,max:100}), articles: feed({keyed:true,max:120}), viewer: feed({shape:"value"}) },
+    : { discovery: feed({keyed:true,max:60}), suggestions: feed({shape:"value"}), profile: feed({keyed:true,shape:"value"}), people: feed({keyed:true,max:100}), articles: feed({keyed:true,max:120}), viewer: feed({shape:"value"}) },
 });

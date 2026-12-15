@@ -1,3 +1,4 @@
+import { searchScope } from "../shared/search";
 import { profileScope } from "../shared/profile";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { imageUrl, type Post } from "../shared/post";
@@ -45,7 +46,7 @@ export const selectTimeline:Command = ({document:doc},args) => {
     guard:()=>doc.location.pathname==="/home" && doc.querySelectorAll(tab)[nth]?.textContent?.trim().startsWith(text),until:()=>selected(doc)===filter,deadlineMs:4500};
 };
 export const morePosts:Command = ({document:doc},args) => {
-  const guard=()=>scope(doc)===args.filter || profileScope(doc.location.pathname)===args.filter;
+  const guard=()=>searchScope(new URL(doc.location.href))===args.filter || scope(doc)===args.filter || profileScope(doc.location.pathname)===args.filter;
   const last=Array.from(doc.querySelectorAll("article")).at(-1);
   if (!guard() || !last) return {blocked:true};
   const y=Math.round(last.getBoundingClientRect().bottom+(doc.defaultView?.scrollY ?? 0));

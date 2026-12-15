@@ -496,14 +496,14 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | COMPOSE-11 | P0 | A4b | partial, reply and quote targets, no live receipt | static |
 | COMPOSE-12 | P1 | A4b | blocked, suggestions unproven | static |
 | COMPOSE-13 | P0 | A4b | partial, pending editor, recovery incomplete | static |
-| SEARCH-1 | P0 | A4d | not started | static |
-| SEARCH-2 | P0 | A4d | not started | static |
-| SEARCH-3 | P0 | A4d | not started | static |
-| SEARCH-4 | P1 | A4d | not started | static |
-| EXPL-1 | P0 | A4d | not started | static |
-| EXPL-2 | P0 | A4d | not started | static |
-| EXPL-3 | P1 | A4d | not started | static |
-| EXPL-4 | P1 | A4d | not started | static |
+| SEARCH-1 | P0 | A4d | partial, people suggestions and local recents, repeat and topic gaps | phone observed |
+| SEARCH-2 | P0 | A4d | built, five populated tabs, result links partly unverified | phone observed |
+| SEARCH-3 | P0 | A4d | partial, empty result evidence unverified | static |
+| SEARCH-4 | P1 | A4d | blocked, filtered and saved search proof missing | static |
+| EXPL-1 | P0 | A4d | partial, For you trends observed, category coverage unverified | phone observed |
+| EXPL-2 | P0 | A4d | partial, retry and trend rows observed | phone observed |
+| EXPL-3 | P1 | A4d | blocked, no feedback receipt | static |
+| EXPL-4 | P1 | A4d | blocked, no location and preference evidence | static |
 | NOTIF-1 | P0 | A4e | not started | static |
 | NOTIF-2 | P0 | A4e | not started | static |
 | NOTIF-3 | P1 | A4e | not started | static |
@@ -584,7 +584,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | FLOW-3 | P0 | A4b | not started | static |
 | FLOW-4 | P0 | A4a | not started | static |
 | FLOW-5 | P0 | A4c | not started | static |
-| FLOW-6 | P0 | A4d | not started | static |
+| FLOW-6 | P0 | A4d | partial, results and Back, result opening unverified | phone observed |
 | FLOW-7 | P0 | A4g | not started | static |
 | FLOW-8 | P0 | A4c | not started | static |
 | FLOW-9 | P0 | A4h | not started | static |
@@ -774,3 +774,10 @@ Check, typecheck and build passed, revision 87 installed, UI 121654 and page 370
 Scope profile data and positions by viewer, handle and tab. Project X’s profile response and filter unrelated posts. Limit relationship controls to the header before the counts. Bio checks the original field before filling and requires a response with the correct owner and value.
 
 Check, typecheck and build passed. Revision 91 installed, 124146 UI and 39732 page bytes gzip. Synthetic route isolation, stale Bio, wrong target and matching response passed. WebView 88–91 opened own profile with counts and posts, More with Delete and Pin (cancelled), Bio with unchanged Save disabled, Following and Back. The test post text was absent from the visible own rows. Following showed Retry instead of accounts. Profile opened in System light, Dim and Lights out, then System restored. No pixel comparison or live write. Follow, unfollow and Bio save remain unverified. Other edit fields, profile states, History and Articles remain open.
+
+
+### project live trends, account recents and tabbed results
+
+Read nested trend placements in Explore. Coalesce suggestions and require the response query to match the site field and the current local text. Keep twenty searches per viewer with Clear all. Use the post window and separate people and list feeds. Preserve the custom screen during account checks.
+
+Check, typecheck and build passed. Revision 94 installed, 126032 UI and 42062 page bytes gzip. Synthetic Unicode encoding and tab isolation passed. WebView 92–94: initial Explore timed out before the timeline reader. For you then showed trends. Search opened in System light, Dim and Lights out. Verified live people suggestions for a new query. A repeated query did not always refresh suggestions. Submitted search showed Top, Latest and People. Media and Lists populated in 94. Back returned to Explore. The recent survived install and Clear all restored empty. Restored System. No X writes. Individual Explore categories, topic suggestions, empty results, filters, saved searches, trend actions, settings and full theme comparisons remain unverified.
