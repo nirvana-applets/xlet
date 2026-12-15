@@ -41,10 +41,6 @@ export function useEngagement(lease:Lease) {
     const key=action+post.id;
     const prior=store.get().get(key);
     if (prior?.state==="pending" || lease.signal.aborted) return;
-    if ([...store.get().values()].some(value=>value.state==="pending")) {
-      show({text:"Wait for the previous action to finish."});
-      return;
-    }
     const check=prior?.state==="unknown";
     const on=check ? prior.on : post.actions?.[action]!=="on";
     store.set(key,"pending",on);
