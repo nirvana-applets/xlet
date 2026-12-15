@@ -157,6 +157,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
         render={item=><article className="keep-row">
           <button className="keep-copy" aria-pressed={multi?selected.some(i=>i.itemId===item.itemId):undefined}
             onClick={()=>{if(multi)pick(item);else navigate({url:item.url,sameDocument:true});}}>
+            <span className="keep-avatar" aria-hidden="true">{Array.from(item.snapshot.name||item.snapshot.handle)[0]?.toUpperCase()}</span>
             <b>{multi&&<span className="keep-check" aria-hidden="true">{selected.some(i=>i.itemId===item.itemId)&&<Icon name="check" size={16}/>}</span>}{item.snapshot.name}</b> <span>@{item.snapshot.handle}</span>
             <small>Saved copy · {new Date(item.savedAtMs).toLocaleDateString()} · Current status unknown</small>
             <p dir="auto">{item.snapshot.text}{item.snapshot.truncated?"…":""}</p>

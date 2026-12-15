@@ -29,3 +29,8 @@ textarea.keep-input{min-height:118px}
 .keep-check { display:inline-grid; place-items:center; vertical-align:middle; width:20px; height:20px; border:1px solid currentColor; border-radius:50%; margin-inline-end:8px }
 
 .keep-actions{flex-wrap:wrap;overflow:visible;row-gap:4px}
+
+.keep-row .keep-copy { position:relative; padding-inline-start:calc(var(--edge) + 54px); font-size:var(--fs-body); line-height:1.35 }
+.keep-row .keep-avatar { position:absolute; inset-inline-start:var(--edge); top:12px; width:42px; height:42px; display:grid; place-items:center; border-radius:50%; background:var(--surface-2); color:var(--ink); font-size:20px; font-weight:700 }
+.keep-row .keep-rail { padding-inline-start:calc(var(--edge) + 46px) }
+.keep-row .keep-rail button { font-size:13px; color:var(--ink-2) }
