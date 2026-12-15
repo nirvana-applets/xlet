@@ -18,3 +18,4 @@
 .user-line .row > span { min-width:0 }
 .user-line .row > span > span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
 .follow-pill { min-height:32px; font-weight:700; font-size:14px }
+.profile-previews { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 20px }

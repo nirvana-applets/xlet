@@ -19,13 +19,26 @@ export function Edit() {
   const [attempt,retry]=useState(0);
   const [error,set]=useState("");
   const [busy,work]=useState(false);
+  const [preview,select]=useState<{kind:string;url:string;id:string}>();
+  useEffect(()=>()=>{if(preview)void client.files.release([preview.id]).catch(()=>{});},[client,preview]);
+  async function pick(kind:string){
+    if(!lease||lease.signal.aborted||busy)return;
+    work(true);
+    try{
+      const [file]=await client.files.pick({accept:["image/jpeg","image/png"],multiple:false});
+      if(!file)return;
+      if(!mounted.current||lease.signal.aborted){await client.files.release([file.id]);return;}
+      select({kind,url:file.previewUrl,id:file.id});
+    }catch{set("Couldn’t open the image picker.");}
+    finally{if(mounted.current)work(false);}
+  }
   const [ask,confirm]=useState(false);
   const [unknown,lock]=useState(false);
   useEffect(()=>{
     if(!lease?.handle)return;
     let active=true;
     async function load(){
-      for(let n=0;n<15 && active && lease&&!lease.signal.aborted;n++){
+      for(let n=0;n<24 && active && lease&&!lease.signal.aborted;n++){
         const r=await client.context("primary").invoke<Values>("editFields",{owner:lease.owner,target:lease.handle}).catch(()=>null);
         if(!active||lease.signal.aborted)return;
         if(r?.value){store(r.value);change(r.value);return;}
@@ -45,8 +58,16 @@ export function Edit() {
   },[dirty,busy,ask]);
   if(!lease?.handle||!original)return error?<Notice title={error}><button className="row" onClick={()=>{set("");retry(n=>n+1);}}>Retry</button></Notice>:<Skeleton label="Opening profile editor"/>;
   return <div style={{padding:16,overflowY:"auto"}}><h2>Edit profile</h2>
+    <div className="profile-previews">
+      {["Profile photo","Banner"].map(kind=><button className="button secondary" key={kind} disabled={busy||unknown} onClick={()=>void pick(kind)}>Preview {kind.toLowerCase()}</button>)}
+    </div>
+    {preview&&<Panel kind="dialog" title={preview.kind} close={()=>select(undefined)}>
+      <img src={preview.url} alt={preview.kind} style={{display:"block",objectFit:"cover",width:preview.kind==="Banner"?"100%":120,aspectRatio:preview.kind==="Banner"?"3":"1",borderRadius:preview.kind==="Banner"?0:"50%"}}/>
+      <p>Preview only. Saving text won’t change your images.</p>
+      <button className="button secondary" onClick={()=>select(undefined)}>Close</button>
+    </Panel>}
     {names.map(key=>original[key]!==undefined&&<label key={key}>{profileFields[key][0]}
-      <textarea style={{display:"block",width:"100%",background:"var(--canvas)",color:"inherit",border:"1px solid var(--line)",padding:12}} rows={key==="description"?4:1} maxLength={profileFields[key][1]}
+      <textarea aria-label={profileFields[key][0]} style={{display:"block",width:"100%",background:"var(--canvas)",color:"inherit",border:"1px solid var(--line)",padding:12}} rows={key==="description"?4:1} maxLength={profileFields[key][1]}
         value={text[key]} disabled={busy||unknown} onChange={e=>change({...text,[key]:e.target.value})}/>
       <small>{text[key]?.length}/{profileFields[key][1]}</small></label>)}
     <button className="button primary" disabled={!dirty||busy||unknown} onClick={async e=>{
