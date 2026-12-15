@@ -25,7 +25,12 @@ function alerts(doc:Document,key:string) {
     if (!id || rows.has(id)) continue;
     const avatars=[...el.querySelectorAll<HTMLImageElement>('img[src*="profile_images"]')].slice(0,6)
       .flatMap(img=>imageUrl(img.src)??[]);
-    rows.set(id,{id,title,path,people,avatars,unread:el.getAttribute("aria-label")?.startsWith("Unread")});
+    const type=el.getAttribute("data-notification-type")??el.querySelector("[data-icon]")?.getAttribute("data-icon");
+    const activity=type && /^(favorite|heart|like)$/i.test(type)?"Likes":
+      type && /^(follow|person|userPlus)$/i.test(type)?"Follows":
+      type && /^mention$/i.test(type)?"Mentions":undefined;
+    const unread=el.matches('[data-unread=true],[aria-current=true]') || !!el.querySelector('[data-testid="unreadIndicator"]');
+    rows.set(id,{id,title,path,people,avatars,unread,activity});
   }
   for (const post of articles(doc)) {
     const path="/"+post.author.handle+"/status/"+post.id;
@@ -218,7 +223,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
     const signature=JSON.stringify([scope,result]);
     if(unchanged(scope,signature))return;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
-      {replace:key.startsWith("settings-") || chat || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
+      {replace:key.startsWith("settings-") || key.startsWith("alerts-") || chat || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
   });
   return batch.schedule;
 }

@@ -15,22 +15,21 @@ const changes=new WeakMap<Lease,(prefs:Options)=>void>();
 
 function watch(c:Hacklet,l:Lease,scope:string,prefs:Options){
   const feed=acquire<Entry>(c,l,"sections",scope);
-  let previous:Set<string>|undefined;
+  const seen=new Set<string>();
+  let head:string|undefined;
   function update(){
     const data=feed.getSnapshot();
     if(l.signal.aborted||data.status!=="ready"||!feed.watch.get().bound||(!data.items.length&&!data.complete))return;
-    const current=new Set<string>();
+    // Only a prefix before the previous head proves arrival. A disjoint
+    // virtualized window or an appended history page is silent.
+    const boundary=data.items.findIndex(row=>row.id===head);
     const fresh=new Set<Kind>();
-    for(const row of data.items){
-      const kind:Kind|undefined=scope==="messages"?(row.unread?"Messages":undefined):
-        scope==="alerts-mentions"||/mentioned you/i.test(row.title)?"Mentions":
-        /liked your/i.test(row.title)?"Likes":/followed you/i.test(row.title)?"Follows":undefined;
-      if(!kind||!prefs[kind])continue;
-      const key=kind+row.id;
-      current.add(key);
-      if(previous&&!previous.has(key) && (row.unread||scope==="alerts-mentions"&&data.items[0]===row))fresh.add(kind);
-    }
-    previous=current;
+    data.items.forEach((row,index)=>{
+      const kind:Kind|undefined=scope==="messages"?"Messages":scope==="alerts-mentions"?"Mentions":row.activity;
+      if(index<boundary && !seen.has(row.id) && kind && prefs[kind] && (row.unread || scope==="alerts-mentions"))fresh.add(kind);
+      seen.add(row.id);
+    });
+    if(!head || boundary>=0)head=data.items[0]?.id;
     for(const kind of fresh)void c.notifications.post({id:"activity-"+kind,title:"X · "+kind,
       body:"New activity on X. Open the applet to review."}).catch(()=>{});
   }
