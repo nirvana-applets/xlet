@@ -16,6 +16,7 @@ export type Provider = {
   origin: string;
   model: string;
   binding: string;
+  refused?: boolean;
   instructions?: string;
   rate?: number;
   limit?: number;
@@ -223,6 +224,8 @@ export async function send(
         c.outbound.onError((e) =>
           receive(e.requestId, () => {
             meta.outcome = e.status ? String(e.status) : e.reason;
+            if (e.status===401 || e.status===403)
+              void save(c,l,s=>({...s,providers:s.providers.map(x=>x.binding===p.binding?{...x,refused:true}:x)})).catch(()=>{});
             reject(Error(refusal(p.id, e.status, e.reason)));
           }),
         ),
@@ -242,6 +245,7 @@ export async function send(
         () => reject(Error("Request refused. Check the provider and request size.")),
       );
     });
+    if (p.refused) void save(c,l,s=>({...s,providers:s.providers.map(x=>x.binding===p.binding?{...x,refused:false}:x)})).catch(()=>{});
     meta.outcome = "done";
     const tokens = usage?.();
     if (tokens && Number.isSafeInteger(tokens) && tokens > 0) {

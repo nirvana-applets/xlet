@@ -63,10 +63,16 @@ export function AISettings({ lease: l, initial="", saved }: { lease: Lease; init
     [error, fail] = useState(""),
     [panel, open] = useState(""),
     [log, logs] = useState<Meta[]>([]);
+  const [keys,status]=useState<Record<string,boolean>>({});
+  function destinationsForKeys(){return catalog.filter(p=>!["keyless","demo"].includes(p.id));}
   function refresh() {
     fail("");
     void Promise.all([settings(c, l), available(c), read<Meta[]>(c, l, "ai-log", [])])
       .then(([s, a, r]) => {
+        void Promise.all(destinationsForKeys().map(async p=>{
+          const result=await c.secrets.has(binding(l.owner,p.id));
+          return [p.id,"present" in result && result.present] as const;
+        })).then(entries=>status(Object.fromEntries(entries)),()=>status({}));
         set(s);
         enable(a);
         logs(r.filter(recent));
@@ -110,7 +116,8 @@ export function AISettings({ lease: l, initial="", saved }: { lease: Lease; init
                   (item === data.providers.find((x) => x.id !== "pangram") ? " · Default" : "")
                 : (p.origin ?? "Choose your own HTTPS destination")
             }
-            value={item ? "Edit" : "Add"}
+            value={p.id==="demo"?"Offline":p.id==="keyless"?(item?"Confirmed":"Add"):
+              keys[p.id]===undefined?"Unknown":!keys[p.id]?"No key":item?.refused?"Refused":"Key saved"}
             onPress={() => open(p.id)}
           />
         );
@@ -297,7 +304,7 @@ function Editor({
       }
       if (!ready) throw Error(unavailable);
       const dest = originOf(origin.trim());
-      if ((!model.trim() && action!=="key" && action!=="test") || new TextEncoder().encode(model).length > 128) throw Error("Enter a model name.");
+      if ((!model.trim() && action!=="test") || new TextEncoder().encode(model).length > 128) throw Error("Enter a model name.");
       if (action === "test" && previous) {
         const start = performance.now();
         if (bedrock(id)) {
@@ -326,13 +333,15 @@ function Editor({
             : { method: "GET", path: base(id) + "models" },
           (s) => (body += s),
         );
+        if (id==="pangram") {report("Connected");return;}
         let ids: string[] = [];
         try {
           ids = JSON.parse(body)
             .data.filter((v: { id: unknown }) => typeof v.id === "string")
             .slice(0, 100)
             .map((v: { id: string }) => v.id);
-        } catch {}
+        } catch { throw Error("Invalid model list."); }
+        if (!ids.length) throw Error("No models returned. Check access or enter a model ID.");
         list(ids);
         report("Connected · " + ((performance.now() - start) / 1000).toFixed(1) + " seconds");
         return;
@@ -364,6 +373,7 @@ function Editor({
         origin: dest,
         model: model.trim(),
         instructions,
+        refused:action==="key"?false:previous?.refused,
         rate: +rate || undefined,
         limit: +limit || undefined,
         binding: action === "key" ? crypto.randomUUID() : previous!.binding,
@@ -434,6 +444,9 @@ function Editor({
               {bedrock(id)?"Model ID · pick a suggestion or enter your own":"Model · enter a name or save the key first, then load models"}
               <input list="models" value={model} maxLength={128} onChange={(e) => choose(e.target.value)} />
             </label>
+            {!!models.length && <select aria-label="Choose model" value={models.includes(model)?model:""} onChange={e=>choose(e.target.value)}>
+              <option value="">Enter another ID</option>{models.map(m=><option key={m}>{m}</option>)}
+            </select>}
             <datalist id="models">
               {models.map((m) => (
                 <option key={m} value={m} />
