@@ -27,9 +27,9 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
   const controls=doc.querySelectorAll(css);
   const opener=controls[0];
   if (controls.length!==1 || !opener) return {blocked:true};
-  const target=()=>{
+  const target=(control:Element)=>{
     if (standalone) return true;
-    const row=opener.closest("article");
+    const row=control.closest("article");
     if (!row || !doc.location.pathname.endsWith("/status/"+a.target)) return false;
     // A detail article can show a media link before its own timestamp.
     // A quoted article's permalink must never authorize the outer button.
@@ -41,7 +41,13 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
   if (a.action==="quote") steps.push({op:"click",target:{css:'[role=menuitem],[role=dialog] button',text:"Quote",exact:true,strict:true},timeoutMs:3000});
   let opened=false;
   return {steps,guard:(el:Element,index:number)=>{
-    if (!owns(doc,a) || !target() || !opener.isConnected || (index===2?el?.textContent?.trim()!=="Quote":el!==opener)) return false;
+    if (!owns(doc,a))return false;
+    // X may replace the reply button during hydration or scrolling.
+    // Validate the exact current row again before either operation.
+    if(a.action==="reply"){
+      const current=doc.querySelectorAll(css);
+      if(current.length!==1 || current[0]!==el || !el?.isConnected || !target(el))return false;
+    } else if (!target(opener) || !opener.isConnected || (index===2?el?.textContent?.trim()!=="Quote":el!==opener)) return false;
     opened=index===steps.length-1;
     return true;
   },until:()=>{
