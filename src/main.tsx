@@ -30,6 +30,18 @@ root.render(<Skeleton label="Opening X"/>);
 connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);
+  // Revoke synchronously before React can paint the returning screen.
+  let shown=router.revealed();
+  router.subscribe(()=>{
+    const previous=shown;
+    shown=router.revealed();
+    if (!previous || shown) return;
+    void boundary.clear().then(()=>{
+      if (router.revealed() || boundary.get().state==="clear-failed") return;
+      router.reload("primary");
+      if (previous!=="primary") router.reload(previous);
+    });
+  });
   const journal = createJournal(client,boundary);
   installKeep(client,boundary);
   installSettings(client,journal,boundary);

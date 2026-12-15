@@ -40,11 +40,12 @@ export function createBoundary(client: Hacklet) {
     listeners.forEach(fn => fn());
   }
   function current(ticket: Lease) {
-    return ticket === snapshot.lease && !ticket.signal.aborted;
+    return !client.website.state.shown && ticket === snapshot.lease && !ticket.signal.aborted;
   }
   async function clear(next: "signed-out" | "unverified" = "unverified") {
     if (snapshot.state === "clearing") return;
     resolving=-1;
+    attempted=-1;
     bound.clear();
     generation++;
     publish({state:"clearing", lease:null});
@@ -114,14 +115,14 @@ export function createBoundary(client: Hacklet) {
   const bound=new Map<typeof primary,number>();
   function inherit(ctx:typeof primary,value:Identity|null) {
     const lease=snapshot.lease;
-    if (!lease || !value || client.website.state.shown) return;
+    if (!lease || !value) return;
     if (value.state==="changed" || value.state==="signed-out" ||
         (value.state==="verified" && "x_"+value.id!==lease.owner) ||
         ("handle" in value && value.handle && lease.handle && lease.handle!==value.handle)) {
       void clear(value.state==="signed-out"?"signed-out":"unverified");
       return;
     }
-    if (!lease.handle || (value.state==="verified" && value.handle) || bound.get(ctx)===ctx.state.generation) return;
+    if (client.website.state.shown || !lease.handle || (value.state==="verified" && value.handle) || bound.get(ctx)===ctx.state.generation) return;
     const generation=ctx.state.generation;
     bound.set(ctx,generation);
     void ctx.invoke("bindViewer",{handle:lease.handle,id:lease.owner.slice(2)}).catch(()=>{
@@ -168,6 +169,7 @@ export function createBoundary(client: Hacklet) {
       }
       return;
     }
+    if (client.website.state.shown) return;
     if (owner) { publish({state:"verified", lease:{owner,handle,following:value?.state==="verified"?value.following:undefined,followers:value?.state==="verified"?value.followers:undefined,displayName:value?.state==="verified"?value.displayName:undefined,avatar:value?.state==="verified"?value.avatar:undefined,generation:++generation,signal:lifetime.signal}}); readSecondary(); }
     else {
       const state = value?.state === "signed-out" ? "signed-out" : "unverified";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useHacklet, useRouter } from "hacklet/sdk/react";
+import { useRouter } from "hacklet/sdk/react";
 import { useAccount } from "../account/Account";
 import { Panel } from "../sheets/Panel";
 import { Icon } from "../ui/Icon";
@@ -59,9 +59,8 @@ export function Handoff({step,cancel}:{step:Step;cancel():void}) {
 
 // Only the foreground router controls the pin. A return starts a fresh read, never a submission.
 export function useWebsiteReturn() {
-  const client = useHacklet();
-  const {revealed,done,reload,state} = useRouter();
-  const {boundary,lease} = useAccount();
+  const {revealed,done,state} = useRouter();
+  const {lease} = useAccount();
   const [visit,setVisit] = useState<{id:string;generation?:number;protected:boolean;unlock:boolean;document:number}|null>(null);
   useEffect(() => {
     if (revealed && !visit) {
@@ -72,16 +71,8 @@ export function useWebsiteReturn() {
       if (state.contexts[visit.id].pin === "user") done(visit.id);
       limitWebsite(false);
       setVisit(null);
-      client.context(visit.id).resync();
-      if (visit.id !== "primary") client.context("primary").resync();
-      if (visit.unlock && lease && !lease.signal.aborted && lease.generation===visit.generation && chatPage(state.contexts.primary.url)) {
-        client.debug("unlock.return",{sameDocument:visit.document===state.contexts.primary.generation});
-        return;
-      }
-      if (boundary.get().lease) void boundary.clear().then(() => reload(visit.id));
-      else reload(visit.id);
     }
-  },[client,visit,revealed,state,lease,boundary,reload,done]);
+  },[visit,revealed,state,lease,done]);
 }
 
 export function SignedOut({request}:{request(step:Step):void}) {
