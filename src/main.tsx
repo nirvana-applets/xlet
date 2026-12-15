@@ -1,3 +1,5 @@
+import {tabs} from "./chrome/Shell";
+import {Icon} from "./ui/Icon";
 import { Skeleton } from "./ui/states";
 import {installKeep} from "./data/keep";
 import { installRelationship } from "./write/relationship";
@@ -26,7 +28,14 @@ referrer.name="referrer";
 referrer.content="no-referrer";
 document.head.append(referrer);
 const root = createRoot(document.getElementById("root")!);
-root.render(<Skeleton label="Opening X"/>);
+root.render(<div className="app has-tabs home-feed" aria-busy="true">
+  <header className="tb"><span className="icon-button"><Icon name="person"/></span>
+    <span className="mid"><Icon name="x" size={28}/></span><span className="icon-button end"><Icon name="people"/></span></header>
+  <main className="screen"><div className="timelines"><button disabled>For you</button><button disabled>Following</button></div>
+    <Skeleton label="Loading posts"/></main>
+  <nav className="bn" aria-label="Sections">{tabs.map(([id,label,icon])=>
+    <button disabled key={id} className="it icon-button" aria-label={label}><Icon name={icon} filled={id==="home"}/></button>)}</nav>
+</div>);
 connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);

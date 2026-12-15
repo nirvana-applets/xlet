@@ -35,7 +35,7 @@ import { ToastRegion, useToast } from "../ui/feedback";
 import { Panel } from "../sheets/Panel";
 import { Unavailable } from "../screens/system/Unavailable";
 
-const tabs = [
+export const tabs = [
   ["home","Home","home","/home"], ["explore","Explore","search","/explore"],
   ["chat","Chat","sparkle",""], ["notifications","Notifications","bell","/notifications"],
   ["messages","Messages","chat","/i/chat"],

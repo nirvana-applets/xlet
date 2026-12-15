@@ -1,4 +1,4 @@
-import { destinations } from "../ai/provider";
+import { destinations, warmSettings } from "../ai/provider";
 import type { Hacklet } from "hacklet/sdk";
 
 export type Identity = {state:"verified"; id:string;handle?:string;displayName?:string;following?:number;followers?:number;avatar?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
@@ -72,7 +72,7 @@ export function createBoundary(client: Hacklet) {
     // X ignores Escape during the drawer entrance. Identity is delivered
     // independently while it animates. Never dismiss a different document.
     if (result.noop || (result.outcome !== "observed" && result.completedSteps !== 1)) return unavailable(generation);
-    await new Promise(resolve => setTimeout(resolve,500));
+    if (result.outcome!=="observed") return unavailable(generation);
     if (primary.state.generation === generation && !client.website.state.shown)
       await primary.invoke("closeViewer");
   }
@@ -96,6 +96,7 @@ export function createBoundary(client: Hacklet) {
           if (signal.aborted || gen!==primary.state.generation || client.website.state.shown) return cancel();
           if ((!warm && act.state.generation===previous) || act.state.url?.toLowerCase()!=="https://x.com/"+handle || event.stale || !event.bound || event.status!=="ready" ||
               event.value?.handle!==handle || !/^[1-9][0-9]{0,19}$/.test(event.value.id)) return;
+          warmSettings(client,"x_"+event.value.id,signal);
           void primary.invoke("bindViewer",event.value).catch(()=>unavailable(gen));
           finish(true);
         }
@@ -110,7 +111,7 @@ export function createBoundary(client: Hacklet) {
   const act=client.context("act");
   // Overlap X's script startup with the primary Home document. No profile
   // or account-specific destination is chosen before the menu proves it.
-  void act.navigate("https://x.com/settings").catch(()=>{});
+  for(const service of ["library","chats"])void client.services.request(service,"/health").catch(()=>{});
   const secondary=act.watch<Identity>("act-viewer",{reader:"viewer"},{persist:false});
   const bound=new Map<typeof primary,number>();
   function inherit(ctx:typeof primary,value:Identity|null) {

@@ -98,7 +98,22 @@ export function change<T>(c: Hacklet, l: Lease, collection: string, fallback: T,
   chain = task.catch(() => {});
   return task;
 }
-export const settings = (c: Hacklet, l: Lease) => read<Settings>(c, l, "ai", { providers: [] });
+// The profile has proved the numeric owner, but the primary bind is still in flight.
+const warming=new WeakMap<AbortSignal,{owner:string;value:Promise<Settings>}>();
+export function warmSettings(c:Hacklet,owner:string,signal:AbortSignal){
+  if(signal.aborted)return;
+  const value=c.storage.get<Settings>("ai",owner).then(doc=>doc.document?.value??{providers:[]});
+  warming.set(signal,{owner,value});
+  void value.catch(()=>warming.delete(signal));
+}
+export function settings(c:Hacklet,l:Lease){
+  const pending=warming.get(l.signal);
+  if(pending?.owner===l.owner && !l.signal.aborted){
+    warming.delete(l.signal);
+    return pending.value;
+  }
+  return read<Settings>(c,l,"ai",{providers:[]});
+}
 export async function configured(c:Hacklet,l:Lease){
   const s=await settings(c,l);
   const usable=await Promise.all(s.providers.map(async p=>{

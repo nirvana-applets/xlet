@@ -16,8 +16,8 @@
     },
     {
       "id": "act",
-      "startUrl": "https://x.com/home",
-      "start": "lazy"
+      "startUrl": "https://x.com/settings",
+      "start": "eager"
     }
   ],
   "capabilities": {

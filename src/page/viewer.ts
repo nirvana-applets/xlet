@@ -32,7 +32,9 @@ export const openViewer:Command = ({document:doc}) => {
     until:(current:Document) => {
       const name=accountDialog(current)?.name;
       if (name) proofFromMenu(name);
-      return !!name;
+      const dialog=current.querySelector('[role="dialog"]');
+      return !!name && !!dialog && !dialog.getAnimations({subtree:true}).some(animation=>
+        animation.playState==="running" && animation.effect?.getTiming().iterations!==Infinity);
     },
     deadlineMs:3500,
   };
