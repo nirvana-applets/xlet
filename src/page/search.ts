@@ -19,7 +19,7 @@ function links(doc:Document,selector:string) {
   for (const node of [...doc.querySelectorAll(selector)].slice(0,100)) {
     if (node.closest("nav,article,[role=tablist]")) continue;
     const href=node.getAttribute("href");
-    if (!href) continue;
+    if (!href || !URL.canParse(href,doc.location.origin)) continue;
     const url=new URL(href,doc.location.origin);
     if (url.origin!=="https://x.com") continue;
     const query=url.searchParams.get("q");
@@ -76,20 +76,23 @@ function trendRecords(root:unknown) {
   visit(root,0);
   return out;
 }
-function placements(value:unknown,visit:(item:Record<string,any>)=>boolean) {
+function placements(value:unknown,visit:(item:Record<string,any>,ad:boolean)=>boolean) {
   let remaining=16000;
-  function walk(node:unknown,depth:number) {
+  function walk(node:unknown,depth:number,promoted=false) {
     if (!node || typeof node!=="object" || depth>24 || --remaining<0) return;
-    if (visit(node)) return;
+    const item=node as Record<string,unknown>;
+    const ad=promoted || !!item.promotedMetadata || (typeof item.entryId==="string" && item.entryId.startsWith("promoted"));
+    if (visit(item,ad)) return;
     for (const child of Object.values(node)) {
       if (!remaining || remaining<0) break;
-      if (child && typeof child==="object") walk(child,depth+1);
+      if (child && typeof child==="object") walk(child,depth+1,ad);
     }
   }
   walk(value,0);
 }
 export function observeSearch(page:PageRuntime,owner:()=>string|null) {
   viewer=owner;
+  const promoted=new Set<string>();
   let previous="";
   const responses=new Map<string,Map<string,Result>>();
   page.net.tap(["/explorePageQuery","/genericTimelineQuery","/ExplorePage","/GenericTimelineById"],r=>{
@@ -109,10 +112,14 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
       const mode=live.searchParams.get("f")||"top";
       if (!args.rawQuery || args.rawQuery!==live.searchParams.get("q") || !Object.hasOwn(resultTabs,args.product) || resultTabs[args.product]!==mode) return;
       const rows=new Map<string,Result>(),posts=new Map<string,Post>();
-      placements(JSON.parse(r.body)?.data,item=>{
+      placements(JSON.parse(r.body)?.data,(item,ad)=>{
         if (item.tweet_results && ["top","live","media"].includes(mode)) {
           const row=normalize(item.tweet_results.result);
-          if (row && posts.size<40) posts.set(row.id,row);
+          if (row && posts.size<40) {
+            if (ad) promoted.add(row.id);
+            if (promoted.has(row.id)) row.ad=true;
+            posts.set(row.id,row);
+          }
           return true;
         }
         if (mode==="list" && (item.itemType==="TimelineTwitterList" || item.__typename==="TimelineTwitterList" || item.itemType==="TimelineList")) {
@@ -143,6 +150,10 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
     else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,caption:"@"+p.handle,url:"/"+p.handle});
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
     const posts=!explore && mode!=="user" && mode!=="list"?articles(doc):[];
+    for (const post of posts) {
+      if (post.ad) promoted.add(post.id);
+      if (promoted.has(post.id)) post.ad=true;
+    }
     const empty=!explore && [...doc.querySelectorAll('h1,h2,[role=heading],main span')].some(n=>!n.closest("article") && /^No results for/i.test(n.textContent?.trim()??""));
     const signature=JSON.stringify([scope,query,[...rows.values()],posts,empty]);
     if (signature===previous) return;

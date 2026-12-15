@@ -48,6 +48,7 @@ function scope(doc:Document) {
   if (list && doc.querySelector('a[href^="/i/lists/'+list[1]+'/"]')) return "list-"+list[1];
   return doc.location.pathname==="/home" ? selected(doc) : doc.location.pathname.match(/\/status\/(\d+)/)?.[1];
 }
+const refresh=new Map<string,number>();
 export const selectTimeline:Command = ({document:doc},args) => {
   const filter=args?.filter;
   if (doc.location.pathname!=="/home" || !["for-you","following"].includes(filter)) return {blocked:true};
@@ -56,6 +57,7 @@ export const selectTimeline:Command = ({document:doc},args) => {
   const tabs=Array.from(doc.querySelectorAll(tab));
   const nth=tabs.findIndex(node=>node.textContent?.trim().startsWith(text));
   if (nth<0) return {blocked:true};
+  if (args.refresh) refresh.set(filter,Date.now());
   return {steps:[{op:"click",target:{css:tab,nth}}],
     guard:()=>doc.location.pathname==="/home" && doc.querySelectorAll(tab)[nth]?.textContent?.trim().startsWith(text),until:()=>selected(doc)===filter,deadlineMs:4500};
 };
@@ -107,8 +109,8 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
       if (last.size>=8) last.clear();
       last.set(key,signature);
     }
-    if (/^\d+$/.test(key) && !seen.has(key) && !posts.some(p=>p.id===key)) return;
-    if (response) { pending.delete(key); if (seen.size>=32) seen.clear(); seen.add(key); }
+    if (/^\d+$/.test(key) && !seen.has(key) && !posts.some(p=>p.id===(response?.aliases.get(key)??key))) return;
+    if (response) { pending.delete(key); if (seen.size>=32) { seen.clear(); seen.add("for-you"); seen.add("following"); } seen.add(key); }
     page.feed("articles",owner+"-"+key).publish(posts.map(value=>({key:value.id,value})),
       {replace:!!response && !response.append,...(response?.end ? {complete:true}:{})});
   });
@@ -119,11 +121,23 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
     try {
       const vars=JSON.parse(url.searchParams.get("variables") ?? "{}");
       const key=op==="HomeTimeline"?"for-you":op==="HomeLatestTimelineQuery"?"following":vars.focalTweetId ?? vars.tweetId ?? scope(page.document);
-      if (!key || typeof key!=="string" || (pending.size>=8 && !pending.has(key))) return;
+      if (!key || typeof key!=="string") return;
       const data=JSON.parse(r.body).data;
       const result=timeline(data);
-      result.append=!!vars.cursor;
-      if (result.rows.length || !pending.has(key)) pending.set(key,result);
+      const home=key==="for-you" || key==="following";
+      const prior=pending.get(key);
+      const refreshing=home && Date.now()-(refresh.get(key)??0)<15000 && !vars.cursor;
+      if (!result.rows.length && !result.end) return;
+      if (refreshing) refresh.delete(key);
+      result.append=!!vars.cursor || (home && seen.has(key) && !refreshing);
+      if (prior && home && !refreshing) {
+        const merged=new Map([...prior.rows,...result.rows].map(post=>[post.id,post]));
+        result.rows=[...merged.values()].slice(0,120);
+        result.append=prior.append;
+      }
+      pending.delete(key);
+      if (pending.size>=8) pending.delete(pending.keys().next().value!);
+      pending.set(key,result);
       batch.schedule();
     } catch { /* A partial or malformed response cannot prove an empty feed. */ }
   });

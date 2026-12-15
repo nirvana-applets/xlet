@@ -68,6 +68,7 @@ export function keep(client:Hacklet,lease:Lease) {
       return request<Page>("/bookmarks?"+params);
     },
     async existing(id:string){
+      if (!/^\d{1,20}$/.test(id)) throw Error("Invalid post id");
       current();
       const result=await client.services.request<Saved>("library",path(lease.owner)+"/bookmarks/"+id);
       current();

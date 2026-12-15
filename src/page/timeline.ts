@@ -84,24 +84,32 @@ export function timeline(data:Json) {
     data?.threaded_conversation_with_injections_v2?.instructions ?? data?.tweet_result_by_rest_id?.result?.timeline?.instructions;
   const rows = new Map<string,Post>();
   let end=false;
-  function add(item:Json, ad=false) {
+  const aliases=new Map<string,string>();
+  function add(item:Json, ad=false, pinned=false) {
     const post = normalize(item?.tweet_results?.result ?? item?.tweetResult?.result);
     if (!post) return;
+    const target=item?.tweet_results?.result??item?.tweetResult?.result;
+    const id=numeric((target?.tweet??target)?.rest_id);
+    if (id && id!==post.id) aliases.set(id,post.id);
+    if (pinned || rows.get(post.id)?.pinned) post.pinned=true;
     if (ad || item.promotedMetadata || rows.get(post.id)?.ad) post.ad=true;
     rows.set(post.id,post);
   }
   for (const instruction of instructions ?? []) {
     if (instruction.type==="TimelineTerminateTimeline" && instruction.direction==="Bottom") end=true;
-    for (const entry of instruction.entries ?? instruction.moduleItems ?? []) {
+    const pinned=instruction.type==="TimelinePinEntry";
+    for (const entry of pinned && instruction.entry?[instruction.entry]:instruction.entries ?? instruction.moduleItems ?? []) {
       const content=entry.content ?? entry.item;
       if (!content) continue;
       const ad=!!content.promotedMetadata || /^promoted/.test(entry.entryId);
-      add(content.itemContent,ad);
+      add(content.itemContent,ad,pinned);
       for (const child of content.items ?? []) add(child.item?.itemContent,ad);
     }
   }
   const unavailable=["TweetUnavailable","TweetTombstone"].includes(data?.tweet_result_by_rest_id?.result?.__typename);
   const focal=normalize(data?.tweet_result_by_rest_id?.result ?? data?.tweetResult?.result);
+  const focalId=numeric((data?.tweet_result_by_rest_id?.result??data?.tweetResult?.result)?.rest_id);
+  if (focal && focalId && focalId!==focal.id) aliases.set(focalId,focal.id);
   if (focal && !rows.has(focal.id)) rows.set(focal.id,focal);
-  return {rows:[...rows.values()],end:end || unavailable,append:false};
+  return {aliases,rows:[...rows.values()],end:end || unavailable,append:false};
 }

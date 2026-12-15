@@ -20,7 +20,7 @@ const steps = new Map<string,Step>([
   ["/i/chat/pin/recovery","passcode"], ["/i/chat/pin","passcode"], ["/i/chat/setup","passcode"],
 ]);
 export function protectedStep(raw:string|null) {
-  if (!raw) return;
+  if (!raw || !URL.canParse(raw)) return;
   const url = new URL(raw);
   if (url.origin === "https://x.com") return steps.get(url.pathname);
 }
