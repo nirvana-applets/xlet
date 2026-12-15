@@ -43,7 +43,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     };
     const observer=new IntersectionObserver(([entry])=>{near=entry.isIntersecting;check();},{root:node,rootMargin:"0px 0px 400px"});
     observer.observe(target);
-    const move=()=>{if(node.scrollTop>0){scrolled.current=true;check();}};
+    const move=()=>{if(!scrolled.current && node.scrollTop>0){scrolled.current=true;check();}};
     node.addEventListener("scroll",move,{passive:true});
     return ()=>{observer.disconnect();node.removeEventListener("scroll",move);};
   },[memory,feed.rows.length,!!more,busy,feed.error,feed.end,feed.limited]);
@@ -99,6 +99,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     let anchor = memory.top;
     scroll(anchor);
     let timer=0;
+    let frame=0;
     function settle(){
       moving.current=false;
       if (correction.current) {
@@ -106,7 +107,8 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
         correction.current=0;
       }
     }
-    const moved = () => {
+    const updateWindow = () => {
+      frame=0;
       moving.current=true;
       clearTimeout(timer);
       timer=window.setTimeout(settle,150);
@@ -117,8 +119,9 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
         startTransition(()=>scroll(next));
       }
     };
+    const moved=()=>{if (!frame) frame=requestAnimationFrame(updateWindow);};
     node.addEventListener("scroll",moved,{passive:true});
-    return () => { clearTimeout(timer); moving.current=false; correction.current=0; node.removeEventListener("scroll",moved); };
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); moving.current=false; correction.current=0; node.removeEventListener("scroll",moved); };
   },[memory,skeleton,!!feed.rows.length,viewport]);
   useLayoutEffect(() => {
     const node = port.current!;

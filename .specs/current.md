@@ -1147,3 +1147,11 @@ Phone. Two Home Likes 1,411 ms apart confirmed in 1,734 and 4,091 ms, each with 
 ### Local dismissal · WebView revision 220
 
 Settings → Unconfirmed actions offers Check and Dismiss separately. Check reads X. Dismiss removes that inactive record from the current account's journal and drops its unknown overlay. It cannot undo a remote action. On the phone, five manual dismissals reduced five visible records to four, three, two, one and then the empty state. No X action was requested.
+
+### Return and rendering · WebView revisions 219 and 220
+
+Keep six search result snapshots per account lease, keyed by navigation entry and search scope. Back restores the ordered results until refresh or pagination. Remove the delayed skeleton fade and coalesce scroll work.
+
+Phone. Before the change only the first of three visible author positions matched after Back. On 220 both sampled authors matched on return and three seconds later. On 219 Android Back returned from AI and integrations after scrolling its row fully into view. Parent controls returned in 20 nested checks across Account, Security, Notifications, Accessibility, Privacy, Mute and block and Explore. These checks concern navigation only.
+
+Fresh launches exceeded six seconds. On 219 HomeTimeline arrived near three seconds and account binding near eight seconds. On 220 the first row sample arrived about twelve seconds after the launcher command began. A blank frame before the web UI starts remains possible. Following on 217 had 9 of 308 frames over 50 ms, peak 84 ms. On 220 the 19 down gestures and one reversal yielded 11 of 511 over 50 ms, peak 84 ms. The two longest matching long-frame events had zero scripts and at most 1 ms layout. The remaining bottleneck is unresolved.

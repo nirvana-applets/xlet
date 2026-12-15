@@ -11,6 +11,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import { useHacklet, useRouter, useRouterActions } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
 import { articleStore,retainedArticles } from "../../data/articles";
+import type {Feed} from "../../data/feed";
 import { position, FeedList } from "../../ui/FeedList";
 import {Brief} from "../../ai/Tools";
 import {settings as aiSettings} from "../../ai/provider";
@@ -26,7 +27,7 @@ function estimatePost(post:Post) {
   const lines=post.text.slice(0,420).split("\n").reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/39)),0);
   return 101+lines*20+(post.media?.length?210:0)+(post.quote?100:0)+(post.card?140:0);
 }
-function session() { return {tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
+function session() { return {searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
 type Surface={search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
 export function Timeline({search,postId,surface,header,empty}:Surface) {
@@ -116,13 +117,25 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const client=useHacklet();
   const {boundary}=useAccount();
   const ctx=client.context("primary");
-  const positions=sessions.get(lease)!.positions;
-  if (!positions.has(filter)) {
+  const {screen}=useRouter();
+  const {positions,searches}=sessions.get(lease)!;
+  const visit=filter.startsWith("search-") && screen ? screen.key+":"+filter : "";
+  const positionKey=visit || filter;
+  if (!positions.has(positionKey)) {
     if (positions.size>=22) positions.delete(positions.keys().next().value!);
-    positions.set(filter,position());
+    positions.set(positionKey,position());
   }
-  const memory=positions.get(filter)!;
-  const [feed,set]=useState(()=>retainedArticles(lease,filter));
+  const memory=positions.get(positionKey)!;
+  const [restored]=useState(()=>searches.get(visit));
+  const [feed,set]=useState(()=>restored??retainedArticles(lease,filter));
+  // Keep the ordered result set for this history entry. A new SearchTimeline
+  // response on Back can rank the very same query differently.
+  useEffect(()=>{
+    if (!visit || !feed.rows.length || lease.signal.aborted) return;
+    searches.delete(visit);
+    if (searches.size>=6) searches.delete(searches.keys().next().value!);
+    searches.set(visit,feed);
+  },[visit,feed,lease,searches]);
   const [request,start]=useState({kind:"open",count:0});
   const [busy,working]=useState(false);
   const [scope,scopeTo]=useState(filter);
@@ -130,6 +143,8 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const detail=/^\d+$/.test(filter);
   useEffect(()=>{
     let active=true;
+    if (restored && request.kind==="open") return;
+    if (visit && request.kind==="refresh") searches.delete(visit);
     const more=request.kind==="more";
     working(request.kind!=="open");
     const store=articleStore(client,lease,filter,()=>memory.top>40 && !more);
@@ -144,7 +159,10 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (!next.rows.length && !next.empty && !next.error) return;
       if (detail && !next.empty && !next.rows.some(p=>p.id===filter || p.focalAlias===filter)) return;
       if (more && next.rows.length<=request.count && !next.end && !next.limited) return;
-      working(false); set(next);
+      working(false);
+      if (visit && more) {
+        set(old=>({...next,rows:[...new Map([...old.rows,...next.rows].map(p=>[p.id,p])).values()].slice(0,120)}));
+      } else set(next);
     };
     const stop=store.subscribe(read);
     if (request.kind==="open") read();
@@ -165,7 +183,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       }).catch(fail);
     }
     return ()=>{active=false;route();stop();store.close();};
-  },[client,ctx,lease,filter,request,detail,memory]);
+  },[client,ctx,lease,filter,request,detail,memory,restored,visit,searches]);
   const [threadError,threadFail]=useState("");
   const [choices,available]=useState<string[]>([]);
   useEffect(()=>{
