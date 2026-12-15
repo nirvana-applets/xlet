@@ -53,7 +53,7 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
   const close=()=>{if (!busy) change();};
   const compose=(action:"reply"|"quote")=>{
     if (!lease) return;
-    setTarget(lease,action,post);close();navigate({screen:"compose"});
+    setTarget(lease,action,post);close();navigate({screen:"compose",skipGuard:true});
   };
   const share=async()=>{
     try { await client.share({url}); close(); } catch { show({text:"Couldn’t share this post"}); }

@@ -479,21 +479,21 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | MEDIA-3 | P2 | A5 | not started | static |
 | MEDIA-4 | P0 | A5 | not started | static |
 | ACT-1 | P0 | A3b | built, automatic Like and Unlike verified by fresh read | phone observed |
-| ACT-2 | P0 | A4a | partial, repost and undo confirmed automatically, quote entry only | phone observed |
+| ACT-2 | P0 | A4a | built, repost and undo confirmed, quote opens composer | phone observed |
 | ACT-3 | P0 | A4a | built, View needs History | phone observed |
 | ACT-4 | P0 | A2d | blocked, no verified driver | synthetic |
 | ACT-5 | P1 | A4a | blocked, controls unproven | static |
 | ACT-6 | P0 | A2d | blocked, no verified driver | synthetic |
 | ACT-7 | P0 | A2d | blocked, no verified driver | synthetic |
-| COMPOSE-1 | P0 | A4b | partial, editor and ring, live submission blocked | phone observed |
-| COMPOSE-2 | P0 | A4b | partial, picker and preview, upload unverified | static |
+| COMPOSE-1 | P0 | A4b | partial, editor, ring and plain Post confirmed | phone observed |
+| COMPOSE-2 | P0 | A4b | partial, picker, preview and attachment observed, publication unknown | phone observed |
 | COMPOSE-3 | P1 | A4b | blocked, unproven picker | static |
 | COMPOSE-4 | P1 | A4b | blocked, poll controls unproven | static |
 | COMPOSE-7 | P1 | A4b | blocked, schedule confirmation unproven | static |
 | COMPOSE-8 | P1 | A4b | partial, local text drafts only | phone observed |
 | COMPOSE-9 | P1 | A4b | blocked, Post all unproven | static |
 | COMPOSE-10 | P0 | A4b | blocked, audience and reply selectors unproven | static |
-| COMPOSE-11 | P0 | A4b | partial, reply and quote targets, no live receipt | static |
+| COMPOSE-11 | P0 | A4b | partial, reply visible, quote unknown, no matched receipts | phone observed |
 | COMPOSE-12 | P1 | A4b | blocked, suggestions unproven | static |
 | COMPOSE-13 | P0 | A4b | partial, pending editor, recovery incomplete | static |
 | SEARCH-1 | P0 | A4d | partial, people suggestions and local recents, repeat and topic gaps | phone observed |
@@ -796,3 +796,7 @@ A missing menu and a temporary watch gap no longer revoke the session. Replaceme
 ### verify Like through the fresh post and viewer
 
 Check, typecheck, build and install passed. Revision 100 gzip bytes 125983 UI and 42207 page. WebView System light on 2026-12-15 IST. At 09:17:02 Like on a Home post showed the inverse. The new document matched at 09:17:06. At 09:17:23 Unlike on the same post showed the inverse and matched at 09:17:27. Neither had a mutation acknowledgement at the inverse control. No manual Check, no replay, left off. The inverse only starts the independent read. Dark themes, lost receipt and official app comparison not rechecked.
+
+### open targeted drafts and wait for attached media
+
+Skip the dismissed sheet guard when opening a targeted editor. Check media previews and the enabled control, keep an uncertain draft locked, and accept additional receipt fields. Seed only the focal post while X replaces the profile. Try an independent deletion read after both clicks. Check, typecheck, build and install passed. Revision 104 gzip bytes 126131 UI and 42358 page. WebView System light, 2026-12-15 IST. 09:18:27 plain Post confirmed and visible. 09:21:33 Reply once, receipt unknown, visible in the thread. 09:23:47 Delete reply once, receipt unknown, fresh thread showed zero replies. 09:25:13 quote preparation with test PNG attached but no dispatch. 09:27:16 new quote with test PNG, attachment observed, submission unknown. Absent on fresh Posts and Replies, Media errored. No replay. 09:29:23 Delete original once, receipt unknown, fresh profile back to prior rows. Unknown journal rows remain. Automatic deletion read and alternate receipt fields need verification. No dark theme or official app comparison.

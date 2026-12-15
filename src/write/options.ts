@@ -13,7 +13,13 @@ export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,
       const result=await client.actions.perform(a.owner,"post:"+a.target+":"+a.action,true,owns,async receipt=>{
         const response=await ctx.invoke<{blocked?:boolean}>("activateOption",{...a,receipt},{deadlineMs:8500});
         if (response.value?.blocked || (response.outcome==="failed" && response.completedSteps===0)) return "reject";
-        return response.outcome==="observed" && owns()?"confirm":"unknown";
+        if (!owns()) return "unknown";
+        if (response.outcome==="observed") return "confirm";
+        if (a.action==="delete" && response.completedSteps===2) {
+          const check=await verifyPost(a);
+          if (owns() && check?.fields.delete===true) return "confirm";
+        }
+        return "unknown";
       },state=>state);
       if (result.state==="reject") return {...a,fields:{},rejected:[a.action]};
       if (result.state==="confirm") return {...a,fields:{[a.action]:true}};

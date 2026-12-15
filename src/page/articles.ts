@@ -62,7 +62,10 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
     if (!owner || !key) return;
     const response=pending.get(key);
     if (!response && page.net.supported && (seen.has(key) || !/^\d+$/.test(key))) return;
-    const posts=response?.rows.length || response?.end ? response.rows : articles(doc);
+    // Before the thread arrives X may still show the profile containing
+    // this post. Seed only the focal item, never adjacent profile rows.
+    const posts=response?.rows.length || response?.end ? response.rows :
+      articles(doc).filter(post=>!page.net.supported || post.id===key);
     if (!posts.length && !response?.end) return;
     if (!response) {
       const signature=JSON.stringify(posts);

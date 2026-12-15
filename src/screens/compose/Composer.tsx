@@ -93,7 +93,10 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       show({text:"Your post was sent"});
     } else if (result==="unknown") {
       lock(true);fail("Couldn’t confirm. Check Unconfirmed actions in Settings before posting again.");
-    } else fail("Couldn’t prepare this post. Your text is still here.");
+    } else {
+      ready(undefined);
+      fail("Couldn’t prepare this post. Your text is still here.");
+    }
   }
   return <section className="composer">
     <div className="compose-head"><button aria-label="Cancel" className="icon-button" disabled={busy} onClick={cancel}>✕</button>

@@ -99,8 +99,13 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
       const current=()=>boundary.current(lease) && gen===ctx.state.generation;
       if (!(await ctx.invoke<{verified:boolean}>("composeOwner",a)).value?.verified || !current()) return null;
       if (input.text) await ctx.fill({css:field,strict:true},input.text);
-      if (files.length && current()) await ctx.attachFiles({css:'[role="dialog"] input[type=file]',strict:true},files);
-      await pause(files.length?1500:350);
+      if (files.length && current()) {
+        const attached=await ctx.attachFiles({css:'[role="dialog"] input[type=file]',strict:true},files);
+        if (!current() || attached.outcome!=="observed") return null;
+        await ctx.wait({target:{css:'[role="dialog"] :is(img[src^="blob:"],video[src^="blob:"],button[aria-label^="Remove"])'},state:"attached"},6000);
+        if (!current()) return null;
+        await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":"Post",exact:true},state:"visible"},12000);
+      } else await pause(350);
       return current()?validate(a):null;
     },
     validate,read,

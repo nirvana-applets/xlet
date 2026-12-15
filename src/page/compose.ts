@@ -21,7 +21,12 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
   const controls=doc.querySelectorAll(css);
   const opener=controls[0];
   if (controls.length!==1 || !opener) return {blocked:true};
-  const target=()=>standalone || opener.closest("article")?.querySelector('a[href*="/status/"] time')?.closest("a")?.getAttribute("href")?.endsWith("/status/"+a.target);
+  const target=()=>{
+    if (standalone) return true;
+    const row=opener.closest("article");
+    const permalink=row?.querySelector('a[href*="/status/"] time')?.closest("a")??row?.querySelector('a[href*="/status/"]');
+    return !!permalink && permalink.closest("article")===row && permalink.getAttribute("href")?.endsWith("/status/"+a.target);
+  };
   const steps=[{op:"click",target:{css,strict:true}}] as Array<Record<string,unknown>>;
   if (a.action==="quote") steps.push({op:"click",target:{css:'[role=menuitem],[role=dialog] button',text:"Quote",exact:true,strict:true},timeoutMs:3000});
   return {steps,guard:(el:Element,index:number)=>{
@@ -43,7 +48,10 @@ function ready(doc:Document,a:Input) {
   const label=a.action==="reply"?"Reply":"Post";
   const buttons=[...dialog.querySelectorAll("button")].filter(b=>b.textContent?.trim()===label && !b.matches(":disabled,[aria-disabled=true]"));
   if (text!==a.text || buttons.length!==1 || (!text.trim() && !a.files)) return;
-  if (a.files && dialog.querySelectorAll('button[aria-label="Remove media"],button[aria-label="Remove"]').length!==a.files) return;
+  const previews=dialog.querySelectorAll('img[src^="blob:"],video[src^="blob:"]');
+  const removals=dialog.querySelectorAll('button[aria-label^="Remove media"],button[aria-label="Remove"],button[aria-label="Remove photo"],button[aria-label="Remove image"]');
+  if (a.files && Math.max(previews.length,removals.length)!==a.files) return;
+  if (!a.files && (previews.length || removals.length)) return;
   return buttons[0];
 }
 export const composeLocate:Command=({document:doc},a:Input)=>ready(doc,a)?{owner:a.owner,id:a.id,target:a.target}:null;
@@ -73,11 +81,12 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       const handle=user?.core?.screen_name??user?.legacy?.screen_name;
       if (errors?.length || !numeric(result?.rest_id) || !legacy || !handle ||
         ![ "x_handle_"+handle.toLowerCase(),"x_"+numeric(user.rest_id)].includes(a.owner)) return;
-      const parent=legacy.in_reply_to_status_id_str,quote=legacy.quoted_status_id_str??result.quoted_status_result?.result?.rest_id;
+      const parent=legacy.in_reply_to_status_id_str??result.details?.in_reply_to_status_id_str??result.reply_to_results?.result?.rest_id??result.reply_to?.tweet_id;
+      const quote=legacy.quoted_status_id_str??result.quoted_tweet_results?.result?.rest_id??result.quoted_status_result?.result?.rest_id;
       if ((parent??null)!==(a.action==="reply"?a.target:null) || (quote??null)!==(a.action==="quote"?a.target:null)) return;
       const text=legacy.full_text??result.details?.full_text;
-      if (typeof text!=="string" || (text!==a.text && !(a.action==="quote" && text.replace(/ https:\/\/t\.co\/\w+$/,"")===a.text))) return;
-      if ((legacy.extended_entities?.media?.length??0)!==a.files) return;
+      if (typeof text!=="string" || (text!==a.text && !((a.action==="quote" || a.files>0) && text.replace(/(?: https:\/\/t\.co\/\w+){1,2}$/,"")===a.text))) return;
+      if ((result.media_entities2?.length??legacy.extended_entities?.media?.length??legacy.entities?.media?.length??0)!==a.files) return;
       slot.post=result.rest_id;
     } catch { /* Unrecognized receipt stays unknown. */ }
   });
