@@ -658,7 +658,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K6 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K7 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K8 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| K9 | P0 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
+| K9 | P0 | A8 | partial, recovery and partition cancellation exercised | synthetic |
 | K10 | P1 | A8 | not started | static |
 | K11 | P1 | A8 | built, phone acceptance pending | static |
 | K12 | P2 | A8 | blocked, images and notifications unavailable | static |
@@ -929,3 +929,9 @@ Health, check, types and build passed. UI/page gzip 155608/46973 bytes, revision
 Offer setup over the Home list without blocking Home navigation. Keep counts on this phone. Show unavailable measurements honestly. Allow custom suggested prompts, up to 50 selected saved copies and loaded reply questions. Cap sizes still apply.
 
 Health, check, types and build passed. UI/page gzip 157231/46973 bytes. Installed revision 155. Synthetic concurrent increments stayed separate across accounts. Device launch blocked. Themes, 200% text, reduced motion, cold starts, response timing and cleanup remain unverified.
+
+### cancel every unfinished job for a revoked binding
+
+Replace first-page cleanup with one transaction. Account departure cancels unfinished jobs across the entire partition. Provider replacement or removal cancels only the old binding. Explicit stop clears partial display. Bound the foreground wait even if a terminal event is lost.
+
+Health, applet check, typecheck and build passed. UI/page gzip 157227/46973 bytes, revision 156 installed. 90 synthetic calls passed including a 66-job partition, paging, provider-specific cancellation, isolation and rejected late checkpoint. Account transition on the phone remains unverified.

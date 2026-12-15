@@ -47,6 +47,19 @@ func appendMessage(tx *sql.Tx, o, c string, m message, now int64) (int, any, err
 func size(v any) int { b, _ := json.Marshal(v); return len(b) }
 func run(tx *sql.Tx, o, id string, r *http.Request, now int64) (int, any, error) {
 	q := r.URL.Query()
+	if r.Method == "DELETE" && strings.HasSuffix(r.Pattern, "/jobs") {
+		filter := ""
+		args := []any{o}
+		if q.Has("provider") {
+			if !valid(q.Get("provider")) {
+				return 0, nil, invalid
+			}
+			filter = " AND provider=?"
+			args = append(args, q.Get("provider"))
+		}
+		_, err := tx.Exec("UPDATE jobs SET state='cancelled',partial='',revision=revision+1 WHERE owner=? AND state IN ('queued','running','failed')"+filter, args...)
+		return 204, nil, err
+	}
 	if r.Method == "DELETE" && id == "" {
 		_, e := tx.Exec("DELETE FROM chats WHERE owner=?", o)
 		return 204, nil, e

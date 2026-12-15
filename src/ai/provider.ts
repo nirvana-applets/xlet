@@ -57,6 +57,8 @@ export async function send(c:Hacklet,l:Lease,p:Provider,input:Omit<OutboundInput
  const current=(await settings(c,l)).providers.find(x=>x.id===p.id);
  if(!current||current.binding!==p.binding||current.origin!==p.origin||l.signal.aborted||signal?.aborted||controller.signal.aborted)throw Error("Provider changed. Review before sending.");
  await new Promise<void>((resolve,reject)=>{
+ const timer=setTimeout(()=>{reject(Error("Provider timed out. Check before retrying."));cancel()},610000);
+ stop.push(()=>clearTimeout(timer));
  const cancel=()=>{if(id!==undefined)void c.outbound.cancel({requestId:id}).catch(()=>{});reject(Error("Stopped"))};
  controller.signal.addEventListener("abort",cancel);
  stop.push(c.outbound.onChunk(e=>{if(e.requestId!==id)return;try{if(e.seq!==seq++)throw Error();chunk(e.data)}catch{reject(Error("Incomplete or invalid response."));cancel()}}),

@@ -36,7 +36,7 @@ func init() {
 	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { servelet.JSON(w, 200, M{"ready": true}) })
-	for _, route := range []string{"GET /chats", "POST /chats", "GET /chats/{id}", "PUT /chats/{id}", "DELETE /chats/{id}", "POST /chats/{id}/messages", "GET /chats/{id}/messages", "POST /jobs", "PUT /jobs/{id}", "GET /jobs", "DELETE /{$}"} {
+	for _, route := range []string{"GET /chats", "POST /chats", "GET /chats/{id}", "PUT /chats/{id}", "DELETE /chats/{id}", "POST /chats/{id}/messages", "GET /chats/{id}/messages", "POST /jobs", "PUT /jobs/{id}", "GET /jobs", "DELETE /jobs", "DELETE /{$}"} {
 		method, path, _ := strings.Cut(route, " ")
 		mux.HandleFunc(method+" /v1/{account}"+path, handle)
 	}

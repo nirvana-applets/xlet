@@ -12,9 +12,10 @@ The local store partitions records by caller and account. Use /v1/{account} as t
 |DELETE /chats/{id}|revision query|204 including dependent rows|
 |GET /chats/{id}/messages|after optional|100 messages|
 |POST /chats/{id}/messages|id, role, text, model, tokens|revision|
-|POST /jobs|id, chat, provider, model, question|queued job revision|
+|POST /jobs|id, chat, provider, model, question|queued job revision, with user message appended atomically|
 |GET /jobs|after optional|unfinished jobs with partial text|
 |PUT /jobs/{id}|revision, state, partial, attempts|revision, with done answer appended atomically|
+|DELETE /jobs|optional provider binding query|204, cancel matching unfinished jobs and clear partial text|
 |DELETE /|none|204, erase partition|
 
 All validation failures return 400 invalid or too-large, missing rows 404 not-found, stale or duplicate changes 409 conflict, full stores 409 quota, internal errors 500 unavailable. At most 2,000 chats and 20,000 messages per account. Messages and partial text are limited to 128 KiB subject to encoded bridge limits.

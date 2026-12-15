@@ -13,6 +13,7 @@ export function jobs(c:Hacklet,l:Lease){
  return stores.get(l)!;
 }
 function create(c:Hacklet,l:Lease){
+ const removed=new Set<string>();
  const db=chats(c,l),listeners=new Set<()=>void>(),running=new Map<string,AbortController>();
  let items:Progress[]=[];
  function publish(row:Progress){
@@ -34,10 +35,7 @@ function create(c:Hacklet,l:Lease){
  l.signal.addEventListener("abort",()=>{
  items=[];running.forEach(a=>a.abort());
  // Cancellation is the sole permitted write to the departing partition.
- const retired=chats(c,{...l,signal:new AbortController().signal});
- void retired<Page<Job>>("/jobs").then(async page=>{
- for(const j of page.items)await retired("/jobs/"+j.id,"PUT",{state:"cancelled",revision:j.revision,attempts:j.attempts,partial:""});
- }).catch(()=>{});
+ void c.services.request("chats","/v1/"+l.owner+"/jobs",{method:"DELETE"}).catch(()=>{});
  },{once:true});
  async function run(p:Provider,request:ReturnType<typeof payload>,question:string,posts:Attachment[],post:string,chat:string,old?:Job){
  const id=old?.id??crypto.randomUUID(),controller=new AbortController();
@@ -47,7 +45,7 @@ function create(c:Hacklet,l:Lease){
  running.set(id,controller);
  const target=chat||crypto.randomUUID();
  let revision=old?.revision??1,attempts=old?.attempts??0,partial=old?.partial??"",created=!!old,dirty=false;
- const update=(status:string,active=false)=>publish({chat:target,id,text:partial,status,stop:active?()=>controller.abort():undefined});
+ const update=(status:string,active=false)=>publish({chat:target,id,text:status==="Stopped"?"":partial,status,stop:active?()=>controller.abort():undefined});
  update("Preparing…",true);
  let writing=Promise.resolve();
  function checkpoint(state:string,tokens=0){
@@ -62,7 +60,7 @@ function create(c:Hacklet,l:Lease){
  try{
  if(!chat)await db("/chats","POST",{id:target,title:question.trim().slice(0,100),post,snapshot:JSON.stringify(posts)});
  if(!old){await db("/jobs","POST",{id,chat:target,question,provider:p.binding,model:p.model});created=true;count(c,l,"asked")}
- if(controller.signal.aborted)throw Error("Stopped");
+ if(controller.signal.aborted||removed.has(p.binding)){controller.abort();throw Error("Stopped")}
  if(queue){update("Queued · open Chat to send");return}
  attempts++;await checkpoint("running");
  const stream=decoder();
@@ -77,16 +75,16 @@ function create(c:Hacklet,l:Lease){
  await checkpoint("done",result.tokens);count(c,l,"answered");update("Ready");
  }catch(e){
  clearInterval(timer);
- const stopped=controller.signal.aborted||l.signal.aborted;
+ const stopped=controller.signal.aborted||l.signal.aborted||removed.has(p.binding);
  if(created&&!l.signal.aborted){
- try{await checkpoint(stopped?"cancelled":"failed")}catch{update("Couldn’t save progress. Check Chat.");return}
+ try{await checkpoint(stopped?"cancelled":"failed")}catch{update(stopped?"Stopped":"Couldn’t save progress. Check Chat.");return}
  }
  update(stopped?"Stopped":e instanceof Error?e.message:"Couldn’t finish the answer.");
  }finally{running.delete(id)}
  }
  return {run,pending,cancel,get:()=>items,subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}},
  dismiss(id:string){items=items.filter(x=>x.id!==id);listeners.forEach(f=>f())},
- async remove(p:Provider){for(const j of await pending())if(j.provider===p.binding)await cancel(j)},
+ async remove(p:Provider){removed.add(p.binding);await db("/jobs?provider="+p.binding,"DELETE")},
  async restore(j:Job){
  const p=(await settings(c,l)).providers.find(x=>x.binding===j.provider);
  if(!p||j.attempts>=2)throw Error("Original provider unavailable or retry already used.");

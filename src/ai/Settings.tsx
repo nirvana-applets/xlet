@@ -67,7 +67,7 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  const r=id==="keyless"?await c.outbound.confirmOrigin({id,account:l.owner,origin:dest}):await c.secrets.set({...key,...(!entry.origin?{origin:dest}:{})});
  if(!("status" in r))throw Error(unavailable);
  if(r.status!=="saved"){report("Cancelled");return}
- if(previous)revoke(previous);
+ if(previous){revoke(previous);await jobs(c,l).remove(previous)}
  }
  if(id!=="keyless"){
  const result=await c.secrets.has(key);
