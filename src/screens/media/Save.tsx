@@ -1,3 +1,4 @@
+import {count} from "../../ai/stats";
 import {useState,useSyncExternalStore} from "react";
 import {useHacklet} from "hacklet/sdk/react";
 import type {Hacklet} from "hacklet/sdk";
@@ -37,6 +38,7 @@ function createSave(client:Hacklet,lease:Lease){
       if(ended)return;
       ended=true;
       clearTimeout(timer);off.forEach(f=>f());lease.signal.removeEventListener("abort",cancel);
+      if(message==="Saved to gallery")count(client,lease,"downloaded");
       emit(message);
     }
     const off=[

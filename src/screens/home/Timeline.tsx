@@ -12,6 +12,7 @@ import { useAccount } from "../../account/Account";
 import { articleStore } from "../../data/articles";
 import { blank } from "../../data/feed";
 import { position, FeedList } from "../../ui/FeedList";
+import {Welcome} from "../../ai/Setup";
 import { PostCell, type PostEvents } from "../../ui/PostCell";
 import { useToast } from "../../ui/feedback";
 import type { Post } from "../../shared/post";
@@ -167,7 +168,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const rows=term?visible.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):visible;
   const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && feed.rows.find(post=>post.id===filter);
-  return <><FeedList header={header} footer={detail && <div>{choices.map(choice=>
+  return <><FeedList header={header??(["for-you","following"].includes(filter)?<Welcome lease={lease}/>:undefined)} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}

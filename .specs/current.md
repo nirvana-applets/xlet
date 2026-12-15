@@ -638,7 +638,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A5 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A6 | P0 | A8 | built, connection and storage journeys unverified | static |
-| A7 | P1 | A8 | not started | static |
+| A7 | P1 | A8 | partial, model and reported tokens | static |
 | A8 | P1 | A8 | not started | static |
 | A9 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
@@ -660,7 +660,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K8 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K9 | P0 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | K10 | P1 | A8 | not started | static |
-| K11 | P1 | A8 | not started | static |
+| K11 | P1 | A8 | built, phone acceptance pending | static |
 | K12 | P2 | A8 | blocked, images and notifications unavailable | static |
 | K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | PILL-1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
@@ -676,18 +676,18 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | V10 | P2 | A8f | blocked, no result export or automatic checks | static |
 | V11 | P2 | A8f | built, bounded author context and local results | synthetic |
 | PRIV-1 | P0 | A8 | partial, review each send, no images or replies yet | static |
-| PRIV-2 | P0 | A8 | not started | static |
+| PRIV-2 | P0 | A8 | built, media and folder holds | static |
 | PRIV-3 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
 | PRIV-4 | P0 | A8 | built, connection and storage journeys unverified | static |
-| SETUP-1 | P0 | A8 | blocked, provider capabilities unavailable | static |
-| SETUP-2 | P0 | A8 | not started | static |
-| AISET-1 | P0 | A8 | partial, settings and bounded metadata | static |
-| AISET-2 | P0 | A8 | not started | static |
-| STATS-1 | P1 | A9 | not started | static |
+| SETUP-1 | P0 | A8 | built, phone acceptance pending | static |
+| SETUP-2 | P0 | A8 | built, phone acceptance pending | static |
+| AISET-1 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
+| AISET-2 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
+| STATS-1 | P1 | A9 | partial, event counts only, cost and bytes unknown | synthetic |
 | SUG-1 | P1 | A9 | not started | static |
-| SEM-1 | P1 | A9 | not started | static |
-| ASKF-1 | P1 | A9 | not started | static |
-| DIG-1 | P1 | A9 | not started | static |
+| SEM-1 | P1 | A9 | deferred, no meaning index | static |
+| ASKF-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
+| DIG-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
 | BRIEF-1 | P2 | A9 | not started | static |
 | VTT-1 | P2 | A9 | not started | static |
 | ACARD-1 | P2 | A9 | not started | static |
@@ -923,3 +923,9 @@ Servelet health, applet check, types and build passed. UI/page gzip 154011/46973
 Require review every time. Allow GET under the same task path for the asynchronous result. Use a 50-word floor and classify fractions conservatively, marking assisted and heterogeneous text Mixed. Cache 120 scoped hashes. No automatic sends or sharing.
 
 Health, check, types and build passed. UI/page gzip 155608/46973 bytes, revision 154 installed. Synthetic task creation, status retrieval, 49/50 words, malformed classification and edit invalidation passed. T3 launch blocked phone verification. Real quota and classification remain unverified.
+
+### offer optional setup, private counters and saved post questions
+
+Offer setup over the Home list without blocking Home navigation. Keep counts on this phone. Show unavailable measurements honestly. Allow custom suggested prompts, up to 50 selected saved copies and loaded reply questions. Cap sizes still apply.
+
+Health, check, types and build passed. UI/page gzip 157231/46973 bytes. Installed revision 155. Synthetic concurrent increments stayed separate across accounts. Device launch blocked. Themes, 200% text, reduced motion, cold starts, response timing and cleanup remain unverified.

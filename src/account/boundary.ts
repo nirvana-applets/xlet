@@ -26,7 +26,7 @@ export function createBoundary(client: Hacklet) {
       const result=await client.secrets.delete({name:"key",account:owner,outbound});
       if(!("deleted" in result))throw Error("Provider removal unavailable");
     }
-    for(const collection of ["ai","ai-log","writing-checks"]){
+    for(const collection of ["ai","ai-log","writing-checks","private-stats"]){
       const key={collection,key:owner},doc=(await client.storage.get(collection,owner)).document;
       if(doc)await client.storage.commit({checks:[{...key,expectedRevision:doc.revision}],deletes:[key]});
     }

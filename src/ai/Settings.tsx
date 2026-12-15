@@ -1,3 +1,4 @@
+import {Prompts} from "./Setup";
 import {jobs} from "./jobs";
 import {useAccount} from "../account/Account";
 import {useEffect,useState} from "react";
@@ -22,6 +23,11 @@ export function AISettings({lease:l}:{lease:Lease}){
  <p>Questions go straight to the provider you choose. Review the exact content before it leaves this phone. Only Hacklet can read your saved key.</p>
  {!ready&&<p role="status">{unavailable}</p>}
  {catalog.map(p=>{const item=data.providers.find(x=>x.id===p.id);return <SettingRow key={p.id} label={p.label} detail={item?item.origin+" · "+item.model+(item===data.providers.find(x=>x.id!=="pangram")?" · Default":""):p.origin??"Choose your own HTTPS destination"} value={item?"Edit":"Add"} onPress={()=>open(p.id)}/>})}
+ <SettingRow label="Set up" onPress={()=>navigate({screen:"setup",params:{label:"Set up"}})}/>
+ <SettingRow label="Suggested questions" detail="Edit, add or reorder prompts" onPress={()=>open("prompts")}/>
+ {panel==="prompts"&&<Prompts initial={data.prompts} lease={l} close={close}/>}
+ <SettingRow label="Usage and stats" onPress={()=>navigate({screen:"stats",params:{label:"Stats"}})}/>
+ <SettingRow label="Backup" disabled detail="Settings transfer is unavailable. Exports never include provider keys." onPress={()=>{}}/>
  <SettingRow label="Request log" detail="Host, model, size, time and outcome · 30 days" onPress={()=>open("log")}/>
  <SettingRow label="Chat" onPress={()=>navigate({screen:"chat"})}/>
  <SettingRow label="Erase AI data" detail="Chats, keys, settings and private results" onPress={()=>open("erase")}/>

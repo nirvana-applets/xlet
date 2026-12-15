@@ -1,3 +1,4 @@
+import {count} from "./stats";
 import {useState,useEffect,useRef} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {Panel} from "../sheets/Panel";
@@ -25,7 +26,7 @@ export function Check({post,thread,lease:l,close}:{post:Post;thread:Post[];lease
  const a=new AbortController();task.current=a;wait(true);report("");
  try{
  const r={...await check(c,l,provider,text,a.signal),at:Date.now(),key};
- if(a.signal.aborted)return;show(r);
+ if(a.signal.aborted)return;show(r);count(c,l,"checked");
  await change<Result[]>(c,l,"writing-checks",[],rows=>[r,...rows.filter(x=>x.key!==key)].slice(0,120));
  }catch(e){report(e instanceof Error?e.message:"Couldn’t finish check.")}
  finally{wait(false);task.current=null}

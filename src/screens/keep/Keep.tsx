@@ -1,3 +1,4 @@
+import {Ask} from "../../ai/Ask";
 import {useEffect,useMemo,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {colors,keep,type Saved,type Library,type Folder} from "../../data/keep";
@@ -11,7 +12,7 @@ import {Export} from "./Export";
 import {Import} from "./Import";
 import "./keep.css";
 
-type Modal="File"|"Add"|"Move"|"Export"|"Note"|"Remove"|"New"|"Edit"|"Delete"|"Import"|"Erase"|"Options";
+type Modal="Ask"|"File"|"Add"|"Move"|"Export"|"Note"|"Remove"|"New"|"Edit"|"Delete"|"Import"|"Erase"|"Options";
 const positions=new WeakMap<Lease,Map<string,ReturnType<typeof position>>>();
 export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean}){
   const client=useHacklet(),{navigate}=useRouter();
@@ -89,6 +90,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
         {f.color&&<span style={{color:f.color}}>● </span>}{f.name}</button>)}
       {button("+ Folder",()=>manage(),!lib||lib.folders.length>=200)}</div>
     <div className="keep-rail" key={multi?"batch":"normal"}>{multi?<>
+      {button("Ask selected",()=>open("Ask"),!selected.length||selected.length>50)}
       {button("Done · "+selected.length,reset)}
       {button("Remove",()=>open("Erase"),!selected.length)}
       {button("Select loaded",()=>select(rows.slice(0,100)),!rows.length||rows.length>100)}
@@ -98,6 +100,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       {button("Export",()=>open("Export"),!selected.length)}
     </>:<>
       {button("Select",()=>selecting(true),!rows.length)}
+      {active&&button("Ask · "+Math.min(50,rows.length)+" loaded",()=>{select(rows.slice(0,50));open("Ask")},!rows.length)}
       {active&&button("Edit folder",()=>manage(active))}
       {button(next?"Export loaded ("+rows.length+")":"Export",()=>{select(rows);open("Export");},!rows.length)}
       {history?button("Import from X",()=>open("Import")):button("X Bookmarks",visitHistory)}
@@ -122,10 +125,11 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
           {!multi&&<div className="keep-rail">{(["File","Note","Export","Erase"] as const).map(m=>
             <button key={m} onClick={()=>{select([item]);edit(item.note);open(m);}}>{m==="Erase"?"Remove":m}</button>)}</div>}
         </article>}/>}
+    {modal==="Ask"&&<Ask lease={lease} close={close} posts={selected.map(s=>({id:s.itemId,url:s.url,author:s.snapshot.handle,time:s.snapshot.created,text:s.snapshot.text}))}/>}
     {modal==="Import"&&<Import lease={lease} close={done}/>}
     {(modal==="File"||modal==="Move"||modal==="Add")&&<Picker lease={lease} mode={modal} items={selected} close={close} done={done}/>}
     {modal==="Export"&&lib&&<Export rows={selected} folders={lib.folders} lease={lease} close={close}/>}
-    {modal&&!(["Import","File","Move","Add","Export"] as Modal[]).includes(modal)&&<Panel title="Keep" kind="sheet" close={close}>
+    {modal&&!(["Ask","Import","File","Move","Add","Export"] as Modal[]).includes(modal)&&<Panel title="Keep" kind="sheet" close={close}>
       {modal==="Options"&&<>
         <h2>Keep · On this device</h2>
         <button className="row setting" role="switch" aria-checked={also} disabled={!lib||busy} onClick={()=>void change(()=>store.update({also:!also}))}>

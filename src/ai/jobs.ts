@@ -1,3 +1,4 @@
+import {count} from "./stats";
 import type {Hacklet} from "hacklet/sdk";
 import type {Lease} from "../account/boundary";
 import {chats,type Page,type Chat,type Message} from "./chats";
@@ -60,7 +61,7 @@ function create(c:Hacklet,l:Lease){
  let timer:ReturnType<typeof setInterval>|undefined;
  try{
  if(!chat)await db("/chats","POST",{id:target,title:question.trim().slice(0,100),post,snapshot:JSON.stringify(posts)});
- if(!old){await db("/jobs","POST",{id,chat:target,question,provider:p.binding,model:p.model});created=true}
+ if(!old){await db("/jobs","POST",{id,chat:target,question,provider:p.binding,model:p.model});created=true;count(c,l,"asked")}
  if(controller.signal.aborted)throw Error("Stopped");
  if(queue){update("Queued · open Chat to send");return}
  attempts++;await checkpoint("running");
@@ -73,7 +74,7 @@ function create(c:Hacklet,l:Lease){
  await send(c,l,p,request,s=>{partial=stream.push(s);dirty=true},controller.signal);
  clearInterval(timer);
  const result=stream.finish();
- await checkpoint("done",result.tokens);update("Ready");
+ await checkpoint("done",result.tokens);count(c,l,"answered");update("Ready");
  }catch(e){
  clearInterval(timer);
  const stopped=controller.signal.aborted||l.signal.aborted;

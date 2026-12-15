@@ -1,3 +1,4 @@
+import {Setup,Statistics} from "../ai/Setup";
 import {ChatScreen,Pill} from "../ai/Chat";
 import {AISettings} from "../ai/Settings";
 import {Engagements} from "../screens/home/Engagements";
@@ -136,6 +137,7 @@ export function Shell() {
         : id==="home" ? <Timeline/>
         : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>
         : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
+        : id==="setup"?<Setup/>:id==="stats"?account.lease?<Statistics key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id==="ai-settings"?account.lease?<AISettings key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id==="chat"||id==="chat-thread"?account.lease?<ChatScreen key={account.lease.generation} lease={account.lease} id={screen.params.id} post={screen.params.post}/>:<WaitingForAccount/>
         : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>

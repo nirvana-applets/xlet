@@ -1,3 +1,4 @@
+import {count} from "./stats";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import type {Lease} from "../account/boundary";
@@ -107,11 +108,11 @@ export function ChatScreen({lease:l,id,post}:{lease:Lease;id?:string;post?:strin
  </>
 }
 export function Pill({lease}:{lease:Lease}){
- const store=jobs(useHacklet(),lease),items=useSyncExternalStore(store.subscribe,store.get);
+ const c=useHacklet(),store=jobs(c,lease),items=useSyncExternalStore(store.subscribe,store.get);
  const [expanded,show]=useState(false),{navigate}=useRouter(),start=useRef(0);
  const row=items[0];if(!row)return null;
  const dismiss=()=>{show(false);store.dismiss(row.id)};
- return <><button className="answer-pill" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{if(Math.abs(e.changedTouches[0].clientX-start.current)>60)dismiss()}} onClick={()=>show(true)}>{items.length>1?items.length+" · ":""}{row.status==="Ready"?"● "+row.text.slice(0,30):row.status}</button>
+ return <><button className="answer-pill" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{if(Math.abs(e.changedTouches[0].clientX-start.current)>60)dismiss()}} onClick={()=>{if(row.status==="Ready")count(c,lease,"opened");show(true)}}>{items.length>1?items.length+" · ":""}{row.status==="Ready"?"● "+row.text.slice(0,30):row.status}</button>
  {expanded&&<Panel title="Answer" kind="sheet" close={()=>show(false)}><div className="ai"><h2>{row.status}</h2><div className="ai-answer">{row.text}</div>
  {row.stop&&<button className="row" onClick={row.stop}>Stop</button>}
  <button className="row" onClick={()=>{dismiss();navigate(row.status==="Ready"?{screen:"chat-thread",params:{id:row.chat,label:"Chat"},skipGuard:true}:{screen:"chat",skipGuard:true})}}>Open Chat</button>
