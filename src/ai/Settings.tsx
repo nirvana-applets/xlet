@@ -360,6 +360,11 @@ function Editor({
         } catch { throw Error("Invalid model list."); }
         if (!ids.length) throw Error("No models returned. Check access or enter a model ID.");
         list(ids);
+        if(!ids.includes(model)){
+          const candidate=ids.find(id=>/^(gpt-|o[134]|claude-|grok-|openrouter\/auto)/.test(id) &&
+            !/(embedding|audio|image|realtime|transcribe|tts|search|moderation)/.test(id));
+          choose(candidate??"");
+        }
         report("Connected · " + ((performance.now() - start) / 1000).toFixed(1) + " seconds");
         return;
       }

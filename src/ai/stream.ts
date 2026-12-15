@@ -47,6 +47,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
   });
   const anthropic = p.id === "anthropic";
   const aws = bedrock(p.id);
+  const reasoning=/^(?:o[1-9]|gpt-[5-9])/.test(p.model);
   const body = JSON.stringify(p.id==="xai"?{
     model:p.model,stream:true,store:false,max_output_tokens:4096,
     input:[{role:"system",content:system},...messages]
@@ -59,7 +60,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     ...(anthropic
       ? { system, max_tokens: 4096, messages }
       : {
-          ...(p.id === "openai" ? { max_completion_tokens:4096, stream_options: { include_usage: true } } : {max_tokens:4096}),
+          ...(p.id === "openai" ? { ...(reasoning?{}:{max_completion_tokens:4096}), stream_options: { include_usage: true } } : {max_tokens:4096}),
           messages: [{ role: "system", content: system }, ...messages],
         }),
   });
@@ -117,7 +118,7 @@ export function decoder(id="") {
       }
     }
     if (event.choices?.[0]?.finish_reason==="length" || event.delta?.stop_reason==="max_tokens") truncated=true;
-    if (truncated && !alreadyTruncated) answer+="\n\n[Answer truncated]";
+    if (truncated && !alreadyTruncated && answer.trim()) answer+="\n\n[Answer truncated]";
     if (Number.isSafeInteger(event.message?.usage?.input_tokens)) input = event.message.usage.input_tokens +
       (event.message.usage.cache_read_input_tokens ?? 0) + (event.message.usage.cache_creation_input_tokens ?? 0);
     const n = event.usage?.total_tokens ?? event.usage?.output_tokens + input;
