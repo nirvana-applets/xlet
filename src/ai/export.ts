@@ -14,7 +14,14 @@ export function transcript(rows: Transcript[], format: string) {
     .map((e) =>
       [
         ...e.posts.map(
-          (p) => "> " + escape(p.text).replaceAll("\n", "\n> ") + "\n> " + p.url + " · " + e.saved,
+          (p) =>
+            "> " +
+            escape(p.text).replaceAll("\n", "\n> ") +
+            "\n> " +
+            p.url +
+            " · " +
+            e.saved +
+            (p.savedAtMs ? " · " + new Date(p.savedAtMs).toISOString() : ""),
         ),
         "# " + escape(e.title),
         ...e.messages.map(

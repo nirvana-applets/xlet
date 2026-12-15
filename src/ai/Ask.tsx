@@ -85,13 +85,18 @@ export function PrivateRow({
           </button>
         )}
         {!!post.text.trim() && (
-          <button disabled={!enough(post.text) && !thread.length} onClick={() => open("check")}>
-            Check{!enough(post.text) && !thread.length && <small>Too short to check reliably</small>}
+          <button disabled={!enough(post.text)} onClick={() => open("check")}>
+            Check{!enough(post.text) && <small>Too short to check reliably</small>}
           </button>
         )}
         {!!post.media?.length && <button onClick={() => events.media(post, 0, true)}>Download</button>}
         <button onClick={() => events.file?.(post)}>File</button>
       </div>
+      {!enough(post.text) && !!thread.length && (
+        <button className="row" onClick={() => open("check")}>
+          Review loaded thread for Check
+        </button>
+      )}
       {!!replies.length && (
         <button className="row" onClick={() => open("digest")}>
           Ask about {replies.length} loaded replies

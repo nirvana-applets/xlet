@@ -90,6 +90,18 @@
 .app:has(textarea:focus, input:focus, dialog[open]) .answer-pill {
   display: none;
 }
+.chat-foot {
+  border-top: 1px solid var(--divider);
+  max-height: 36vh;
+  overflow: auto;
+}
+.feed .turn {
+  padding: 14px var(--edge);
+  content-visibility: visible;
+}
+.feed .turn.user {
+  margin-inline-end: var(--edge);
+}
 .turn {
   padding: 14px 0;
   content-visibility: auto;

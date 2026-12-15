@@ -645,7 +645,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A8 | P1 | A8 | partial, optional blended rates and reported tokens only | synthetic |
 | A9 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
-| C1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C1 | P0 | A8 | partial, virtual messages and code blocks, limited Markdown | synthetic |
 | C2 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C4 | P0 | A8 | partial, link validation and Keep picker, fresh act landing unverified | synthetic |
@@ -659,7 +659,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K4 | P0 | A8 | partial, review each send, selectable replies, no images | static |
 | K5 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K6 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| K7 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| K7 | P0 | A8 | partial, attributed copies, phone landing unverified | static |
 | K8 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K9 | P0 | A8 | partial, recovery and partition cancellation exercised | synthetic |
 | K10 | P1 | A8 | built, remembered Stay mode | static |
@@ -962,3 +962,9 @@ Health, applet check, typecheck and build passed. Revision 161 installed, UI/pag
 Accept exact post links, discard URL extras and require the target post in a fresh matched act document. Share the existing nonpersistent feed reader. Limit link selection to ten. Include a private Check result only when selected for a JSON export and its scoped content hash matches.
 
 Health, applet check, typecheck and build passed. Revision 162 installed, UI/page gzip 161417/46973 bytes. Synthetic post links accepted, DMs and unrelated routes rejected. Synthetic JSON included a private estimate only when selected. Phone launch blocked live landing and file delivery.
+
+### virtualize conversation history and preserve saved copy times
+
+Reuse the measured list for conversations and bound position memory to 16 threads per lease. Account for prepended rows. Keep follow-up controls outside the scroll viewport. Record snapshot time on explicit attachment and omit it from provider payloads. Disable short single-post checks separately from thread review.
+
+Health, applet check, types and build passed. Installed revision 163. CLI gzip 161760/46973 bytes, Node gzip 161969/47112 bytes. Repeated 90 Wasm calls, synthetic recovery, early refusal, parser, link, Check, export and metadata exclusion checks passed. Device launch blocked visual and performance acceptance.

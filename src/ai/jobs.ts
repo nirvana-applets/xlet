@@ -117,7 +117,7 @@ function create(c: Hacklet, l: Lease) {
           id: target,
           title: question.trim().slice(0, 100),
           post,
-          snapshot: JSON.stringify(posts),
+          snapshot: JSON.stringify(posts.map((p) => ({ ...p, savedAtMs: Date.now() }))),
         });
       if (!old) {
         await db("/jobs", "POST", { id, chat: target, question, provider: p.binding, model: p.model });

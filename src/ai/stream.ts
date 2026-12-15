@@ -1,8 +1,10 @@
 import type { Provider } from "./provider";
 import { base } from "./provider";
 import type { Post, Quoted } from "../shared/post";
-export function postLink(raw:string){
- return /^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([1-9][0-9]{0,19})\/?(?:[?#][^\s]*)?$/.exec(raw)?.[1];
+export function postLink(raw: string) {
+  return /^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([1-9][0-9]{0,19})\/?(?:[?#][^\s]*)?$/.exec(
+    raw,
+  )?.[1];
 }
 export function source(p: Quoted) {
   return {
@@ -13,7 +15,7 @@ export function source(p: Quoted) {
     url: "https://x.com/" + p.author.handle + "/status/" + p.id,
   };
 }
-export type Attachment = ReturnType<typeof source>;
+export type Attachment = ReturnType<typeof source> & { savedAtMs?: number };
 export type Turn = { role: "user" | "assistant"; text: string };
 export function payload(p: Provider, question: string, posts: Attachment[], history: Turn[] = []) {
   const system =
@@ -22,7 +24,12 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
   const messages = history.map((m) => ({ role: m.role, content: m.text }));
   messages.push({
     role: "user",
-    content: posts.length ? JSON.stringify({ quotedPosts: posts, question }) : question,
+    content: posts.length
+      ? JSON.stringify({
+          quotedPosts: posts.map(({ id, author, time, url, text }) => ({ id, author, time, url, text })),
+          question,
+        })
+      : question,
   });
   const anthropic = p.id === "anthropic";
   const body = JSON.stringify({

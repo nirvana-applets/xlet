@@ -1,4 +1,4 @@
-import {LinkPicker} from "./Link";
+import { LinkPicker } from "./Link";
 import { count } from "./stats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
@@ -17,6 +17,7 @@ import { Export } from "../screens/keep/Export";
 import type { Transcript } from "./export";
 import { useToast } from "../ui/feedback";
 
+const conversations = new WeakMap<Lease, Map<string, ReturnType<typeof position>>>();
 const positions = new WeakMap<Lease, ReturnType<typeof position>>();
 export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; post?: string }) {
   const c = useHacklet(),
@@ -43,6 +44,14 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
   const turn = useRef(0);
   if (!positions.has(l)) positions.set(l, position());
   const memory = positions.get(l)!;
+  if (!conversations.has(l)) conversations.set(l, new Map());
+  const memories = conversations.get(l)!;
+  if (id && !memories.has(id)) {
+    if (memories.size >= 16) memories.delete(memories.keys().next().value!);
+    memories.set(id, position());
+  }
+  const threadMemory = memories.get(id ?? "");
+  const [anchor, restore] = useState(0);
   async function load(after = "") {
     const token = ++turn.current;
     wait(true);
@@ -57,6 +66,10 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
         select(chat);
         name(chat.title);
         attach(JSON.parse(chat.snapshot || "[]"));
+        if (after && threadMemory) {
+          threadMemory.top += list.items.reduce((sum, m) => sum + (threadMemory.heights.get(m.id) ?? 156), 0);
+          restore((n) => n + 1);
+        }
         history((old) => [...list.items.reverse(), ...(after ? old : [])]);
         page(list.next);
       } else {
@@ -72,7 +85,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
     }
   }
   const settled = events
-    .filter((e) => !e.stop)
+    .filter((e) => !e.stop && (!id || e.chat === id))
     .map((e) => e.id)
     .join();
   useEffect(() => {
@@ -153,7 +166,9 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
         >
           New chat
         </button>
-        <button className="row" onClick={()=>open("link")}>Attach by link</button>
+        <button className="row" onClick={() => open("link")}>
+          Attach by link
+        </button>
         <button
           className="row"
           onClick={() => navigate({ screen: "ai-settings", params: { label: "AI and integrations" } })}
@@ -243,86 +258,107 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
             </button>
           )}
         />
-      ) : current ? (
-        <section className="ai">
-          <h2>{current.title}</h2>
-          <div className="keep-rail">
-            <button onClick={() => open("rename")}>Rename</button>
-            <button onClick={() => open("pin")}>{current.pinned ? "Unpin" : "Pin"}</button>
-            <button onClick={() => void exportChats()}>Export</button>
-            <button onClick={() => open("delete")}>Delete</button>
-          </div>
-          {attachments.map((p, i) => (
-            <button
-              key={i}
-              className="row qc"
-              onClick={() => navigate({ url: "/" + p.author + "/status/" + p.id, sameDocument: true })}
-            >
-              <span>
-                @{p.author} · Saved copy<small>{p.text.slice(0, 240)} · Current status unknown</small>
-              </span>
-            </button>
-          ))}
-          {next && (
-            <button className="row" disabled={busy} onClick={() => void load(next)}>
-              Older messages
-            </button>
-          )}
-          {!messages.length && <p>No messages yet</p>}
-          {messages.map((m, i) => (
-            <section className={"turn " + m.role} key={m.id}>
-              <strong>
-                {m.role === "user" ? "You" : m.model + (m.tokens ? " · " + m.tokens + " tokens" : "")}
-              </strong>
-              <div className="ai-answer">
-                {m.text.split("```").map((s, k) => (k % 2 ? <pre key={k}>{s}</pre> : s))}
-              </div>
-              {m.role === "assistant" && (
+      ) : current && threadMemory ? (
+        <>
+          <FeedList
+            key={anchor}
+            label="messages"
+            memory={threadMemory}
+            feed={{ ...blank<Message>(), rows: messages, empty: !messages.length }}
+            refresh={() => void load()}
+            reveal={() => {}}
+            busy={busy}
+            empty="No messages yet"
+            header={
+              <section className="ai">
+                <h2>{current.title}</h2>
                 <div className="keep-rail">
-                  <button
-                    onClick={() =>
-                      void navigator.clipboard.writeText(m.text).then(
-                        () => show({ text: "Copied" }),
-                        () => show({ text: "Couldn’t copy" }),
-                      )
-                    }
-                  >
-                    Copy
+                  <button onClick={() => open("rename")}>Rename</button>
+                  <button onClick={() => open("pin")}>{current.pinned ? "Unpin" : "Pin"}</button>
+                  <button onClick={() => void exportChats()}>Export</button>
+                  <button disabled={!!active} onClick={() => open("delete")}>
+                    Delete
                   </button>
-                  <button
-                    onClick={() =>
-                      void c.share({ text: m.text }).catch(() => show({ text: "Couldn’t share" }))
-                    }
-                  >
-                    Share
-                  </button>
-                  {messages[i - 1]?.role === "user" && (
-                    <button
-                      onClick={() => {
-                        write(messages[i - 1].text);
-                        open("ask");
-                      }}
-                    >
-                      Regenerate
-                    </button>
-                  )}
                 </div>
-              )}
-            </section>
-          ))}
-          {active ? (
-            <>
-              <p className="ai-answer">{active.text || active.status}</p>
-              <button className="row" onClick={active.stop}>
-                Stop
+                {attachments.map((p, i) => (
+                  <button
+                    key={i}
+                    className="row qc"
+                    onClick={() => navigate({ url: "/" + p.author + "/status/" + p.id, sameDocument: true })}
+                  >
+                    <span>
+                      @{p.author} · Saved copy {p.savedAtMs && new Date(p.savedAtMs).toLocaleDateString()}
+                      <small>{p.text.slice(0, 240)} · Current status unknown</small>
+                    </span>
+                  </button>
+                ))}
+                {next && (
+                  <button className="row" disabled={busy} onClick={() => void load(next)}>
+                    Older messages
+                  </button>
+                )}
+              </section>
+            }
+            render={(m) => {
+              const i = messages.indexOf(m);
+              return (
+                <section className={"ai turn " + m.role} key={m.id}>
+                  <strong>
+                    {m.role === "user" ? "You" : m.model + (m.tokens ? " · " + m.tokens + " tokens" : "")}
+                  </strong>
+                  <div className="ai-answer">
+                    {m.text.split("```").map((s, k) => (k % 2 ? <pre key={k}>{s}</pre> : s))}
+                  </div>
+                  {m.role === "assistant" && (
+                    <div className="keep-rail">
+                      <button
+                        onClick={() =>
+                          void navigator.clipboard.writeText(m.text).then(
+                            () => show({ text: "Copied" }),
+                            () => show({ text: "Couldn’t copy" }),
+                          )
+                        }
+                      >
+                        Copy
+                      </button>
+                      <button
+                        onClick={() =>
+                          void c.share({ text: m.text }).catch(() => show({ text: "Couldn’t share" }))
+                        }
+                      >
+                        Share
+                      </button>
+                      {!active && messages[i - 1]?.role === "user" && (
+                        <button
+                          onClick={() => {
+                            write(messages[i - 1].text);
+                            open("ask");
+                          }}
+                        >
+                          Regenerate
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            }}
+          />
+          <section className="ai chat-foot">
+            {active ? (
+              <>
+                <p className="ai-answer">{active.text || active.status}</p>
+                <button className="row" onClick={active.stop}>
+                  Stop
+                </button>
+              </>
+            ) : (
+              <button className="button primary" onClick={() => open("ask")}>
+                Ask a follow-up
               </button>
-            </>
-          ) : (
-            <button className="button primary" onClick={() => open("ask")}>
-              Ask a follow-up
-            </button>
-          )}
-        </section>
+            )}
+          </section>
+        </>
       ) : busy ? (
         <Skeleton label="Loading chat" />
       ) : null}
@@ -337,7 +373,16 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           close={close}
         />
       )}
-      {panel==="link"&&<LinkPicker lease={l} close={close} done={posts=>{attach(posts);open("ask")}}/>}
+      {panel === "link" && (
+        <LinkPicker
+          lease={l}
+          close={close}
+          done={(posts) => {
+            attach(posts);
+            open("ask");
+          }}
+        />
+      )}
       {panel === "saved" && (
         <Panel title="Attach from Keep" kind="sheet" close={close}>
           <h2>Choose up to 10 saved posts</h2>
