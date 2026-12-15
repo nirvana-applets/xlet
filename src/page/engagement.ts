@@ -119,7 +119,7 @@ export const postState:Command=({document:doc},a:Attempt)=>{
 // Only the final guard arms the write. A failed opener or missing
 // confirmation before that point cannot have submitted a repost.
 export const cancelRepost:Command=({document:doc},a:Attempt)=>{
-  const safe=()=>a.action==="repost" && !pending.has(a.id) && "x_"+viewer()===a.owner && !signedOut(doc);
+  const safe=()=>a.action==="repost" && !pending.has(a.id) && !!control(doc,a,!a.desired.repost) && "x_"+viewer()===a.owner && !signedOut(doc);
   if(!safe())return {armed:true};
   const css='[role="menu"],[role="menuitem"]';
   const menu=doc.querySelector(css);

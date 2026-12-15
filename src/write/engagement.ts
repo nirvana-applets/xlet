@@ -92,7 +92,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       const outcome=await client.actions.perform(a.owner,key(a),!!a.desired[a.action],owns,async receipt=>{
         const generation=ctx.state.generation;
         const result=await ctx.invoke<{blocked:boolean}>("activateEngagement",{...a,receipt},{deadlineMs:9000});
-        if (a.action==="repost" && result.outcome==="failed" && owns() && generation===ctx.state.generation) {
+        if (a.action==="repost" && (result.outcome==="failed" || result.outcome==="unknown") && owns() && generation===ctx.state.generation) {
           const cleanup=await ctx.invoke<{armed:boolean}>("cancelRepost",a);
           if (cleanup.value?.armed===false || cleanup.completedSteps===1)
             return {...a,fields:{},rejected:[a.action]};
