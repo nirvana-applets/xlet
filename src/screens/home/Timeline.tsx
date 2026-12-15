@@ -15,7 +15,8 @@ import { Panel } from "../../sheets/Panel";
 
 function session() { return {tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
-export function Timeline({postId}:{postId?:string}) {
+type Surface={postId?:string;surface?:string;header?:React.ReactNode};
+export function Timeline({postId,surface,header}:Surface) {
   const {lease}=useAccount();
   const {reload}=useRouter();
   const [expired,set]=useState(false);
@@ -25,12 +26,12 @@ export function Timeline({postId}:{postId?:string}) {
   },[lease]);
   if (!lease) return expired ? <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
   if (!sessions.has(lease)) sessions.set(lease,session());
-  return <Reader key={lease.generation} lease={lease} postId={postId}/>;
+  return <Reader key={lease.generation} lease={lease} postId={postId} surface={surface} header={header}/>;
 }
-function Reader({lease,postId}:{lease:Lease;postId?:string}) {
+function Reader({lease,postId,surface,header}:Surface & {lease:Lease}) {
   const engagement=useEngagement(lease);
   const memory=sessions.get(lease)!;
-  const [filter,select]=useState(postId ?? memory.tab);
+  const [filter,select]=useState(surface ?? postId ?? memory.tab);
   const [menu,change]=useState<Menu>();
   const [outside,setOutside]=useState("");
   const {navigate}=useRouter();
@@ -53,9 +54,9 @@ function Reader({lease,postId}:{lease:Lease;postId?:string}) {
     },
   };
   return <>
-    {!postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
+    {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
-    <Stream render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
+    <Stream header={header} render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
 
     {menu && <PostMenu menu={menu} change={change} toggle={engagement.toggle}/>}
     {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Outside link</h2><p style={{overflowWrap:"anywhere"}}>{outside}</p>
@@ -64,7 +65,7 @@ function Reader({lease,postId}:{lease:Lease;postId?:string}) {
   </>;
 }
 
-function Stream({lease,filter,events,render}:{lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
+function Stream({lease,filter,events,render,header}:{header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
   const client=useHacklet();
   const {boundary}=useAccount();
   const ctx=client.context("primary");
@@ -98,7 +99,7 @@ function Stream({lease,filter,events,render}:{lease:Lease;filter:string;events:P
     };
     const stop=store.subscribe(read);
     if (request.kind==="open") read();
-    if (more || !detail) void boundary.ready().then(()=>{ if (!active || lease.signal.aborted) return; return ctx.invoke(more?"morePosts":"selectTimeline",{filter,refresh:request.kind==="refresh"}); }).then(result=>{
+    if (more || (!detail && !header)) void boundary.ready().then(()=>{ if (!active || lease.signal.aborted) return; return ctx.invoke(more?"morePosts":"selectTimeline",{filter,refresh:request.kind==="refresh"}); }).then(result=>{
       if (!result || !active) return;
       if (result.outcome!=="observed" || (result.value as {blocked?:boolean})?.blocked) fail();
     }).catch(fail);
@@ -122,10 +123,10 @@ function Stream({lease,filter,events,render}:{lease:Lease;filter:string;events:P
     finally {working(false);}
   }
   const focal=detail && feed.rows.find(post=>post.id===filter);
-  return <><FeedList footer={detail && <div>{choices.map(choice=>
+  return <><FeedList header={header} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{choice}</button>)}</div>} feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
-    empty={detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
+    empty={header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
 }

@@ -1,3 +1,5 @@
+import { Edit } from "../screens/profile/Edit";
+import { ProfileScreen } from "../screens/profile/Profile";
 import { Composer } from "../screens/compose/Composer";
 import { Timeline } from "../screens/home/Timeline";
 import { SettingRow } from "../ui/Controls";
@@ -56,7 +58,8 @@ export function Shell() {
   function go(label: string, url?: string) {
     dismiss();
     // Appearance and recovery are local. Keep the verified page underneath.
-    if (url === "/settings") navigate({screen:"local-settings"});
+    if (label==="Profile" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9),sameDocument:true});
+    else if (url === "/settings") navigate({screen:"local-settings"});
     else if (url) navigate({url});
     else navigate({screen:"gap", params:{label}});
   }
@@ -80,7 +83,7 @@ export function Shell() {
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
-        : <strong className="ttl">{tab?.[1] ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl">{tab?.[1] ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
@@ -95,7 +98,9 @@ export function Shell() {
           <button className="button secondary" onClick={() => back()}>Cancel</button>
         </section>
         : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
+        : id==="edit-profile" ? <Edit/>
         : id==="home" ? <Timeline/>
+        : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>
         : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
         : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
@@ -123,7 +128,7 @@ export function Shell() {
         <button className="row" onClick={() => open("Accounts")}><span className="avatar"><Icon name="person"/></span>Accounts<Icon name="more-h"/></button>
         <hr/>
         {rows.map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
-          <Icon name={icon}/><span>{label}{!url && <small>Not available in this app yet</small>}</span></button>)}
+          <Icon name={icon}/><span>{label}{!url && !(label==="Profile" && account.lease?.owner.startsWith("x_handle_")) && <small>Not available in this app yet</small>}</span></button>)}
         <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}

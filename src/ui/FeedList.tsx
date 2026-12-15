@@ -7,7 +7,7 @@ import { Skeleton, Notice } from "./states";
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
 type Props<T> = {
-  footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
+  header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
@@ -25,8 +25,10 @@ function useSkeleton(loading:boolean) {
   return visible;
 }
 
-export function FeedList<T extends Row>({footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
+export function FeedList<T extends Row>({header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
   const port = useRef<HTMLDivElement>(null);
+  const head=useRef<HTMLDivElement>(null);
+  const [inset,setInset]=useState(0);
   const [offset,scroll] = useState(memory.top);
   const [pull,draw] = useState(0);
   const [,measure] = useState(0);
@@ -38,11 +40,17 @@ export function FeedList<T extends Row>({footer,feed, memory, render, empty, ref
     return () => observer.disconnect();
   },[]);
   const skeleton = useSkeleton(!feed.rows.length && !feed.empty && !feed.error);
+  useLayoutEffect(()=>{
+    if (!head.current) return;
+    const watch=new ResizeObserver(([entry])=>setInset(entry.contentRect.height));
+    watch.observe(head.current);
+    return ()=>watch.disconnect();
+  },[!!header]);
   const visible: ReactNode[] = [];
   let y = 0;
   for (const row of feed.rows) {
     const height = memory.heights.get(row.id) ?? 156;
-    if (y + height >= offset - viewport && y <= offset + viewport * 2) {
+    if (y + height + inset >= offset - viewport && y + inset <= offset + viewport * 2) {
       visible.push(<div key={row.id} data-row={row.id} style={{position:"absolute",insetInline:0,top:y}}>
         {feed.stale.has(row.id) && <small className="stale">Last saved view</small>}{render(row)}
       </div>);
@@ -74,7 +82,7 @@ export function FeedList<T extends Row>({footer,feed, memory, render, empty, ref
         const id = child.dataset.row!;
         const h = entry.contentRect.height, old = memory.heights.get(id) ?? 156;
         if (!h || h === old) continue;
-        if (parseFloat(child.style.top) + old <= memory.top) delta += h - old;
+        if (inset + parseFloat(child.style.top) + old <= memory.top) delta += h - old;
         memory.heights.set(id,h);
         changed = true;
       }
@@ -83,10 +91,11 @@ export function FeedList<T extends Row>({footer,feed, memory, render, empty, ref
     });
     node.querySelectorAll("[data-row]").forEach(el => observer.observe(el));
     return () => observer.disconnect();
-  },[feed.rows,offset,viewport,memory,skeleton]);
+  },[feed.rows,offset,viewport,memory,skeleton,inset]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh posts";
   return <div className="feed" ref={port} {...gesture}>
 
+    {header && <div ref={head}>{header}</div>}
     {(pull > 0 || busy) && <div role="status" style={{paddingTop:pull}}>Loading…</div>}
     {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}

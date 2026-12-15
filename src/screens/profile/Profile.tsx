@@ -1,0 +1,96 @@
+import { bioEdits } from "../../write/relationship";
+import {useContext} from "react";
+import {RecoveryContext} from "../settings/Recovery";
+import {Panel} from "../../sheets/Panel";
+import {useToast} from "../../ui/feedback";
+import {useEffect,useState} from "react";
+import {useHacklet,useRouter} from "hacklet/sdk/react";
+import {feedStore} from "hacklet/sdk/data";
+import type {Lease} from "../../account/boundary";
+import {profileScope,type Person,type Profile} from "../../shared/profile";
+import {Notice,Skeleton} from "../../ui/states";
+import {FeedList,position} from "../../ui/FeedList";
+import {blank} from "../../data/feed";
+import {Timeline} from "../home/Timeline";
+import "./profile.css";
+const tabs:Record<string,string>={Posts:"",Replies:"/with_replies",Media:"/media",Highlights:"/highlights",Articles:"/articles",Likes:"/likes",Videos:"/videos",Reposts:"/reposts"};
+const lists:Record<string,string>={"Verified followers":"verified_followers",Followers:"followers",Following:"following","Followers you know":"followers_you_follow"};
+export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;list?:boolean}) {
+  const client=useHacklet();
+  const {navigate}=useRouter();
+  const journal=useContext(RecoveryContext)!;
+  const {show}=useToast();
+  const [confirm,ask]=useState(false);
+  const [busy,work]=useState(false);
+  const [unknown,lock]=useState(false);
+  const [info,set]=useState<Profile>();
+  const [rows,people]=useState<readonly Person[]>([]);
+  const [failed,fail]=useState(false);
+  const [revision,refresh]=useState(0);
+  const [memory]=useState(position);
+  const filter=profileScope(path);
+  const base="/"+path.split("/")[1];
+  const go=(url:string)=>navigate({url,sameDocument:true});
+  const retry=()=>{refresh(n=>n+1);go(path);};
+  useEffect(()=>{
+    if (!filter) return;
+    fail(false);
+    const store=feedStore<Person,Profile>(client.context("primary"),list?"people":"profile",{key:lease.owner.slice(2)+"-"+filter,id:"profile-view",persist:false});
+    const timer=setTimeout(()=>fail(true),12000);
+    function read() {
+      if (lease.signal.aborted) return;
+      const value=store.getSnapshot();
+      if (value.status==="error") fail(true);
+      if (value.status!=="ready" || !store.watch.get().bound) return;
+      if (list && value.items.length) people(value.items);
+      else if (value.value?.handle?.toLowerCase()===base.slice(1).toLowerCase()) set(value.value);
+      else return;
+      clearTimeout(timer);fail(false);
+    }
+    const stop=store.subscribe(read);read();
+    return ()=>{clearTimeout(timer);stop();store.close();};
+  },[lease,client,filter,list,base,revision]);
+  const loading=failed?<Notice title={list?"Couldn’t load accounts":"Couldn’t load this profile"}><button className="button secondary" onClick={retry}>Retry</button></Notice>:<Skeleton label="Loading profile"/>;
+  if (list) return <>
+    <div className="profile-tabs" role="tablist">{Object.entries(lists).map(([label,value])=><button key={value} role="tab" aria-selected={path.endsWith("/"+value)} onClick={()=>go(base+"/"+value)}>{label}</button>)}</div>
+    {rows.length?<FeedList feed={{...blank<Person>(),rows}} memory={memory} refresh={retry} reveal={()=>{}} empty="No accounts" busy={false}
+      render={person=><button className="row" onClick={()=>go("/"+person.handle)}>{person.avatar&&<img className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
+  </>;
+  if (!info || !filter) return loading;
+  const own=lease.owner==="x_handle_"+info.handle.toLowerCase();
+  const date=Date.parse(info.joined??"");
+  async function change(event:Event,follow:boolean) {
+    if (!info || busy) return;
+    ask(false);work(true);
+    const target=info.handle.toLowerCase();
+    const previous=unknown && (await journal.list(lease)).find(a=>a.action==="follow" && a.target===target);
+    const result=unknown?previous?await journal.check(lease,previous):"unknown":
+      await journal.submit(event,lease,{action:"follow",target,desired:{follow}});
+    if (lease.signal.aborted) return;
+    work(false);lock(result==="unknown");
+    if (result!=="observed") show({text:result==="unknown"?"Couldn’t confirm. Check before continuing.":"Couldn’t update this account."});
+  }
+  const header=<section className="profile-head">
+    <div className="cover">{info.banner&&<img alt="" src={info.banner} referrerPolicy="no-referrer"/>}</div>
+    <div className="profile-summary">
+      <div className="profile-actions">{info.avatar?<img alt="" src={info.avatar} referrerPolicy="no-referrer"/>:<span/>}
+        {own && info.bio!==undefined && <button className="button secondary" onClick={()=>{
+          bioEdits.set(lease,{original:info.bio!,value:info.bio!});go("/settings/profile");
+        }}>Edit profile</button>}
+        {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
+          <button className="button secondary" disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
+            {busy?"Updating…":unknown?"Check":info.relationship}</button>}
+        {confirm && <Panel kind="dialog" title="Unfollow" close={()=>ask(false)}><h2>Unfollow @{info.handle}?</h2>
+          <button className="row" onClick={e=>void change(e.nativeEvent,false)}>Unfollow</button><button className="row" onClick={()=>ask(false)}>Cancel</button></Panel>}</div>
+      <h2>{info.name}</h2><small>@{info.handle}</small>
+      {info.bio && <p>{info.bio}</p>}
+      <small>{[info.location,info.link,Number.isFinite(date)?"Joined "+new Date(date).toLocaleDateString("en",{month:"long",year:"numeric"}):""].filter(Boolean).join(" · ")}</small>
+      <div><button onClick={()=>go(base+"/following")}><b>{info.following?.toLocaleString()}</b> Following</button>
+        <button onClick={()=>go(base+"/followers")}><b>{info.followers?.toLocaleString()}</b> Followers</button></div>
+    </div>
+    <div className="profile-tabs" role="tablist">{[...new Set(["Posts","Replies",...info.tabs,"Media"])].filter(t=>own || t!=="Likes").map(label=>
+      <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>go(base+tabs[label])}>{label}</button>)}</div>
+  </section>;
+  if (info.state) return <>{header}<Notice title={info.state}/></>;
+  return <Timeline surface={filter} header={header}/>;
+}

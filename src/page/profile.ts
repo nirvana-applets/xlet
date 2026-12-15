@@ -1,0 +1,138 @@
+import {readBatch,type PageRuntime} from "hacklet/sdk/page";
+import {profileScope,type Person,type Profile} from "../shared/profile";
+import {imageUrl} from "../shared/post";
+import {articles} from "./articles";
+import {timeline} from "./timeline";
+import {signedOut} from "./identity";
+
+export function people(doc:Document) {
+  const rows=new Map<string,Person>();
+  for (const node of [...doc.querySelectorAll('[data-testid=UserCell],[role=listitem],button:has(a[href^="/"])')].slice(0,60)) {
+    if (node.closest("article")) continue;
+    const handle=node.querySelector('a[href^="/"]')?.getAttribute("href")?.match(/^\/(\w{1,15})$/)?.[1];
+    if (!handle || !node.textContent?.toLowerCase().includes("@"+handle.toLowerCase())) continue;
+    const name=node.textContent.split("@")[0].trim().slice(0,80)||handle;
+    rows.set(handle,{id:handle,handle,name,avatar:imageUrl(node.querySelector("img")?.src)});
+  }
+  for (const link of [...doc.querySelectorAll('a[href^="/"]')].slice(0,160)) {
+    if (link.closest("article,nav,[role=tablist]")) continue;
+    const handle=link.getAttribute("href")?.match(/^\/(\w{1,15})$/)?.[1];
+    if (!handle || rows.has(handle)) continue;
+    const box=link.closest('[role=link]')??link;
+    const name=box.textContent?.split("@")[0]?.trim().slice(0,80);
+    if (!name || !box.textContent?.toLowerCase().includes("@"+handle.toLowerCase())) continue;
+    rows.set(handle,{id:handle,handle,name,avatar:imageUrl(box.querySelector("img")?.src)});
+  }
+  for (const span of [...doc.querySelectorAll("span")].slice(0,600)) {
+    const handle=span.textContent?.trim().match(/^@(\w{1,15})$/)?.[1];
+    if (!handle || rows.has(handle) || span.closest("article,nav,header,[role=tablist]")) continue;
+    const box=span.closest('[role=link],[role=button],[data-testid=UserCell],a,button');
+    if (!box || box.querySelectorAll("img").length>2) continue;
+    const name=box.textContent?.split("@")[0].trim().slice(0,80);
+    if (name) rows.set(handle,{id:handle,handle,name,avatar:imageUrl(box.querySelector("img")?.src)});
+  }
+  for (const cell of [...doc.querySelectorAll('[role=link],[data-testid=UserCell]')].slice(0,100)) {
+    if (cell.closest('article,header,nav,[role=tablist]')) continue;
+    const label=cell.textContent??"";
+    const match=label.match(/^([^@]{1,80})@(\w{1,15})(?=Following|Follow|Pending|$)/);
+    if (!match || rows.has(match[2])) continue;
+    rows.set(match[2],{id:match[2],handle:match[2],name:match[1].trim(),avatar:imageUrl(cell.querySelector("img")?.src)});
+  }
+  return [...rows.values()];
+}
+function decode(user:Record<string,any>):Profile|undefined {
+  const legacy=user?.legacy??{},core=user?.core??{};
+  const handle=core.screen_name??legacy.screen_name;
+  if (typeof handle!=="string" || !/^\w{1,15}$/.test(handle)) return;
+  return {id:handle,handle,name:String(core.name??legacy.name??handle).slice(0,80),tabs:[],
+    avatar:imageUrl(user.avatar?.image_url??legacy.profile_image_url_https),banner:imageUrl(legacy.profile_banner_url??user.profile_banner?.image_url),
+    bio:String(user.profile_bio?.description??legacy.description??"").slice(0,500),
+    location:String(user.location?.location??legacy.location??"").slice(0,100),
+    joined:core.created_at??legacy.created_at,link:legacy.entities?.url?.urls?.[0]?.expanded_url,
+    followers:user.relationship_counts?.followers??legacy.followers_count,following:user.relationship_counts?.following??legacy.friends_count};
+}
+export function profileButtons(doc:Document,handle:string) {
+  const anchor=doc.querySelector('a[href="/'+handle+'/following" i]');
+  const tabs=doc.querySelector('[role=tablist]');
+  if (!anchor || !tabs || !/^\w{1,15}$/.test(handle)) return [];
+  return [...doc.querySelectorAll('button,[role=button],a[href="/settings/profile"]')].filter(n=>
+    !n.closest("article,nav,[role=listitem],[role=dialog]") && (n.compareDocumentPosition(tabs)&4) && (n.compareDocumentPosition(anchor)&4));
+}
+export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
+  let listSignature="";
+  const profiles=new Map<string,Profile>();
+  const pending=new Map<string,ReturnType<typeof timeline>>();
+  let signature="";
+  const batch=readBatch(()=>{
+    const doc=page.document,owner=viewer(),path=doc.location.pathname,key=profileScope(path);
+    if (!key || !owner || signedOut(doc)) return;
+    const handle=path.split("/")[1].toLowerCase();
+    const scope=owner+"-"+key;
+    if (/\/(followers|following|verified_followers|followers_you_follow)$/.test(path)) {
+      const selected=doc.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim();
+      if (selected && !["Following","Followers","Verified followers","Followers you know","Verified"].includes(selected)) return;
+      const rows=people(doc);
+      const signature=JSON.stringify([scope,rows]);
+      if (signature===listSignature) return;
+      listSignature=signature;
+      if (rows.length) page.feed("people",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false});
+      return;
+    }
+    const tabs=[...doc.querySelectorAll('[role=tab]')].map(t=>t.textContent?.trim()??"").filter(t=>/^(Posts|Replies|Media|Articles|Highlights|Reposts|Videos|Likes)$/.test(t));
+    const name=[...doc.querySelectorAll('main span,[role=main] span')].find(n=>!n.closest('article') && n.textContent?.trim().toLowerCase()==="@"+handle);
+    const state=[...doc.querySelectorAll('h1,h2,[role=heading]')].map(n=>n.textContent?.trim()).find(t=>t && /^(This account doesn’t exist|Account suspended|These posts are protected|You’re blocked)$/.test(t));
+    const profile=profiles.get(handle);
+    if (!profile && !name && !state) return;
+    const info:Profile={...(profile??{id:handle,handle,name:handle}),tabs,state};
+    const header=profileButtons(doc,handle);
+    info.relationship=header.map(b=>b.textContent?.trim()).find(t=>t && /^(Follow|Following|Pending|Edit profile)$/.test(t));
+    const response=pending.get(key);
+    const rows=(response?.rows.length?response.rows:articles(doc)).filter(row=>
+      row.author.handle.toLowerCase()===handle || !!row.repostedBy || path.endsWith("/likes") && !!response);
+    const empty=[...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article") && /hasn.t posted|hasn.t reposted|no posts yet|hasn.t liked|hasn.t shared/i.test(n.textContent??""));
+    const next=JSON.stringify([scope,info,rows,empty]);
+    if (next===signature) return;
+    signature=next;
+    page.feed("profile",scope).set(info);
+    if (rows.length || response?.end || empty) page.feed("articles",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false,...(response?.end || empty)?{complete:true}:{}});
+  });
+  page.net.tap(["/Following","/Followers","/UserFollowing","/UserFollowers","/BlueVerifiedFollowers"],r=>{
+    const url=new URL(r.url),scope=profileScope(page.location.pathname),owner=viewer();
+    if (!owner || !scope || r.status!==200 || !["https://x.com","https://api.x.com"].includes(url.origin)) return;
+    const kind=scope.split("-").at(-1);
+    if (!kind || !["following","followers","verified_followers","followers_you_follow"].includes(kind)) return;
+    try {
+      const data=JSON.parse(r.body).data;
+      const user=data?.user?.result??data?.user_result_by_screen_name?.result;
+      const instructions=user?.timeline?.timeline?.instructions??user?.timeline_v2?.timeline?.instructions??user?.timeline?.instructions;
+      const items:Person[]=[];
+      for (const i of instructions??[]) for (const entry of i.entries??[]) {
+        const person=decode(entry.content?.itemContent?.user_results?.result);
+        if (person) items.push(person);
+      }
+      if (items.length && decode(user)?.handle.toLowerCase()===scope.split("-")[1])
+        page.feed("people",owner+"-"+scope).publish(items.slice(0,50).map(value=>({key:value.id,value})),{replace:false});
+    } catch { /* No recognized relationship list. */ }
+  });
+  page.net.tap(["/UserByScreenName","/UserOriginalsTimeline","/UserTweets","/UserMedia","/UserReplies","/Likes"],r=>{
+    if (r.status!==200 || !["https://x.com","https://api.x.com"].includes(new URL(r.url).origin)) return;
+    try {
+      const data=JSON.parse(r.body).data;
+      const user=data?.user_result_by_screen_name?.result??data?.user?.result;
+      const info=decode(user);
+      if (!info) return;
+      if (profiles.size>=12) profiles.clear();
+      profiles.set(info.handle.toLowerCase(),info);
+      const key=profileScope(page.location.pathname);
+      const instructions=user.timeline_v2?.timeline?.instructions??user.timeline?.timeline?.instructions??user.timeline?.instructions;
+      if (key && key.startsWith("user-"+info.handle.toLowerCase()+"-") && instructions) {
+        if (pending.size>=8) pending.clear();
+        pending.set(key,timeline({threaded_conversation_with_injections_v2:{instructions}}));
+      }
+      batch.schedule();
+    } catch { /* Keep recognized data. */ }
+  });
+  const observer=new MutationObserver(()=>{if (profileScope(page.location.pathname)) batch.schedule();});
+  page.onDocument(doc=>{observer.disconnect();observer.observe(doc.body,{subtree:true,childList:true});batch.schedule();});
+  return batch.schedule;
+}

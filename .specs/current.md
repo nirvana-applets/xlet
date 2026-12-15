@@ -519,19 +519,19 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | DM-9 | P0 | A4g | blocked, no unlocked session | static |
 | DM-10 | P1 | A4g | blocked, no unlocked session | static |
 | DM-11 | P0 | A4g | blocked, no unlocked session | static |
-| PROF-1 | P0 | A4c | not started | static |
-| PROF-2 | P0 | A4c | not started | static |
-| PROF-3 | P0 | A4c | not started | static |
-| PROF-4 | P0 | A4c | not started | static |
-| PROF-5 | P0 | A4c | not started | static |
-| PROF-6 | P1 | A4c | not started | static |
-| PROF-7 | P1 | A4c | not started | static |
-| FOLLOW-1 | P0 | A4c | not started | static |
-| FOLLOW-2 | P0 | A4c | not started | static |
-| FOLLOW-3 | P1 | A4c | not started | static |
-| EDIT-1 | P0 | A4c | not started | static |
-| EDIT-2 | P1 | A4c | not started | static |
-| EDIT-3 | P0 | A4c | not started | static |
+| PROF-1 | P0 | A4c | partial, header and counts | phone observed |
+| PROF-2 | P0 | A4c | partial, Posts and tabs | phone observed |
+| PROF-3 | P0 | A4c | partial, retry and state labels | static |
+| PROF-4 | P0 | A4c | blocked, protected profile unproven | static |
+| PROF-5 | P0 | A4c | blocked, controls unproven | static |
+| PROF-6 | P1 | A4c | blocked, history source unproven | static |
+| PROF-7 | P1 | A4c | blocked, article source unproven | static |
+| FOLLOW-1 | P0 | A4c | blocked, Following timed out | phone observed |
+| FOLLOW-2 | P0 | A4c | partial, profile driver only, receipt unverified | static |
+| FOLLOW-3 | P1 | A4c | blocked, empty and suggested rows unverified | static |
+| EDIT-1 | P0 | A4c | partial, Bio editor only | phone observed |
+| EDIT-2 | P1 | A4c | blocked, date control unproven | static |
+| EDIT-3 | P0 | A4c | partial, Bio guards only | synthetic |
 | BOOK-1 | P0 | A4f | not started | static |
 | LIST-1 | P0 | A4f | not started | static |
 | LIST-2 | P0 | A4f | not started | static |
@@ -767,3 +767,10 @@ Check, typecheck and build passed. Revision 82 installed, 118523 UI and 35957 pa
 Open an editor in the verified action document. Keep draft text per account, release picker handles, and compare a single submission against the returned author, content, parent, quote and media count. Unknown outcomes remain in recovery. Drafts save text locally only.
 
 Check, typecheck and build passed, revision 87 installed, UI 121654 and page 37006 gzip bytes. Synthetic DOM checks covered the viewer, changed text, wrong reply parent and a matching plain receipt. WebView 83–87: verified one textarea and one Post button in the same document, typed locally, saved a draft, reopened it after install, deleted it and observed the empty state. Opened the composer in System light, Dim and Lights out and restored System. No pixel comparison. At 08:32:55 IST the attempted Post tap opened the host menu. No fill or submission command observed. A second tap was refused by approval review and never dispatched. Reserved the shell corner. No confirmed live post, reply, quote or deletion. Media upload, poll, threads, audience, reply settings, scheduling and recovery after document retirement remain unverified or blocked.
+
+
+### render account headers, post tabs and guarded profile actions
+
+Scope profile data and positions by viewer, handle and tab. Project X’s profile response and filter unrelated posts. Limit relationship controls to the header before the counts. Bio checks the original field before filling and requires a response with the correct owner and value.
+
+Check, typecheck and build passed. Revision 91 installed, 124146 UI and 39732 page bytes gzip. Synthetic route isolation, stale Bio, wrong target and matching response passed. WebView 88–91 opened own profile with counts and posts, More with Delete and Pin (cancelled), Bio with unchanged Save disabled, Following and Back. The test post text was absent from the visible own rows. Following showed Retry instead of accounts. Profile opened in System light, Dim and Lights out, then System restored. No pixel comparison or live write. Follow, unfollow and Bio save remain unverified. Other edit fields, profile states, History and Articles remain open.
