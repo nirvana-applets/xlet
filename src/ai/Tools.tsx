@@ -60,7 +60,7 @@ export function Suggest({
     try {
       if(p.id==="demo"){pick(folders[0].id);open(false);return;}
       const d = decoder(p.id);
-      await send(c, lease, p, request, (s) => d.push(s), a.signal);
+      await send(c, lease, p, request, (s) => d.push(s), a.signal,d.usage);
       const number = d.finish().answer.trim();
       if (!/^[1-9]\d{0,2}$/.test(number) || !folders[+number - 1]) throw Error("No clear suggestion.");
       pick(folders[+number - 1].id);

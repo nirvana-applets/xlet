@@ -158,7 +158,6 @@ function create(c: Hacklet, l: Lease) {
         },
         controller.signal,
         stream.usage,
-        stream.truncated,
       );
       clearInterval(timer);
       const result = stream.finish();

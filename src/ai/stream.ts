@@ -74,7 +74,7 @@ export function decoder(id="") {
       done = true;
       return;
     }
-    if (truncated) return;
+    const alreadyTruncated=truncated;
     let event;
     try { event = JSON.parse(value); } catch { throw Error("Invalid stream event."); }
     if (!event || typeof event!=="object") return;
@@ -92,7 +92,7 @@ export function decoder(id="") {
     }
     if (event.type === "message_stop") done = true;
     const text = event.type==="response.output_text.delta"?event.delta:event.choices?.[0]?.delta?.content ?? event.delta?.text;
-    if (typeof text === "string") {
+    if (!truncated && typeof text === "string") {
       const encoded = new TextEncoder().encode(text);
       if (bytes+encoded.length > 131000) {
         answer += new TextDecoder().decode(encoded.subarray(0,131000-bytes),{stream:true});
@@ -103,14 +103,20 @@ export function decoder(id="") {
       }
     }
     if (event.choices?.[0]?.finish_reason==="length" || event.delta?.stop_reason==="max_tokens") truncated=true;
-    if (truncated) answer+="\n\n[Answer truncated]";
+    if (truncated && !alreadyTruncated) answer+="\n\n[Answer truncated]";
     if (Number.isSafeInteger(event.message?.usage?.input_tokens)) input = event.message.usage.input_tokens +
       (event.message.usage.cache_read_input_tokens ?? 0) + (event.message.usage.cache_creation_input_tokens ?? 0);
     const n = event.usage?.total_tokens ?? event.usage?.output_tokens + input;
     if (Number.isSafeInteger(n) && n >= 0) tokens = n;
   }
   return {
-    usage: () => tokens,
+    usage: () => {
+      if (bedrock(id)) {
+        try { return JSON.parse(buffer).usage?.totalTokens??0; } catch { return 0; }
+      }
+      if(buffer){line(buffer);buffer="";}
+      return tokens;
+    },
     truncated: () => truncated,
     push(s: string) {
       buffer += s;

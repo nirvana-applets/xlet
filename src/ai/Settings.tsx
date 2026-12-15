@@ -323,7 +323,7 @@ function Editor({
         if (bedrock(id)) {
           const stream=decoder(id);
           const test={...previous,model:model.trim()};
-          await send(c,l,test,payload(test,"Reply OK",[]),s=>stream.push(s));
+          await send(c,l,test,payload(test,"Reply OK",[]),s=>stream.push(s),undefined,stream.usage);
           stream.finish();
           report("Connected");
           return;
