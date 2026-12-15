@@ -1,5 +1,5 @@
 import {useHacklet} from "hacklet/sdk/react";
-import {useEffect,useRef,useState} from "react";
+import {useLayoutEffect,useEffect,useRef,useState} from "react";
 import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
 import {imageUrl,mediaImage,videoUrl,type Quoted,type Media} from "../../shared/post";
@@ -9,28 +9,58 @@ import "./media.css";
 
 export function Player({item,inline=false,auto=false}:{item:Media;inline?:boolean;auto?:boolean}){
   const ref=useRef<HTMLVideoElement>(null);
-  const [quality,choose]=useState(0),[failed,fail]=useState(false),[retry,reload]=useState(0);
+  const variants=item.variants??[];
+  const connection=(navigator as Navigator & {connection?:{saveData?:boolean;downlink?:number}}).connection;
+  const budget=connection?.saveData?0:inline?1200000:(connection?.downlink??Infinity)*750000;
+  const initial=variants.findIndex(v=>v.bitrate<=budget);
+  const [quality,choose]=useState(initial<0?Math.max(0,variants.length-1):initial);
+  const [failed,fail]=useState(false),[retry,reload]=useState(0);
+  const [playing,play]=useState(false),[muted,mute]=useState(inline||item.kind==="gif");
+  const [time,tick]=useState(0),[duration,length]=useState(0);
   const position=useRef(0),rate=useRef(1);
-  const url=videoUrl(item.variants?.[quality]?.url);
-  useEffect(()=>{
+  const hls=videoUrl(item.hls,true);
+  const url=videoUrl(variants[quality]?.url)??(hls && document.createElement("video").canPlayType("application/vnd.apple.mpegurl")?hls:undefined);
+  useLayoutEffect(()=>{
     const node=ref.current;
     if(!node)return;
-    const pause=()=>{if(document.hidden)node.pause();};
-    const observer=auto?undefined:new IntersectionObserver(([e])=>{
-      if(e.intersectionRatio<.6) node.pause();
-      else if(auto&&!document.hidden)void node.play().catch(()=>{});
-    },{threshold:[0,.6]});
-    if(auto&&!document.hidden)void node.play().catch(()=>{});
-    observer?.observe(node);document.addEventListener("visibilitychange",pause);
-    return ()=>{observer?.disconnect();document.removeEventListener("visibilitychange",pause);node.pause();};
-  },[url,auto,retry,failed]);
-  if(!url)return <p role="status">No playable MP4 available</p>;
+    let visible=true,resume=false;
+    const sync=()=>{
+      if(document.hidden || !visible){
+        if(!node.paused){resume=true;node.pause();}
+      }else if(resume){
+        resume=false;
+        void node.play().catch(()=>{});
+      }
+    };
+    const observer=new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting;
+      sync();
+    });
+    observer.observe(node);
+    document.addEventListener("visibilitychange",sync);
+    if(!document.hidden)void node.play().catch(()=>{});
+    return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",sync);node.pause();};
+  },[url,retry,failed]);
+  if(!url)return <p role="status">{hls?"This device cannot play HLS video.":"X didn’t provide a playable video."}</p>;
   if(failed)return <button onClick={()=>{fail(false);reload(n=>n+1);}}>Playback failed · Retry</button>;
-  return <><video key={url+retry} ref={ref} playsInline preload={auto?"none":"metadata"} controls autoPlay={!auto} muted={inline||item.kind==="gif"} loop={item.kind==="gif"}
-    src={url} poster={imageUrl(item.poster)} onError={()=>fail(true)} onLoadedMetadata={e=>{e.currentTarget.playbackRate=rate.current;if(position.current)e.currentTarget.currentTime=position.current;}}/>
+  const clock=(s:number)=>Math.floor(s/60)+":"+String(Math.floor(s)%60).padStart(2,"0");
+  return <><div className="movie"><video key={url+retry} ref={ref} playsInline preload={auto?"none":"metadata"} muted={muted} loop={item.kind==="gif"}
+    onPlaying={()=>play(true)} onPause={()=>play(false)} onTimeUpdate={e=>tick(e.currentTarget.currentTime)}
+    src={url} poster={imageUrl(item.poster)} onError={()=>fail(true)} onLoadedMetadata={e=>{
+      const node=e.currentTarget;
+      length(Number.isFinite(node.duration)?node.duration:0);
+      node.playbackRate=rate.current;
+      if(position.current)node.currentTime=position.current;
+    }}/>
+    <div className="transport">
+      <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node)node.paused?void node.play().catch(()=>{}):node.pause();}}>{playing?"Ⅱ":"▶"}</button>
+      <small>{clock(time)} / {clock(duration)}</small>
+      <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current)ref.current.currentTime=Number(e.target.value);}}/>
+      {item.kind!=="gif"&&<button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}>{muted?"Unmute":"Mute"}</button>}
+    </div></div>
     {!inline&&<div className="player-options">
-      <select aria-label="Quality" value={quality} onChange={e=>{position.current=ref.current?.currentTime??0;choose(+e.target.value);}}>
-        {item.variants?.map((v,i)=><option value={i} key={i}>{v.label}</option>)}</select>
+      {!!variants.length&&<select aria-label="Quality" value={quality} onChange={e=>{position.current=ref.current?.currentTime??0;choose(+e.target.value);}}>
+        {item.variants?.map((v,i)=><option value={i} key={i}>{v.label}</option>)}</select>}
       <select aria-label="Playback speed" defaultValue="1" onChange={e=>{rate.current=+e.target.value;if(ref.current)ref.current.playbackRate=rate.current;}}>
         {[.5,.75,1,1.25,1.5,2].map(v=><option key={v} value={v}>{v}×</option>)}</select>
     </div>}</>;

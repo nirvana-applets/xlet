@@ -94,7 +94,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
   viewer=owner;
   const promoted=new Set<string>();
   const previous=new Map<string,string>();
-  const seen=new Map<string,Set<string>>();
+  const seen=new Map<string,Map<string,Post>>();
   const responses=new Map<string,Map<string,Result>>();
   page.net.tap(["/explorePageQuery","/genericTimelineQuery","/ExplorePage","/GenericTimelineById"],r=>{
     const url=new URL(r.url),live=new URL(page.location.href),key=searchScope(live);
@@ -141,10 +141,10 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
       if (["top","live","media"].includes(mode)) {
         const scope=user+"-"+key;
         if (!seen.has(scope) && seen.size>=12) seen.delete(seen.keys().next().value!);
-        const ids=replace?new Set<string>():seen.get(scope)??new Set<string>();
+        const ids=replace?new Map<string,Post>():seen.get(scope)??new Map<string,Post>();
         for(const id of posts.keys()){
-          if(ids.size>=120)ids.delete(ids.values().next().value!);
-          ids.add(id);
+          if(ids.size>=120)ids.delete(ids.keys().next().value!);
+          ids.set(id,posts.get(id)!);
         }
         seen.set(scope,ids);
         if(replace)previous.delete(scope);
@@ -172,6 +172,9 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
     const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>seen.get(scope)?.has(post.id)):[];
     for (const post of posts) {
+      const source=seen.get(scope)?.get(post.id);
+      if (source?.media?.length) post.media=source.media;
+      if (source?.quote) post.quote=source.quote;
       if (post.ad) promoted.add(post.id);
       if (promoted.has(post.id)) post.ad=true;
     }

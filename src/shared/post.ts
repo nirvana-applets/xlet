@@ -1,7 +1,7 @@
 export type Action = "reply" | "repost" | "like" | "views" | "bookmark" | "share";
 export type Outcome = "off" | "on" | "pending" | "failed" | "unknown";
 export type Author = { name:string; handle:string; avatar?:string; badge?:"blue"|"gold"|"government" };
-export type Media = { kind:"image"|"video"|"gif"; poster:string; alt:string; variants?:Variant[]; duration?:string };
+export type Media = { kind:"image"|"video"|"gif"; poster:string; alt:string; variants?:Variant[]; hls?:string; duration?:string };
 export type Quoted = {id:string; author:Author; text:string; media?:Media[]; sensitive?:boolean};
 export type Post = Quoted & {
   linkLabels?:Record<string,string>; focalAlias?:string; edited?:boolean; created?:number; truncated?:boolean; time?:string; ad?:boolean; pinned?:boolean; repostedBy?:string; note?:string;
@@ -24,9 +24,9 @@ export function mediaImage(raw:string,size:"small"|"large") {
   if(url.pathname.startsWith("/media/") && url.searchParams.has("name"))url.searchParams.set("name",size);
   return url.href;
 }
-export function videoUrl(input:unknown) {
+export function videoUrl(input:unknown,hls=false) {
   if (typeof input!=="string" || input.length>2048 || !URL.canParse(input)) return;
   const url=new URL(input);
-  if (url.origin==="https://video.twimg.com" && !url.username && !url.password && /\.mp4$/i.test(url.pathname)) return url.href;
+  if (url.origin==="https://video.twimg.com" && !url.username && !url.password && (hls?/\.m3u8$/i:/\.mp4$/i).test(url.pathname)) return url.href;
 }
 export type Variant={url:string;bitrate:number;label:string};

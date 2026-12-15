@@ -1,3 +1,4 @@
+import {flushSync} from "react-dom";
 import {useState,useEffect,useRef} from "react";
 import {useLongPress} from "hacklet/sdk/react";
 import {mediaImage,type Quoted} from "../../shared/post";
@@ -35,9 +36,9 @@ export function Tile({post,index,events}:{post:Quoted;index:number;events:PostEv
   if(video&&(auto||play))return <div className="ph" ref={host}>
     {auto&&!visible?<img alt={item.alt} decoding="async" loading="lazy" src={mediaImage(item.poster,"small")} referrerPolicy="no-referrer"/>:
     <Player inline auto={auto} item={item}/>}
-    <button className="expand" aria-label="Open player" onClick={()=>events.media(post,index)}>⛶</button></div>;
+    <button className="expand" aria-label="Open player" onClick={()=>flushSync(()=>events.media(post,index))}>⛶</button></div>;
   return <button {...hold} className="ph" aria-label={item.alt||item.kind}
-    onClick={()=>video&&prefs.mode==="Off"&&item.variants?.length?set(true):events.media(post,index)}>
+    onClick={()=>flushSync(()=>video?set(true):events.media(post,index))}>
     {broken?"Open media":<img decoding="async" loading="lazy" referrerPolicy="no-referrer" alt={item.alt} src={original?item.poster:mediaImage(item.poster,"small")} onError={()=>original?fail(true):retryOriginal(true)}/>}
     {video&&<><span className="play"><Icon name="play"/></span>
       <span className="dur">{item.kind==="gif"?"GIF":(prefs.mode==="Off"?"Video ":"")+(item.duration??"Play")}</span></>}

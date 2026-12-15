@@ -29,24 +29,37 @@ export function normalize(input:Json, nested=false):Post|undefined {
     }
   }
   const media:Media[] = [];
-  for (const item of result.media_entities2 ?? legacy.extended_entities?.media ?? legacy.entities?.media ?? []) {
+  const sources=[result.media_entities2,legacy.extended_entities?.media,legacy.entities?.media,result.media_entities]
+    .filter(Array.isArray).flatMap(items=>items.slice(0,4)).filter(Boolean);
+  for (const item of sources) {
     const poster = imageUrl(item.media_url_https ?? item.media_info?.original_img_url ?? item.media_results?.result?.media_info?.original_img_url);
     if (!poster) continue;
     if (item.url) text=text.replace(item.url,"").trimEnd();
     else if (Array.isArray(item.indices) && item.indices[1]===text.length && /^https:\/\/t\.co\/\w+$/.test(text.slice(item.indices[0]))) text=text.slice(0,item.indices[0]).trimEnd();
-    const info=item.video_info??item.media_info?.video_info??item.media_results?.result?.media_info?.video_info;
-    const variants:Variant[]=[];
-    for (const file of (Array.isArray(info?.variants)?info.variants:[]).slice(0,12)) {
+    const existing=media.find(m=>m.poster===poster);
+    const nested=item.media_results?.result;
+    const details=[item,item.media_info,nested,nested?.media_info,nested?.legacy].filter(Boolean);
+    const infos=details.flatMap(value=>[value.video_info,value.videoInfo,value]).filter(Boolean);
+    const info=infos.find(value=>Array.isArray(value.variants));
+    const variants:Variant[]=existing?.variants??[];
+    let hls=existing?.hls;
+    for (const file of infos.flatMap(v=>Array.isArray(v.variants)?v.variants.slice(0,12):[])) {
+      hls??=videoUrl(file?.url,true);
       const url=videoUrl(file?.url);
-      if (!url || file.content_type!=="video/mp4") continue;
+      if (!url || variants.some(v=>v.url===url) || variants.length>=12) continue;
       const size=url.match(/\/(\d+)x(\d+)\//);
-      variants.push({url,bitrate:Number(file.bitrate)||0,label:size?Math.min(+size[1],+size[2])+"p":"MP4"});
+      variants.push({url,bitrate:Number(file.bitrate??file.bit_rate??file.bitRate)||0,label:size?Math.min(+size[1],+size[2])+"p":"MP4"});
     }
     variants.sort((a,b)=>b.bitrate-a.bitrate);
-    const seconds=Math.round(Number(info?.duration_millis)/1000);
+    const seconds=Math.round(Number(info?.duration_millis??info?.durationMillis)/1000);
     const duration=seconds>0?Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):undefined;
-    media.push({poster,variants,duration,kind:item.type==="animated_gif"?"gif":item.type==="video"||info?"video":"image",alt:string(item.ext_alt_text).slice(0,1000)});
-    if (media.length===4) break;
+    const kind=details.some(v=>v.type==="animated_gif"||v.__typename==="ApiAnimatedGif")?"gif":
+      item.type==="video"||info?"video":"image";
+    if (existing) {
+      existing.hls=hls;
+      existing.duration??=duration;
+      if(kind==="gif" || existing.kind==="image")existing.kind=kind;
+    } else if (media.length<4) media.push({poster,variants,hls,duration,kind,alt:string(item.ext_alt_text).slice(0,1000)});
   }
   const post:Post = {id,author:{name:name||handle,handle},text:text.slice(0,8000),
     truncated:text.length>8000 || (!long && !!legacy.truncated),
