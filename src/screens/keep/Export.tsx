@@ -1,3 +1,4 @@
+import {transcript,type Transcript} from "../../ai/export";
 import {useEffect,useRef,useState} from "react";
 import {useHacklet} from "hacklet/sdk/react";
 import {useAccount} from "../../account/Account";
@@ -23,9 +24,9 @@ export function format(rows:Saved[],folders:Folder[],kind:Format,notes:boolean){
   return entries.map(i=>["- [@"+escape(i.snapshot.handle)+"]("+i.url+") · "+i.status+" · "+i.saved,
     "  "+escape(i.snapshot.text),i.folders.length?"  Folders · "+escape(i.folders.join(", ")):"",i.note?"  Note · "+escape(i.note):""].filter(Boolean).join("\n")).join("\n\n");
 }
-export function Export({rows,folders,lease,close}:{rows:Saved[];folders:Folder[];lease:Lease;close:()=>void}){
+export function Export({rows,folders,lease,close,chats}:{chats?:Transcript[];rows:Saved[];folders:Folder[];lease:Lease;close:()=>void}){
   const client=useHacklet(),{boundary}=useAccount();
-  const [kind,choose]=useState<Format>("Links"),[notes,include]=useState(false);
+  const [kind,choose]=useState<Format>(chats?"Markdown":"Links"),[notes,include]=useState(false);
   const [status,report]=useState(""),[busy,wait]=useState(false),[ready,set]=useState(false);
   const task=useRef<{id?:number;stop?:()=>void;cancelled:boolean}>({cancelled:false});
   function cancel(){
@@ -35,15 +36,15 @@ export function Export({rows,folders,lease,close}:{rows:Saved[];folders:Folder[]
   }
   useEffect(()=>cancel,[]);
   async function prepare(){
-    if(busy||!rows.length||lease.signal.aborted)return;
+    if(busy||(!rows.length&&!chats?.length)||lease.signal.aborted)return;
     wait(true);report("Preparing…");
     const t:typeof task.current={cancelled:false};task.current=t;
     try{
       if(rows.length>500)throw Error();
-      const data=new TextEncoder().encode(format(rows,folders,kind,notes));
+      const data=new TextEncoder().encode(chats?transcript(chats,kind):format(rows,folders,kind,notes));
       if(data.length>16*1024*1024)throw Error();
       const [ext,mime]=formats[kind];
-      const result=await client.files.begin({name:"Keep."+ext,mime,size:data.length});
+      const result=await client.files.begin({name:(chats?"Chats.":"Keep.")+ext,mime,size:data.length});
       if(!("transferId" in result))throw Error();
       t.id=result.transferId;t.stop=boundary.track(lease,result);
       if(t.cancelled||lease.signal.aborted){cancel();return;}
@@ -67,15 +68,15 @@ export function Export({rows,folders,lease,close}:{rows:Saved[];folders:Folder[]
     }catch{report("Couldn’t deliver file");}
     finally{cancel();set(false);wait(false);}
   }
-  const preview=format(rows.slice(0,1),folders,kind,notes);
+  const preview=chats?transcript(chats.slice(0,1),kind):format(rows.slice(0,1),folders,kind,notes);
   return <Panel kind="sheet" title="Export" close={close}>
-    <h2>Export · {rows.length} saved {rows.length===1?"copy":"copies"}</h2>
-    <div className="keep-rail">{(Object.keys(formats) as Format[]).map(f=><button key={f} disabled={busy||ready} aria-pressed={kind===f} onClick={()=>choose(f)}>{f}</button>)}</div>
-    {kind!=="Links"&&<label className="row"><input style={{width:"auto"}} type="checkbox" disabled={busy||ready} checked={notes} onChange={e=>include(e.target.checked)}/>Include private notes</label>}
+    <h2>Export · {chats?chats.length+" chats":rows.length+" saved copies"}</h2>
+    <div className="keep-rail">{(Object.keys(formats) as Format[]).filter(f=>!chats||f==="Markdown"||f==="JSON").map(f=><button key={f} disabled={busy||ready} aria-pressed={kind===f} onClick={()=>choose(f)}>{f}</button>)}</div>
+    {!chats&&kind!=="Links"&&<label className="row"><input style={{width:"auto"}} type="checkbox" disabled={busy||ready} checked={notes} onChange={e=>include(e.target.checked)}/>Include private notes</label>}
     <h3>First item</h3><pre className="keep-preview">{preview.slice(0,550)}</pre>
     <small>Up to 500 loaded copies. Text only. PDF, archives and embedded media unavailable.</small>
     <p role="status">{status}</p>
-    {!client.limits.fileTransfer?<button className="row" onClick={()=>void client.share({text:format(rows,folders,kind,notes)}).catch(()=>report("Couldn’t share. Choose fewer items."))}>Share text</button>:
+    {!client.limits.fileTransfer?<button className="row" onClick={()=>void client.share({text:chats?transcript(chats,kind):format(rows,folders,kind,notes)}).catch(()=>report("Couldn’t share. Choose fewer items."))}>Share text</button>:
       ready?<><button className="row" disabled={busy} onClick={()=>void deliver(false)}>Save file</button><button className="row" disabled={busy} onClick={()=>void deliver(true)}>Share file</button></>:
       <button className="button primary" disabled={busy} onClick={()=>void prepare()}>Prepare file</button>}
     <button className="row" onClick={close}>{busy?"Cancel":"Close"}</button>

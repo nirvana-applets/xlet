@@ -1,4 +1,4 @@
-import {Queue} from "../ai/Queue";
+import {ChatScreen,Pill} from "../ai/Chat";
 import {AISettings} from "../ai/Settings";
 import {Engagements} from "../screens/home/Engagements";
 import {KeepScreen} from "../screens/keep/Keep";
@@ -137,9 +137,7 @@ export function Shell() {
         : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>
         : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
         : id==="ai-settings"?account.lease?<AISettings key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
-        : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat</h2>{account.lease&&<Queue lease={account.lease}/>}
-        <p>Add a provider to ask about posts.</p><button className="button primary" onClick={()=>navigate({screen:"ai-settings",params:{label:"AI and integrations"}})}>Set up a provider</button>
-        <button className="button secondary" onClick={() => back()}>Back</button></section>
+        : id==="chat"||id==="chat-thread"?account.lease?<ChatScreen key={account.lease.generation} lease={account.lease} id={screen.params.id} post={screen.params.post}/>:<WaitingForAccount/>
         : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id === "recovery-journal" ? <Recovery/>
         : id==="gap" || ["grok","calls","spaces"].includes(id) ? <Gap label={screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
@@ -148,7 +146,7 @@ export function Shell() {
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
     </main>
     <div className="floating">
-      <ToastRegion/>
+      <ToastRegion/>{account.lease&&!layer&&!step&&id!=="compose"&&<Pill key={account.lease.generation} lease={account.lease}/>}
       {tab && id !== "chat" && id!=="messages" && <button {...hold} className="fab" aria-label="Compose post"
         onClick={() => navigate({screen:"compose"})}><Icon name="plus"/></button>}
     </div>

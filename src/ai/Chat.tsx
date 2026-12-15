@@ -1,0 +1,119 @@
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
+import {useHacklet,useRouter} from "hacklet/sdk/react";
+import type {Lease} from "../account/boundary";
+import {jobs} from "./jobs";
+import {Queue} from "./Queue";
+import {Ask} from "./Ask";
+import {chats,type Chat,type Page,type Message} from "./chats";
+import type {Attachment} from "./stream";
+import {Panel} from "../sheets/Panel";
+import {FeedList,position} from "../ui/FeedList";
+import {blank} from "../data/feed";
+import {keep,type Saved} from "../data/keep";
+import {Skeleton} from "../ui/states";
+import {Export} from "../screens/keep/Export";
+import type {Transcript} from "./export";
+import {useToast} from "../ui/feedback";
+
+const positions=new WeakMap<Lease,ReturnType<typeof position>>();
+export function ChatScreen({lease:l,id,post}:{lease:Lease;id?:string;post?:string}){
+ const c=useHacklet(),{navigate,back}=useRouter(),db=chats(c,l),store=jobs(c,l),{show}=useToast();
+ const events=useSyncExternalStore(store.subscribe,store.get);
+ const [rows,set]=useState<Chat[]>([]),[current,select]=useState<Chat>(),[messages,history]=useState<Message[]>([]);
+ const [next,page]=useState(""),[error,fail]=useState(""),[busy,wait]=useState(true),[panel,open]=useState("");
+ const [q,search]=useState(""),[filter,choose]=useState("All"),[title,name]=useState(""),[initial,write]=useState("");
+ const [saved,library]=useState<Saved[]>([]),[attachments,attach]=useState<Attachment[]>([]),[exported,prepare]=useState<Transcript[]>();
+ const turn=useRef(0);
+ if(!positions.has(l))positions.set(l,position());
+ const memory=positions.get(l)!;
+ async function load(after=""){
+ const token=++turn.current;wait(true);fail("");
+ try{
+ if(id){
+ const [chat,list]=await Promise.all([db<Chat>("/chats/"+id),db<Page<Message>>("/chats/"+id+"/messages?after="+after)]);
+ if(token!==turn.current)return;
+ select(chat);name(chat.title);attach(JSON.parse(chat.snapshot||"[]"));history(old=>[...list.items.reverse(),...(after?old:[])]);page(list.next);
+ }else{
+ const list=await db<Page<Chat>>("/chats?"+new URLSearchParams({after,q,post:post??""}));
+ if(token!==turn.current)return;
+ set(old=>after?[...old,...list.items]:list.items);page(list.next);
+ }
+ }catch{if(token===turn.current)fail("Couldn’t load chats.")}
+ finally{if(token===turn.current)wait(false)}
+ }
+ const settled=events.filter(e=>!e.stop).map(e=>e.id).join();
+ useEffect(()=>{const timer=setTimeout(()=>void load(),q?250:0);return ()=>{clearTimeout(timer);turn.current++}},[q,id,settled]);
+ const close=()=>{open("");prepare(undefined);write("")};
+ async function edit(remove=false){
+ if(!current)return;wait(true);
+ try{
+ await db("/chats/"+id+(remove?"?revision="+current.revision:""),remove?"DELETE":"PUT",remove?undefined:{revision:current.revision,title,pinned:panel==="pin"?!current.pinned:!!current.pinned});
+ close();if(remove)back();else await load();
+ }catch{close();fail("Chat changed. Refresh before editing.")}finally{wait(false)}
+ }
+ async function exportChats(){
+ wait(true);
+ try{
+ const out:Transcript[]=[];let size=0;
+ for(const item of current?[current]:shown){
+ const chat=await db<Chat>("/chats/"+item.id);
+ const all:Message[]=[];let cursor="";
+ do{
+ const list:Page<Message>=await db("/chats/"+chat.id+"/messages?after="+cursor);
+ size+=JSON.stringify(list.items).length;
+ if(size>16000000)throw Error();
+ all.push(...list.items);cursor=list.next;
+ }while(cursor);
+ out.push({chat,messages:all.reverse()});
+ }
+ prepare(out);
+ }catch{fail("Couldn’t prepare export. Try one smaller chat.")}finally{wait(false)}
+ }
+ const shown=rows.filter(r=>filter==="All"||(filter==="Posts")===!!r.post);
+ const active=events.find(x=>x.chat===id&&x.stop);
+ const header=<><Queue lease={l}/><div className="ai">
+ <button className="button primary" onClick={()=>{attach([]);open("ask")}}>New chat</button>
+ <button className="row" onClick={()=>navigate({screen:"ai-settings",params:{label:"AI and integrations"}})}>Set up a provider</button>
+ <button className="row" onClick={()=>{open("saved");void keep(c,l).page("","").then(p=>library(p.bookmarks),()=>{close();fail("Couldn’t load Keep.")})}}>Attach from Keep</button>
+ <h2>Recents</h2><input aria-label="Search chats" placeholder="Search chats" maxLength={64} value={q} onChange={e=>{memory.top=0;search(e.target.value)}}/>
+ <div className="keep-rail">{["All","Posts","General"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>{f}</button>)}
+ {!!shown.length&&<button disabled={busy} onClick={()=>void exportChats()}>Export {shown.length} loaded</button>}</div>
+ {next&&!shown.length&&<button className="row" onClick={()=>void load(next)}>Load more</button>}</div></>;
+ return <>
+ {error&&<button className="row" onClick={()=>void load()}>{error} Retry</button>}
+ {!id?<FeedList label="chats" memory={memory} header={header} feed={{...blank<Chat>(),rows:shown,end:!next,empty:!busy&&!shown.length}} busy={busy} refresh={()=>void load()} more={()=>void load(next)} reveal={()=>{}} empty="No chats here yet" render={r=><button className="row" onClick={()=>navigate({screen:"chat-thread",params:{id:r.id,label:"Chat"}})}><span>{r.pinned?"Pinned · ":""}{r.title}<small>{r.post?"Post":"General"} · {new Date(r.updatedAtMs).toLocaleString()}</small></span></button>}/>
+ :current?<section className="ai"><h2>{current.title}</h2>
+ <div className="keep-rail"><button onClick={()=>open("rename")}>Rename</button><button onClick={()=>open("pin")}>{current.pinned?"Unpin":"Pin"}</button><button onClick={()=>void exportChats()}>Export</button><button onClick={()=>open("delete")}>Delete</button></div>
+ {attachments.map((p,i)=><button key={i} className="row qc" onClick={()=>navigate({url:"/"+p.author+"/status/"+p.id,sameDocument:true})}><span>@{p.author} · Saved copy<small>{p.text.slice(0,240)} · Current status unknown</small></span></button>)}
+ {next&&<button className="row" disabled={busy} onClick={()=>void load(next)}>Older messages</button>}
+ {!messages.length&&<p>No messages yet</p>}
+ {messages.map((m,i)=><section className={"turn "+m.role} key={m.id}><strong>{m.role==="user"?"You":m.model+(m.tokens?" · "+m.tokens+" tokens":"")}</strong>
+ <div className="ai-answer">{m.text.split("```").map((s,k)=>k%2?<pre key={k}>{s}</pre>:s)}</div>
+ {m.role==="assistant"&&<div className="keep-rail"><button onClick={()=>void navigator.clipboard.writeText(m.text).then(()=>show({text:"Copied"}),()=>show({text:"Couldn’t copy"}))}>Copy</button>
+ <button onClick={()=>void c.share({text:m.text}).catch(()=>show({text:"Couldn’t share"}))}>Share</button>
+ {messages[i-1]?.role==="user"&&<button onClick={()=>{write(messages[i-1].text);open("ask")}}>Regenerate</button>}</div>}</section>)}
+ {active?<><p className="ai-answer">{active.text||active.status}</p><button className="row" onClick={active.stop}>Stop</button></>:<button className="button primary" onClick={()=>open("ask")}>Ask a follow-up</button>}
+ </section>:busy?<Skeleton label="Loading chat"/>:null}
+ {panel==="ask"&&<Ask lease={l} posts={attachments} post={current?.post||attachments[0]?.id} chat={id} history={messages.slice(-20)} initial={initial} close={close}/>}
+ {panel==="saved"&&<Panel title="Attach from Keep" kind="sheet" close={close}><h2>Choose up to 10 saved posts</h2>
+ <button className="button primary" disabled={!attachments.length} onClick={()=>open("ask")}>Continue · {attachments.length}</button>
+ {!saved.length&&<p>No saved posts loaded</p>}
+ {saved.map(s=>{const on=attachments.some(p=>p.id===s.itemId);return <button className="row" key={s.itemId} aria-pressed={on} disabled={!on&&attachments.length>=10} onClick={()=>attach(on?attachments.filter(p=>p.id!==s.itemId):[...attachments,{id:s.itemId,url:s.url,author:s.snapshot.handle,time:s.snapshot.created,text:s.snapshot.text}])}>{on?"✓ ":""}{s.snapshot.text.slice(0,100)}</button>})}
+ <button className="row" onClick={close}>Close</button></Panel>}
+ {["delete","rename","pin"].includes(panel)&&<Panel title="Change chat" kind="dialog" close={close}><div className="ai"><h2>{panel==="delete"?"Delete this chat and its messages?":panel==="rename"?"Rename chat":"Change pinned status?"}</h2>
+ {panel==="rename"&&<input aria-label="Title" value={title} maxLength={100} onChange={e=>name(e.target.value)}/>}
+ <button className="row" disabled={busy||!title.trim()} onClick={()=>void edit(panel==="delete")}>{panel==="delete"?"Delete":"Save"}</button><button className="row" onClick={close}>Cancel</button></div></Panel>}
+ {exported&&<Export rows={[]} folders={[]} chats={exported} lease={l} close={close}/>}
+ </>
+}
+export function Pill({lease}:{lease:Lease}){
+ const store=jobs(useHacklet(),lease),items=useSyncExternalStore(store.subscribe,store.get);
+ const [expanded,show]=useState(false),{navigate}=useRouter(),start=useRef(0);
+ const row=items[0];if(!row)return null;
+ const dismiss=()=>{show(false);store.dismiss(row.id)};
+ return <><button className="answer-pill" onTouchStart={e=>start.current=e.touches[0].clientX} onTouchEnd={e=>{if(Math.abs(e.changedTouches[0].clientX-start.current)>60)dismiss()}} onClick={()=>show(true)}>{items.length>1?items.length+" · ":""}{row.status==="Ready"?"● "+row.text.slice(0,30):row.status}</button>
+ {expanded&&<Panel title="Answer" kind="sheet" close={()=>show(false)}><div className="ai"><h2>{row.status}</h2><div className="ai-answer">{row.text}</div>
+ {row.stop&&<button className="row" onClick={row.stop}>Stop</button>}
+ <button className="row" onClick={()=>{dismiss();navigate(row.status==="Ready"?{screen:"chat-thread",params:{id:row.chat,label:"Chat"},skipGuard:true}:{screen:"chat",skipGuard:true})}}>Open Chat</button>
+ <button className="row" onClick={dismiss}>Dismiss</button></div></Panel>}</>
+}

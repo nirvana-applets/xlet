@@ -621,12 +621,12 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | L10 | P2 | A7 | blocked, flat service | static |
 | L11 | P0 | A7 | built, folder removal preserved copy | phone observed |
 | ARCH-1 | P0 | A7 | create-only text snapshot with source, time and namespace | phone observed and synthetic |
-| E1 | P0 | A7 | partial, loaded copies and selection, preview | phone observed |
+| E1 | P0 | A7 | partial, JSON and Markdown for loaded chats | synthetic |
 | E2 | P0 | A7 | Links, Markdown, CSV | synthetic |
 | E3 | P0 | A7 | partial, JSON saved, no chats or live flags | phone observed |
 | E4 | P0 | A7 | blocked, PNG cards absent | static |
 | E5 | P1 | A7 | partial, text Markdown only | synthetic |
-| E6 | P0 | A7 | waiting for Chat | static |
+| E6 | P0 | A7 | partial, JSON and Markdown for loaded chats | synthetic |
 | E7 | P1 | A7 | waiting for Chat | static |
 | E8 | P0 | A7 | partial, foreground transfer and cancel, no archive | phone observed |
 | E9 | P0 | A7 | blocked, no image cards | static |
@@ -642,28 +642,28 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A8 | P1 | A8 | not started | static |
 | A9 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
-| C1 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
-| C2 | P0 | A8 | partial, local database only | synthetic |
-| C3 | P0 | A8 | partial, local database only | synthetic |
-| C4 | P0 | A8 | not started | static |
-| C5 | P1 | A8 | not started | static |
-| C6 | P1 | A8 | partial, local database only | synthetic |
+| C1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C2 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C4 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C5 | P1 | A8 | blocked, images and notifications unavailable | static |
+| C6 | P1 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C7 | P1 | A8 | built, connection and storage journeys unverified | static |
 | C8 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
 | K1 | P0 | A8 | partial, review each send, no images or replies yet | static |
 | K2 | P0 | A8 | partial, review each send, no images or replies yet | static |
-| K3 | P0 | A8 | not started | static |
+| K3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K4 | P0 | A8 | partial, review each send, no images or replies yet | static |
-| K5 | P0 | A8 | not started | static |
-| K6 | P0 | A8 | not started | static |
-| K7 | P0 | A8 | not started | static |
-| K8 | P0 | A8 | not started | static |
+| K5 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| K6 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| K7 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| K8 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K9 | P0 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | K10 | P1 | A8 | not started | static |
 | K11 | P1 | A8 | not started | static |
-| K12 | P2 | A8 | not started | static |
+| K12 | P2 | A8 | blocked, images and notifications unavailable | static |
 | K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
-| PILL-1 | P0 | A8 | not started | static |
+| PILL-1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | V1 | P0 | A8f | blocked, provider capabilities unavailable | static |
 | V2 | P0 | A8f | not started | static |
 | V3 | P0 | A8f | not started | static |
@@ -911,3 +911,9 @@ Health, check, types and build passed. UI/page gzip 149822/46973 bytes, revision
 Keep streams outside screens. Save changed text every 600 ms. Bind retries to the saved provider generation, model and account. Show the duplicate charge warning before retry. Cancellation during account teardown is best effort. Queue reads currently stop after at least 100 jobs.
 
 Health, applet check, types and build passed. UI/page gzip 151425/46973 bytes, revision 152 installed. Synthetic offline, midstream network loss, checkpoint, explicit recovery and atomic finish passed with the compiled module. Phone launch blocked. Account switch and retirement not verified, needs the developer.
+
+### open recent chats and export attributed conversations
+
+Add virtual Recents, title and text search, pinned chats, rename and deletion, Keep attachments, follow-ups, code blocks, answer pill and export. First 50 Keep items and 20 recent messages for context. No pasted link retrieval, full Markdown, PDF, image attachment or remote sync.
+
+Servelet health, applet check, types and build passed. UI/page gzip 154011/46973 bytes. Revision 153 installed. Synthetic JSON excluded binding metadata. Markdown preserved attribution and escaped image syntax. T3 launch blocked phone checks including visual comparison and file delivery.

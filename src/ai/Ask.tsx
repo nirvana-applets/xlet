@@ -1,3 +1,4 @@
+import {chats,type Page,type Chat} from "./chats";
 import {jobs,type Job} from "./jobs";
 import {useEffect,useRef,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
@@ -13,11 +14,13 @@ import type {Lease} from "../account/boundary";
 
 export function PrivateRow({post,events,related}:{post:Post;events:PostEvents;related:readonly Post[]}){
  const {lease}=useAccount(),[mode,open]=useState("");
+ const c=useHacklet(),{navigate}=useRouter(),[count,set]=useState(0);
+ useEffect(()=>{if(lease&&!post.ad)void chats(c,lease)<Page<Chat>>("/chats?post="+post.id).then(r=>set(r.items.length),()=>{})},[lease,post.id,mode]);
  if(!lease||post.ad)return null;
  const thread=related.slice(0,Math.max(0,related.findIndex(x=>x.id===post.id))).filter(x=>x.author.handle===post.author.handle&&!x.ad);
  const posts=[...thread.slice(-10),post,...(post.quote?[post.quote]:[])].map(source);
  return <><div className="private-actions"><Icon name="lock" size={16}/>
- <button onClick={()=>open("ask")}>Ask</button>
+ <button onClick={()=>open("ask")}>Ask</button>{count>0&&<button onClick={()=>navigate({screen:"chat",params:{post:post.id}})}>{count} chats</button>}
  {!!post.media?.length&&<button onClick={()=>events.media(post,0,true)}>Download</button>}
  <button onClick={()=>events.file?.(post)}>File</button></div>
  {mode==="ask"&&<Ask lease={lease} posts={posts} post={post.id} close={()=>open("")}/>}</>
