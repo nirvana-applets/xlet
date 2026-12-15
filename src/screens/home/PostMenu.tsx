@@ -51,7 +51,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   };
   const copy=async()=>{
     try { await navigator.clipboard.writeText(url); close(); show({text:"Link copied"}); }
-    catch { await share(); }
+    catch { show({text:"Couldn’t copy link"}); }
   };
   const title={repost:"Repost",share:"Share post",more:"Post options"}[kind];
   return <Panel kind="sheet" title={title} close={close}>
@@ -72,6 +72,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
     </>}
     {kind==="more" && <>
       {menu.events&&menu.related&&<PrivateRow post={post} events={menu.events} related={menu.related}/>}
+      <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
       {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
       <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/quotes",sameDocument:true,skipGuard:true});}}><Icon name="chart"/>View post engagements</button>

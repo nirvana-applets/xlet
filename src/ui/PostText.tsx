@@ -1,9 +1,11 @@
+import {useRouterActions} from "hacklet/sdk/react";
 import { useState } from "react";
 import type { Post } from "../shared/post";
 import type { PostEvents } from "./PostCell";
 
 const entity=/(https?:\/\/[^\s<>]+|(?<![\w@])@[a-z0-9_]{1,15}\b|(?<![\p{L}\d_])[#$][\p{L}\d_]+)/giu;
 export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:boolean}) {
+  const {viewWebsite}=useRouterActions();
   const [expanded,set]=useState(false);
   const shorten=!expanded && !focal && post.text.length>420;
   const parts=(shorten?post.text.slice(0,420)+"…":post.text).split(entity);
@@ -22,7 +24,7 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
       }}>{label}</a>;
     })}
     {(shorten || (!focal && post.truncated)) && <button className="showmore" onClick={()=>shorten?set(true):events.open(post)}> Show more</button>}
-    {focal && post.truncated && <small>Full text not available</small>}
+    {focal && post.truncated && <button className="lk" onClick={()=>viewWebsite("primary")}>Read on X ↗︎ opens website</button>}
     {!post.text && !focal && <button className="lk" onClick={()=>events.open(post)}>Open post</button>}
   </div>;
 }

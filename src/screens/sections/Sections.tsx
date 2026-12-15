@@ -24,7 +24,7 @@ function NotificationRow({row,open}:{row:Entry;open:()=>void}) {
   </button>;
 }
 export function Sections({lease,path}:{lease:Lease;path:string}) {
-  const {navigate,reload}=useRouter();
+  const {viewWebsite,navigate,reload}=useRouter();
   const client=useHacklet();
   const key=section(path);
   const journal=useContext(RecoveryContext)!;
@@ -87,7 +87,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     const stop=store.subscribe(read);read();
     return ()=>{clearTimeout(deadline);route();stop();store.close();};
   },[lease,key,revision,client]);
-  if (!key) return <Notice title="This page isn’t available"/>;
+  if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
   if (!positions.has(lease)) positions.set(lease,new Map());
   const cache=positions.get(lease)!;
   if (!cache.has(key)) {

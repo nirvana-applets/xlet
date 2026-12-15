@@ -2,7 +2,7 @@ import { useRouterActions } from "hacklet/sdk/react";
 import { useToast } from "../../ui/feedback";
 
 export function Unavailable({ url }: { url: string | null }) {
-  const { back } = useRouterActions();
+  const { back,viewWebsite,navigate } = useRouterActions();
   const { show } = useToast();
   const page = url ? new URL(url) : null;
   async function copy() {
@@ -12,8 +12,9 @@ export function Unavailable({ url }: { url: string | null }) {
     } catch { show({ text: "Couldn't copy the link" }); }
   }
   return <section className="unavailable">
-    <h2>This page isn't available in the app yet</h2>
-    {page?.origin === "https://x.com" && <p>{page.host}{page.pathname}</p>}
+    {page?.origin==="https://x.com"?
+      <button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>:
+      <button className="button primary" onClick={()=>navigate({url:"/home",mode:"replace",sameDocument:true})}>Return Home</button>}
     <button className="button secondary" onClick={() => back()}>Back</button>
     {page?.origin === "https://x.com" && <button className="button" onClick={copy}>Copy link</button>}
   </section>;

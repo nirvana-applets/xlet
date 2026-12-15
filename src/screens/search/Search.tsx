@@ -89,7 +89,7 @@ export function SearchEntry({lease,initial,people=false}:{lease:Lease;initial:st
 }
 export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   const key=searchScope(url);
-  const {navigate}=useRouter();
+  const {viewWebsite,navigate}=useRouter();
   const client=useHacklet();
   const query=url.searchParams.get("q")??"";
   const explore=url.pathname.startsWith("/explore");
@@ -120,7 +120,7 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
     const stop=store.subscribe(read);read();
     return ()=>{route();stop();store.close();};
   },[lease,client,key,revision,showPosts]);
-  if (!key) return <Notice title="This search isn’t available"/>;
+  if (!key) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
   const tabs=<div role="tablist" className="profile-tabs">{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
     <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{!explore&&active===id&&<Icon size={16} name={id==="user"?"people":id==="media"?"image":id==="list"?"list":id==="live"?"clock":"sparkle"}/>} {label}</button>)}</div>;
 

@@ -2,7 +2,7 @@ import {useRouter} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
 import {Sections} from "./Sections";
 import {Timeline} from "../home/Timeline";
-import {Notice} from "../../ui/states";
+
 export function Overview({path,lease}:{path:string;lease:Lease}) {
   const {navigate,viewWebsite}=useRouter();
   const match=path.match(/^\/i\/communities\/(\d{1,20})(?:\/(about|members))?$/);
@@ -10,7 +10,7 @@ export function Overview({path,lease}:{path:string;lease:Lease}) {
     <h2 style={{paddingInline:"var(--edge)"}}>{path.endsWith("suggested")?"Explore Communities":"Plans and benefits"}</h2>
     <Sections key={path} path={path} lease={lease}/>
   </>;
-  if (!match) return <Notice title="Community unavailable"/>;
+  if (!match) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>;
   const base="/i/communities/"+match[1];
   return <>
     <button className="row" onClick={()=>{if(!lease.signal.aborted)viewWebsite("primary");}}>Manage membership on X ↗︎ opens website</button>

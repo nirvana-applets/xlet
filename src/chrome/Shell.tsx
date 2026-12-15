@@ -129,7 +129,7 @@ export function Shell() {
     else if (label==="Profile" && account.lease?.handle) navigate({url:"/"+account.lease.handle,sameDocument:true});
     else if (label==="Lists" && account.lease?.handle) navigate({url:"/"+account.lease.handle+"/lists",sameDocument:true});
     else if (url) navigate({url,sameDocument:true});
-    else navigate({screen:"gap", params:{label}});
+
   }
   function choose([key,, ,url]: typeof tabs[number]) {
     hide(false);
@@ -190,7 +190,7 @@ export function Shell() {
         : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id === "recovery-journal" ? <Recovery/>
         : id==="hashtag"?<Skeleton label="Opening search"/>
-        : id==="site-action" || id==="gap" || ["grok","calls","spaces"].includes(id) ? <SiteAction label={id==="site-action"?(currentUrl.pathname==="/logout"?"Log out":"Security"):screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
+        : id==="site-action" || ["grok","calls","spaces"].includes(id) ? <SiteAction label={id==="site-action"?(currentUrl.pathname==="/logout"?"Log out":"Security"):screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
         : id==="settings" ? <Settings key={screen.key} path={currentUrl.pathname} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
         : ["communities","community","premium"].includes(id) ? account.lease?<Overview path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
@@ -252,8 +252,7 @@ export function Shell() {
       </>}
       {layer === "Compose" && <>
         <button className="row" onClick={() => {dismiss();navigate({screen:"drafts"});}}><Icon name="drafts"/>Drafts</button>
-        <button className="row" onClick={() => go("GIF library")}><Icon name="gif"/>GIF library</button>
-        <button className="row" onClick={() => go("Create a Space")}><Icon name="spaces"/>Create a Space</button>
+
         <button className="row" onClick={() => { dismiss(); navigate({screen:"compose"}); }}><Icon name="plus"/>Post</button>
       </>}
       <button className="button secondary" onClick={dismiss}>Close</button>

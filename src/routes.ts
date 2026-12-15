@@ -88,5 +88,5 @@ export const options: RouterOptions = {
   routes, decide: context => context.pin === "user" &&
     (!limitedPin || (chatUnlock?chatPage(context.url):protectedStep(context.url))) ? "website" : "custom",
   screens: ["setup","stats","ai-settings","keep","chat", "chat-thread", "compose",
-    "recovery-journal", "search-entry", "gap"],
+    "recovery-journal", "search-entry"],
 };
