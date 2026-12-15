@@ -164,7 +164,7 @@ export function createBoundary(client: Hacklet) {
         if (!current(ticket) || !store) { failed.push(name); continue; }
         try { await store.erase?.(ticket.owner); } catch { failed.push(name); }
       }
-      if (current(ticket)) await clear();
+      if (!failed.length && current(ticket)) await clear();
       return failed;
     },
     dispose() { stop(); viewer.close(); lifetime.abort(); listeners.clear(); },

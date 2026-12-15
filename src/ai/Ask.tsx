@@ -187,7 +187,8 @@ export function Ask({
   let input: ReturnType<typeof payload> | undefined,
     problem = "";
   try {
-    if (p && question.trim()) input = payload(p, question, included, history);
+    if (p && !p.model.trim()) problem="Choose a model in provider settings or enter one for this question.";
+    else if (p && question.trim()) input = payload(p, question, included, history);
   } catch {
     problem = "Too much context. Use a shorter question or fewer posts.";
   }

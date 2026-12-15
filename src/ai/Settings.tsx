@@ -2,7 +2,7 @@ import { Mutes } from "./Tools";
 import { Prompts } from "./Setup";
 import { jobs } from "./jobs";
 import { useAccount } from "../account/Account";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
 import type { Lease } from "../account/boundary";
 import { SettingRow } from "../ui/Controls";
@@ -31,6 +31,18 @@ import {
 import "./ai.css";
 export function AISettings({ lease: l }: { lease: Lease }) {
   const { boundary } = useAccount();
+  const erasing=useRef(false);
+  const [eraseState,markErase]=useState<"idle"|"busy"|"failed">("idle");
+  async function erase() {
+    if (erasing.current || l.signal.aborted) return;
+    erasing.current=true;
+    markErase("busy");
+    try {
+      const failed=await boundary.erase(l,["providers","chats"]);
+      markErase(failed.length?"failed":"idle");
+    } catch { markErase("failed"); }
+    finally { erasing.current=false; }
+  }
   const c = useHacklet(),
     { navigate } = useRouter();
   const [data, set] = useState<Settings>(),
@@ -155,20 +167,14 @@ export function AISettings({ lease: l }: { lease: Lease }) {
         onPress={() => open("erase")}
       />
       {panel === "erase" && (
-        <Panel kind="dialog" title="Erase AI data" close={close}>
+        <Panel kind="dialog" title="Erase AI data" close={()=>{if(!erasing.current)close();}}>
           <h2>Erase AI data?</h2>
           <p>This permanently deletes this account’s chats, keys and AI settings.</p>
-          <button
-            className="row"
-            onClick={() =>
-              void boundary.erase(l, ["providers", "chats"]).then((f) => {
-                if (f.length) fail("Some data remains. Retry erase.");
-              })
-            }
-          >
-            Erase AI data
+          {eraseState==="failed" && <p role="alert">Some data remains.</p>}
+          <button className="row" disabled={eraseState==="busy"} onClick={()=>void erase()}>
+            {eraseState==="busy"?"Erasing…":eraseState==="failed"?"Retry erase":"Erase AI data"}
           </button>
-          <button className="row" onClick={close}>
+          <button className="row" disabled={eraseState==="busy"} onClick={close}>
             Cancel
           </button>
         </Panel>
@@ -235,7 +241,7 @@ function Editor({
   const [origin, url] = useState(previous?.origin ?? entry.origin ?? ""),
     [model, choose] = useState(
       previous?.model ??
-        ({ openai: "gpt-4o-mini", xai: "grok-3", pangram: "Pangram" } as Record<string, string>)[id] ??
+        ({ pangram: "Pangram" } as Record<string, string>)[id] ??
         "",
     );
   const [note, report] = useState(""),
@@ -245,23 +251,32 @@ function Editor({
   const [rate, price] = useState(String(previous?.rate ?? "")),
     [limit, cap] = useState(String(previous?.limit ?? ""));
   const key = binding(l.owner, id);
+  const [present,markPresent]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    if (id!=="keyless") void c.secrets.has(binding(l.owner,id)).then(r=>{
+      if (active && "present" in r && r.present) markPresent(true);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[c,l,id]);
   async function run(action: string) {
     if (busy || l.signal.aborted) return;
     wait(true);
     report("");
     try {
-      if (action === "remove" && previous) {
-        revoke(previous);
+      if (action === "remove") {
+        if (previous) revoke(previous);
         const r = await c.secrets.delete(key);
         if (!("deleted" in r)) throw Error(unavailable);
-        await jobs(c, l).remove(previous);
+        markPresent(false);
+        if (previous) await jobs(c, l).remove(previous);
         await save(c, l, (s) => ({ ...s, providers: s.providers.filter((p) => p.id !== id) }));
         close();
         return;
       }
       if (!ready) throw Error(unavailable);
       const dest = originOf(origin.trim());
-      if (!model.trim() || new TextEncoder().encode(model).length > 128) throw Error("Enter a model name.");
+      if ((!model.trim() && action!=="key" && action!=="test") || new TextEncoder().encode(model).length > 128) throw Error("Enter a model name.");
       if (action === "test" && previous) {
         const start = performance.now();
         let body = "";
@@ -305,6 +320,7 @@ function Editor({
           report("Cancelled");
           return;
         }
+        markPresent(true);
         if (previous) {
           revoke(previous);
           await jobs(c, l).remove(previous);
@@ -366,7 +382,7 @@ function Editor({
         {id !== "pangram" && (
           <>
             <label>
-              Model
+              Model · enter a name or save the key first, then load models
               <input list="models" value={model} maxLength={128} onChange={(e) => choose(e.target.value)} />
             </label>
             <datalist id="models">
@@ -419,6 +435,10 @@ function Editor({
                 </button>
               </>
             )}
+          </>
+        )}
+        {(previous || present) && (
+          <>
             <button className="row" disabled={busy} onClick={() => void run("remove")}>
               Remove provider and key
             </button>

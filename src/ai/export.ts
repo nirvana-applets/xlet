@@ -1,15 +1,22 @@
 import type { Chat, Message } from "./chats";
-import type { Attachment } from "./stream";
+import { postLink, type Attachment } from "./stream";
 export type Transcript = { chat: Chat; messages: Message[] };
+function attachments(raw?: string): Attachment[] {
+  try {
+    const rows=JSON.parse(raw || "[]");
+    return Array.isArray(rows)?rows.filter(p=>p && typeof p.text==="string" &&
+      typeof p.url==="string" && typeof p.id==="string" && postLink(p.url)===p.id):[];
+  } catch { return []; }
+}
 export function transcript(rows: Transcript[], format: string) {
   const entries = rows.map(({ chat, messages }) => ({
     title: chat.title,
-    posts: JSON.parse(chat.snapshot || "[]") as Attachment[],
+    posts: attachments(chat.snapshot),
     saved: "Saved copy · current status unknown",
     messages,
   }));
   if (format === "JSON") return JSON.stringify(entries, null, 2);
-  const escape = (s: string) => s.replace(/[\\`*_{}[\]()<>#!|~]/g, "\\$&");
+  const escape = (s: string) => s.replace(/\r\n?/g,"\n").replace(/[\\`*_{}[\]()<>#!|~.+=-]/g, "\\$&");
   return entries
     .map((e) =>
       [
@@ -18,10 +25,10 @@ export function transcript(rows: Transcript[], format: string) {
             "> " +
             escape(p.text).replaceAll("\n", "\n> ") +
             "\n> " +
-            p.url +
+            "<"+p.url.split(/[?#]/,1)[0]+">" +
             " · " +
             e.saved +
-            (p.savedAtMs ? " · " + new Date(p.savedAtMs).toISOString() : ""),
+            (typeof p.savedAtMs==="number" && Number.isFinite(new Date(p.savedAtMs).getTime()) ? " · " + new Date(p.savedAtMs).toISOString() : ""),
         ),
         "# " + escape(e.title),
         ...e.messages.map(
