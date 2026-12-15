@@ -104,3 +104,4 @@
 .post .hd { margin-bottom:-6px }
 .post .hd .icon-button { color:var(--ink-2); margin-right:-10px }
 .post .hd .icon-button svg { width:18px; height:18px }
+.like.pending:has(svg) { color:var(--like) }

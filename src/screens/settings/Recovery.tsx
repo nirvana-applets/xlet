@@ -11,6 +11,7 @@ export function Recovery() {
   const journal = useContext(RecoveryContext)!;
   const [revision,refresh] = useState(0);
   const [result,set] = useState<{generation:number; rows:Attempt[]|null}>();
+  const [confirmed,remember]=useState<Attempt>();
   const [busy,checking] = useState("");
   const {show} = useToast();
   useEffect(() => {
@@ -27,6 +28,15 @@ export function Recovery() {
   return <section style={{padding:"var(--edge)"}}>
     <p>These actions may or may not have reached X. Check reads the current state without sending anything again.</p>
     {!result.rows.length && <Notice title="No unconfirmed actions"/>}
+    {confirmed?.owner===lease.owner && <button className="row" disabled={!!busy} onClick={async e=>{
+      checking(confirmed.id);
+      const result=await journal.submit(e.nativeEvent,lease,{action:"like",target:confirmed.target,desired:{like:false}});
+      checking("");
+      if (!boundary.current(lease)) return;
+      if (result==="observed" || result==="unknown") remember(undefined);
+      show({text:result==="observed"?"Like removed":result==="unknown"?"Couldn’t confirm. Check the action.":"Couldn’t remove Like"});
+      refresh(n=>n+1);
+    }}>Undo confirmed Like</button>}
     {result.rows.map(a => <div key={a.id} className="row">
       <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
       <Button label="Check" working="Checking" variant="secondary" disabled={!!busy} run={async () => {
@@ -34,6 +44,7 @@ export function Recovery() {
         const outcome = await journal.check(lease,a);
         checking("");
         if (!boundary.current(lease)) return;
+        if (outcome==="observed" && a.action==="like" && a.desired.like) remember(a);
         show({text:outcome === "observed" ? "Confirmed" : outcome === "failed" ? "Action failed" : "Couldn’t confirm this action"});
         refresh(n=>n+1);
       }}/>

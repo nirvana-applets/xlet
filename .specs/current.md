@@ -228,7 +228,7 @@ Planned verification levels (decision-0010, authority updated by decision-0021):
 
 | Write | Started from | Runs at | Receipt tied to the attempt | Partial and unknown | Level now | Reqs | Census |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Like, unlike | Action row | Post's page or `act` at the post URL | FavoriteTweet / UnfavoriteTweet for that post id, and the viewer flag | Unknown → Check re-reads the flag | V-live | ACT-1 | Blocked. Like located once on a status-linked article. Unlike and receipt unverified. |
+| Like, unlike | Action row | Post's page or `act` at the post URL | FavoriteTweet / UnfavoriteTweet for that post id, and the viewer flag | Unknown → Check re-reads the flag | V-live | ACT-1 | Observed. FavoriteTweet, inverse Liked and fresh read. Unlike verified via Check only. |
 | Repost, undo | `SH-repost` | Same | CreateRetweet / DeleteRetweet for that post id | Same | V-live | ACT-2 | Blocked. Repost located on that article. Confirm and undo not prepared. |
 | Bookmark, remove on X | Action row, per-row control | Same | CreateBookmark / DeleteBookmark for that post id; separate from local filing | Local filing has its own outcome | V-live | ACT-3, L3 | Blocked. Bookmark located on that article. Removal and receipt unverified. |
 | Clear all bookmarks | `MN-bookmarks` | `/i/bookmarks` | BookmarksAllDelete, then an empty re-read | Unknown → Check | V-locate | BOOK-1 | Blocked. Clear control and empty readback unverified. |
@@ -421,6 +421,8 @@ Local screens have no site landing. Local storage, Chat, media, recovery, export
 
 Mobile Home uses details.full_text, counts, perspective, media_entities2 and core.user_results. Selected tab labels include extra text. Same-document navigation briefly unbinds the viewer watch. Freeze the lease until the same document reproves it. X replaces the account button with Back in threads.
 
+Like uses the exact article and the Liked button with aria-pressed. FavoriteTweet returned a scalar acknowledgement. A secondary context can load the post, read its control, follow Home after hydration and reverify the account in that document. The host requires actions.perform for a submission in the receipt field.
+
 ## Requirements
 
 Evidence applies to the part built or the reason for the block. Static evidence for unstarted rows means only that the PRD assigns the work.
@@ -474,7 +476,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | MEDIA-2 | P0 | A5 | not started | static |
 | MEDIA-3 | P2 | A5 | not started | static |
 | MEDIA-4 | P0 | A5 | not started | static |
-| ACT-1 | P0 | A3b | not started | static |
+| ACT-1 | P0 | A3b | built, unlike needs Check | phone observed |
 | ACT-2 | P0 | A4a | not started | static |
 | ACT-3 | P0 | A4a | not started | static |
 | ACT-4 | P0 | A2d | blocked, no verified driver | synthetic |
@@ -717,3 +719,14 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 WebView 56–67. Both tabs returned distinct feeds. Home, post, replies, Back and appearance exercised across Light, Dim and Lights out, with matching status bars. The first selection had raced the account dialog. Waiting for its dismissal fixed cold selection. Check, typecheck and build passed (114482 and 33521 gzip bytes). No live writes. No usable screen.shown series in this shell. Paint, idle, fling and cold-open budgets remain unverified.
 
 Unverified live: load-more, refresh, incoming pill, restoration at depth, unavailable posts, long text expansion, media variants, notes, polls, entity routing, signed-in GeckoView. Pinned tabs, feedback, sorts, engagement lists, edit history, voting, translation, extra reply controls and profile header remain open. Do not infer identity on a directly loaded thread without proof.
+
+
+### A3b · Like and recovery
+
+WebView revisions 68–76. Applet check, typecheck and build passed. UI 116193 bytes gzip, page 34372. Synthetic with no site connection: injected loss before activation persisted unknown, the same event was rejected, Check settled without activation. Live actions on 2026-12-15 IST, each a separate tap:
+
+- 07:39:30 Home Like blocked before dispatch by the host grant check. Later Check showed off.
+- 07:41:28 Home Like returned FavoriteTweet. Unknown until Check verified Liked. 07:51:04 Undo on the same post returned unknown. Check verified off.
+- 07:53:55 Home Like on another post matched FavoriteTweet, inverse control, fresh post and same viewer. 07:54:18 Home Unlike on that post changed its control but no matching acknowledgement arrived. Check at 07:54:42 verified off.
+
+No outstanding test Like. Offline, official-app comparison, other themes for live submission, signed-in GeckoView and direct unlike mutation acknowledgement remain unverified.

@@ -8,7 +8,7 @@ export type Post = Quoted & {
   quote?:Quoted; card?:{title:string;url:string;image?:string};
   poll?:{label:string;percent?:number;selected?:boolean}[];
   counts?:Partial<Record<Action,number>>;
-  actions?:Partial<Record<Action,Outcome>>;
+  pendingOn?:Action; actions?:Partial<Record<Action,Outcome>>;
 };
 export function imageUrl(raw?:string) {
   if (!raw) return;

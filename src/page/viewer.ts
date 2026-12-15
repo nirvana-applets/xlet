@@ -1,3 +1,4 @@
+import { observeEngagement } from "./engagement";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
@@ -34,6 +35,7 @@ export function observeViewer(page: PageRuntime) {
   let interactive = false;
   let hadControls = false;
   let parsed = false;
+  observeEngagement(page,()=>owner);
   const scan = observeArticles(page, () => owner);
   const batch = readBatch(inspect);
   const observer = new MutationObserver(records => {

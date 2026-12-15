@@ -1,0 +1,98 @@
+import type { Boundary } from "../account/boundary";
+import type { Hacklet } from "hacklet/sdk";
+import type { Attempt, Driver, Journal } from "./journal";
+
+type State={own:boolean;on:boolean|null};
+const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+const key=(a:Attempt)=>"post:"+a.target+":"+a.action;
+
+export function installEngagement(client:Hacklet,journal:Journal,boundary:Boundary) {
+  const primary=client.context("primary"), act=client.context("act");
+  let selected=primary;
+  let inspecting=false;
+  // X renders its Account menu only on Home. Read the post in a new
+  // document, then require the same document to verify its account.
+  async function inspect(a:Attempt,prepare=false) {
+    const ticket=boundary.get().lease;
+    if (!ticket || ticket.owner!==a.owner || inspecting || !/^\d{1,20}$/.test(a.target)) return null;
+    inspecting=true;
+    try {
+      const old=act.state.generation;
+      await act.navigate("https://x.com/i/web/status/"+a.target);
+      if (act.state.generation===old || !act.state.bound) {
+        await new Promise<void>((resolve,reject)=>{
+          const stop=act.subscribe(()=>{
+            if (act.state.generation!==old && act.state.bound) {
+              clearTimeout(timer); stop(); resolve();
+            }
+          });
+          const timer=setTimeout(()=>{stop(); reject(new Error("No fresh document"));},8000);
+        });
+      }
+      await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},10000);
+      const gen=act.state.generation;
+      const current=()=>boundary.current(ticket) && act.state.generation===gen;
+      if (old===gen || !current()) return null;
+      // Wait for X to hydrate its links before clicking Home. A full load
+      // instead of in-page navigation invalidates the evidence below.
+      await pause(2200);
+      const state=(await act.invoke<State>("postState",a)).value;
+      client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired.like});
+      if (!current() || state?.on==null) return null;
+      await act.click({css:'a[href="/home"]',strict:true});
+      await act.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},5000);
+      await pause(1000);
+      if (!current()) return null;
+      const opened=await act.invoke("openViewer");
+      if (!opened.noop && current()) {
+        await pause(550);
+        if (current()) await act.invoke("closeViewer");
+      }
+      const home=await act.invoke<State>("postState",a);
+      if (!current() || !home.value?.own) return null;
+      if (prepare) {
+        await act.back();
+        await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
+        if (!current()) return null;
+      }
+      return {...a,fields:{like:state.on},rejected:state.on===a.desired.like?[]:["like"]};
+    } finally { inspecting=false; }
+  }
+  const validate:Driver["validate"]=async a=>(await selected.invoke<Attempt>("locateEngagement",a)).value??null;
+  journal.register("like",{
+    async locate(a) {
+      selected=primary;
+      const local=await validate(a);
+      if (local) return local;
+      if (!await inspect(a,true)) return null;
+      selected=act;
+      return validate(a);
+    },validate,
+    async read(a) {
+      const result=await inspect(a);
+      if (result && boundary.get().lease?.owner===a.owner) {
+        for (const receipt of await client.actions.lookup(a.owner,key(a))) {
+          if (receipt.state!=="dispatching") await receipt.consume();
+        }
+      }
+      return result;
+    },
+    async activate(a) {
+      const ticket=boundary.get().lease;
+      const owns=()=>!!ticket && boundary.current(ticket) && ticket.owner===a.owner;
+      const ctx=selected;
+      const outcome=await client.actions.perform(a.owner,key(a),!!a.desired.like,owns,async receipt=>{
+        const result=await ctx.invoke<{blocked:boolean}>("activateEngagement",{...a,receipt},{deadlineMs:9000});
+        if (result.value?.blocked || (result.outcome==="failed" && result.completedSteps===0))
+          return {...a,fields:{},rejected:["like"]};
+        const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
+        client.debug("engagement.ack",ack.value??{missing:true});
+        if (result.outcome!=="observed" || !owns() || !ack.value?.accepted) return null;
+        const check=await inspect(a);
+        return check?.rejected.length ? null : check;
+      },result=>!result?"unknown":result.rejected?.length?"reject":"confirm");
+      if (outcome.state==="reject") return {...a,fields:{},rejected:["like"]};
+      return outcome.state==="confirm" ? outcome.value??null : null;
+    },
+  });
+}

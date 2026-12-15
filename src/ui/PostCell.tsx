@@ -8,7 +8,7 @@ const actions: Action[] = ["reply","repost","like","views","bookmark","share"];
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
   open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number):void;
-  link(url:string):void; menu(post:Post):void; action(post:Post,name:Action,check:boolean):void;
+  link(url:string):void; menu(post:Post):void; action(post:Post,name:Action,check:boolean,event:Event):void;
 };
 function ActionRow({post,events}:{post:Post;events:PostEvents}) {
   return <div className="actions">{actions.map(name => {
@@ -17,8 +17,8 @@ function ActionRow({post,events}:{post:Post;events:PostEvents}) {
     const check = state === "unknown";
     const label = check ? "Check " + name : state === "on" ? "Undo " + name : name;
     return <button key={name} className={name+" "+state} aria-label={label+(count == null ? "" : ", "+count)+", "+state}
-      aria-busy={state === "pending"} disabled={state === "pending"} onClick={() => events.action(post,name,check)}>
-      <Icon name={name} size={18} filled={state==="on"}/>{check ? "Check" : count == null ? null : compact.format(count)}
+      aria-busy={state === "pending"} disabled={state === "pending"} onClick={e => events.action(post,name,check,e.nativeEvent)}>
+      <Icon name={name} size={18} filled={state==="on" || (state==="pending" && post.pendingOn===name)}/>{check ? "Check" : count == null ? null : compact.format(count)}
     </button>;
   })}</div>;
 }

@@ -1,3 +1,4 @@
+import { useEngagement } from "./useEngagement";
 import { useEffect, useState } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
@@ -26,6 +27,7 @@ export function Timeline({postId}:{postId?:string}) {
   return <Reader key={lease.generation} lease={lease} postId={postId}/>;
 }
 function Reader({lease,postId}:{lease:Lease;postId?:string}) {
+  const engagement=useEngagement(lease);
   const memory=sessions.get(lease)!;
   const [filter,select]=useState(postId ?? memory.tab);
   const [outside,setOutside]=useState("");
@@ -42,12 +44,12 @@ function Reader({lease,postId}:{lease:Lease;postId?:string}) {
       else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) setOutside(url.href);
     },
     media:p=>postId===p.id?gap():events.open(p), menu:gap,
-    action:(p,a)=>a==="reply"?navigate({screen:"compose",params:{reply:p.id}}):gap(),
+    action:(p,a,check,event)=>a==="like"?void engagement.like(p,event):a==="reply"?navigate({screen:"compose",params:{reply:p.id}}):gap(),
   };
   return <>
     {!postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
-    <Stream key={filter} lease={lease} filter={filter} events={events}/>
+    <Stream render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
     {postId && <button className="reply-bar" onClick={()=>navigate({screen:"compose",params:{reply:postId}})}>Post your reply</button>}
     {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Outside link</h2><p style={{overflowWrap:"anywhere"}}>{outside}</p>
       <button className="row" onClick={()=>{void client.share({url:outside});setOutside("");}}>Share</button>
@@ -55,7 +57,7 @@ function Reader({lease,postId}:{lease:Lease;postId?:string}) {
   </>;
 }
 
-function Stream({lease,filter,events}:{lease:Lease;filter:string;events:PostEvents}) {
+function Stream({lease,filter,events,render}:{lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
   const client=useHacklet();
   const {boundary}=useAccount();
   const ctx=client.context("primary");
@@ -99,5 +101,5 @@ function Stream({lease,filter,events}:{lease:Lease;filter:string;events:PostEven
   return <FeedList feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
-    render={post=><PostCell post={post} events={events} focal={post.id===filter}/>}/>;
+    render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>;
 }
