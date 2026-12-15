@@ -71,7 +71,9 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
     async locate(a) {
       selected.set(a,primary);
       const local=await validate(a);
-      if (local) return local;
+      // On a virtual timeline X can recycle the article between the
+      // repost opener and confirmation. Prepare the stable permalink first.
+      if (local && (a.action!=="repost" || primary.state.url?.split("?")[0].endsWith("/status/"+a.target))) return local;
       if (!await inspect(a,true)) return null;
       selected.set(a,act);
       return validate(a);
