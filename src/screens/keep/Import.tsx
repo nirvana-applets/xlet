@@ -17,7 +17,7 @@ export function Import({lease,close}:{lease:Lease;close:()=>void}){
     document.addEventListener("visibilitychange",visibility);
     return ()=>{stop();lease.signal.removeEventListener("abort",stop);document.removeEventListener("visibilitychange",visibility);};
   },[lease]);
-  async function run(){
+  async function run(limit=200){
     if(task.current||lease.signal.aborted)return;
     const job=new AbortController();task.current=job;
     const generation=ctx.state.generation;
@@ -44,6 +44,7 @@ export function Import({lease,close}:{lease:Lease;close:()=>void}){
           // Re-check the checkpoint too. The reader may have removed its copy.
           if(!await store.existing(row.id)&&current()){
             await store.save(row);count++;
+            if(limit===1){report("One new copy saved at the top of Keep.");return;}
           }
           if(!current())break;
           if(row.id!==checkpoint)await store.update({last:row.id});
@@ -63,6 +64,7 @@ export function Import({lease,close}:{lease:Lease;close:()=>void}){
     <h2>Import from X</h2><p role="status">{status}</p>
     <p>Up to 200 posts or eight pages at a time. Keep stays on this device. Existing copies are skipped.</p>
     {busy?<button className="row" onClick={()=>task.current?.abort()}>Stop</button>:<button className="button primary" onClick={()=>void run()}>Start import</button>}
+    {!busy&&<button className="row" onClick={()=>void run(1)}>Import one new bookmark</button>}
     <button className="row" onClick={close}>Close</button>
   </Panel>;
 }
