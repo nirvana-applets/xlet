@@ -1,3 +1,4 @@
+import {restoreBars} from "../../ui/appearance";
 import {resolveMedia} from "./resolve";
 import {useAccount} from "../../account/Account";
 import {useHacklet} from "hacklet/sdk/react";
@@ -134,8 +135,7 @@ export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease
     const bars=(color:string)=>void client.shell.setBars({status:color,navigation:color,darkIcons:color==="#ffffff"}).catch(()=>{});
     bars("#000000");
     return ()=>{
-      const theme=document.documentElement.dataset.theme;
-      bars(theme==="light"?"#ffffff":theme==="dim"?"#15202b":"#000000");
+      restoreBars(client);
     };
   },[client]);
   useEffect(()=>{

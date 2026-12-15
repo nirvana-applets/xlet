@@ -18,6 +18,14 @@ export function readChoice(): Appearance {
 }
 const system = matchMedia("(prefers-color-scheme: dark)");
 
+export function restoreBars(client:ReturnType<typeof useHacklet>) {
+  const theme=document.documentElement.dataset.theme as Exclude<Appearance["theme"],"system">;
+  // Reading computed style on every route change forces layout of the new list.
+  const color = {light:"#ffffff",dim:"#15202b",lightsout:"#000000",
+    "solarized-light": "#fdf6e3", "solarized-dark": "#002b36", "white": "#ffffff", "black": "#000000", "dusk": "#12142b", "harbor": "#0a1630", "moss": "#0b120d", "lagoon": "#06191f", "ember": "#170d08", "cherry": "#0d0809", "porcelain": "#f6efe8", "mist": "#eff0f4"}[theme];
+  void client.shell.setBars({status: color, navigation: color, darkIcons: ["light", "solarized-light", "white", "porcelain", "mist"].includes(theme)}).catch(() => {});
+}
+
 export function useAppearance() {
   const client = useHacklet();
   const { show } = useToast();
@@ -38,10 +46,7 @@ export function useAppearance() {
     const root = document.documentElement;
     root.dataset.theme = theme;
 
-    // Reading computed style on every route change forces layout of the new list.
-    const color = {light:"#ffffff",dim:"#15202b",lightsout:"#000000",
-      "solarized-light": "#fdf6e3", "solarized-dark": "#002b36", "white": "#ffffff", "black": "#000000", "dusk": "#12142b", "harbor": "#0a1630", "moss": "#0b120d", "lagoon": "#06191f", "ember": "#170d08", "cherry": "#0d0809", "porcelain": "#f6efe8", "mist": "#eff0f4"}[theme];
-    void client.shell.setBars({status: color, navigation: color, darkIcons: ["light", "solarized-light", "white", "porcelain", "mist"].includes(theme)}).catch(() => {});
+    restoreBars(client);
   }, [theme, client]);
   useLayoutEffect(()=>{
     document.documentElement.style.setProperty("--scale",String([.85,.93,1,1.12,1.25][choice.size]));
