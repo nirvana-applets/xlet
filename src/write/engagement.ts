@@ -60,22 +60,28 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       await act.navigate("https://x.com/home",{sameDocument:true,mode:"replace"});
       await act.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},5000);
       await act.wait({target:{css:"article"},state:"attached"},6000);
-      if (!current()) return null;
+      const homeGen=act.state.generation;
+      const sameHome=()=>boundary.current(ticket) && act.state.generation===homeGen;
+      if (!sameHome() || homeGen===old) return null;
       const opened=await act.invoke("openViewer");
-      if (!opened.noop && current()) {
+      if (!opened.noop && sameHome()) {
         await pause(550);
-        if (current()) await act.invoke("closeViewer");
+        if (sameHome()) await act.invoke("closeViewer");
       }
-      if (!current()) return null;
+      if (!sameHome()) return null;
       if (ticket.handle) await act.invoke("bindViewer",{handle:ticket.handle,id:ticket.owner.slice(2)});
       const home=await act.invoke<State>("postState",a);
-      if (!current() || !home.value?.own) return null;
-      if (prepare) {
-        await act.navigate("https://x.com/i/web/status/"+a.target,{sameDocument:true,mode:"replace"});
-        await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
-        if (!current()) return null;
-      }
-      return evidence;
+      if (!sameHome() || !home.value?.own) return null;
+      if (!prepare && homeGen===gen) return evidence;
+      // Home can fall back to a full load during hydration. Discard the
+      // earlier sample. Read again inside the independently proven document.
+      if (a.action==="delete") return null;
+      await act.navigate("https://x.com/i/web/status/"+a.target,{sameDocument:true,mode:"replace"});
+      await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
+      if (!sameHome()) return null;
+      const fresh=(await act.invoke<State>("postState",a)).value;
+      if (!sameHome() || !fresh?.own || fresh.on==null) return null;
+      return {...a,fields:{[a.action]:fresh.on},rejected:fresh.on===a.desired[a.action]?[]:[a.action]};
     }
   }
   const validate:Driver["validate"]=async a=>(await (selected.get(a)??primary).invoke<Attempt>("locateEngagement",a)).value??null;
