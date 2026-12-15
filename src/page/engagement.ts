@@ -87,7 +87,7 @@ export function observeEngagement(page:PageRuntime,owner:()=>string|null) {
     if (!op || !["https://x.com","https://api.x.com"].includes(url.origin)) return;
     for (const slot of pending.values()) {
       const a=slot.attempt,on=!!a.desired[a.action];
-      if (Date.now()-slot.time>7500 || !owner() || "x_"+owner()!==a.owner ||
+      if (r.sentAt===undefined || r.sentAt<slot.time || r.sentAt-slot.time>7500 || !owner() || "x_"+owner()!==a.owner ||
           !operations[a.action][Number(on)].includes(op)) continue;
       if (typeof r.requestBody!=="string") {slot.unreadable=true;continue;}
       try {
@@ -96,8 +96,8 @@ export function observeEngagement(page:PageRuntime,owner:()=>string|null) {
         if (target!==a.target) continue;
         slot.count=(slot.count??0)+1;
         const {data,errors}=JSON.parse(r.body);
-        if (Array.isArray(errors)) slot.rejected=true;
-        else if (r.status===200 && data && !errors) slot.targeted=true;
+        if (Array.isArray(errors) && errors.length) slot.rejected=true;
+        else if (r.status===200 && data && (!errors || Array.isArray(errors))) slot.targeted=true;
       } catch { /* Missing evidence requires an independent read. */ }
     }
   },{requestBody:true});

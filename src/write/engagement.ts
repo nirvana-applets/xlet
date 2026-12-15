@@ -98,13 +98,15 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
         if (!owns() || generation!==ctx.state.generation) return null;
-        if (ack.value?.rejected) return {...a,fields:{},rejected:[a.action]};
+        if (ack.value?.rejected && !ack.value.inverse) return {...a,fields:{},rejected:[a.action]};
         if (!ack.value?.inverse) return null;
         // Scalar acknowledgements cannot identify a post. Verify each such
         // target in a fresh, independently owned document, one read at a time.
-        if (!ack.value.targeted) {
+        if (!ack.value.targeted || ack.value.rejected) {
           const fresh=await inspect(a);
-          if (!owns() || fresh?.fields[a.action]!==a.desired[a.action]) return null;
+          if (!owns()) return null;
+          if (fresh?.fields[a.action]!==a.desired[a.action])
+            return ack.value.rejected && typeof fresh?.fields[a.action]==="boolean" ? {...a,fields:{},rejected:[a.action]} : null;
         }
         return {...a,fields:{[a.action]:a.desired[a.action]},rejected:[] as string[]};
       },result=>!result?"unknown":result.rejected?.length?"reject":"confirm");
