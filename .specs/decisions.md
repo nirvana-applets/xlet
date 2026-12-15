@@ -186,3 +186,7 @@ The primary Home document still proves the handle and the owner’s profile stil
 ## decision-0033 · 2026-12-15 · Composer additions
 
 Use the existing private editor and submission grant. A thread requires X’s own Post all control and a linked receipt for each part. A poll requires the exact choices in the editor. Never fall back to sending a plain post or retry a partial thread. Use the system picker for a local GIF. A saved local draft must retain its poll or second part.
+
+### Settings and message privacy
+
+Read mute and block rows from the selected X settings pane. The account menu and logout confirmation are separate decisions. A switch returns through account verification. Limit the no-reload exception to an explicit unlock visit that stays on X Chat with the same account lease. Keep message content in memory, including drafts and write validation.

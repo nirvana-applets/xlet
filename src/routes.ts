@@ -25,6 +25,7 @@ export function protectedStep(raw:string|null) {
   if (url.origin === "https://x.com") return steps.get(url.pathname);
 }
 add("handoff", [...steps.keys()].join(" "));
+add("site-action", "/logout /settings/security");
 add("report", "/i/safety/:step");
 add("home", "/home /");
 add("explore", "/explore /explore/tabs/:tab");

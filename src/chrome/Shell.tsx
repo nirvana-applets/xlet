@@ -40,9 +40,9 @@ const tabs = [
   ["messages","Messages","chat","/i/chat"],
 ] as const;
 const rows: [Glyph,string,string?][] = [
-  ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls"],
+  ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls","/i/calls"],
   ["community","Communities","/i/communities/suggested"], ["clock","History","/i/history"],
-  ["list","Lists"], ["bookmark","Keep"], ["spaces","Spaces"], ["briefcase","Creator Studio"], ["rocket","Automate work"],
+  ["list","Lists"], ["bookmark","Keep"], ["spaces","Spaces","/i/spaces"],
   ["gear","Settings and privacy","/settings"], ["chat","Grok"],
 ];
 type Layer = "Media" | "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
@@ -60,7 +60,7 @@ export function Shell() {
   const cancel = useCallback(() => request(null),[]);
   const account = useAccount();
   const client = useHacklet();
-  const { screen, state, navigate, back, setLeaveGuard } = useRouter();
+  const { screen, state, navigate, back, setLeaveGuard, viewWebsite } = useRouter();
 
   const { show } = useToast();
   const [layer, open] = useState<Layer | null>(null);
@@ -190,7 +190,7 @@ export function Shell() {
         : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id === "recovery-journal" ? <Recovery/>
         : id==="hashtag"?<Skeleton label="Opening search"/>
-        : id==="gap" || ["grok","calls","spaces"].includes(id) ? <Gap label={screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
+        : id==="site-action" || id==="gap" || ["grok","calls","spaces"].includes(id) ? <SiteAction label={id==="site-action"?(currentUrl.pathname==="/logout"?"Log out":"Security"):screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
         : id==="settings" ? <Settings key={screen.key} path={currentUrl.pathname} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
         : ["communities","community","premium"].includes(id) ? account.lease?<Overview path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : <Unavailable url={screen.overlay ? null : state.contexts.primary.url}/>}
@@ -221,7 +221,13 @@ export function Shell() {
       {layer === "Accounts" && <><h2>Accounts</h2>
         <p role="status">{account.lease ? "Account verified" : account.state === "signed-out" ? "Signed out"
           : account.state === "clear-failed" ? "Couldn’t clear saved pages" : "Couldn’t verify your account on this page"}</p>
-        {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}<p>Account switching isn't available in this app yet.</p>
+        {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}
+        {account.lease&&<button className="row" onClick={async()=>{
+          const lease=account.lease!;
+          dismiss();
+          await client.context("primary").invoke("openViewer",{}).catch(()=>null);
+          if(account.boundary.current(lease))viewWebsite("primary");
+        }}>Switch account ↗︎ opens website</button>}
         <button className="row" onClick={() => {dismiss(); request("login");}}>Add an existing account ↗︎ opens website</button></>}
       {layer === "Outside link" && <><h2>Browser unavailable</h2><p>{help}</p>
         <button className="row" onClick={async () => {
@@ -255,15 +261,11 @@ export function Shell() {
   </div>;
 }
 
-function Gap({label}:{label:string}) {
-  const {back}=useRouter();
-  const entries=label==="Calls"?["Schedule","Calls"]:label==="Creator Studio"?["Programs","Tools","Support"]:[];
-  return <>
-    {entries.map(entry=><div className="row" key={entry}><Icon name={label==="Calls"?"phone":"briefcase"}/><span>{entry}<small>Not available in this app yet</small></span></div>)}
-    <section className="unavailable">
-      {!entries.length&&<h2>{label || "This feature"} isn’t available in this app yet</h2>}
-      {label==="Spaces"&&<p>Live audio isn’t supported here.</p>}
-      <button className="button secondary" onClick={()=>back()}>Back</button>
-    </section>
-  </>;
+function SiteAction({label}:{label:string}) {
+  const {back,viewWebsite}=useRouter();
+  return <section className="unavailable">
+    <h2>{label}</h2>
+    <button className="button primary" onClick={()=>viewWebsite("primary")}>Continue on X ↗︎ opens website</button>
+    <button className="button secondary" onClick={()=>back()}>Back</button>
+  </section>;
 }

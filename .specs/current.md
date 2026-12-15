@@ -1220,3 +1220,7 @@ Revision 248 posted both thread parts once. The applet timed out at 9,501 ms and
 Fresh applet open to first Home rows effect on revisions 241–247 was 6,397, 8,259, 7,631, 6,459, 5,762, 6,239 and 6,050 ms. Median 6,397 ms, above budget.
 
 After verified deletion, a bounded set of deleted ids belongs to the live account lease. Profile and timeline renders filter those ids even when X retains the previous feed. A matching DeleteTweet request and successful deletion result can settle the attempt. The independent permalink check remains the fallback. Typecheck, applet check and build passed. This change has no new live deletion evidence.
+
+### Settings and account entry
+
+Mute and block pages use account-scoped document rows. Settings filters out unfinished rows. Log out asks before continuing to X, which owns the final account action. Account switching opens the X menu and returns through account verification.

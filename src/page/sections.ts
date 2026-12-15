@@ -48,6 +48,21 @@ function messages(doc:Document) {
 function overview(doc:Document,key:string) {
   const rows=new Map<string,Entry>();
   if (key.startsWith("settings-")) {
+    if (["settings-blocked-all","settings-muted-all","settings-muted_keywords"].includes(key)) {
+      const pane=[...doc.querySelectorAll('[role=dialog],[role=alertdialog]')].at(-1)??doc.querySelector('main,[role=main]');
+      if (!pane || pane.querySelector('[role=progressbar],[aria-busy=true]')) return;
+      if(key==="settings-muted_keywords"){
+        for(const link of pane.querySelectorAll('a[href^="/settings/muted_keywords/"],a[href^="/settings/edit_muted_keyword/"]')){
+          const id=link.getAttribute("href")?.split("/").pop();
+          const title=link.querySelector("span")?.textContent?.trim();
+          if(id && /^\d{1,24}$/.test(id) && title)rows.set(id,{id,title:title.slice(0,160)});
+        }
+      }else{
+        for(const person of people(doc))rows.set(person.id,{id:person.id,title:person.name,detail:"@"+person.handle,path:"/"+person.handle});
+      }
+      const empty=!!pane.querySelector('[data-testid=emptyState]') || [...pane.querySelectorAll('h1,h2,span,[role=heading]')].some(el=>/^(?:you.{1,10}(?:muted|blocked|muting|blocking)|no (?:muted|blocked)|nothing (?:to see|here)|when you (?:mute|block)|mute words and phrases)/i.test(el.textContent?.trim()??""));
+      return {rows:[...rows.values()],empty};
+    }
     if (key==="settings-languages") {
       const pane=[...doc.querySelectorAll('[role=dialog]')].at(-1)??doc.querySelector('main,[role=main]');
       if (!pane) return;
@@ -61,7 +76,7 @@ function overview(doc:Document,key:string) {
       if ([...pane.querySelectorAll('h1,h2,[role=heading]')].some(node=>node.textContent?.trim()==="Languages") &&
           !pane.querySelector('[role=progressbar],[aria-busy=true],[aria-checked]')) return {rows:[],empty:true};
     }
-    const dialog=[...doc.querySelectorAll('[role=dialog]')].at(-1);
+    const dialog=[...doc.querySelectorAll('[role=dialog],[role=alertdialog]')].at(-1)??doc.querySelector('main');
     if (!dialog) return;
     const switches=dialog.querySelectorAll('[role=switch][aria-checked],[role=radio][aria-checked],[role=checkbox][aria-checked]');
     for (const node of [...switches].slice(0,40)) {
