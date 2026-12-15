@@ -79,10 +79,10 @@
 .blue { color:var(--accent-text) }.gold { color:var(--gold) }.government { color:var(--gov) }
 .lc img { width:100%; height:auto; display:block; margin-bottom:8px }
 .lc small { display:block; padding-top:4px; white-space:normal; overflow-wrap:anywhere }
-.actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 32px 32px; min-height:42px; color:var(--ink-2) }
+.actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 48px 48px; min-height:48px; color:var(--ink-2) }
 .actions button,.actions .view-count { position:relative; display:flex; justify-content:flex-start; align-items:center; min-width:0; gap:3px; font-size:13px; white-space:nowrap }
 .like.on .ic { color:var(--like) }.repost.on .ic { color:var(--repost) }.bookmark.on .ic { color:var(--accent) }
-.actions button:is(.bookmark,.share) { justify-content:flex-end }
+.actions button:is(.bookmark,.share) { justify-content:center }
 .actions svg { flex:none }
 .actions .pending::after { content:""; position:absolute; inset:auto 6px 3px; height:2px; background:var(--accent); animation:pending 1s infinite alternate }
 .actions .failed::after,.actions .unknown::after { content:"!"; position:absolute; top:0; right:0; color:var(--danger-text); font-weight:bold }
