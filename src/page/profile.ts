@@ -58,6 +58,27 @@ export function profileButtons(doc:Document,handle:string) {
   return [...doc.querySelectorAll('button,[role=button],a[href="/settings/profile"]')].filter(n=>
     !n.closest("article,nav,[role=listitem],[role=dialog]") && (n.compareDocumentPosition(tabs)&4) && (n.compareDocumentPosition(anchor)&4));
 }
+// The relationship list renders one link per account and duplicate nested
+// anchors for the name and avatar. Only take handles backed by a profile link.
+function relationshipRows(doc:Document) {
+  const rows=new Map<string,Person>();
+  for (const cell of [...doc.querySelectorAll('[role=link],[data-testid=UserCell]')].slice(0,100)) {
+    if (cell.closest("article,header,nav,[role=tablist]")) continue;
+    const names=new Map<string,string>();
+    for (const span of cell.querySelectorAll("span")) {
+      const handle=span.textContent?.trim().match(/^@(\w{1,15})$/)?.[1];
+      if (handle) names.set(handle.toLowerCase(),handle);
+    }
+    const links=[cell,...cell.querySelectorAll('a[href^="/"]')];
+    const handle=links.map(a=>a.getAttribute("href")?.match(/^\/(\w{1,15})$/)?.[1])
+      .find(h=>h && names.has(h.toLowerCase()))??(names.size===1?[...names.values()][0]:undefined);
+    if (!handle) continue;
+    const id=handle.toLowerCase();
+    const name=cell.textContent?.split("@")[0].trim().slice(0,80)||handle;
+    rows.set(id,{id,handle,name,avatar:imageUrl(cell.querySelector("img")?.src)});
+  }
+  return [...rows.values()];
+}
 export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
   let listSignature="";
   const profiles=new Map<string,Profile>();
@@ -69,9 +90,11 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
     const handle=path.split("/")[1].toLowerCase();
     const scope=owner+"-"+key;
     if (/\/(followers|following|verified_followers|followers_you_follow)$/.test(path)) {
-      const selected=doc.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim();
-      if (selected && !["Following","Followers","Verified followers","Followers you know","Verified"].includes(selected)) return;
-      const rows=people(doc);
+      const selected=doc.querySelector('[role=tab][aria-selected=true]');
+      if (!selected || doc.querySelector("article")) return;
+      const href=selected.getAttribute("href");
+      if (href && profileScope(new URL(href,doc.location.origin).pathname)!==key) return;
+      const rows=relationshipRows(doc);
       const signature=JSON.stringify([scope,rows]);
       if (signature===listSignature) return;
       listSignature=signature;

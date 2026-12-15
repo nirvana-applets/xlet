@@ -105,7 +105,7 @@ Handle validation: a `:handle` is 1–15 letters, digits or underscores and is n
 | 25 | `post-lists` | `/:handle/status/:id/quotes`, `/retweets`, `/likes`, `/hidden`, `/history` | Post list or people list | `S-post-quotes`, `S-post-reposts`, `S-post-likes`, `S-post-hidden-replies`, `S-post-edit-history` | SearchTimeline (quoted post), Retweeters, Favoriters, hidden replies, edit history | POST-3, 4, 6 | Blocked. No quotes, people, hidden or edit-history source verified. |
 | 26 | `post-analytics` | `/:handle/status/:id/analytics` | Analytics | `S-post-analytics` | The post's own analytics control, matched in `act`; blocked until the census proves it (decision-0016) | POST-5 | Blocked. No matched analytics control. |
 | 27 | `article` | `/:handle/article/:id` | Article reader | `S-article-reader` | The article page landed by the tap, in `primary`; one bounded read; missing-data state | PROF-7 | Blocked. No article landing verified. |
-| 28 | `follow-lists` | `/:handle/followers`, `/following`, `/verified_followers`, `/followers_you_follow` | People list | `S-followers`, `S-following`, `S-verified-followers`, `S-followers-you-know`, `S-follow-empty` | Followers, Following and their variants | FOLLOW-1, 3 | Blocked. No target-specific follower list read. |
+| 28 | `follow-lists` | `/:handle/followers`, `/following`, `/verified_followers`, `/followers_you_follow` | People list | `S-followers`, `S-following`, `S-verified-followers`, `S-followers-you-know`, `S-follow-empty` | Followers, Following and their variants | FOLLOW-1, 3 | Observed Following account rows. Other lists unverified. |
 | 29 | `lists` | `/:handle/lists`, `/:handle/lists/memberships` | Lists | `S-lists`, `-empty`, `S-lists-membership` | ListsManagementPageTimeline | LIST-1 | Blocked. No management or membership feed verified. |
 | 30 | `user-communities` | `/:handle/communities` | Communities | `S-communities`, `-empty` | Communities timelines | COMM-1 | Blocked. No user community feed verified. |
 | 31 | `profile` | `/:handle` (validated), `/with_replies`, `/highlights`, `/articles`, `/media`, `/likes`, and the Reposts and Videos tabs where X has them | Profile | `S-profile-*`, `S-videos-off-profile` | UserByScreenName, UserTweets, UserTweetsAndReplies, UserMedia, Likes | PROF-1–5 | Observed. Author link, UserByScreenName and UserOriginalsTimeline under user_result_by_screen_name. Other tabs assumed. |
@@ -526,7 +526,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | PROF-5 | P0 | A4c | blocked, controls unproven | static |
 | PROF-6 | P1 | A4c | blocked, history source unproven | static |
 | PROF-7 | P1 | A4c | blocked, article source unproven | static |
-| FOLLOW-1 | P0 | A4c | blocked, Following timed out | phone observed |
+| FOLLOW-1 | P0 | A4c | partial, Following observed, other lists unverified | phone observed |
 | FOLLOW-2 | P0 | A4c | partial, profile driver only, receipt unverified | static |
 | FOLLOW-3 | P1 | A4c | blocked, empty and suggested rows unverified | static |
 | EDIT-1 | P0 | A4c | partial, Bio editor only | phone observed |
@@ -781,3 +781,10 @@ Check, typecheck and build passed. Revision 91 installed, 124146 UI and 39732 pa
 Read nested trend placements in Explore. Coalesce suggestions and require the response query to match the site field and the current local text. Keep twenty searches per viewer with Clear all. Use the post window and separate people and list feeds. Preserve the custom screen during account checks.
 
 Check, typecheck and build passed. Revision 94 installed, 126032 UI and 42062 page bytes gzip. Synthetic Unicode encoding and tab isolation passed. WebView 92–94: initial Explore timed out before the timeline reader. For you then showed trends. Search opened in System light, Dim and Lights out. Verified live people suggestions for a new query. A repeated query did not always refresh suggestions. Submitted search showed Top, Latest and People. Media and Lists populated in 94. Back returned to Explore. The recent survived install and Clear all restored empty. Restored System. No X writes. Individual Explore categories, topic suggestions, empty results, filters, saved searches, trend actions, settings and full theme comparisons remain unverified.
+
+
+### read accounts from relationship rows
+
+Use the selected tab route instead of English tab copy. Match one handle to its profile link and skip ambiguous cells without a matching link. Construct the profile destination from that handle and request in-page history navigation.
+
+Check, typecheck, build and install passed. Revision 97, UI 126047 and page 42171 gzip bytes. Synthetic row checks excluded navigation, ambiguous names and extra mentions. WebView System light showed Following rows in 96 and 97. Opening a row lost viewer proof in 96. In 97 Posts appeared selected on the target. Android Back briefly showed Following before account verification failed. The visible controls differed from native controls during this transition, so native-only presentation is unverified. Return Home recovered the feed. Keep the viewer gate. Other lists, dark themes for this journey and relationship changes remain unverified. No live write.
