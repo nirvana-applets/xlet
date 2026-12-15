@@ -75,12 +75,15 @@ function overview(doc:Document,key:string) {
 }
 function lists(doc:Document) {
   const rows=new Map<string,Entry>();
+  const membership=doc.location.pathname.endsWith("/memberships");
+  const pane=membership?doc.querySelector('[role=dialog]')??doc.querySelector('main,[role=main]'):doc;
+  if (membership && (!pane || ![...pane.querySelectorAll('span,h1,h2,[role=heading]')].some(n=>/^Lists you.re on$/i.test(n.textContent?.trim()??"")))) return;
   if (/^\/i\/lists\/\d+\/(members|followers)$/.test(doc.location.pathname)) {
     for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,detail:"@"+p.handle,path:"/"+p.handle});
   } else {
     for (const el of [...doc.querySelectorAll('a[href^="/i/lists/"]')].slice(0,100)) {
       const path=el.getAttribute("href")??"";
-      if (doc.location.pathname.endsWith("/memberships") && !el.closest('[role=dialog]')) continue;
+      if (membership && (!pane?.contains(el) || pane.querySelector('a[href="/i/lists/create"]'))) continue;
       let card:Element=el;
       for (let depth=0;depth<5 && !card.textContent?.trim() && card.parentElement;depth++) {
         if (card.parentElement.querySelectorAll('a[href^="/i/lists/"]').length>1) break;
@@ -93,7 +96,7 @@ function lists(doc:Document) {
         rows.set(path,{id:path,title,path});
     }
   }
-  const empty=[...doc.querySelectorAll('main span,[role=heading],[role=dialog] span')].some(el=>!el.closest("article") &&
+  const empty=membership ? [...pane!.querySelectorAll('span,h1,h2,[role=heading]')].some(el=>!el.closest('article,aside,nav') && /^You haven.t been added to any Lists yet[.]?$/i.test(el.textContent?.trim()??"")) : [...doc.querySelectorAll('main span,[role=heading],[role=dialog] span')].some(el=>!el.closest("article") &&
     /^(you haven.t created any lists|you.re not a member of any lists|no members|no followers|you haven.t been added|nothing to see here|you aren.t a member|create your first list|there aren.t any lists)/i.test(el.textContent?.trim()??""));
   return {rows:[...rows.values()],empty};
 }

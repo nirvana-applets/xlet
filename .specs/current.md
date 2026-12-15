@@ -533,7 +533,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | EDIT-2 | P1 | A4c | blocked, date control unproven | static |
 | EDIT-3 | P0 | A4c | partial, Bio guards and readback | synthetic, phone observed |
 | BOOK-1 | P0 | A4f | partial, loaded rows only | WebView light |
-| LIST-1 | P0 | A4f | partial, links and timeline | WebView light |
+| LIST-1 | P0 | A4f | partial, links, timeline and empty Member of | WebView light |
 | LIST-2 | P0 | A4f | blocked, ownership and membership unverified | static |
 | LIST-3 | P1 | A4f | blocked, ownership and membership unverified | static |
 | LIST-4 | P0 | A4f | blocked, ownership and membership unverified | static |
@@ -846,3 +846,10 @@ Missing or unproven: joined feed, Community filters, rules and membership, Premi
 - Changes. Read X’s missing-page explanation across adjacent text nodes on the target URL and require no article. Verify the viewer again in the same document. Recognize additional mutation names and deletion status messages after a guarded confirmation.
 - Decision. A missing article alone proves nothing. The journal checks the desired absence, not which client removed the post.
 - Verification. Check, typecheck, build and install passed. Revision 132 gzip UI/page 131305/45979 bytes including membership work. WebView Check confirmed the 10:31, 09:29 and 09:23 deletions. No replay. Image quote and reply send receipts remain unknown. Automatic check immediately after dispatch, alternate mutations and pin unverified.
+
+### read standalone membership pages and explicit empty results
+
+- Goal. Replace Retry on a recognized empty Member of page.
+- Changes. Require the membership heading and use the site’s dialog or main region. Recognize its explicit empty sentence and project it to the membership tab. Exclude the discovery surface and preserve errors when the site gives no evidence.
+- Decision. A zero count of links never proves emptiness. No List write and no inferred ownership.
+- Verification. Applet check, typecheck, build and install passed. WebView revision 130 showed the empty state and Back in System light, Dim and Lights out. Profile Media empty also passed all three. Restored System. Revision 132 gzip UI/page 131305/45979 bytes. Nonempty memberships and pixel comparison remain unverified.
