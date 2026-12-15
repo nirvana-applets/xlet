@@ -7,6 +7,12 @@ function createState() {
   return {
     subscribe(fn:()=>void){listeners.add(fn); return ()=>{listeners.delete(fn);};},
     get:()=>values,
+    dismiss(id:string) {
+      if (values.get(id)?.state!=="unknown") return;
+      values=new Map(values);
+      values.delete(id);
+      listeners.forEach(fn=>fn());
+    },
     set(id:string,state:Outcome,on:boolean) {
       values=new Map(values);
       values.set(id,{state,on});

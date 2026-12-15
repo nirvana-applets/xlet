@@ -1,5 +1,5 @@
 import {useRouter} from "hacklet/sdk/react";
-import { reconcile } from "../../data/engagement";
+import { engagementStore, reconcile } from "../../data/engagement";
 import { Button } from "../../ui/Controls";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAccount } from "../../account/Account";
@@ -29,7 +29,7 @@ export function Recovery() {
   if (result?.generation !== lease.generation) return <Skeleton label="Loading actions" avatar={false}/>;
   if (!result.rows) return <Notice title="Couldn’t load actions"><button onClick={() => refresh(n=>n+1)}>Retry</button></Notice>;
   return <section style={{padding:"var(--edge)"}}>
-    <p>These actions may or may not have reached X. Check reads the current state without sending anything again.</p>
+    <p>These actions may or may not have reached X. Check reads the current state without sending anything again. Dismiss removes only the local record. It won’t undo an action on X.</p>
     {!result.rows.length && <Notice title="No unconfirmed actions"/>}
     {confirmed?.owner===lease.owner && <button className="row" disabled={!!busy} onClick={async e=>{
       checking(confirmed.id);
@@ -42,9 +42,20 @@ export function Recovery() {
       refresh(n=>n+1);
       }catch{show({text:"Couldn’t confirm Undo. Check before continuing."});}finally{checking("");}
     }}>Undo confirmed {confirmed.action} · {confirmed.target}</button>}
-    {result.rows.map(a => <div key={a.id} className="row">
+    {result.rows.map(a => <div key={a.id} className="row recovery-entry">
       <span>{a.action} · {a.target}<small>{new Date(a.time).toLocaleString()} · {Object.keys(a.desired).join(", ")} unknown</small></span>
       {a.action==="quote" && /^\d{1,20}$/.test(a.target) && <button className="button secondary" onClick={()=>navigate({url:"/i/web/status/"+a.target,sameDocument:true})}>Original post</button>}
+      <button className="button secondary" disabled={!!busy} onClick={async()=>{
+        checking(a.id);
+        try {
+          const removed=await journal.dismiss(lease,a);
+          if (!boundary.current(lease)) return;
+          if (!removed) {show({text:"This action is still pending"});return;}
+          engagementStore(lease).dismiss(a.action+a.target);
+          refresh(n=>n+1);
+        } catch {show({text:"Couldn’t dismiss this action"});}
+        finally {checking("");}
+      }}>Dismiss</button>
       <Button label="Check" working="Checking" variant="secondary" disabled={!!busy} run={async () => {
         checking(a.id);
         try {

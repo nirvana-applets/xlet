@@ -1143,3 +1143,7 @@ Nineteen Following scrolls produced 539 measured frames, 24 over 50 ms and a pea
 A permalink and its controls could mount before X finished attaching handlers. Revision 218 reached activation in the second document and timed out after 7,503 ms. A manual read found the Like off. For secondary preparation, wait for the document's own successful startup response and verify the account and control again. Open a new editor in the warm document when possible. No activation is repeated.
 
 Phone. Two Home Likes 1,411 ms apart confirmed in 1,734 and 4,091 ms, each with one targeted response and inverse control. Undo took 2,023 and 2,054 ms. Both ended off. The first composer opening produced one verified field without Retry. No post was sent. The secondary Like still exceeds the individual latency target.
+
+### Local dismissal · WebView revision 220
+
+Settings → Unconfirmed actions offers Check and Dismiss separately. Check reads X. Dismiss removes that inactive record from the current account's journal and drops its unknown overlay. It cannot undo a remote action. On the phone, five manual dismissals reduced five visible records to four, three, two, one and then the empty state. No X action was requested.
