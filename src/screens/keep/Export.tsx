@@ -1,3 +1,5 @@
+import {read} from "../../ai/provider";
+import {fingerprint,type Result} from "../../ai/pangram";
 import {transcript,type Transcript} from "../../ai/export";
 import {useEffect,useRef,useState} from "react";
 import {useHacklet} from "hacklet/sdk/react";
@@ -13,9 +15,10 @@ function cell(text:string){
   return '"'+safe.replaceAll('"','""')+'"';
 }
 function escape(text:string){return text.replace(/[\\`*_{}[\]()<>#!|~]/g,c=>"\\"+c).replace(/\n/g," ");}
-export function format(rows:Saved[],folders:Folder[],kind:Format,notes:boolean){
+export function format(rows:Saved[],folders:Folder[],kind:Format,notes:boolean,checks?:Map<string,Result>){
   const entries=rows.map(({url,snapshot,savedAtMs,note,folderIds})=>({
     url,snapshot,saved:new Date(savedAtMs).toISOString(),status:"Saved copy · current status unknown",
+    ...(kind==="JSON"&&checks?.has(snapshot.id)?{privateCheck:{source:"Pangram",label:checks.get(snapshot.id)!.label,at:checks.get(snapshot.id)!.at,fraction:checks.get(snapshot.id)!.fraction}}:{}),
     folders:folderIds.map(id=>folders.find(f=>f.id===id)?.name??""),...(notes?{note}:{})}));
   if(kind==="JSON")return JSON.stringify(entries,null,2);
   if(kind==="Links")return entries.map(i=>i.url).join("\n");
@@ -26,6 +29,20 @@ export function format(rows:Saved[],folders:Folder[],kind:Format,notes:boolean){
 }
 export function Export({rows,folders,lease,close,chats}:{chats?:Transcript[];rows:Saved[];folders:Folder[];lease:Lease;close:()=>void}){
   const client=useHacklet(),{boundary}=useAccount();
+  const [includeChecks,toggleChecks]=useState(false);
+  async function contents(){
+    if(chats)return transcript(chats,kind);
+    if(!includeChecks||kind!=="JSON")return format(rows,folders,kind,notes);
+    const cached=await read<Result[]>(client,lease,"writing-checks",[]);
+    const matches=new Map<string,Result>();
+    for(const row of rows){
+      if(task.current.cancelled||lease.signal.aborted)throw Error();
+      const key=await fingerprint([row.snapshot],"This post");
+      const match=cached.find(x=>x.key===key);
+      if(match)matches.set(row.snapshot.id,match);
+    }
+    return format(rows,folders,kind,notes,matches);
+  }
   const [kind,choose]=useState<Format>(chats?"Markdown":"Links"),[notes,include]=useState(false);
   const [status,report]=useState(""),[busy,wait]=useState(false),[ready,set]=useState(false);
   const task=useRef<{id?:number;stop?:()=>void;cancelled:boolean}>({cancelled:false});
@@ -41,7 +58,7 @@ export function Export({rows,folders,lease,close,chats}:{chats?:Transcript[];row
     const t:typeof task.current={cancelled:false};task.current=t;
     try{
       if(rows.length>500)throw Error();
-      const data=new TextEncoder().encode(chats?transcript(chats,kind):format(rows,folders,kind,notes));
+      const data=new TextEncoder().encode(await contents());
       if(data.length>16*1024*1024)throw Error();
       const [ext,mime]=formats[kind];
       const result=await client.files.begin({name:(chats?"Chats.":"Keep.")+ext,mime,size:data.length});
@@ -73,6 +90,7 @@ export function Export({rows,folders,lease,close,chats}:{chats?:Transcript[];row
     <h2>Export · {chats?chats.length+" chats":rows.length+" saved copies"}</h2>
     <div className="keep-rail">{(Object.keys(formats) as Format[]).filter(f=>!chats||f==="Markdown"||f==="JSON").map(f=><button key={f} disabled={busy||ready} aria-pressed={kind===f} onClick={()=>choose(f)}>{f}</button>)}</div>
     {!chats&&kind!=="Links"&&<label className="row"><input style={{width:"auto"}} type="checkbox" disabled={busy||ready} checked={notes} onChange={e=>include(e.target.checked)}/>Include private notes</label>}
+    {!chats&&kind==="JSON"&&client.limits.fileTransfer&&<label className="row"><input type="checkbox" style={{width:"auto"}} disabled={busy||ready} checked={includeChecks} onChange={e=>toggleChecks(e.target.checked)}/>Include matching private Pangram results in the file</label>}
     <h3>First item</h3><pre className="keep-preview">{preview.slice(0,550)}</pre>
     <small>Up to 500 loaded copies. Text only. PDF, archives and embedded media unavailable.</small>
     <p role="status">{status}</p>

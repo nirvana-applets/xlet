@@ -1,6 +1,9 @@
 import type { Provider } from "./provider";
 import { base } from "./provider";
 import type { Post, Quoted } from "../shared/post";
+export function postLink(raw:string){
+ return /^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([1-9][0-9]{0,19})\/?(?:[?#][^\s]*)?$/.exec(raw)?.[1];
+}
 export function source(p: Quoted) {
   return {
     id: p.id,

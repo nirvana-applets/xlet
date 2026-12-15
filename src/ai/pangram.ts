@@ -6,7 +6,7 @@ import type { Post } from "../shared/post";
 // Pangram's short-text guidance is for prose of at least 50 words.
 export const enough = (s: string) => (s.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length ?? 0) >= 50;
 export type Result = { key: string; at: number; label: string; fraction: number };
-export async function fingerprint(posts: Post[], scope: string) {
+export async function fingerprint(posts: Pick<Post,"id"|"text">[], scope: string) {
   const input = JSON.stringify([scope, posts.map((p) => [p.id, p.text])]);
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(hash), (v) => v.toString(16).padStart(2, "0")).join("");

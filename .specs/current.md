@@ -648,7 +648,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | C1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C2 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| C4 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C4 | P0 | A8 | partial, link validation and Keep picker, fresh act landing unverified | synthetic |
 | C5 | P1 | A8 | blocked, images and notifications unavailable | static |
 | C6 | P1 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C7 | P1 | A8 | built, connection and storage journeys unverified | static |
@@ -675,8 +675,8 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | V6 | P0 | A8f | built, bounded author context and local results | synthetic |
 | V7 | P1 | A8f | built, bounded author context and local results | synthetic |
 | V8 | P0 | A8f | built, bounded author context and local results | synthetic |
-| V9 | P1 | A8f | blocked, no result export or automatic checks | static |
-| V10 | P2 | A8f | blocked, no result export or automatic checks | static |
+| V9 | P1 | A8f | built, explicit JSON inclusion for matching single posts | synthetic |
+| V10 | P2 | A8f | blocked, explicit transmission only | static |
 | V11 | P2 | A8f | built, bounded author context and local results | synthetic |
 | PRIV-1 | P0 | A8 | built, locked actions and first three hints | static |
 | PRIV-2 | P0 | A8 | built, media and folder holds | static |
@@ -956,3 +956,9 @@ Health, applet check, types and build passed. UI/page gzip 160226/46973 bytes, r
 Buffer a bounded set of callbacks during the host acknowledgement. Replay only the matching request’s callbacks in order. Lock an expanded pill to its answer. Permit per-question model selection, clear abandoned attachment choices and document setup and limitations. Format AI modules.
 
 Health, applet check, typecheck and build passed. Revision 161 installed, UI/page gzip 160431/46973 bytes. Synthetic early 401 and interleaved stream passed with payload-free metadata. T3 launch blocked phone checks.
+
+### attach exact X post links and opt in to private result export
+
+Accept exact post links, discard URL extras and require the target post in a fresh matched act document. Share the existing nonpersistent feed reader. Limit link selection to ten. Include a private Check result only when selected for a JSON export and its scoped content hash matches.
+
+Health, applet check, typecheck and build passed. Revision 162 installed, UI/page gzip 161417/46973 bytes. Synthetic post links accepted, DMs and unrelated routes rejected. Synthetic JSON included a private estimate only when selected. Phone launch blocked live landing and file delivery.

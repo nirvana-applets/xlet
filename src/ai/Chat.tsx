@@ -1,3 +1,4 @@
+import {LinkPicker} from "./Link";
 import { count } from "./stats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
@@ -152,6 +153,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
         >
           New chat
         </button>
+        <button className="row" onClick={()=>open("link")}>Attach by link</button>
         <button
           className="row"
           onClick={() => navigate({ screen: "ai-settings", params: { label: "AI and integrations" } })}
@@ -335,6 +337,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           close={close}
         />
       )}
+      {panel==="link"&&<LinkPicker lease={l} close={close} done={posts=>{attach(posts);open("ask")}}/>}
       {panel === "saved" && (
         <Panel title="Attach from Keep" kind="sheet" close={close}>
           <h2>Choose up to 10 saved posts</h2>
