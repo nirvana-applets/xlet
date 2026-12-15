@@ -391,3 +391,4 @@ Not checked yet. The acceptance bar from the native-feel guide applies in full; 
 | Census gates, platform and guidance gates | not started | — |
 | Implementation plan | written, in review | Stages A0 to A9 follow "Order of work" above; platform steps: detection flags, G1, G2, G4, G3, G6, G9, G11, G7, G12, reader-archive guidance. Bookmarks servelet changes for remote sync and sub-folders are not in this build |
 | Everything in the tables above | planned | None |
+| S0 diagnostics shell | Built and installed, launch blocked by device contention | Static check, typecheck, normal and debug builds passed. Only the debug bundle contains the diagnostics marker. Development install accepted revision 21. No screen or session observation yet. |

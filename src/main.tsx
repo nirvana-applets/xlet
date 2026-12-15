@@ -1,22 +1,18 @@
-import { mount } from "hacklet/sdk/react";
-import { App } from "./app";
-import { decide, OVERLAY_SCREENS, ROUTES, signInUrl } from "./routes";
-import "./theme.css";
-import { applyStoredTheme } from "./ui/themes";
-import "./ui/scrolling";
+import { createRoot } from "react-dom/client";
+import { connect } from "hacklet/sdk";
+import { createRouter } from "hacklet/sdk/router";
+import { Diagnostics } from "./diagnostics/Diagnostics";
 
-// The last theme, before anything paints; the stored settings confirm it once they load.
-applyStoredTheme();
+declare const __HACKLET_DEBUG__: boolean;
 
-// X's video host refuses requests that carry the applet's address as the referrer.
-const referrer = document.createElement("meta");
-referrer.name = "referrer";
-referrer.content = "no-referrer";
-document.head.prepend(referrer);
-
-// A page that is late or failed keeps its applet screen (the router's default), which draws its own
-// loading and error states. X is a single-page website, so a navigation moves inside the current
-// document unless its route says to load (a search, in `routes.ts`).
-void mount(<App />, {
-  router: { routes: ROUTES, screens: OVERLAY_SCREENS, navigation: "inPage", account: { signedIn: { reader: "account" }, signInUrl }, decide },
-});
+const root = createRoot(document.getElementById("root")!);
+root.render(<p role="status">Opening X…</p>);
+connect().then(client => {
+  createRouter(client, {
+    routes: [{ id: "home", pattern: "/home", screen: "home" }],
+    decide: () => "custom",
+  });
+  root.render(__HACKLET_DEBUG__
+    ? <Diagnostics client={client} />
+    : <p role="status">X is unavailable in this build.</p>);
+}).catch(() => root.render(<p role="alert">Couldn't connect to Hacklet.</p>));
