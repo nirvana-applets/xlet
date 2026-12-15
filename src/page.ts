@@ -1,3 +1,4 @@
+import { composeOwner,composeOpen,composeLocate,composeSend,composeReceipt } from "./page/compose";
 import { prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl } from "./page/options";
 import { engagementReceipt,postState,locateEngagement,activateEngagement } from "./page/engagement";
 import { selectTimeline, morePosts } from "./page/articles";
@@ -78,7 +79,7 @@ export default definePageModule({
     observeViewer(page);
     if (__HACKLET_DEBUG__) observe(page);
   },
-  commands:{prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl,engagementReceipt,postState,locateEngagement,activateEngagement,selectTimeline,morePosts,openViewer,closeViewer},
+  commands:{composeOwner,composeOpen,composeLocate,composeSend,composeReceipt,prepareModeration,openOptions,optionList,closeOptions,locateOption,activateOption,threadChoices,threadControl,engagementReceipt,postState,locateEngagement,activateEngagement,selectTimeline,morePosts,openViewer,closeViewer},
   readers: __HACKLET_DEBUG__
     ? { articles: feed({keyed:true,max:120}), viewer: feed({shape:"value"}), siteCensus: value(inspect),
         feedPhoto: value((doc: Document) => {

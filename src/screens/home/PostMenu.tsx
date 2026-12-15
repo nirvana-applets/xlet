@@ -1,3 +1,4 @@
+import { setTarget } from "../../write/compose";
 import { useContext, useEffect, useState } from "react";
 import { RecoveryContext } from "../settings/Recovery";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
@@ -50,6 +51,10 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
   },[kind,lease,post.id,post.author.handle,client]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
   const close=()=>{if (!busy) change();};
+  const compose=(action:"reply"|"quote")=>{
+    if (!lease) return;
+    setTarget(lease,action,post);close();navigate({screen:"compose"});
+  };
   const share=async()=>{
     try { await client.share({url}); close(); } catch { show({text:"Couldn’t share this post"}); }
   };
@@ -63,7 +68,7 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
     {kind==="repost" && <>
       <button className="row" onClick={e=>{close();toggle(post,"repost",e.nativeEvent);}}><Icon name="repost"/>
         {post.actions?.repost==="on"?"Undo repost":"Repost"}</button>
-      <button className="row" onClick={()=>change({kind:"quote",post})}><Icon name="plus"/>Quote</button>
+      <button className="row" onClick={()=>compose("quote")}><Icon name="plus"/>Quote</button>
     </>}
     {kind==="share" && <>
       <h2>Share post</h2>
@@ -103,7 +108,7 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
     {(kind==="quote" || kind==="reply") && <>
       <h2>{title}</h2>
       <div className="qc"><b>{post.author.name}</b> @{post.author.handle}<p className="tx">{post.text}</p></div>
-      <p>Composing isn’t available yet.</p>
+      <button className="button primary" onClick={()=>compose(kind)}>{title}</button>
     </>}
     <button className="button secondary" onClick={close}>Cancel</button>
   </Panel>;

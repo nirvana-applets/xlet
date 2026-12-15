@@ -1,9 +1,11 @@
+import { observeCompose } from "./compose";
 import { observeOptions } from "./options";
 import { observeEngagement } from "./engagement";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
 
+let proofFromMenu:(name:string)=>void=()=>{};
 export const openViewer:Command = ({document:doc}) => {
   const available = () => !signedOut(doc) && !doc.querySelector('[role="dialog"]') &&
     doc.querySelectorAll(menu).length === 1;
@@ -11,7 +13,11 @@ export const openViewer:Command = ({document:doc}) => {
   return {
     steps:[{op:"click",target:{css:menu,strict:true}}],
     guard:available,
-    until:(current:Document) => !!accountDialog(current)?.name,
+    until:(current:Document) => {
+      const name=accountDialog(current)?.name;
+      if (name) proofFromMenu(name);
+      return !!name;
+    },
     deadlineMs:3500,
   };
 };
@@ -37,6 +43,8 @@ export function observeViewer(page: PageRuntime) {
   let hadControls = false;
   let parsed = false;
   observeEngagement(page,()=>owner);
+  proofFromMenu=name=>accept(undefined,name);
+  observeCompose(page,()=>owner);
   observeOptions(page,()=>owner);
   const scan = observeArticles(page, () => owner);
   const batch = readBatch(inspect);
@@ -103,7 +111,7 @@ export function observeViewer(page: PageRuntime) {
     if (dialog && dialog.name) names.add(dialog.name);
     // X replaces the Home account button with Back inside a thread.
     // Only a verified, still-live document can carry its identity there.
-    const thread=/^\/\w{1,15}\/status\/\d+/.test(page.location.pathname);
+    const thread=page.location.pathname==="/compose/post" || /^\/\w{1,15}\/status\/\d+/.test(page.location.pathname);
     if (names.size > 1 || (hadControls && !button && !names.size && owner && !thread)) return retire("changed");
     hadControls = !thread && (!!button || names.size > 0);
     if (names.size) accept(undefined, [...names][0]);

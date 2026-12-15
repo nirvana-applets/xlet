@@ -1,3 +1,4 @@
+import { Composer } from "../screens/compose/Composer";
 import { Timeline } from "../screens/home/Timeline";
 import { SettingRow } from "../ui/Controls";
 import { Handoff, SignedOut, useWebsiteReturn } from "../dialogs/Handoff";
@@ -74,14 +75,14 @@ export function Shell() {
     open("Outside link");
   }
   return <div className={'app' + (tab ? ' has-tabs' : '') + (tab && hidden ? ' scrolled' : '')}>
-    <header className="tb">
+    {id!=="compose" && id!=="drafts" && <header className="tb">
       {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar"><Icon name="person" /></span></button>
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : <strong className="ttl">{tab?.[1] ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
-    </header>
+    </header>}
     <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
       if (!(e.target instanceof HTMLElement) || (e.target!==e.currentTarget && !e.target.classList.contains("feed"))) return;
       const top = e.target.scrollTop;
@@ -93,6 +94,7 @@ export function Shell() {
           <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗ opens website</button>
           <button className="button secondary" onClick={() => back()}>Cancel</button>
         </section>
+        : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
         : id==="home" ? <Timeline/>
         : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
         : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
@@ -150,7 +152,7 @@ export function Shell() {
           events={{open:previewOnly,profile:previewOnly,media:previewOnly,link:previewOnly,menu:previewOnly,action:previewOnly}}/></div>
       </>}
       {layer === "Compose" && <>
-        <button className="row" onClick={() => go("Drafts","/compose/post/unsent/drafts")}><Icon name="drafts"/>Drafts</button>
+        <button className="row" onClick={() => {dismiss();navigate({screen:"drafts"});}}><Icon name="drafts"/>Drafts</button>
         <button className="row" onClick={() => go("GIF library")}><Icon name="gif"/>GIF library</button>
         <button className="row" onClick={() => go("Create a Space")}><Icon name="spaces"/>Create a Space</button>
         <button className="row" onClick={() => { dismiss(); navigate({screen:"compose"}); }}><Icon name="plus"/>Post</button>

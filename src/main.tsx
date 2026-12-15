@@ -1,3 +1,4 @@
+import { installCompose } from "./write/compose";
 import { installOptions } from "./write/options";
 import { installEngagement } from "./write/engagement";
 import { createJournal } from "./write/journal";
@@ -20,6 +21,7 @@ connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);
   const journal = createJournal(client,boundary);
+  installCompose(client,journal,boundary);
   const verifyPost=installEngagement(client,journal,boundary);
   installOptions(client,journal,boundary,verifyPost);
   root.render(__HACKLET_DEBUG__

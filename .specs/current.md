@@ -485,17 +485,17 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | ACT-5 | P1 | A4a | blocked, controls unproven | static |
 | ACT-6 | P0 | A2d | blocked, no verified driver | synthetic |
 | ACT-7 | P0 | A2d | blocked, no verified driver | synthetic |
-| COMPOSE-1 | P0 | A4b | not started | static |
-| COMPOSE-2 | P0 | A4b | not started | static |
-| COMPOSE-3 | P1 | A4b | not started | static |
-| COMPOSE-4 | P1 | A4b | not started | static |
-| COMPOSE-7 | P1 | A4b | not started | static |
-| COMPOSE-8 | P1 | A4b | not started | static |
-| COMPOSE-9 | P1 | A4b | not started | static |
-| COMPOSE-10 | P0 | A4b | not started | static |
-| COMPOSE-11 | P0 | A4b | not started | static |
-| COMPOSE-12 | P1 | A4b | not started | static |
-| COMPOSE-13 | P0 | A4b | not started | static |
+| COMPOSE-1 | P0 | A4b | partial, editor and ring, live submission blocked | phone observed |
+| COMPOSE-2 | P0 | A4b | partial, picker and preview, upload unverified | static |
+| COMPOSE-3 | P1 | A4b | blocked, unproven picker | static |
+| COMPOSE-4 | P1 | A4b | blocked, poll controls unproven | static |
+| COMPOSE-7 | P1 | A4b | blocked, schedule confirmation unproven | static |
+| COMPOSE-8 | P1 | A4b | partial, local text drafts only | phone observed |
+| COMPOSE-9 | P1 | A4b | blocked, Post all unproven | static |
+| COMPOSE-10 | P0 | A4b | blocked, audience and reply selectors unproven | static |
+| COMPOSE-11 | P0 | A4b | partial, reply and quote targets, no live receipt | static |
+| COMPOSE-12 | P1 | A4b | blocked, suggestions unproven | static |
+| COMPOSE-13 | P0 | A4b | partial, pending editor, recovery incomplete | static |
 | SEARCH-1 | P0 | A4d | not started | static |
 | SEARCH-2 | P0 | A4d | not started | static |
 | SEARCH-3 | P0 | A4d | not started | static |
@@ -760,3 +760,10 @@ One four-fling Home sample per build with different live rows. Revision 78 had 1
 Match the author and status link before opening More. Prepare Block only as far as its dialog. Gate delete and pin on the owner's menu and a second confirmation, and require a target-matched response. Read extra reply choices from the thread. Remove the computed-style read during screen changes.
 
 Check, typecheck and build passed. Revision 82 installed, 118523 UI and 35957 page bytes gzip. WebView revisions 80–81 exposed Mute, Block and Report in More. System light, Dim and Lights out opened the sheet and System was restored. Report opened /i/safety/report_story_start in the native unavailable screen. Back restored Home. Report disabled in 82 pending a proven reason reader. No live writes. No screenshot parity claim. Block preparation, owner controls, independent pin readback and extra replies unverified. Mute, feedback, reply sort, engagement lists and edit history remain blocked.
+
+
+### add owner-checked editor, local drafts and attachment previews
+
+Open an editor in the verified action document. Keep draft text per account, release picker handles, and compare a single submission against the returned author, content, parent, quote and media count. Unknown outcomes remain in recovery. Drafts save text locally only.
+
+Check, typecheck and build passed, revision 87 installed, UI 121654 and page 37006 gzip bytes. Synthetic DOM checks covered the viewer, changed text, wrong reply parent and a matching plain receipt. WebView 83–87: verified one textarea and one Post button in the same document, typed locally, saved a draft, reopened it after install, deleted it and observed the empty state. Opened the composer in System light, Dim and Lights out and restored System. No pixel comparison. At 08:32:55 IST the attempted Post tap opened the host menu. No fill or submission command observed. A second tap was refused by approval review and never dispatched. Reserved the shell corner. No confirmed live post, reply, quote or deletion. Media upload, poll, threads, audience, reply settings, scheduling and recovery after document retirement remain unverified or blocked.
