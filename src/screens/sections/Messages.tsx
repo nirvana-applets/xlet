@@ -24,14 +24,14 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
   const go=(url:string)=>navigate({url,sameDocument:true});
   useEffect(()=>{
     if(!key){set([]);return;}
-    const store=feedStore<Entry>(client.context("primary"),"sections",{key:lease.owner.slice(2)+"-"+key,persist:false});
+    const store=feedStore<Entry>(client.context("primary"),"sections",{id:"chat-"+crypto.randomUUID(),key:lease.owner.slice(2)+"-"+key,persist:false});
     let active=true;
     const timer=setTimeout(()=>{if(active)set([]);},12000);
     function read(){
       const snap=store.getSnapshot();
       if (!active || lease.signal.aborted || !store.watch.get().bound || snap.status!=="ready" || (!snap.items.length&&!snap.complete)) return;
       clearTimeout(timer);
-      set(snap.items.length?snap.items:[{id:"empty",title:"No messages yet"}]);
+      set(snap.items.length?snap.items:[{id:"empty",title:requests?"No message requests":"No messages yet"}]);
     }
     const stop=store.subscribe(read);
     read();
@@ -80,16 +80,17 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
     {composing&&<div className="search-entry"><input aria-label="Find a recipient" placeholder="Search people" value={query} maxLength={70} onChange={e=>search(e.target.value)}/>
       <button className="row" disabled={!query.trim()||busy} onClick={()=>void act("search",undefined,query.trim())}>Search</button></div>}
     <div className="feed" aria-label={conversation?"Conversation":"Conversations"}>
-      {rows?.map(row=>row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
-        <div key={row.id} style={{padding:12,margin:8,marginLeft:row.mine?"20%":8,marginRight:row.mine?8:"20%",background:row.mine?"var(--accent)":"var(--press)",borderRadius:18,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>
+      {rows?.map(row=>row.id==="header"?<h2 className="chat-time" key={row.id}>{row.title}</h2>:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
+        <div key={row.id}>{row.detail&&<time className="chat-time">{row.detail}</time>}
+          <div className={"chat-bubble"+(row.mine?" mine":"")}>
           {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}>♡</button>}
-        </div>:<button className="row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>void act(composing?"choose":"open",row.id,row.title)}>
-          {row.avatars?.[0]&&<img alt="" width={44} height={44} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}
+        </div></div>:<button className="row chat-row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>!composing&&row.path?go(row.path):void act(composing?"choose":"open",row.id,row.title)}>
+          {row.avatars?.[0]&&<img alt="" width={56} height={56} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}
           <span id={"chat-"+row.id}><strong>{row.title}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread">●</span>}</button>)}
     </div>
     {conversation&&<>{chatIntent.get(lease)?.url&&<button className="row" onClick={()=>{type(chatIntent.get(lease)!.url!);chatIntent.delete(lease);}}>Insert shared post link</button>}
-      <div className="search-entry"><textarea value={draft} disabled={busy} aria-label="Message" placeholder="Write a message" maxLength={4000} onChange={e=>type(e.target.value)}/>
-      <button className="button primary" disabled={busy||!draft.trim()} onClick={()=>void act("send",undefined,draft)}>Send</button></div></>}
+      <div className="chat-compose"><textarea rows={1} value={draft} disabled={busy} aria-label="Message" placeholder="Write a message" maxLength={4000} onChange={e=>type(e.target.value)}/>
+      <button className="button primary" disabled={busy||!draft.trim()||rows?.some(row=>row.id==="header")} onClick={()=>void act("send",undefined,draft)}>Send</button></div></>}
     {error&&<p role="alert">{error}</p>}
     <button className="row" onClick={unlock}>Open Chat on X ↗︎</button>
   </>;

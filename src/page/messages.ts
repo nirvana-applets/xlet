@@ -53,17 +53,27 @@ export function messages(doc:Document){
     const selector=key==="messages-compose"?choice:item;
     for(const el of [...pane.querySelectorAll(selector)].slice(0,50)){
       const data=details(el);
-      if(data.title)rows.push({id:rowId(el),...data});
+      const link=el.querySelector('a[role=option][href^="/i/chat/"]')?.getAttribute("href");
+      const path=link&&/^\/i\/chat\/[a-zA-Z0-9_-]{1,100}$/.test(link)&&!["requests","compose","unlock","passcode","setup","pin"].includes(link.split("/")[3])?link:undefined;
+      if(data.title)rows.push({id:rowId(el),...data,path});
     }
-    const empty=!!pane.querySelector('[data-testid="dm-empty-state"],[data-testid=emptyState]');
+    const empty=key==="messages-requests"&&!!pane.textContent?.match(/no (?:message )?requests|don.t have any requests/i)||!!pane.querySelector('[data-testid="dm-empty-state"],[data-testid=emptyState]');
     if(rows.length||empty||key==="messages-compose"&&root.querySelector(search))return {rows,empty:!rows.length};
   }else{
-    if(!conversation(root,doc.location.pathname))return;
+    if(!conversation(root,doc.location.pathname)){
+      // A shell without a conversation id is useful for reading, never for a write.
+      const panel=unique(root,'[data-testid="dm-conversation-panel"]');
+      const title=panel?.querySelector('[data-testid="dm-conversation-username"]')?.textContent?.trim();
+      if(title&&panel?.querySelector('[data-testid="dm-message-list"]')&&panel.querySelector('[data-testid="dm-composer-textarea"]'))
+        return {rows:[{id:"header",title:title.slice(0,120)}],empty:false};
+      return;
+    }
     for(const el of [...root.querySelectorAll(message)].slice(-45)){
       const id=el.getAttribute("data-message-id"),title=el.querySelector('[data-testid="dm-message-text"],[data-testid=messageEntry]')?.textContent;
       if(!id||!valid.test(id)||!title)continue;
       const like=el.querySelector(react);
-      rows.push({id,title:title.slice(0,4000),mine:el.getAttribute("data-sender-id")===viewer(),enabled:like?.getAttribute("aria-pressed")==="true",canReact:!!like});
+      const detail=el.querySelector("time")?.textContent?.trim().slice(0,60);
+      rows.push({id,detail,title:title.slice(0,4000),mine:el.getAttribute("data-sender-id")===viewer(),enabled:like?.getAttribute("aria-pressed")==="true",canReact:!!like});
     }
     if(rows.length||root.querySelector(editor))return {rows,empty:!rows.length};
   }

@@ -206,3 +206,7 @@ Read the keyword list only on the matching settings page. A new phrase uses X’
 ## decision-0034 · 2026-12-16 · Timeline poster sizes
 
 Implementation choice for Home. Two windowing experiments still missed frames during sustained flings. Keep the existing virtual window and reuse text height estimates while the same rows and estimator are in use. Measured heights still win. For inline media, apply the existing small image policy to plain file URLs as well as named sizes on the approved image host. Preserve originals for fallback and leave full-screen selection alone. No change to site commands or feed ownership.
+
+## decision-0035 · 2026-12-16 · Daily use checks
+
+Implementation choice for Messages and site controls. Distinguish reading a selected chat from authority to send or react. Keep message projections in memory. Offer only actions backed by a working site control or an explicit website visit. Keep confirmation tied to the selected target and current owner. No automatic replay.

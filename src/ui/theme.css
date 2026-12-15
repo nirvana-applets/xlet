@@ -409,3 +409,13 @@ hr { border:none; border-top:1px solid var(--divider) }
 .alert-row img { border-radius:50%; margin:0 4px 6px 0 }
 .alert-row strong { display:block; overflow-wrap:anywhere }
 .alert-row:disabled { opacity:1 }
+
+.chat-row img { flex:none; border-radius:50% }
+.chat-row span { min-width:0; flex:1 }
+.chat-row :is(strong,small) { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.chat-row small,.chat-time { color:var(--ink-2); font-size:var(--fs-caption) }
+.chat-time { display:block; margin:12px auto 4px; text-align:center }
+.chat-bubble { width:fit-content; max-width:80%; margin:4px 12px; padding:10px 14px; border-radius:20px; background:var(--surface-2); white-space:pre-wrap; overflow-wrap:anywhere }
+.chat-bubble.mine { margin-left:auto; background:var(--accent); color:var(--on-accent) }
+.chat-compose { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--divider) }
+.chat-compose textarea { flex:1; min-width:0; resize:none; background:var(--surface-2); color:var(--ink); font:inherit; border:0; border-radius:22px; padding:12px 16px }
