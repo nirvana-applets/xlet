@@ -417,3 +417,4 @@ Local screens have no site landing. Local storage, Chat, media, recovery, export
 | Implementation plan | written, in review | Stages A0 to A9 follow "Order of work" above; platform steps: detection flags, G1, G2, G4, G3, G6, G9, G11, G7, G12, reader-archive guidance. Bookmarks servelet changes for remote sync and sub-folders are not in this build |
 | Everything in the tables above | planned | None |
 | S0 diagnostics shell | Verified on phone | Revision 21 stalled at Opening X. Revision 22 reported first layout, displayed diagnostics and listed enabled capabilities on tap. Normal build excludes the marker. |
+| A1 routing and scaffold | Built | Static checks passed. Revision 28 opened the native unavailable page on the signed-out redirect. |

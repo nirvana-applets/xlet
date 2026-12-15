@@ -31,7 +31,7 @@
     ]
   },
   "shell": {
-    "accent": "#268bd2",
+    "accent": "#1d9bf0",
     "icon": "assets/icon.png"
   },
   "build": {

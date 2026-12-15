@@ -1,108 +1,66 @@
-import type { UrlGuard } from "hacklet/sdk/page";
-import type { RouterRoute } from "hacklet/sdk/react";
-import type { Presentation, RouterContextState, TableRoute } from "hacklet/sdk/router";
-import { locationOf } from "./shared/links.ts";
+import type { CurrentScreen, RouterOptions } from "hacklet/sdk/router";
 
-/**
- * Every screen needs the account: X shows almost nothing to signed-out people. Signed out, the
- * router sends the page to X's sign-in and shows the website; signed in again, the screen comes
- * back. No screen waits for X to draw anything: the screens read X's responses, so a bound page
- * is ready, and a page still loading shows the screen's own loading state.
- */
-const SCREEN = { requiresAccount: true };
-const SEARCH = { screen: "explore", context: "primary", ...SCREEN };
-const PROFILE = { screen: "profile", ...SCREEN };
-
-/**
- * One-segment paths that `/:handle` would match but that are X's own pages, not profiles. They
- * show the website on purpose (see the current spec's coverage list), as does every path no
- * route matches, such as Messages (`/i/chat`), Lists (`/i/lists`) and Settings (`/settings/*`).
- */
-const X_PAGES = [
-  "messages", "settings", "i", "login", "logout", "signup", "tos", "privacy", "about", "download", "compose", "search",
-  "jobs", "communities", "premium", "lists", "bookmarks", "account",
-];
-
-/**
- * The route table in match order. Every landing URL of the core journeys has a route here,
- * including x.com's root, which X serves to signed-out people as a landing page. `/:handle`
- * matches any one-segment path, so it stays last. Every route moves inside X's document; a search
- * that brings nothing within 4 s loads its URL once (`src/screens/explore.tsx`).
- */
-export const ROUTES: RouterRoute[] = [
-  { id: "home", pattern: "/home", screen: "home", context: "primary", ...SCREEN },
-  { id: "root", pattern: "/", screen: "home", context: "primary", ...SCREEN },
-  { id: "notifications", pattern: "/notifications", screen: "notifications", context: "primary", ...SCREEN },
-  { id: "bookmarks", pattern: "/i/history", screen: "saved", context: "primary", ...SCREEN },
-  { id: "own-likes", pattern: "/i/history/likes", screen: "saved", context: "primary", ...SCREEN },
-  { id: "bookmarks-alias", pattern: "/i/bookmarks", screen: "saved", context: "primary", ...SCREEN },
-  { id: "post-web", pattern: "/i/web/status/:id", screen: "post", ...SCREEN },
-  { id: "explore", pattern: "/explore/*", ...SEARCH },
-  { id: "search", pattern: "/search", query: ["q"], ...SEARCH },
-  { id: "hashtag", pattern: "/hashtag/:tag", ...SEARCH },
-  // A reply keeps X's own composer, which shows the post it answers; a new post uses the applet's.
-  { id: "website-reply", pattern: "/compose/post", query: ["in_reply_to"], website: true },
-  // The applet's composer drives X's own, so it waits for X to draw it.
-  { id: "compose", pattern: "/compose/post", screen: "compose", context: "primary", ready: { reader: "ready.compose" }, ...SCREEN },
-  // The Profile tab's way to the viewer's handle while the session does not know it yet.
-  { id: "account", pattern: "/settings/account", screen: "account", context: "primary", ...SCREEN },
-  { id: "photo", pattern: "/:handle/status/:id/photo/:index", screen: "media", ...SCREEN },
-  { id: "post", pattern: "/:handle/status/:id", screen: "post", ...SCREEN },
-  { id: "likes", pattern: "/:handle/likes", screen: "saved", ...SCREEN },
-  { id: "replies", pattern: "/:handle/with_replies", ...PROFILE },
-  { id: "profile-media", pattern: "/:handle/media", ...PROFILE },
-  ...X_PAGES.map(path => ({ id: `website-${path}`, pattern: `/${path}`, website: true })),
-  { id: "profile", pattern: "/:handle", ...PROFILE },
-];
-
-/** Routes whose first segment is an account's handle. */
-const BY_HANDLE = new Set(ROUTES.filter(route => route.pattern.startsWith("/:handle")).map(route => route.id));
-
-/**
- * When the website shows (the router's `decide`): the SDK's default rule, explicit only, plus
- * one case. The website shows while
- * - the context is pinned to it: the person chose "Open on X" or View website (until Done), or
- *   the account is needed and X's sign-in shows (until a page reports an account);
- * - the URL has no route or a website route: X's own pages, shown on purpose;
- * - a handle route's first segment is not an account, such as `/verified-choose`;
- * - the page reports `auth` or `unsupported`.
- * Loading, ready and error show the screen, which draws its own loading and error states. No
- * deadline reveals the website.
- */
-export function decide(context: RouterContextState, route: TableRoute | null): Presentation {
-  if (context.pin !== "none") return "website";
-  if (context.url === null) return "custom";
-  if (!route || route.website) return "website";
-  if (BY_HANDLE.has(route.id) && locationOf(context.url) === null) return "website";
-  const { status } = context.page;
-  return status === "ready" || status === "loading" || status === "error" ? "custom" : "website";
+const reserved = new Set("home explore search notifications messages i settings compose hashtag account login logout signup tos privacy intent share jobs".split(" "));
+export function destination(screen: CurrentScreen) {
+  const { handle } = screen.params;
+  if (handle !== undefined && (!/^[a-z0-9_]{1,15}$/i.test(handle) || reserved.has(handle.toLowerCase()))) return "unavailable";
+  return screen.id;
 }
 
-/**
- * Applet-only screens. The Library is the Bookmarks tab, which pushes a folder (`shelf`), its search
- * (`libsearch`) and a saved post (`keep`), and Chat is the Chat tab, which pushes a conversation; Settings opens over any screen. Ask, an answer, a provider, a chat's options and
- * a refused key are sheets too. The folder pickers, the row and folder sheets, Repost, the side menu and
- * Download draw as sheets over the screen that opened them. The video player (`video`) shows a row's
- * video full screen from the file X's response named, so X's page does not move.
- */
-export const OVERLAY_SCREENS = [
-  "library", "shelf", "libsearch", "keep", "chat", "conversation", "settings", "folders", "folder", "bookmark", "repost", "menu", "download", "export",
-  "provider", "ask", "answer", "chatmenu", "keyrefused", "video",
-];
-export const SHEETS = new Set(["folders", "folder", "bookmark", "repost", "menu", "download", "export", "provider", "ask", "answer", "chatmenu", "keyrefused"]);
-
-/** X's sign-in. X returns to the page that asked for it afterwards. */
-export const signInUrl = () => "/i/flow/login";
-
-const guards = new Map<string, UrlGuard[]>();
-
-/** The URLs a screen's routes match, so a screen's watches read only on its own pages. Stable per screen. */
-export function whenScreen(screen: string): UrlGuard[] {
-  let found = guards.get(screen);
-  if (!found) {
-    found = ROUTES.filter(route => !route.website && (route.screen ?? route.id) === screen)
-      .map(route => (route.query ? { pattern: route.pattern, query: route.query } : { pattern: route.pattern }));
-    guards.set(screen, found);
+const routes: RouterOptions["routes"] = [];
+function add(screen: string, paths: string, query?: string[]) {
+  for (const [i, pattern] of paths.split(" ").entries()) {
+    routes.push({ id: i ? screen + "-" + i : screen, screen, pattern, query });
   }
-  return found;
 }
+add("handoff", "/i/flow/login /i/flow/signup /account/access /login /signup /i/chat/passcode /i/chat/unlock /i/chat/pin /i/chat/setup");
+add("home", "/home /");
+add("explore", "/explore /explore/tabs/:tab");
+add("search", "/search", ["q"]);
+add("search-entry", "/search");
+add("hashtag", "/hashtag/:tag");
+add("notifications", "/notifications /notifications/verified /notifications/mentions");
+add("message-new", "/i/chat/compose");
+add("message-requests", "/i/chat/requests");
+add("messages", "/i/chat /messages");
+add("conversation", "/i/chat/:id /i/chat/:id/info /i/chat/:id/search");
+add("bookmarks", "/i/bookmarks");
+add("history", "/i/history /i/history/likes");
+add("list-edit", "/i/lists/create /i/lists/:id/edit /i/lists/:id/members/suggested");
+add("list", "/i/lists/:id /i/lists/:id/members /i/lists/:id/followers");
+add("communities", "/i/communities/suggested");
+add("community", "/i/communities/:id /i/communities/:id/about /i/communities/:id/members");
+add("connect", "/i/connect_people");
+add("status-short", "/i/web/status/:id");
+add("premium", "/i/premium_sign_up");
+add("calls", "/i/calls");
+add("grok", "/i/grok");
+add("spaces", "/i/spaces /i/spaces/:id");
+add("drafts", "/compose/post/unsent/drafts /compose/post/unsent/scheduled");
+add("edit-profile", "/settings/profile");
+const settings = [
+  "about", "about_your_account", "accessibility", "account", "add_muted_keyword",
+  "ads_preferences", "audience_and_tagging", "blocked/all", "connected_accounts",
+  "contacts", "content_you_see", "data", "direct_messages", "display", "explore",
+  "explore/location", "languages", "mute_and_block", "muted/all", "muted_keywords",
+  "notifications", "notifications/advanced_filters", "notifications/email_notifications",
+  "notifications/filters", "notifications/push_notifications", "off_twitter_activity",
+  "privacy_and_safety", "screen_name", "security_and_account_access", "sessions",
+  "spaces", "your_tweets",
+];
+add("settings", ["/settings", ...settings.map(name => "/settings/" + name)].join(" "));
+add("post", "/:handle/status/:id /:handle/status/:id/photo/:n /:handle/status/:id/video/:n");
+add("post-lists", ["quotes", "retweets", "likes", "hidden", "history"].map(s => "/:handle/status/:id/" + s).join(" "));
+add("post-analytics", "/:handle/status/:id/analytics");
+add("article", "/:handle/article/:id");
+add("follow-lists", "/:handle/followers /:handle/following /:handle/verified_followers /:handle/followers_you_follow");
+add("lists", "/:handle/lists /:handle/lists/memberships");
+add("user-communities", "/:handle/communities");
+add("profile", "/:handle /:handle/with_replies /:handle/highlights /:handle/articles /:handle/media /:handle/likes /:handle/reposts /:handle/videos");
+add("unavailable", "/*");
+
+export const options: RouterOptions = {
+  routes, decide: () => "custom",
+  screens: ["chat", "chat-thread", "compose", "media", "report", "local-settings",
+    "recovery-journal", "export", "plain-mutes", "notif-people", "search-entry", "gap"],
+};
