@@ -76,7 +76,10 @@ export function observeViewer(page: PageRuntime) {
   const scan = observeArticles(page, reader);
   let avatar:string|undefined,displayName:string|undefined;
   bind=(key,handle,photo,label)=>{
-    if (name && name===handle) {avatar=photo??avatar;displayName=label;accept(key,name);}
+    if (retired || !/^\w{1,15}$/.test(handle)) return;
+    avatar=photo??avatar;
+    displayName=label;
+    accept(key,handle);
   };
   // A public profile resolves a verified handle. It never proves the viewer.
   let profile:{handle:string;id:string;displayName?:string;avatar?:string}|undefined;
@@ -155,20 +158,21 @@ export function observeViewer(page: PageRuntime) {
       scan();scanProfile();scanSearch();scanSections();
     }
   }
-  page.net.tap(["/viewerQuery", "/fetchNotificationBadgeCountsQuery", "/HomeTimeline", "/HomeLatestTimelineQuery"], response => {
+  page.net.tap(["/graphql/"], response => {
     const url = new URL(response.url);
     if (retired || !["https://x.com","https://api.x.com"].includes(url.origin)
-      || !/^(?:\/i\/api)?\/graphql\/[^/]+\/(viewerQuery|fetchNotificationBadgeCountsQuery|HomeTimeline|HomeLatestTimelineQuery)$/.test(url.pathname)) return;
+      || !url.pathname.includes("/graphql/")) return;
     let data;
     try { data = JSON.parse(response.body)?.data; } catch { return; }
     if (url.pathname.endsWith("/viewerQuery") && data?.viewer === null) return retire("signed-out");
-    if (response.status === 200) {
+    if (response.status === 200 && /\/(viewerQuery|fetchNotificationBadgeCountsQuery|HomeTimeline|HomeLatestTimelineQuery)$/.test(url.pathname)) {
       interactive = true;
       batch.schedule();
     }
     const result = data?.viewer?.user_results?.result;
     const handle = result?.core?.screen_name ?? result?.legacy?.screen_name;
-    if (numeric(result?.rest_id)) accept(result.rest_id,
+    const viewerId=numeric(result?.rest_id)??numeric(data?.viewer?.user_id)??numeric(data?.viewer_id);
+    if (viewerId || handle) accept(viewerId,
       typeof handle === "string" && /^\w{1,15}$/.test(handle) ? handle.toLowerCase() : undefined);
   });
 

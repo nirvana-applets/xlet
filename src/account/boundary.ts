@@ -45,6 +45,7 @@ export function createBoundary(client: Hacklet) {
   async function clear(next: "signed-out" | "unverified" = "unverified") {
     if (snapshot.state === "clearing") return;
     resolving=-1;
+    bound.clear();
     generation++;
     publish({state:"clearing", lease:null});
     lifetime.abort();
@@ -96,11 +97,39 @@ export function createBoundary(client: Hacklet) {
       });
     } finally { watch.close(); }
   }
+  const act=client.context("act");
+  const secondary=act.watch<Identity>("act-viewer",{reader:"viewer"},{persist:false});
+  const bound=new Map<typeof primary,number>();
+  function inherit(ctx:typeof primary,value:Identity|null) {
+    const lease=snapshot.lease;
+    if (!lease || !value || client.website.state.shown) return;
+    if (value.state==="changed" || value.state==="signed-out" ||
+        (value.state==="verified" && "x_"+value.id!==lease.owner) ||
+        ("handle" in value && value.handle && lease.handle && lease.handle!==value.handle)) {
+      void clear(value.state==="signed-out"?"signed-out":"unverified");
+      return;
+    }
+    if (!lease.handle || (value.state==="verified" && value.handle) || bound.get(ctx)===ctx.state.generation) return;
+    const generation=ctx.state.generation;
+    bound.set(ctx,generation);
+    void ctx.invoke("bindViewer",{handle:lease.handle,id:lease.owner.slice(2)}).catch(()=>{
+      if(bound.get(ctx)===generation)bound.delete(ctx);
+    });
+  }
+  function readSecondary(){
+    const event=secondary.get();
+    if(event.status==="ready" && event.bound && !event.stale)inherit(act,event.value);
+  }
+  const stopSecondary=secondary.subscribe(readSecondary);
   function read() {
     if (snapshot.state === "clearing" || snapshot.state === "clear-failed") return;
     const event = viewer.get();
     if (event.status!=="ready" || !event.bound || event.stale) return;
     const value=event.value;
+    if (snapshot.lease) {
+      inherit(primary,value);
+      if (!snapshot.lease || value?.state!=="verified") return;
+    }
     if (value?.state === "menu" && attempted !== primary.state.generation && !client.website.state.shown)
       ready=inspectMenu(primary.state.generation).catch(()=>{});
     if (value?.state==="handle" && /^[a-z0-9_]{1,15}$/.test(value.handle)) {
@@ -127,7 +156,7 @@ export function createBoundary(client: Hacklet) {
       }
       return;
     }
-    if (owner) publish({state:"verified", lease:{owner,handle,displayName:value?.state==="verified"?value.displayName:undefined,avatar:value?.state==="verified"?value.avatar:undefined,generation:++generation,signal:lifetime.signal}});
+    if (owner) { publish({state:"verified", lease:{owner,handle,displayName:value?.state==="verified"?value.displayName:undefined,avatar:value?.state==="verified"?value.avatar:undefined,generation:++generation,signal:lifetime.signal}}); readSecondary(); }
     else {
       const state = value?.state === "signed-out" ? "signed-out" : "unverified";
       if (state !== snapshot.state) publish({state,lease:null});
@@ -167,7 +196,7 @@ export function createBoundary(client: Hacklet) {
       if (!failed.length && current(ticket)) await clear();
       return failed;
     },
-    dispose() { stop(); viewer.close(); lifetime.abort(); listeners.clear(); },
+    dispose() { stopSecondary(); secondary.close(); stop(); viewer.close(); lifetime.abort(); listeners.clear(); },
   };
 }
 export type Boundary = ReturnType<typeof createBoundary>;

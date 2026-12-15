@@ -23,7 +23,7 @@ export function bootstrap(doc:Document) {
       const id = numeric(initial.session?.user_id);
       const user = id && initial.entities?.users?.entities?.[id];
       const name = handle(user?.screen_name);
-      if (id && name && (user.id_str === undefined || user.id_str === id)) return {id,name};
+      if (id && (user.id_str === undefined || user.id_str === id)) return {id,name};
     } catch { /* Ignore incomplete and non-JSON scripts. */ }
   }
 }

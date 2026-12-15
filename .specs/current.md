@@ -1084,3 +1084,9 @@ Revision 198, WebView on Android 11, runtime 4cfaa1a. See the [resolution and li
 A reply opens directly. Bind the owner and exact opener before the mobile article unmounts, then require the original modal, field and URL if the parent permalink is absent. Conflicting links block the submission. A reply receipt still needs independently matching response fields. Unknown sends are never replayed. A failed toggle stays visible beside the row. A read that loses its document must discard the earlier sample and prove viewer and post again. Home retains a prefix of up to 120 posts per tab across SDK byte trims. Content tabs replace history. Drawer entries without working targets are hidden.
 
 Six alternating flings at 500 ms spacing per timeline. For you 0/349 frames over 50 ms, peak 34 ms. Following 0/311, peak 33 ms. During the subsequent 19 one-way flings to the end of Following one logged window had 20/144 over 50 ms with an 84 ms peak. The budget is not reliably met. The SDK recorded 118 and then 120 Following rows. No new cold-launch, idle or navigation timing claim.
+
+### X usability repairs · 15 December 2026 · 🦉 Owl · x-applet-rebuild
+
+Decision 0028 replaces the requirement to open the account menu on every new document. A cold start still resolves a verified handle if X supplies no numeric id. Internal returns should reuse the current lease and show retained rows. A conflicting viewer must clear the account boundary. WebView probes at revisions 205 and 206 found no initial session field on Home, profile, search, Notifications or post detail. Explore was inconclusive.
+
+Revision 207 failed cold verification. Restricting the interactive signal to timeline and viewer responses restored Home on revision 208. Its diagnostic trace followed unverified, menu, handle and verified. Removed the trace. Typecheck, applet check and build passed on the diagnostic revision.

@@ -160,3 +160,7 @@ Implementation choice for V3–V8. Follow [Pangram’s task API](https://pangram
 ## decision-0027 · 2026-12-15 · Numeric account partitions
 
 A1 and A7 supersede the handle fallback in 0022 and inherited reads in 0024. Keep numeric partitions. Abandon legacy handle-only test records without migrating or deleting them because a reassigned handle cannot prove ownership. Read the current viewer handle independently. When Home supplies only a verified handle, resolve it from X’s own profile response in the lazy context. Keep that association for the lease only. Never attach a replacement document to a previous account without its own proof. Back can show retained rows while a new document waits for proof.
+
+## decision-0028 · 2026-12-15 · Internal document continuity
+
+The approved usability plan extends 0024 and supersedes the per-document requirement in 0022 and 0027. Keep numeric account partitions. On this WebView, full Home, profile, search, Notifications and post documents lacked the initial session field. Prove a numeric owner once at startup. A covered internal document can use that live lease until a website handoff, sign-out, switch or conflicting viewer evidence. This weakens independent document proof. A public profile alone still cannot identify the viewer. Keep feeds in memory under 0011. Never replay an uncertain write.
