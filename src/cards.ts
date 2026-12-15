@@ -58,20 +58,14 @@ export function wrapText(context: CanvasRenderingContext2D, text: string, width:
   return lines;
 }
 
-// Keep only small renderings of posters the timeline has already loaded.
-const posters=new WeakMap<Lease,Map<string,HTMLCanvasElement>>();
+// Reuse a decoded, CORS-readable timeline poster without a second request.
+const posters=new WeakMap<Lease,Map<string,HTMLImageElement>>();
 export function rememberPoster(lease:Lease,id:string,image:HTMLImageElement){
-  if(lease.signal.aborted || !image.naturalWidth)return;
-  const cache=posters.get(lease)??new Map<string,HTMLCanvasElement>();
-  if(cache.has(id))return;
-  const thumb=document.createElement("canvas"),scale=Math.min(1,640/Math.max(image.naturalWidth,image.naturalHeight));
-  thumb.width=Math.max(1,Math.round(image.naturalWidth*scale));
-  thumb.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  const ctx=thumb.getContext("2d");
-  if(!ctx)return;
-  ctx.drawImage(image,0,0,thumb.width,thumb.height);
+  if(lease.signal.aborted || !image.naturalWidth || image.crossOrigin!=="anonymous")return;
+  const cache=posters.get(lease)??new Map<string,HTMLImageElement>();
+  cache.delete(id);
   if(cache.size>=8)cache.delete(cache.keys().next().value!);
-  cache.set(id,thumb);
+  cache.set(id,image);
   posters.set(lease,cache);
 }
 export async function card(item:Saved,theme:keyof typeof COLORS,lease:Lease) {
@@ -89,7 +83,7 @@ export async function card(item:Saved,theme:keyof typeof COLORS,lease:Lease) {
   const lines = wrapText(context, content.text, INNER);
   const textTop = PAD + AVATAR + 40;
   const textHeight = lines.length * 60;
-  const imageHeight=image?Math.min(900,INNER*image.height/image.width):0;
+  const imageHeight=image?Math.min(900,INNER*image.naturalHeight/image.naturalWidth):0;
   const footTop = textTop + textHeight + 40 + (image?imageHeight+32:0);
   const height = footTop + 32 + 40 + PAD;
 
@@ -140,7 +134,7 @@ export async function card(item:Saved,theme:keyof typeof COLORS,lease:Lease) {
   lines.forEach((line,index)=>context.fillText(line,rtl?PAD+INNER:PAD,textTop+44+index*60));
   context.restore();
   if(image){
-    const width=imageHeight*image.width/image.height;
+    const width=imageHeight*image.naturalWidth/image.naturalHeight;
     context.drawImage(image,PAD+(INNER-width)/2,footTop-32-imageHeight,width,imageHeight);
   }
 
