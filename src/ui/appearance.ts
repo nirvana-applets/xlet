@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { useHacklet } from "hacklet/sdk/react";
 import { useToast } from "./feedback";
 
-export const labels = { system: "System", light: "Light", dim: "Dim", lightsout: "Lights out" };
+export const labels = { system: "System", light: "Light", dim: "Dim", lightsout: "Lights out",
+  "solarized-light": "Solarized Light", "solarized-dark": "Solarized Dark", "white": "White", "black": "Black", "dusk": "Dusk", "harbor": "Harbor", "moss": "Moss", "lagoon": "Lagoon", "ember": "Ember", "cherry": "Cherry", "porcelain": "Porcelain", "mist": "Mist" };
 type Appearance = { theme: keyof typeof labels; dark: "dim" | "lightsout"; size: number };
 const initial: Appearance = { theme: "system", dark: "lightsout", size: 2 };
 // Only appearance is shared by all accounts on this device.
@@ -33,8 +34,9 @@ export function useAppearance() {
     root.dataset.theme = theme;
 
     // Reading computed style on every route change forces layout of the new list.
-    const color = {light:"#ffffff",dim:"#15202b",lightsout:"#000000"}[theme];
-    void client.shell.setBars({status: color, navigation: color, darkIcons: theme === "light"}).catch(() => {});
+    const color = {light:"#ffffff",dim:"#15202b",lightsout:"#000000",
+      "solarized-light": "#fdf6e3", "solarized-dark": "#002b36", "white": "#ffffff", "black": "#000000", "dusk": "#12142b", "harbor": "#0a1630", "moss": "#0b120d", "lagoon": "#06191f", "ember": "#170d08", "cherry": "#0d0809", "porcelain": "#f6efe8", "mist": "#eff0f4"}[theme];
+    void client.shell.setBars({status: color, navigation: color, darkIcons: ["light", "solarized-light", "white", "porcelain", "mist"].includes(theme)}).catch(() => {});
   }, [theme, client]);
   useLayoutEffect(()=>{
     document.documentElement.style.setProperty("--scale",String([.85,.93,1,1.12,1.25][choice.size]));
