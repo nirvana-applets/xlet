@@ -186,7 +186,13 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
       const handle=user.screen_name?.toLowerCase();
       if (body.errors?.length || !handle || !viewer() || viewerHandle()!==handle || typeof user.description!=="string") return;
       const profile=profiles.get(handle);
-      if (profile) {profiles.set(handle,{...profile,bio:user.description.slice(0,500)});batch.schedule();}
+      if(profile){
+        profiles.set(handle,{...profile,bio:user.description.slice(0,500),
+          name:typeof user.name==="string"?user.name:profile.name,
+          location:typeof user.location==="string"?user.location:profile.location,
+          link:user.entities?.url?.urls?.[0]?.expanded_url??user.url??profile.link});
+        batch.schedule();
+      }
     } catch { /* The next profile response can refresh the header. */ }
   });
   page.net.tap(["/Following","/Followers","/UserFollowing","/UserFollowers","/BlueVerifiedFollowers"],r=>{

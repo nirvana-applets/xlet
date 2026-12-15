@@ -64,7 +64,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     {local&&matches("Appearance font size theme")&&<SettingRow icon="sun" label="Appearance" value={theme} detail="On this device" onPress={appearance}/>}
     {!page&&(entries.length?entries.map(item):<p className="notice">No matching settings</p>)}
     {page==="about"&&Object.keys(resources).map(label=><SettingRow key={label} label={label} detail="Outside link" onPress={()=>void openBrowser(client,resources[label]).then(ok=>{if(!ok)open(label);})}/>)}
-    {page==="account"&&<SettingRow label="Edit profile" onPress={()=>lease?.handle&&go("/"+lease.handle)}/>}
+    {page==="account"&&<SettingRow label="Edit profile" onPress={()=>go("/settings/profile")}/>}
     {page==="security_and_account_access"&&<SettingRow label="Security on X" detail="Opens website" onPress={()=>go("/settings/security")}/>}
     {sheet==="logout"&&<Panel title="Log out" kind="dialog" close={()=>open("")}>
       <h2>Log out of X?</h2><p>Continue to X to finish signing out. This won’t delete your account.</p>
