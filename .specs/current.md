@@ -527,11 +527,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | PROF-6 | P1 | A4c | blocked, history source unproven | static |
 | PROF-7 | P1 | A4c | blocked, article source unproven | static |
 | FOLLOW-1 | P0 | A4c | partial, Following observed, other lists unverified | phone observed |
-| FOLLOW-2 | P0 | A4c | partial, profile driver only, receipt unverified | static |
+| FOLLOW-2 | P0 | A4c | partial, follow and unfollow via Check | phone observed |
 | FOLLOW-3 | P1 | A4c | blocked, empty and suggested rows unverified | static |
-| EDIT-1 | P0 | A4c | partial, Bio editor only | phone observed |
+| EDIT-1 | P0 | A4c | partial, Bio saved and restored | phone observed |
 | EDIT-2 | P1 | A4c | blocked, date control unproven | static |
-| EDIT-3 | P0 | A4c | partial, Bio guards only | synthetic |
+| EDIT-3 | P0 | A4c | partial, Bio guards and readback | synthetic, phone observed |
 | BOOK-1 | P0 | A4f | not started | static |
 | LIST-1 | P0 | A4f | not started | static |
 | LIST-2 | P0 | A4f | not started | static |
@@ -800,3 +800,7 @@ Check, typecheck, build and install passed. Revision 100 gzip bytes 125983 UI an
 ### open targeted drafts and wait for attached media
 
 Skip the dismissed sheet guard when opening a targeted editor. Check media previews and the enabled control, keep an uncertain draft locked, and accept additional receipt fields. Seed only the focal post while X replaces the profile. Try an independent deletion read after both clicks. Check, typecheck, build and install passed. Revision 104 gzip bytes 126131 UI and 42358 page. WebView System light, 2026-12-15 IST. 09:18:27 plain Post confirmed and visible. 09:21:33 Reply once, receipt unknown, visible in the thread. 09:23:47 Delete reply once, receipt unknown, fresh thread showed zero replies. 09:25:13 quote preparation with test PNG attached but no dispatch. 09:27:16 new quote with test PNG, attachment observed, submission unknown. Absent on fresh Posts and Replies, Media errored. No replay. 09:29:23 Delete original once, receipt unknown, fresh profile back to prior rows. Unknown journal rows remain. Automatic deletion read and alternate receipt fields need verification. No dark theme or official app comparison.
+
+### refresh saved bios and reconcile relationship receipts
+
+Check, typecheck, build and install passed. Revision 107 gzip bytes 126260 UI and 42563 page. WebView System light on 2026-12-15 IST. 09:31:12 temporary Bio edit matched. Stale cached Bio and double Back fixed. Fresh profile showed the edit. 09:32:58 restoration matched and returned to the original profile. Read relationship controls before profile tabs with matching identity. 09:34:33 Follow timed out, Check at 09:35:19 and fresh profile confirmed Following. 09:36:12 Unfollow stopped at an unconsumed host receipt without invoking the command. Check confirmed no change. Reconcile host receipts after exact readback, including deletion. 09:39:39 Unfollow reached X after fresh readback, timed out, Check at 09:40:01 confirmed Follow. No pending change to Bio or relationship. Automatic relationship receipts and dark theme comparisons unverified.

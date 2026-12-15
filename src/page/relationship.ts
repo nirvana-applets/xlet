@@ -1,6 +1,6 @@
 import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
-import {profileButtons} from "./profile";
+import {profileButtons,relationshipLabel} from "./profile";
 import {signedOut} from "./identity";
 
 let viewer:()=>string|null=()=>null;
@@ -11,7 +11,7 @@ function owns(doc:Document,a:Attempt) {
 }
 function button(doc:Document,a:Attempt,on:boolean) {
   if (!owns(doc,a) || a.owner==="x_handle_"+a.target.toLowerCase()) return;
-  const candidates=profileButtons(doc,a.target).filter(n=>n.textContent?.trim()===(on?"Following":"Follow"));
+  const candidates=profileButtons(doc,a.target).filter(n=>relationshipLabel(n,a.target)===(on?"Following":"Follow"));
   if (candidates.length===1) return candidates[0];
 }
 export const relationshipLocate:Command=({document:doc},a:Attempt)=>button(doc,a,!a.desired.follow)?

@@ -71,7 +71,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
     },validate,
     async read(a) {
       const result=await inspect(a);
-      if (result && a.action!=="delete" && boundary.get().lease?.owner===a.owner) {
+      if (result && boundary.get().lease?.owner===a.owner) {
         for (const receipt of await client.actions.lookup(a.owner,key(a))) {
           if (receipt.state!=="dispatching") await receipt.consume();
         }

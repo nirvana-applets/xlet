@@ -51,12 +51,24 @@ function decode(user:Record<string,any>):Profile|undefined {
     joined:core.created_at??legacy.created_at,link:legacy.entities?.url?.urls?.[0]?.expanded_url,
     followers:user.relationship_counts?.followers??legacy.followers_count,following:user.relationship_counts?.following??legacy.friends_count};
 }
+export function relationshipLabel(el:Element,handle:string) {
+  const label=el.getAttribute("aria-label")?.trim()??"";
+  const match=label.match(/^(Follow|Following|Unfollow|Pending) @(\w{1,15})$/i);
+  if (match && match[2].toLowerCase()!==handle.toLowerCase()) return;
+  if (match) return /^(Following|Unfollow)$/i.test(match[1])?"Following":match[1];
+  const text=el.textContent?.trim();
+  return text && /^(Follow|Following|Pending|Edit profile)$/.test(text)?text:undefined;
+}
 export function profileButtons(doc:Document,handle:string) {
-  const anchor=doc.querySelector('a[href="/'+handle+'/following" i]');
   const tabs=doc.querySelector('[role=tablist]');
-  if (!anchor || !tabs || !/^\w{1,15}$/.test(handle)) return [];
+  if (!tabs || !/^\w{1,15}$/.test(handle) || doc.location.pathname.split("/")[1]?.toLowerCase()!==handle.toLowerCase()) return [];
+  const identity=[...doc.querySelectorAll('main span,[role=main] span')].find(n=>
+    !n.closest('article,nav,[role=listitem],[role=dialog]') && n.textContent?.trim().toLowerCase()==="@"+handle.toLowerCase() &&
+    (n.compareDocumentPosition(tabs)&4));
+  if (!identity) return [];
   return [...doc.querySelectorAll('button,[role=button],a[href="/settings/profile"]')].filter(n=>
-    !n.closest("article,nav,[role=listitem],[role=dialog]") && (n.compareDocumentPosition(tabs)&4) && (n.compareDocumentPosition(anchor)&4));
+    !n.closest("article,nav,[role=listitem],[role=dialog],aside,[role=tablist]") &&
+    (n.compareDocumentPosition(tabs)&4) && relationshipLabel(n,handle));
 }
 // The relationship list renders one link per account and duplicate nested
 // anchors for the name and avatar. Only take handles backed by a profile link.
@@ -108,7 +120,7 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
     if (!profile && !name && !state) return;
     const info:Profile={...(profile??{id:handle,handle,name:handle}),tabs,state};
     const header=profileButtons(doc,handle);
-    info.relationship=header.map(b=>b.textContent?.trim()).find(t=>t && /^(Follow|Following|Pending|Edit profile)$/.test(t));
+    info.relationship=header.map(b=>relationshipLabel(b,handle)).find(Boolean);
     const response=pending.get(key);
     const rows=(response?.rows.length?response.rows:articles(doc)).filter(row=>
       row.author.handle.toLowerCase()===handle || !!row.repostedBy || path.endsWith("/likes") && !!response);
@@ -118,6 +130,17 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
     signature=next;
     page.feed("profile",scope).set(info);
     if (rows.length || response?.end || empty) page.feed("articles",scope).publish(rows.map(value=>({key:value.id,value})),{replace:false,...(response?.end || empty)?{complete:true}:{}});
+  });
+  page.net.tap(["/update_profile.json","/UpdateProfile"],r=>{
+    if (r.status!==200 || r.method!=="POST" || !["https://x.com","https://api.x.com"].includes(new URL(r.url).origin)) return;
+    try {
+      const body=JSON.parse(r.body);
+      const user=body.data?.update_profile?.user_results?.result?.legacy??body;
+      const handle=user.screen_name?.toLowerCase();
+      if (body.errors?.length || !handle || viewer()!=="handle_"+handle || typeof user.description!=="string") return;
+      const profile=profiles.get(handle);
+      if (profile) {profiles.set(handle,{...profile,bio:user.description.slice(0,500)});batch.schedule();}
+    } catch { /* The next profile response can refresh the header. */ }
   });
   page.net.tap(["/Following","/Followers","/UserFollowing","/UserFollowers","/BlueVerifiedFollowers"],r=>{
     const url=new URL(r.url),scope=profileScope(page.location.pathname),owner=viewer();

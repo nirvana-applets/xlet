@@ -1,4 +1,4 @@
-import {useContext,useEffect,useState} from "react";
+import {useContext,useEffect,useState,useRef} from "react";
 import {useRouter} from "hacklet/sdk/react";
 import {useAccount} from "../../account/Account";
 import {RecoveryContext} from "../settings/Recovery";
@@ -7,6 +7,8 @@ import {Notice} from "../../ui/states";
 import {bioEdits} from "../../write/relationship";
 export function Edit() {
   const {lease}=useAccount();
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const journal=useContext(RecoveryContext)!;
   const {back,setLeaveGuard,onConfirmLeave}=useRouter();
   const [text,change]=useState<string>();
@@ -33,7 +35,12 @@ export function Edit() {
       const outcome=await journal.submit(e.nativeEvent,lease,{action:"bio",target:lease.owner.slice(9),desired:{bio:true}});
       if (lease.signal.aborted) return;
       work(false);
-      if (outcome==="observed") {setLeaveGuard(null);back();}
+      if (outcome==="observed") {
+        // X normally closes its own dialog and navigates back on Save.
+        // Do not pop the profile again when that transition already ran.
+        setLeaveGuard(null);
+        if (mounted.current) back();
+      }
       else if (outcome==="unknown") {lock(true);set("Couldn’t confirm. Check your profile before editing again.");}
       else set("Couldn’t verify the Bio field on X. Your changes haven’t been sent.");
     }}>{busy?"Saving…":"Save"}</button>
