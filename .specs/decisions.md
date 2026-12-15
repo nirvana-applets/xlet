@@ -214,3 +214,7 @@ Implementation choice for Messages and site controls. Distinguish reading a sele
 ### x-rebuild-providers · 2026-12-16
 
 The owner requested offline Demo, provider recovery and the earlier local features. Demo runs entirely on the device. Keep the host’s strict UTF-8 and response limits and use JSON Converse for Bedrock. Each region has an independent native secret binding. A missing provider opens setup before reviewing any outgoing content. Never replay a submission against a different host without a fresh decision. Copy legacy Keep data only on request. Export only allowlisted preferences.
+
+### x-rebuild-local-transfer · 2026-12-16
+
+Implementation choice for the requested local tools. Settings backup is shareable text because the installed file picker returns handles without a general byte reader. Reconstruct only the selected preference fields on export and restore. Keep migration uses the verified handle and a namespace revision checkpoint. Existing copies win. PNG cards use local text and initials because the rebuilt snapshot omits image URLs. Android notifications use generic text and only existing feeds, avoiding speculative visits that mark activity read. Phone and synthetic evidence is separated in the current spec.

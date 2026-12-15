@@ -1300,3 +1300,18 @@ Synthetic. Nine inline assertions covered timestamp and sender projection, misma
 ### Providers and local tools · 2026-12-16
 
 Demo produces canned streamed answers locally. It requires neither network nor a key. Real calls not verified: needs the owner's key.
+
+#### Provider and local feature handoff · revision 291
+
+- OpenAI, OpenRouter and custom destinations use Chat Completions. Anthropic uses Messages. Grok uses Responses with storage disabled. Bedrock accepts a bearer API key for one of eight regions and a model ID or suggested model. Its JSON Converse answer arrives all at once. No SigV4. Native key entry binds the secret to the current account and outbound destination.
+- Missing credentials open the same provider settings inside the current sheet. Ask retains the question and selected posts. A reviewed request can run on key save only after explicit consent. A refused answer offers key repair or another provider for one send. The host exposes HTTP status without error bodies, so rate limits and exhausted quota may both appear as 429, and a 403 can also indicate missing model access.
+- Keep can copy a matching handle library by request. It skips duplicates, keeps notes and folder names, and never alters the original library. Import can stop after one new copy. Image export renders one themed PNG at a time with up to 30 lines and the link. It omits notes and media.
+- Settings offers the earlier display palettes, a plain-text backup restricted to appearance, media preferences and two AI switches, and local diagnostics. Android alerts are off initially. They use new activity in loaded lists while the applet runs, with a silent first snapshot. No polling, message previews or guarantee of delivery while suspended.
+
+**Static.** TypeScript, applet check, build and diff whitespace checks passed. Gzip sizes on revision 291 were 187115 bytes for UI JavaScript, 11356 for CSS and 58964 for the page module. No platform, schema or version changes.
+
+**Synthetic.** In-memory fixtures exercised split streams, token totals, Bedrock JSON, Demo cancellation and completion, model routes, early events, status handling, unexpected endpoint rejection, legacy folder and note copying with duplicate suppression, and backup filtering and validation. They do not establish provider acceptance.
+
+**Phone.** Development revisions 287–291 exercised no-key Chat, Ask, Check, the post menu, Brief, suggested questions, native key entry cancelled, provider Back, Bedrock region selection, Demo streaming, aside, Stop, Regenerate and chat export preparation. Keep checks included bookmark and undo, long press, folder lifecycle and order, note search, importing one new copy, batch Add, Move and Remove with one selected copy, and file preparation including PNG. Temporary folders, copies and Demo chats were removed. Stats opened. Display changed to Dusk and back. Video mode changed and was restored. One media download reported saved to gallery. A same-settings restore and all three self-tests passed. Mentions were enabled, a local test was accepted, then Mentions were disabled. Android 11 did not prompt.
+
+**Limits.** Real calls not verified: needs the owner's key. No phone proof of real refusal, post-save transmission, the old library copy, every palette, multi-item batch changes, a full import, final export delivery, a live notification or Android 13 permission prompt. No new startup, frame or idle measurements.
