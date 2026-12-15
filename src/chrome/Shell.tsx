@@ -85,8 +85,8 @@ export function Shell() {
     dismiss();
     // Appearance and recovery are local. Keep the verified page underneath.
     if (label==="Keep") navigate({screen:"keep",params:{label:"Keep"},skipGuard:true});
-    else if (label==="Profile" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9),sameDocument:true});
-    else if (label==="Lists" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9)+"/lists",sameDocument:true});
+    else if (label==="Profile" && account.lease?.handle) navigate({url:"/"+account.lease.handle,sameDocument:true});
+    else if (label==="Lists" && account.lease?.handle) navigate({url:"/"+account.lease.handle+"/lists",sameDocument:true});
     else if (url === "/settings") navigate({screen:"local-settings"});
     else if (url) navigate({url,sameDocument:true});
     else navigate({screen:"gap", params:{label}});
@@ -162,7 +162,7 @@ export function Shell() {
         <button className="row" onClick={() => open("Accounts")}><span className="avatar"><Icon name="person"/></span>Accounts<Icon name="more-h"/></button>
         <hr/>
         {rows.map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
-          <Icon name={icon}/><span>{label}{!url && label!=="Keep" && !((label==="Profile"||label==="Lists") && account.lease?.owner.startsWith("x_handle_")) && <small>Not available in this app yet</small>}</span></button>)}
+          <Icon name={icon}/><span>{label}{!url && label!=="Keep" && !((label==="Profile"||label==="Lists") && account.lease?.handle) && <small>Not available in this app yet</small>}</span></button>)}
         <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}

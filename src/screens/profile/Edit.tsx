@@ -25,14 +25,14 @@ export function Edit() {
     const stop=onConfirmLeave(()=>{if (!busy) confirm(true);});
     return ()=>{stop();setLeaveGuard(null);};
   },[dirty,busy,ask]);
-  if (!lease || original===undefined || text===undefined) return <Notice title="Open Edit profile from your profile"/>;
+  if (!lease?.handle || original===undefined || text===undefined) return <Notice title="Open Edit profile from your profile"/>;
   return <div style={{padding:16}}><h2>Edit profile</h2><label>Bio
     <textarea style={{display:"block",width:"100%",minHeight:120,background:"var(--canvas)",border:"1px solid var(--line)",padding:12}} maxLength={160}
       value={text} disabled={busy||unknown} onChange={e=>change(e.target.value)}/></label><p>{text.length}/160</p>
     <button className="button primary" disabled={!dirty||busy||unknown} onClick={async e=>{
       work(true);
       bioEdits.set(lease,{original,value:text});
-      const outcome=await journal.submit(e.nativeEvent,lease,{action:"bio",target:lease.owner.slice(9),desired:{bio:true}});
+      const outcome=await journal.submit(e.nativeEvent,lease,{action:"bio",target:lease.handle!,desired:{bio:true}});
       if (lease.signal.aborted) return;
       work(false);
       if (outcome==="observed") {

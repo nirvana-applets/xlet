@@ -103,7 +103,7 @@ function relationshipRows(doc:Document) {
   }
   return [...rows.values()];
 }
-export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
+export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
   let listSignature="";
   const profiles=new Map<string,Profile>();
   const pending=new Map<string,ReturnType<typeof timeline>>();
@@ -155,7 +155,7 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null) {
       const body=JSON.parse(r.body);
       const user=body.data?.update_profile?.user_results?.result?.legacy??body;
       const handle=user.screen_name?.toLowerCase();
-      if (body.errors?.length || !handle || viewer()!=="handle_"+handle || typeof user.description!=="string") return;
+      if (body.errors?.length || !handle || !viewer() || viewerHandle()!==handle || typeof user.description!=="string") return;
       const profile=profiles.get(handle);
       if (profile) {profiles.set(handle,{...profile,bio:user.description.slice(0,500)});batch.schedule();}
     } catch { /* The next profile response can refresh the header. */ }

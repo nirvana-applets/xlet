@@ -8,7 +8,7 @@ export type Copy={id:string;name:string;handle:string;text:string;created?:numbe
 export type Saved={itemId:string;url:string;snapshot:Copy;note:string;folderIds:string[];revision:number;savedAtMs:number};
 export type Page={bookmarks:Saved[];next:string|null};
 export const colors=["","blue","green","yellow","orange","red","pink","purple","gray"];
-const path=(owner:string)=>"/v1/namespaces/x:"+(owner.startsWith("x_handle_")?owner.slice(9):"id:"+owner.slice(2));
+const path=(owner:string)=>"/v1/namespaces/x:"+"id:"+owner.slice(2);
 const checkpoint=(owner:string)=>({collection:"keep",key:owner});
 type Preferences={also?:boolean;last?:string;recent?:string[]};
 

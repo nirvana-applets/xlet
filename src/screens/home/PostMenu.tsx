@@ -16,7 +16,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   const {navigate}=useRouter();
   const {show}=useToast();
   const {lease}=useAccount();
-  const own=lease?.owner==="x_handle_"+post.author.handle.toLowerCase();
+  const own=lease?.handle===post.author.handle.toLowerCase();
   const journal=useContext(RecoveryContext)!;
   const [options,setOptions]=useState<string[]>();
   const [confirm,ask]=useState("");

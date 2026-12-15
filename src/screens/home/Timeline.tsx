@@ -69,7 +69,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     }catch{if(!lease.signal.aborted)show({text:"Couldn’t save in Keep. Check your X bookmark separately."});}
   }
   const events:PostEvents={
-    file:picker,own:lease.owner.startsWith("x_handle_")?lease.owner.slice(9):undefined,
+    file:picker,own:lease.handle,
     open:p=>{if(p.id!==postId) navigate({url:"/"+p.author.handle+"/status/"+p.id,sameDocument:true});},
     profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
     link:raw=>{

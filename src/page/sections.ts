@@ -100,9 +100,9 @@ function lists(doc:Document) {
     /^(you haven.t created any lists|you.re not a member of any lists|no members|no followers|you haven.t been added|nothing to see here|you aren.t a member|create your first list|there aren.t any lists)/i.test(el.textContent?.trim()??""));
   return {rows:[...rows.values()],empty};
 }
-function activityRows(doc:Document,owner:string){
+function activityRows(doc:Document,handle?:string){
   const list=postList(doc.location.pathname);
-  if(!list||list.kind==="likes"&&owner!=="handle_"+list.handle)return;
+  if(!list||list.kind==="likes"&&handle!==list.handle)return;
   const root=doc.querySelector('[role=dialog]')??doc.querySelector('main,[role=main]');
   if(!root)return;
   const heading={quotes:"Quotes",retweets:"Reposts",likes:"Likes",history:"Edit history",hidden:"Hidden replies"}[list.kind];
@@ -131,13 +131,13 @@ function activityRows(doc:Document,owner:string){
   }
   return {rows,empty};
 }
-export function observeSections(page:PageRuntime,viewer:()=>string|null) {
+export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
   let previous="";
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
     if (!owner || !key || signedOut(doc)) return;
     if(key.startsWith("post-")){
-      const activity=activityRows(doc,owner);
+      const activity=activityRows(doc,viewerHandle());
       if(!activity)return;
       const scope=owner+"-"+key;
       const signature=JSON.stringify([scope,activity]);

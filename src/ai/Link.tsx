@@ -50,7 +50,6 @@ export function LinkPicker({
       if (!matched()) throw Error();
       const feed = articleStore(c, lease, id, () => false, "act");
       try {
-        await act.invoke("scopeReads", { owner: lease.owner });
         for (let i = 0; i < 40 && matched(); i++) {
           const state = feed.getSnapshot();
           const post = state.rows.find((p) => p.id === id && !p.ad && !state.stale.has(id));

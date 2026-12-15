@@ -31,7 +31,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
   const entries=(term?[...new Set([...menu,...Object.keys(tree)])]:menu).filter(id=>matches(tree[id]?.title??id));
   function item(id:string){
     const node=tree[id];
-    if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"info"} as Record<string,Glyph>)[id]} label={node.title} value={id==="account"&&lease?.owner.startsWith("x_handle_")?"@"+lease.owner.slice(9):undefined} onPress={()=>go("/settings/"+id)}/>;
+    if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"info"} as Record<string,Glyph>)[id]} label={node.title} value={id==="account"&&lease?.handle?"@"+lease.handle:undefined} onPress={()=>go("/settings/"+id)}/>;
     if(id==="Stats")return <SettingRow key={id} label={id} icon="views" onPress={()=>navigate({screen:"stats",params:{label:id}})}/>;
     if(id==="AI and integrations")return <SettingRow key={id} icon="chat" label={id} onPress={()=>navigate({screen:"ai-settings",params:{label:id}})}/>;
     if(id==="Appearance") return <SettingRow key={id} icon="sun" label={id} value={theme} detail="On this device" onPress={appearance}/>;

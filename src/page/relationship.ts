@@ -3,6 +3,7 @@ import type {Attempt} from "../write/journal";
 import {profileButtons,relationshipLabel} from "./profile";
 import {signedOut} from "./identity";
 
+let viewerHandle:()=>string|undefined=()=>undefined;
 let viewer:()=>string|null=()=>null;
 let attempt:{a:Attempt;time:number;matched:boolean}|undefined;
 function owns(doc:Document,a:Attempt) {
@@ -10,7 +11,7 @@ function owns(doc:Document,a:Attempt) {
     doc.location.pathname.toLowerCase()==="/"+a.target.toLowerCase() && !signedOut(doc);
 }
 function button(doc:Document,a:Attempt,on:boolean) {
-  if (!owns(doc,a) || a.owner==="x_handle_"+a.target.toLowerCase()) return;
+  if (!owns(doc,a) || !viewerHandle() || viewerHandle()===a.target.toLowerCase()) return;
   const candidates=profileButtons(doc,a.target).filter(n=>relationshipLabel(n,a.target)===(on?"Following":"Follow"));
   if (candidates.length===1) return candidates[0];
 }
@@ -35,7 +36,8 @@ export const relationshipChange:Command=({document:doc},a:Attempt & {receipt:str
     return true;
   },until:()=>attempt?.a.id===a.id && attempt.matched && !!button(doc,a,!!a.desired.follow),deadlineMs:7000};
 };
-export function observeRelationship(page:PageRuntime,owner:()=>string|null) {
+export function observeRelationship(page:PageRuntime,owner:()=>string|null,handle:()=>string|undefined) {
+  viewerHandle=handle;
   viewer=owner;
   page.net.tap(["/friendships/create","/friendships/destroy","/FollowUser","/UnfollowUser"],r=>{
     const slot=attempt;

@@ -8,8 +8,8 @@ import {Timeline} from "./Timeline";
 export function Engagements({path,lease}:{path:string;lease:Lease}){
   const list=postList(path);
   const {navigate}=useRouter();
-  if(!list || (list.kind==="likes"&&lease.owner!=="x_handle_"+list.handle))return <Notice title="Post activity unavailable"/>;
-  const own=lease.owner==="x_handle_"+list.handle;
+  if(!list || (list.kind==="likes"&&lease.handle!==list.handle))return <Notice title="Post activity unavailable"/>;
+  const own=lease.handle===list.handle;
   const tabs=<div className="timelines" role="tablist">
     {Object.entries({quotes:"Quotes",retweets:"Reposts",...(own?{likes:"Likes"}:{})}).map(([kind,label])=>
       <button key={kind} role="tab" aria-selected={list.kind===kind} onClick={()=>navigate({url:path.slice(0,path.lastIndexOf("/")+1)+kind,sameDocument:true,mode:"replace"})}>{label}</button>)}

@@ -11,10 +11,9 @@ import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
 import { accountDialog, bootstrap, closeMenu, controls, menu, numeric, signedOut } from "./identity";
 
-let scope:(owner:string)=>void=()=>{};
-export const scopeReads:Command=({document:doc},{owner}:{owner:string})=>{
-  if (doc.location.origin==="https://x.com" && !signedOut(doc) &&
-      /^x_(?:handle_[a-z0-9_]{1,15}|[1-9][0-9]{0,19})$/.test(owner)) scope(owner.slice(2));
+let bind:(id:string,handle:string)=>void=()=>{};
+export const bindViewer:Command=({document:doc},{id,handle})=>{
+  if (!signedOut(doc) && numeric(id)) bind(id,handle);
   return {satisfied:true};
 };
 
@@ -57,21 +56,32 @@ export function observeViewer(page: PageRuntime) {
   observeEngagement(page,()=>owner);
   proofFromMenu=name=>accept(undefined,name);
   enableSettings(()=>owner);
-  observeEdit(page,()=>owner);
-  observeRelationship(page,()=>owner);
+  observeEdit(page,()=>owner,()=>name);
+  observeRelationship(page,()=>owner,()=>name);
   observeCompose(page,()=>owner);
-  observeOptions(page,()=>owner);
-  let inherited:string|null=null;
-  const reader=()=>owner??inherited;
-  const scanSections=observeSections(page,reader);
+  observeOptions(page,()=>owner,()=>name);
+  const reader=()=>owner;
+  const scanSections=observeSections(page,reader,()=>name);
   const scanSearch=observeSearch(page,reader);
-  const scanProfile=observeProfile(page,reader);
+  const scanProfile=observeProfile(page,reader,()=>name);
   const scan = observeArticles(page, reader);
-  scope=key=>{
-    if (retired || owner || inherited) return;
-    inherited=key;
-    scan();scanProfile();scanSearch();scanSections();
+  bind=(key,handle)=>{
+    if (name && name===handle) accept(key,name);
   };
+  // A public profile resolves a verified handle. It never proves the viewer.
+  page.net.tap(["/UserByScreenName"],r=>{
+    const url=new URL(r.url);
+    if (retired || r.status!==200 || !["https://x.com","https://api.x.com"].includes(url.origin) ||
+        !url.pathname.endsWith("/UserByScreenName")) return;
+    try {
+      const {data,errors}=JSON.parse(r.body);
+      const user=data?.user_result_by_screen_name?.result??data?.user?.result;
+      const handle=(user?.core?.screen_name??user?.legacy?.screen_name)?.toLowerCase();
+      if (!errors?.length && numeric(user?.rest_id) && typeof handle==="string" && /^\w{1,15}$/.test(handle)
+          && page.location.pathname.toLowerCase()==="/"+handle)
+        page.feed("profileIdentity").set({handle,id:user.rest_id});
+    } catch { /* No mapping. */ }
+  });
   const batch = readBatch(inspect);
   const observer = new MutationObserver(records => {
     if (retired) return;
@@ -89,7 +99,7 @@ export function observeViewer(page: PageRuntime) {
   }
   function retire(state:"changed"|"signed-out") {
     retired = true;
-    owner = inherited = null;
+    owner = null;
     observer.disconnect();
     batch.cancel();
     viewer.set({state});
@@ -100,12 +110,14 @@ export function observeViewer(page: PageRuntime) {
       retire("changed");
       return;
     }
+    const changed=(!id && nextId) || (!name && nextName);
     id ??= nextId;
     name ??= nextName;
-    // Keep one partition for this document even if the second form arrives later.
-    if (!owner && (id || name)) {
-      owner = id ?? "handle_" + name;
-      viewer.set({state:"verified",id:owner});
+    if (!changed) return;
+    if (!id && name) viewer.set({state:"handle",handle:name});
+    if (id) {
+      owner=id;
+      viewer.set({state:"verified",id,...(name?{handle:name}:{})});
       scan();scanProfile();scanSearch();scanSections();
     }
   }
@@ -138,7 +150,7 @@ export function observeViewer(page: PageRuntime) {
     // contradictory viewer evidence invalidates this document.
     if (names.size > 1) return retire("changed");
     if (names.size) accept(undefined, [...names][0]);
-    if (!retired && !owner && !requested && button && (interactive || doc.querySelector("article")) && !doc.querySelector('[role="dialog"]')) {
+    if (!retired && !name && !requested && button && (interactive || doc.querySelector("article")) && !doc.querySelector('[role="dialog"]')) {
       requested = true;
       viewer.set({state:"menu"});
     }
@@ -152,7 +164,7 @@ export function observeViewer(page: PageRuntime) {
     parsed = true;
     if (initial) accept(initial.id,initial.name);
     if (retired) return;
-    if (!owner && !requested) viewer.set({state:"unverified"});
+    if (!owner && !name && !requested) viewer.set({state:"unverified"});
     inspect();
     if (retired) return;
     // X mounts its navigation and its dialog in separate containers.

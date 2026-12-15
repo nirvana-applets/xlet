@@ -57,7 +57,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
       render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>{person.avatar&&<img className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
   </>;
   if (!info || !filter) return loading;
-  const own=lease.owner==="x_handle_"+info.handle.toLowerCase();
+  const own=lease.handle===info.handle.toLowerCase();
   const date=Date.parse(info.joined??"");
   async function change(event:Event,follow:boolean) {
     if (!info || busy) return;

@@ -80,7 +80,7 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       const legacy=result?.legacy,user=result?.core?.user_results?.result;
       const handle=user?.core?.screen_name??user?.legacy?.screen_name;
       if (errors?.length || !numeric(result?.rest_id) || !legacy || !handle ||
-        ![ "x_handle_"+handle.toLowerCase(),"x_"+numeric(user.rest_id)].includes(a.owner)) return;
+        "x_"+numeric(user.rest_id)!==a.owner) return;
       const parent=legacy.in_reply_to_status_id_str??result.details?.in_reply_to_status_id_str??result.reply_to_results?.result?.rest_id??result.reply_to?.tweet_id;
       const quote=legacy.quoted_status_id_str??result.quoted_tweet_results?.result?.rest_id??result.quoted_status_result?.result?.rest_id;
       if ((parent??null)!==(a.action==="reply"?a.target:null) || (quote??null)!==(a.action==="quote"?a.target:null)) return;

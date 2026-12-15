@@ -1,12 +1,13 @@
 import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut} from "./identity";
+let viewerHandle:()=>string|undefined=()=>undefined;
 let viewer:()=>string|null=()=>null;
 type Edit=Attempt & {value:string;original:string;receipt?:string};
 let attempt:{a:Edit;time:number;confirmed:boolean}|undefined;
 const bio='[role="dialog"] textarea[name="description"],[role="dialog"] textarea[aria-label="Bio"]';
 function form(doc:Document,a:Edit) {
-  if (a.owner!=="x_"+viewer() || a.owner!=="x_handle_"+a.target || signedOut(doc) || doc.location.pathname!=="/settings/profile") return;
+  if (a.owner!=="x_"+viewer() || !viewer() || viewerHandle()!==a.target || signedOut(doc) || doc.location.pathname!=="/settings/profile") return;
   const fields=doc.querySelectorAll<HTMLTextAreaElement>(bio);
   if (fields.length===1 && !fields[0].disabled && !fields[0].readOnly) return fields[0];
 }
@@ -34,7 +35,8 @@ export const editReceipt:Command=({document:doc},a:Attempt)=>{
     "x_"+viewer()!==a.owner || signedOut(doc)) return null;
   return {id:a.id,owner:a.owner,target:a.target,fields:{bio:true}};
 };
-export function observeEdit(page:PageRuntime,owner:()=>string|null) {
+export function observeEdit(page:PageRuntime,owner:()=>string|null,handle:()=>string|undefined) {
+  viewerHandle=handle;
   viewer=owner;
   page.net.tap(["/update_profile.json","/UpdateProfile"],r=>{
     const slot=attempt;

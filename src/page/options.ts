@@ -2,6 +2,7 @@ import type { Command, PageRuntime } from "hacklet/sdk/page";
 import type { Attempt } from "../write/journal";
 import { signedOut } from "./identity";
 
+let viewerHandle:()=>string|undefined=()=>undefined;
 let viewer:()=>string|null=()=>null;
 let opened:{button:Element;owner:string;target:string;handle:string}|undefined;
 let active:{attempt:Attempt;ack:boolean;time:number}|undefined;
@@ -57,7 +58,7 @@ export const closeOptions:Command=({document:doc},a:Attempt)=>{
     guard:()=>current(doc,a),until:()=>!doc.querySelector(selector),deadlineMs:1500};
 };
 function own(doc:Document,a:Attempt) {
-  return current(doc,a) && a.owner==="x_handle_"+opened?.handle.toLowerCase() && ["delete","pin","unpin"].includes(a.action);
+  return current(doc,a) && !!viewerHandle() && viewerHandle()===opened?.handle.toLowerCase() && ["delete","pin","unpin"].includes(a.action);
 }
 export const locateOption:Command=({document:doc},a:Attempt)=>own(doc,a) && item(doc,a.action)?
   {id:a.id,owner:a.owner,target:a.target}:null;
@@ -80,7 +81,8 @@ export const activateOption:Command=({document:doc},a:Attempt & {receipt:string}
         .some(el=>!el.closest("article") && /^(?:Your post was deleted|Post deleted|Your post has been deleted)\.?$/i.test(el.textContent?.trim()??""));
     },deadlineMs:6500};
 };
-export function observeOptions(page:PageRuntime,owner:()=>string|null) {
+export function observeOptions(page:PageRuntime,owner:()=>string|null,handle:()=>string|undefined) {
+  viewerHandle=handle;
   viewer=owner;
   page.net.tap(["/DeleteTweet","/deleteTweet","/PinTweet","/UnpinTweet"],r=>{
     const slot=active;

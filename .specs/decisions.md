@@ -156,3 +156,7 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 ## decision-0026 · 2026-12-15 · Private writing estimates
 
 Implementation choice for V3–V8. Follow [Pangram’s task API](https://pangram.readthedocs.io/en/latest/api/rest.html) and [short-text guidance](https://www.pangram.com/blog/is-pangram-accurate). A single authorized submission may need bounded status reads. Use the service’s segment fractions, with mixed or assisted writing in the middle category. The minimum is 50 words. Always confirm transmission since protection status can be missing. No earlier decision is superseded.
+
+## decision-0027 · 2026-12-15 · Numeric account partitions
+
+A1 and A7 supersede the handle fallback in 0022 and inherited reads in 0024. Keep numeric partitions. Abandon legacy handle-only test records without migrating or deleting them because a reassigned handle cannot prove ownership. Read the current viewer handle independently. When Home supplies only a verified handle, resolve it from X’s own profile response in the lazy context. Keep that association for the lease only. Never attach a replacement document to a previous account without its own proof. Back can show retained rows while a new document waits for proof.
