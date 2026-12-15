@@ -173,7 +173,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
     <>
       <Queue lease={l} />
       {missing && <div className="ai"><AddProvider lease={l} done={providers}/></div>}
-      <div className="ai">
+      <div className="ai chat-tools-compact">
         <button
           className="button primary"
           onClick={() => {

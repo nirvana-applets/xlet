@@ -446,7 +446,7 @@ function Editor({
       close={close}
     >
       <div className="ai">
-        <h2>{label(id)}</h2>
+        <h2 tabIndex={-1} autoFocus>{label(id)}</h2>
         {bedrock(id) && <>
           <p>Use a Bedrock bearer API key. Access keys and SigV4 signing are unsupported. Converse returns the complete answer without streaming. Some models route across regions within the selected geography. Model availability varies by region. Remove this key before changing regions.</p>
           <label>Region<select disabled={busy||!!previous} value={id} onChange={e=>region(e.target.value)}>
