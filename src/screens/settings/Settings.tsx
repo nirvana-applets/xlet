@@ -1,3 +1,4 @@
+import {Alerts} from "../../alerts";
 import {Word} from "./Word";
 import {Quiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
@@ -61,6 +62,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
       <input type="search" placeholder="Search settings" aria-label="Search settings" value={search} onChange={e=>find(e.target.value)}/>
     </form></div>}
     <div style={observed?{maxHeight:"50%",overflowY:"auto"}:undefined}>
+    {page==="notifications"&&lease&&<Alerts lease={lease}/>}
     {page&&rows.map(([id,item])=><SettingRow key={id} icon={item.icon} label={item.title} onPress={()=>go("/settings/"+id)}/>)}
     {lease&&["display","accessibility","data"].includes(page)&&<SettingRow icon="play" label="Videos and downloads" onPress={()=>open("media")}/>}
     {local&&matches("Appearance font size theme")&&<SettingRow icon="sun" label="Appearance" value={theme} detail="On this device" onPress={appearance}/>}

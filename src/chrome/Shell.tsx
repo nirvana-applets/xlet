@@ -1,3 +1,4 @@
+import {useAlerts} from "../alerts";
 import {Report} from "../screens/profile/Report";
 import {listTitle} from "../screens/sections/Sections";
 import {Setup,Statistics} from "../ai/Setup";
@@ -64,6 +65,7 @@ export function Shell() {
 
   const { show } = useToast();
   const [layer, open] = useState<Layer | null>(null);
+  useAlerts(client,account.lease);
   const { choice, change } = useAppearance();
   // The chrome moves independently of the feed. Scrolling should not
   // recreate PostEvents and invalidate every memoized visible post.
