@@ -33,12 +33,9 @@ export function Player({item,id,inline=false,auto=false}:{item:Media;id:string;i
 function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:string;item:Media;inline:boolean;auto:boolean}){
   const ref=useRef<HTMLVideoElement>(null);
   const variants=item.variants??[];
-  const connection=(navigator as Navigator & {connection?:{saveData?:boolean;downlink?:number}}).connection;
-  const budget=connection?.saveData?0:inline?1200000:(connection?.downlink??Infinity)*750000;
-  const initial=variants.findIndex(v=>v.bitrate<=budget);
-  const [quality,choose]=useState(initial<0?Math.max(0,variants.length-1):initial);
+  const [quality,choose]=useState(0);
   const [failed,fail]=useState(false),[retry,reload]=useState(0);
-  const [playing,play]=useState(false),[muted,mute]=useState(inline||item.kind==="gif");
+  const [playing,play]=useState(false),[muted,mute]=useState(true);
   const [time,tick]=useState(0),[duration,length]=useState(0);
   const memory=lease&&item.kind==="video"?positions(lease):undefined;
   const position=useRef(memory?.get(mediaKey)??0),rate=useRef(1);
@@ -94,7 +91,7 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
       <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current){ref.current.currentTime=Number(e.target.value);remember(ref.current);}}}/>
       <button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}><Icon name={muted?"muted":"sound"} size={20}/></button>
     </div>}</div>
-    {!inline&&<div className="player-options">
+    {!inline&&item.kind!=="gif"&&<div className="player-options">
       {!!variants.length&&<select aria-label="Quality" value={quality} onChange={e=>{position.current=ref.current?.currentTime??0;choose(+e.target.value);}}>
         {item.variants?.map((v,i)=><option value={i} key={i}>{v.label}</option>)}</select>}
       <select aria-label="Playback speed" defaultValue="1" onChange={e=>{rate.current=+e.target.value;if(ref.current)ref.current.playbackRate=rate.current;}}>
@@ -153,7 +150,7 @@ export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease
     </div>
     {save?<SavePanel key={index} lease={lease} post={post} index={index}/>:<div className="media-caption">
       <button disabled={!index} onClick={()=>move(-1)} aria-label="Previous"><Icon name="back"/></button>
-      <span>@{post.author.handle}<small>{item.alt||post.text}</small></span>
+      <span><b>{post.author.name}</b> @{post.author.handle}<small>{item.alt||post.text.replace(/https?:\/\/t\.co\/\w+/g,"").trim()}</small></span>
       <button disabled={index===items.length-1} onClick={()=>move(1)} aria-label="Next" style={{transform:"rotate(180deg)"}}><Icon name="back"/></button>
     </div>}
   </Panel>;

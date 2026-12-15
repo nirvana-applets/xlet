@@ -9,7 +9,7 @@ import {useToast} from "../../ui/feedback";
 export const modes=["Autoplay","Tap to play","Off"] as const;
 export const qualities=["Ask each time","Highest","Data saver"] as const;
 export type Prefs={mode:typeof modes[number];quality:typeof qualities[number];stopGif:boolean;hideVideo:boolean;wifi:boolean;notice:boolean};
-const defaults:Prefs={mode:"Tap to play",quality:"Ask each time",stopGif:true,hideVideo:false,wifi:true,notice:false};
+const defaults:Prefs={mode:"Autoplay",quality:"Highest",stopGif:false,hideVideo:false,wifi:true,notice:false};
 const cache=new WeakMap<Lease,ReturnType<typeof setup>>();
 function setup(client:Hacklet,lease:Lease) {
   const entry={collection:"media",key:lease.owner};
