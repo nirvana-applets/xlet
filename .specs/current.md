@@ -1,6 +1,6 @@
 # Current specification
 
-Problem id: `x-applet-rebuild` · 🦉 Owl · Status: diagnostics verified, census paused for GeckoView sign-in. The shell is in development.
+Problem id: `x-applet-rebuild` · 🦉 Owl · Status: diagnostics verified, census paused for GeckoView sign-in. Home, Keep, Ask, Chat, Check and setup are in development. AI journeys have synthetic evidence only. See Requirements and the verification entries at the end.
 
 This file answers one question: what has to be built, and how the pieces fit, so that the 262 requirements in [the PRD](../PRD.md) and the 502 frames in [the designs](design-index.html) become one coherent app and not 502 separate screens. The PRD says what each feature does. The designs say how each frame looks. This file says which screen, layer, shared element, record and write each of them is built from. Frame ids (`S-`, `SH-`, `DLG-`, `MN-`, `TST-`, `FL-`, `C-`) and requirement ids are the PRD's.
 
@@ -117,6 +117,9 @@ Local screens (applet destinations with `app:`; no route, no hidden navigation; 
 
 | Local id | Screen component | Frames | Reads | Reqs |
 | --- | --- | --- | --- | --- |
+| `setup` | Optional setup | First run | Account preferences | SETUP-1 |
+| `stats` | Local statistics | Stats | Keep and private counters | STATS-1 |
+| `ai-settings` | AI and integrations | Provider and privacy sheets | Account preferences and native secrets | AISET-1 |
 | `chat` | Chat recents (tab root) | `S-chat-recents*`, `S-chat-search`, `S-chat-not-ready` | Chat store (servelet) | C2, C3, GROK-1 |
 | `chat-thread` | Chat conversation | `S-chat-new`, `-streaming`, `-conversation`, `-error`, `-post`, `-post-deleted`, `S-answer-full`, `S-ask-resumed` | Chat store, ask queue | C1, C4–C8, K6, K7 |
 | `compose` | Composer | `S-compose-*` | Draft store (per account); the post being replied to or quoted | COMPOSE-1–13 |
@@ -634,7 +637,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | E11 | P1 | A7 | blocked, no background jobs | static |
 | A1 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A2 | P0 | A8 | built, connection and storage journeys unverified | static |
-| A3 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A3 | P0 | A8 | built, synthetic early refusal handled | synthetic |
 | A4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A5 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A6 | P0 | A8 | built, connection and storage journeys unverified | static |
@@ -649,11 +652,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | C5 | P1 | A8 | blocked, images and notifications unavailable | static |
 | C6 | P1 | A8 | partial, local chat and pill, device journeys unverified | static |
 | C7 | P1 | A8 | built, connection and storage journeys unverified | static |
-| C8 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
-| K1 | P0 | A8 | partial, review each send, no images or replies yet | static |
-| K2 | P0 | A8 | partial, review each send, no images or replies yet | static |
+| C8 | P0 | A8 | built, no remote tools or actions | static |
+| K1 | P0 | A8 | built, only on opened posts | static |
+| K2 | P0 | A8 | partial, review each send, selectable replies, no images | static |
 | K3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| K4 | P0 | A8 | partial, review each send, no images or replies yet | static |
+| K4 | P0 | A8 | partial, review each send, selectable replies, no images | static |
 | K5 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K6 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K7 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
@@ -683,7 +686,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SETUP-2 | P0 | A8 | built, phone acceptance pending | static |
 | AISET-1 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
 | AISET-2 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
-| STATS-1 | P1 | A9 | partial, event counts only, cost and bytes unknown | synthetic |
+| STATS-1 | P1 | A9 | partial, counts and separately estimated usage, bytes unknown | synthetic |
 | SUG-1 | P1 | A9 | built, user review required | static |
 | SEM-1 | P1 | A9 | deferred, no meaning index | static |
 | ASKF-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
@@ -947,3 +950,9 @@ Health, check, types and build passed, UI/page gzip 159250/46973 bytes. Revision
 Remember Stay in account preferences. Display the matching job only. Estimate spend using a reader-supplied blended rate per million tokens and reported usage. Use request bytes plus a 4096-token allowance for an advisory warning. Reset monthly totals at UTC month changes. Responses without token data remain excluded.
 
 Health, applet check, types and build passed. UI/page gzip 160226/46973 bytes, revision 159 installed. Synthetic near-limit, month rollover, streamed token totals and split events passed. T3 launch blocked phone journeys and typography checks.
+
+### match early provider responses and retain the selected answer
+
+Buffer a bounded set of callbacks during the host acknowledgement. Replay only the matching request’s callbacks in order. Lock an expanded pill to its answer. Permit per-question model selection, clear abandoned attachment choices and document setup and limitations. Format AI modules.
+
+Health, applet check, typecheck and build passed. Revision 161 installed, UI/page gzip 160431/46973 bytes. Synthetic early 401 and interleaved stream passed with payload-free metadata. T3 launch blocked phone checks.

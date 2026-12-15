@@ -1,26 +1,162 @@
-.ai{padding:12px var(--edge);overflow-wrap:anywhere;color:var(--ink)}
-.ai p,.ai small{color:var(--ink-2);line-height:1.45}
-.ai .row{padding-inline:0;border-bottom:1px solid var(--divider)}
-.ai label{display:block;margin:12px 0;color:var(--ink-2)}
-.ai input,.ai textarea{width:100%;min-height:48px;border-radius:14px;padding:12px;background:var(--surface-2);color:var(--ink);font:inherit;border:1px solid var(--line)}
-.ai textarea{min-height:88px}
-.ai pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;background:var(--surface-2);padding:12px;border-radius:14px}
-.private-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);color:var(--ink-2);font-size:var(--fs-caption)}
-.private-actions button{min-width:48px;min-height:48px;padding:0 6px;color:var(--accent-text);font-weight:700}
-.ai select,.ai summary{min-height:48px;background:var(--surface);color:var(--ink);width:100%;font:inherit;border:0;padding:12px 0}
-.ai-answer{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding-block:12px;user-select:text}
-.floating .answer-pill{flex:none;pointer-events:auto;background:var(--primary);color:var(--on-primary);border-radius:99px;min-height:48px;padding:10px 16px;max-width:75%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;box-shadow:0 2px 10px #0002}
-.app:has(textarea:focus,input:focus,dialog[open]) .answer-pill{display:none}
-.turn{padding:14px 0;content-visibility:auto;contain-intrinsic-size:auto 180px}
-.turn.user{background:var(--surface-2);border-radius:20px;padding:14px;margin:16px 0 12px 32px}
-.welcome{margin:12px var(--edge);border:1px solid var(--line);border-radius:18px;background:var(--surface)}
-.welcome .button{margin:4px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:12px}
-.stats div{padding:14px;background:var(--surface-2);border-radius:18px}
-.stats dd{margin:6px 0;font-size:1.75em;font-weight:800}
-.stats dt{color:var(--ink-2)}
-.ai button,.private-actions button,.ai summary{min-height:48px;overflow-wrap:anywhere}
-.ai button:active,.private-actions button:active{background:var(--press)}
-.ai button:disabled{opacity:.6}
-.ai .row span,.ai select{min-width:0;overflow-wrap:anywhere}
-@media(prefers-reduced-motion:reduce){.answer-pill,.ai,.ai *{animation:none!important;transition:none!important}}
+.ai {
+  padding: 12px var(--edge);
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.ai p,
+.ai small {
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.ai .row {
+  padding-inline: 0;
+  border-bottom: 1px solid var(--divider);
+}
+.ai label {
+  display: block;
+  margin: 12px 0;
+  color: var(--ink-2);
+}
+.ai input,
+.ai textarea {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid var(--line);
+}
+.ai textarea {
+  min-height: 88px;
+}
+.ai pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 35vh;
+  overflow: auto;
+  background: var(--surface-2);
+  padding: 12px;
+  border-radius: 14px;
+}
+.private-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+}
+.private-actions button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 6px;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.ai select,
+.ai summary {
+  min-height: 48px;
+  background: var(--surface);
+  color: var(--ink);
+  width: 100%;
+  font: inherit;
+  border: 0;
+  padding: 12px 0;
+}
+.ai-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  padding-block: 12px;
+  user-select: text;
+}
+.floating .answer-pill {
+  flex: none;
+  pointer-events: auto;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 99px;
+  min-height: 48px;
+  padding: 10px 16px;
+  max-width: 75%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  box-shadow: 0 2px 10px #0002;
+}
+.app:has(textarea:focus, input:focus, dialog[open]) .answer-pill {
+  display: none;
+}
+.turn {
+  padding: 14px 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+.turn.user {
+  background: var(--surface-2);
+  border-radius: 20px;
+  padding: 14px;
+  margin: 16px 0 12px 32px;
+}
+.welcome {
+  margin: 12px var(--edge);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.welcome .button {
+  margin: 4px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 12px;
+}
+.stats div {
+  padding: 14px;
+  background: var(--surface-2);
+  border-radius: 18px;
+}
+.stats dd {
+  margin: 6px 0;
+  font-size: 1.75em;
+  font-weight: 800;
+}
+.stats dt {
+  color: var(--ink-2);
+}
+.ai .button {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  padding-block: 8px;
+}
+.ai button,
+.private-actions button,
+.ai summary {
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+.ai button:active,
+.private-actions button:active {
+  background: var(--press);
+}
+.ai button:disabled {
+  opacity: 0.6;
+}
+.ai .row span,
+.ai select {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .answer-pill,
+  .ai,
+  .ai * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

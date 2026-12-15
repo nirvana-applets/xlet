@@ -21,11 +21,15 @@ npx hacklet applet dev install . --device <serial> --application hacklet.nirvana
 
 Use the rebuild checkout of the framework. The manifest still declares the local [bookmarks servelet](https://github.com/nirvana-applets/bookmark-servelet). No computer-side service is needed.
 
-- `build` and `check` look for the servelet in `--servelets`, then `HACKLET_SERVELETS_DIR`, then the nearest ancestor directory named `servelets/`. In a workspace, clone the servelet repository as `applets/servelets`; elsewhere set `HACKLET_SERVELETS_DIR` to its checkout.
+- Keep the bookmarks checkout at `../servelets/bookmarks`. The local `servelets/bookmarks` source links let the CLI build both services under one root. Leave `HACKLET_SERVELETS_DIR` unset and enable symlink support.
 - The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
 
 ## Limits
 
-Home and unbuilt routes show native unavailable screens. Appearance and the navigation shell work without an account. Private views require a fresh viewer id from X. The Home census did not establish that id. Writes remain disabled. Sign-in and security checks require the reader to continue on X. Provider keys and AI requests are unavailable in this build.
+Private screens require verified X identity. Unbuilt routes show a native unavailable state. Sign-in and protected steps require the reader to continue on X. See the requirements table for gaps and verification levels.
 
-Chats use the local Go module in servelets/chats. Keep the bookmarks checkout at ../servelets/bookmarks for the relative source links. Use a filesystem with symlink support.
+## Optional AI features
+
+In Chat, open Set up a provider. Enter a model and use Hacklet’s native key sheet. To change a custom origin, remove the provider first. The development host permits outbound calls for verification. Other builds require the outbound capability. Review each request before sending. A retry may incur a second charge.
+
+Conversations stay in the [local chats database](servelets/chats/README.md). Deleting a provider retains history. AI and integrations offers account-scoped erasure. Chat exports include the selected conversations and attached copies. Keep exported files private.

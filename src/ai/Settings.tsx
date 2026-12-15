@@ -1,108 +1,433 @@
-import {Mutes} from "./Tools";
-import {Prompts} from "./Setup";
-import {jobs} from "./jobs";
-import {useAccount} from "../account/Account";
-import {useEffect,useState} from "react";
-import {useHacklet,useRouter} from "hacklet/sdk/react";
-import type {Lease} from "../account/boundary";
-import {SettingRow} from "../ui/Controls";
-import {Skeleton} from "../ui/states";
-import {Panel} from "../sheets/Panel";
-import {spent,available,unavailable,base,binding,catalog,change,label,originOf,read,recent,revoke,save,send,settings,type Meta,type Provider,type Settings} from "./provider";
+import { Mutes } from "./Tools";
+import { Prompts } from "./Setup";
+import { jobs } from "./jobs";
+import { useAccount } from "../account/Account";
+import { useEffect, useState } from "react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
+import type { Lease } from "../account/boundary";
+import { SettingRow } from "../ui/Controls";
+import { Skeleton } from "../ui/states";
+import { Panel } from "../sheets/Panel";
+import {
+  spent,
+  available,
+  unavailable,
+  base,
+  binding,
+  catalog,
+  change,
+  label,
+  originOf,
+  read,
+  recent,
+  revoke,
+  save,
+  send,
+  settings,
+  type Meta,
+  type Provider,
+  type Settings,
+} from "./provider";
 import "./ai.css";
-export function AISettings({lease:l}:{lease:Lease}){
- const {boundary}=useAccount();
- const c=useHacklet(),{navigate}=useRouter();
- const [data,set]=useState<Settings>(),[ready,enable]=useState(false),[error,fail]=useState(""),[panel,open]=useState(""),[log,logs]=useState<Meta[]>([]);
- function refresh(){fail("");void Promise.all([settings(c,l),available(c),read<Meta[]>(c,l,"ai-log",[])]).then(([s,a,r])=>{set(s);enable(a);logs(r.filter(recent))}).catch(()=>fail("Couldn’t read settings."))}
- useEffect(refresh,[l]);
- if(error)return <button className="row" onClick={refresh}>{error} Retry</button>;
- if(!data)return <Skeleton label="Loading providers"/>;
- const entry=catalog.find(p=>p.id===panel);
- function close(){open("");refresh()}
- return <section className="ai"><h2>Providers</h2>
- <p>Questions go straight to the provider you choose. Review the exact content before it leaves this phone. Only Hacklet can read your saved key.</p>
- {!ready&&<p role="status">{unavailable}</p>}
- {catalog.map(p=>{const item=data.providers.find(x=>x.id===p.id);return <SettingRow key={p.id} label={p.label} detail={item?item.origin+" · "+item.model+(item===data.providers.find(x=>x.id!=="pangram")?" · Default":""):p.origin??"Choose your own HTTPS destination"} value={item?"Edit":"Add"} onPress={()=>open(p.id)}/>})}
- <SettingRow label="Set up" onPress={()=>navigate({screen:"setup",params:{label:"Set up"}})}/>
- <SettingRow label="Suggested questions" detail="Edit, add or reorder prompts" onPress={()=>open("prompts")}/>
- {panel==="prompts"&&<Prompts initial={data.prompts} lease={l} close={close}/>}
- <SettingRow label="Suggest a folder" checked={!!data.suggest} detail={"On request, send post text and folder names to "+(data.providers.find(p=>p.id!=="pangram")?.origin??"your default provider")+". Review each send."} onPress={()=>void save(c,l,s=>({...s,suggest:!s.suggest})).then(refresh,()=>fail("Couldn’t save preference."))}/>
- <SettingRow label="Mute in Home" detail="Private words and accounts" onPress={()=>open("mutes")}/>
- {panel==="mutes"&&<Mutes lease={l} initial={data.mutes??[]} close={close}/>}
- <SettingRow label="Monthly usage" detail="Estimates from your rates and reported token counts" onPress={()=>open("usage")}/>
- {panel==="usage"&&<Panel title="Usage" kind="sheet" close={close}><h2>This month · UTC</h2>
- <p>Estimates exclude responses with no usage data. Check the provider for exact charges.</p>
- {data.providers.filter(p=>p.id!=="pangram").map(p=><button key={p.id} className="row" onClick={()=>open(p.id)}>{label(p.id)} · {p.rate?"$"+spent(p).toFixed(4):"Set a rate"}{p.limit?" · Limit $"+p.limit:""}</button>)}
- <button className="row" onClick={close}>Close</button></Panel>}
- <SettingRow label="Usage and stats" onPress={()=>navigate({screen:"stats",params:{label:"Stats"}})}/>
- <SettingRow label="Backup" disabled detail="Settings transfer is unavailable. Exports never include provider keys." onPress={()=>{}}/>
- <SettingRow label="Request log" detail="Host, model, size, time and outcome · 30 days" onPress={()=>open("log")}/>
- <SettingRow label="Chat" onPress={()=>navigate({screen:"chat"})}/>
- <SettingRow label="Erase AI data" detail="Chats, keys, settings and private results" onPress={()=>open("erase")}/>
- {panel==="erase"&&<Panel kind="dialog" title="Erase AI data" close={close}><h2>Erase AI data?</h2><p>This permanently deletes this account’s chats, keys and AI settings.</p><button className="row" onClick={()=>void boundary.erase(l,["providers","chats"]).then(f=>{if(f.length)fail("Some data remains. Retry erase.")})}>Erase AI data</button><button className="row" onClick={close}>Cancel</button></Panel>}
- {entry&&<Editor lease={l} ready={ready} id={entry.id} previous={data.providers.find(p=>p.id===panel)} close={close}/>}
- {panel==="log"&&<Panel kind="sheet" title="Request log" close={close}><h2>Request log</h2>
- <p>No questions, posts or keys are recorded here.</p>
- {!log.length?"No recent requests":<button className="row" onClick={()=>void change(c,l,"ai-log",[],()=>[]).then(close,()=>fail("Couldn’t clear log"))}>Clear log</button>}
- {log.map((m,i)=><div className="row" key={i}><span>{m.host} · {m.outcome}<small>{m.model} · {m.size} bytes {m.tokens?" · "+m.tokens+" tokens":""} · {new Date(m.at).toLocaleString()}</small></span></div>)}
- <button className="row" onClick={close}>Close</button></Panel>}
- </section>
+export function AISettings({ lease: l }: { lease: Lease }) {
+  const { boundary } = useAccount();
+  const c = useHacklet(),
+    { navigate } = useRouter();
+  const [data, set] = useState<Settings>(),
+    [ready, enable] = useState(false),
+    [error, fail] = useState(""),
+    [panel, open] = useState(""),
+    [log, logs] = useState<Meta[]>([]);
+  function refresh() {
+    fail("");
+    void Promise.all([settings(c, l), available(c), read<Meta[]>(c, l, "ai-log", [])])
+      .then(([s, a, r]) => {
+        set(s);
+        enable(a);
+        logs(r.filter(recent));
+      })
+      .catch(() => fail("Couldn’t read settings."));
+  }
+  useEffect(refresh, [l]);
+  if (error)
+    return (
+      <button className="row" onClick={refresh}>
+        {error} Retry
+      </button>
+    );
+  if (!data) return <Skeleton label="Loading providers" />;
+  const entry = catalog.find((p) => p.id === panel);
+  function close() {
+    open("");
+    refresh();
+  }
+  return (
+    <section className="ai">
+      <h2>Providers</h2>
+      <p>
+        Questions go straight to the provider you choose. Review the exact content before it leaves this
+        phone. Only Hacklet can read your saved key.
+      </p>
+      {!ready && <p role="status">{unavailable}</p>}
+      {catalog.map((p) => {
+        const item = data.providers.find((x) => x.id === p.id);
+        return (
+          <SettingRow
+            key={p.id}
+            label={p.label}
+            detail={
+              item
+                ? item.origin +
+                  " · " +
+                  item.model +
+                  (item === data.providers.find((x) => x.id !== "pangram") ? " · Default" : "")
+                : (p.origin ?? "Choose your own HTTPS destination")
+            }
+            value={item ? "Edit" : "Add"}
+            onPress={() => open(p.id)}
+          />
+        );
+      })}
+      <SettingRow label="Set up" onPress={() => navigate({ screen: "setup", params: { label: "Set up" } })} />
+      <SettingRow
+        label="Suggested questions"
+        detail="Edit, add or reorder prompts"
+        onPress={() => open("prompts")}
+      />
+      {panel === "prompts" && <Prompts initial={data.prompts} lease={l} close={close} />}
+      <SettingRow
+        label="Suggest a folder"
+        checked={!!data.suggest}
+        detail={
+          "On request, send post text and folder names to " +
+          (data.providers.find((p) => p.id !== "pangram")?.origin ?? "your default provider") +
+          ". Review each send."
+        }
+        onPress={() =>
+          void save(c, l, (s) => ({ ...s, suggest: !s.suggest })).then(refresh, () =>
+            fail("Couldn’t save preference."),
+          )
+        }
+      />
+      <SettingRow label="Mute in Home" detail="Private words and accounts" onPress={() => open("mutes")} />
+      {panel === "mutes" && <Mutes lease={l} initial={data.mutes ?? []} close={close} />}
+      <SettingRow
+        label="Monthly usage"
+        detail="Estimates from your rates and reported token counts"
+        onPress={() => open("usage")}
+      />
+      {panel === "usage" && (
+        <Panel title="Usage" kind="sheet" close={close}>
+          <h2>This month · UTC</h2>
+          <p>Estimates exclude responses with no usage data. Check the provider for exact charges.</p>
+          {data.providers
+            .filter((p) => p.id !== "pangram")
+            .map((p) => (
+              <button key={p.id} className="row" onClick={() => open(p.id)}>
+                {label(p.id)} · {p.rate ? "$" + spent(p).toFixed(4) : "Set a rate"}
+                {p.limit ? " · Limit $" + p.limit : ""}
+              </button>
+            ))}
+          <button className="row" onClick={close}>
+            Close
+          </button>
+        </Panel>
+      )}
+      <SettingRow
+        label="Usage and stats"
+        onPress={() => navigate({ screen: "stats", params: { label: "Stats" } })}
+      />
+      <SettingRow
+        label="Backup"
+        disabled
+        detail="Settings transfer is unavailable. Exports never include provider keys."
+        onPress={() => {}}
+      />
+      <SettingRow
+        label="Request log"
+        detail="Host, model, size, time and outcome · 30 days"
+        onPress={() => open("log")}
+      />
+      <SettingRow label="Chat" onPress={() => navigate({ screen: "chat" })} />
+      <SettingRow
+        label="Erase AI data"
+        detail="Chats, keys, settings and private results"
+        onPress={() => open("erase")}
+      />
+      {panel === "erase" && (
+        <Panel kind="dialog" title="Erase AI data" close={close}>
+          <h2>Erase AI data?</h2>
+          <p>This permanently deletes this account’s chats, keys and AI settings.</p>
+          <button
+            className="row"
+            onClick={() =>
+              void boundary.erase(l, ["providers", "chats"]).then((f) => {
+                if (f.length) fail("Some data remains. Retry erase.");
+              })
+            }
+          >
+            Erase AI data
+          </button>
+          <button className="row" onClick={close}>
+            Cancel
+          </button>
+        </Panel>
+      )}
+      {entry && (
+        <Editor
+          lease={l}
+          ready={ready}
+          id={entry.id}
+          previous={data.providers.find((p) => p.id === panel)}
+          close={close}
+        />
+      )}
+      {panel === "log" && (
+        <Panel kind="sheet" title="Request log" close={close}>
+          <h2>Request log</h2>
+          <p>No questions, posts or keys are recorded here.</p>
+          {!log.length ? (
+            "No recent requests"
+          ) : (
+            <button
+              className="row"
+              onClick={() =>
+                void change(c, l, "ai-log", [], () => []).then(close, () => fail("Couldn’t clear log"))
+              }
+            >
+              Clear log
+            </button>
+          )}
+          {log.map((m, i) => (
+            <div className="row" key={i}>
+              <span>
+                {m.host} · {m.outcome}
+                <small>
+                  {m.model} · {m.size} bytes {m.tokens ? " · " + m.tokens + " tokens" : ""} ·{" "}
+                  {new Date(m.at).toLocaleString()}
+                </small>
+              </span>
+            </div>
+          ))}
+          <button className="row" onClick={close}>
+            Close
+          </button>
+        </Panel>
+      )}
+    </section>
+  );
 }
-function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:string;previous?:Provider;close():void}){
- const c=useHacklet(),entry=catalog.find(x=>x.id===id)!;
- const [origin,url]=useState(previous?.origin??entry.origin??""),[model,choose]=useState(previous?.model??({openai:"gpt-4o-mini",xai:"grok-3",pangram:"Pangram"} as Record<string,string>)[id]??"");
- const [note,report]=useState(""),[busy,wait]=useState(false),[models,list]=useState<string[]>([]),[instructions,edit]=useState(previous?.instructions??"");
- const [rate,price]=useState(String(previous?.rate??"")),[limit,cap]=useState(String(previous?.limit??""));
- const key=binding(l.owner,id);
- async function run(action:string){
- if(busy||l.signal.aborted)return;wait(true);report("");
- try{
- if(action==="remove"&&previous){
- revoke(previous);
- const r=await c.secrets.delete(key);if(!("deleted" in r))throw Error(unavailable);
- await jobs(c,l).remove(previous);
- await save(c,l,s=>({...s,providers:s.providers.filter(p=>p.id!==id)}));close();return;
- }
- if(!ready)throw Error(unavailable);
- const dest=originOf(origin.trim());
- if(!model.trim()||new TextEncoder().encode(model).length>128)throw Error("Enter a model name.");
- if(action==="test"&&previous){
- const start=performance.now();let body="";
- await send(c,l,previous,id==="pangram"?{method:"POST",path:"/task",body:JSON.stringify({text:"This is a connection test with sample text from the application. ".repeat(5),public_dashboard_link:false}),contentType:"application/json"}:{method:"GET",path:base(id)+"models"},s=>body+=s);
- let ids:string[]=[];try{ids=JSON.parse(body).data.filter((v:{id:unknown})=>typeof v.id==="string").slice(0,100).map((v:{id:string})=>v.id)}catch{}
- list(ids);report("Connected · "+((performance.now()-start)/1000).toFixed(1)+" seconds");return;
- }
- if([rate,limit].some(v=>v&&(!Number.isFinite(+v)||+v<=0||+v>1000000)))throw Error("Enter positive amounts or leave blank.");
- if(action==="key"){
- const r=id==="keyless"?await c.outbound.confirmOrigin({id,account:l.owner,origin:dest}):await c.secrets.set({...key,...(!entry.origin?{origin:dest}:{})});
- if(!("status" in r))throw Error(unavailable);
- if(r.status!=="saved"){report("Cancelled");return}
- if(previous){revoke(previous);await jobs(c,l).remove(previous)}
- }
- if(id!=="keyless"){
- const result=await c.secrets.has(key);
- if(!("present" in result&&result.present))throw Error("Enter a key first.");
- }
- const item={id,origin:dest,model:model.trim(),instructions,rate:+rate||undefined,limit:+limit||undefined,binding:action==="key"?crypto.randomUUID():previous!.binding};
- await save(c,l,s=>{const others=s.providers.filter(p=>p.id!==id);return {...s,providers:action==="default"||s.providers[0]?.id===id?[{...s.providers.find(x=>x.id===id),...item},...others]:[...others,{...s.providers.find(x=>x.id===id),...item}]}});
- close();
- }catch(e){report(e instanceof Error&&e.name==="Error"?e.message:"Couldn’t update provider. Check the destination and try again.")}
- finally{wait(false)}
- }
- return <Panel title={entry.label} kind="sheet" close={()=>{if(!busy)close()}}><div className="ai"><h2>{label(id)}</h2>
- <label>HTTPS origin<input value={origin} disabled={!!entry.origin||!!previous||busy} onChange={e=>url(e.target.value)}/></label>
- {previous&&!entry.origin&&<small>Remove this destination before changing hosts.</small>}
- {id!=="pangram"&&<><label>Model<input list="models" value={model} maxLength={128} onChange={e=>choose(e.target.value)}/></label>
- <datalist id="models">{models.map(m=><option key={m} value={m}/>)}</datalist>
- <label>Blended USD per million tokens (optional)<input inputMode="decimal" value={rate} onChange={e=>price(e.target.value)}/></label>
- <label>Monthly warning in USD (optional)<input inputMode="decimal" value={limit} onChange={e=>cap(e.target.value)}/></label>
- <label>Instructions<textarea maxLength={500} value={instructions} placeholder="Keep answers short, neutral and sourced." onChange={e=>edit(e.target.value)}/></label></>}
- <p>{!ready?unavailable:id==="keyless"?"Hacklet will confirm this destination.":(previous?"•••••••• · ":"")+"Keys stay in Hacklet’s secure storage on this phone."}</p>
- <p role="status">{busy?"Working…":note}</p>
- <button className="button primary" disabled={busy||!ready} onClick={()=>void run("key")}>{id==="keyless"?"Confirm destination":previous?"Replace key":"Enter key"}</button>
- {previous&&<><button className="row" disabled={busy||!ready} onClick={()=>void run("test")}>{id==="pangram"?"Test with sample text · may use quota":"Test connection and load models"}</button>
- {id!=="pangram"&&<><button className="row" disabled={busy||!ready} onClick={()=>void run("save")}>Save changes</button><button className="row" disabled={busy||!ready} onClick={()=>void run("default")}>Make default</button></>}
- <button className="row" disabled={busy} onClick={()=>void run("remove")}>Remove provider and key</button></>}
- <button className="row" disabled={busy} onClick={close}>Close</button></div></Panel>
+function Editor({
+  lease: l,
+  ready,
+  id,
+  previous,
+  close,
+}: {
+  lease: Lease;
+  ready: boolean;
+  id: string;
+  previous?: Provider;
+  close(): void;
+}) {
+  const c = useHacklet(),
+    entry = catalog.find((x) => x.id === id)!;
+  const [origin, url] = useState(previous?.origin ?? entry.origin ?? ""),
+    [model, choose] = useState(
+      previous?.model ??
+        ({ openai: "gpt-4o-mini", xai: "grok-3", pangram: "Pangram" } as Record<string, string>)[id] ??
+        "",
+    );
+  const [note, report] = useState(""),
+    [busy, wait] = useState(false),
+    [models, list] = useState<string[]>([]),
+    [instructions, edit] = useState(previous?.instructions ?? "");
+  const [rate, price] = useState(String(previous?.rate ?? "")),
+    [limit, cap] = useState(String(previous?.limit ?? ""));
+  const key = binding(l.owner, id);
+  async function run(action: string) {
+    if (busy || l.signal.aborted) return;
+    wait(true);
+    report("");
+    try {
+      if (action === "remove" && previous) {
+        revoke(previous);
+        const r = await c.secrets.delete(key);
+        if (!("deleted" in r)) throw Error(unavailable);
+        await jobs(c, l).remove(previous);
+        await save(c, l, (s) => ({ ...s, providers: s.providers.filter((p) => p.id !== id) }));
+        close();
+        return;
+      }
+      if (!ready) throw Error(unavailable);
+      const dest = originOf(origin.trim());
+      if (!model.trim() || new TextEncoder().encode(model).length > 128) throw Error("Enter a model name.");
+      if (action === "test" && previous) {
+        const start = performance.now();
+        let body = "";
+        await send(
+          c,
+          l,
+          previous,
+          id === "pangram"
+            ? {
+                method: "POST",
+                path: "/task",
+                body: JSON.stringify({
+                  text: "This is a connection test with sample text from the application. ".repeat(5),
+                  public_dashboard_link: false,
+                }),
+                contentType: "application/json",
+              }
+            : { method: "GET", path: base(id) + "models" },
+          (s) => (body += s),
+        );
+        let ids: string[] = [];
+        try {
+          ids = JSON.parse(body)
+            .data.filter((v: { id: unknown }) => typeof v.id === "string")
+            .slice(0, 100)
+            .map((v: { id: string }) => v.id);
+        } catch {}
+        list(ids);
+        report("Connected · " + ((performance.now() - start) / 1000).toFixed(1) + " seconds");
+        return;
+      }
+      if ([rate, limit].some((v) => v && (!Number.isFinite(+v) || +v <= 0 || +v > 1000000)))
+        throw Error("Enter positive amounts or leave blank.");
+      if (action === "key") {
+        const r =
+          id === "keyless"
+            ? await c.outbound.confirmOrigin({ id, account: l.owner, origin: dest })
+            : await c.secrets.set({ ...key, ...(!entry.origin ? { origin: dest } : {}) });
+        if (!("status" in r)) throw Error(unavailable);
+        if (r.status !== "saved") {
+          report("Cancelled");
+          return;
+        }
+        if (previous) {
+          revoke(previous);
+          await jobs(c, l).remove(previous);
+        }
+      }
+      if (id !== "keyless") {
+        const result = await c.secrets.has(key);
+        if (!("present" in result && result.present)) throw Error("Enter a key first.");
+      }
+      const item = {
+        id,
+        origin: dest,
+        model: model.trim(),
+        instructions,
+        rate: +rate || undefined,
+        limit: +limit || undefined,
+        binding: action === "key" ? crypto.randomUUID() : previous!.binding,
+      };
+      await save(c, l, (s) => {
+        const others = s.providers.filter((p) => p.id !== id);
+        return {
+          ...s,
+          providers:
+            action === "default" || s.providers[0]?.id === id
+              ? [{ ...s.providers.find((x) => x.id === id), ...item }, ...others]
+              : [...others, { ...s.providers.find((x) => x.id === id), ...item }],
+        };
+      });
+      close();
+    } catch (e) {
+      report(
+        e instanceof Error && e.name === "Error"
+          ? e.message
+          : "Couldn’t update provider. Check the destination and try again.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Panel
+      title={entry.label}
+      kind="sheet"
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      <div className="ai">
+        <h2>{label(id)}</h2>
+        <label>
+          HTTPS origin
+          <input
+            value={origin}
+            disabled={!!entry.origin || !!previous || busy}
+            onChange={(e) => url(e.target.value)}
+          />
+        </label>
+        {previous && !entry.origin && <small>Remove this destination before changing hosts.</small>}
+        {id !== "pangram" && (
+          <>
+            <label>
+              Model
+              <input list="models" value={model} maxLength={128} onChange={(e) => choose(e.target.value)} />
+            </label>
+            <datalist id="models">
+              {models.map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+            <label>
+              Blended USD per million tokens (optional)
+              <input inputMode="decimal" value={rate} onChange={(e) => price(e.target.value)} />
+            </label>
+            <label>
+              Monthly warning in USD (optional)
+              <input inputMode="decimal" value={limit} onChange={(e) => cap(e.target.value)} />
+            </label>
+            <label>
+              Instructions
+              <textarea
+                maxLength={500}
+                value={instructions}
+                placeholder="Keep answers short, neutral and sourced."
+                onChange={(e) => edit(e.target.value)}
+              />
+            </label>
+          </>
+        )}
+        <p>
+          {!ready
+            ? unavailable
+            : id === "keyless"
+              ? "Hacklet will confirm this destination."
+              : (previous ? "•••••••• · " : "") + "Keys stay in Hacklet’s secure storage on this phone."}
+        </p>
+        <p role="status">{busy ? "Working…" : note}</p>
+        <button className="button primary" disabled={busy || !ready} onClick={() => void run("key")}>
+          {id === "keyless" ? "Confirm destination" : previous ? "Replace key" : "Enter key"}
+        </button>
+        {previous && (
+          <>
+            <button className="row" disabled={busy || !ready} onClick={() => void run("test")}>
+              {id === "pangram" ? "Test with sample text · may use quota" : "Test connection and load models"}
+            </button>
+            {id !== "pangram" && (
+              <>
+                <button className="row" disabled={busy || !ready} onClick={() => void run("save")}>
+                  Save changes
+                </button>
+                <button className="row" disabled={busy || !ready} onClick={() => void run("default")}>
+                  Make default
+                </button>
+              </>
+            )}
+            <button className="row" disabled={busy} onClick={() => void run("remove")}>
+              Remove provider and key
+            </button>
+          </>
+        )}
+        <button className="row" disabled={busy} onClick={close}>
+          Close
+        </button>
+      </div>
+    </Panel>
+  );
 }

@@ -1,94 +1,240 @@
-import type {Hacklet,OutboundInput} from "hacklet/sdk";
-import type {Lease} from "../account/boundary";
+import type { Hacklet, OutboundInput } from "hacklet/sdk";
+import type { Lease } from "../account/boundary";
 import manifest from "../../applet.json";
 
-export const catalog=manifest.capabilities.outbound;
-export type Provider={id:string;origin:string;model:string;binding:string;instructions?:string;rate?:number;limit?:number;month?:string;spent?:number};
-export type Meta={host:string;at:number;size:number;model:string;outcome:string;tokens?:number};
-export type Settings={providers:Provider[];prompts?:string[];stay?:boolean;dismissed?:boolean;suggest?:boolean;mutes?:string[]};
-export const label=(id:string)=>catalog.find(p=>p.id===id)!.label;
-export const binding=(account:string,outbound:string)=>({account,outbound,name:"key"});
-export const month=()=>new Date().toISOString().slice(0,7);
-export const spent=(p:Provider)=>p.month===month()?p.spent??0:0;
-export function warning(p:Provider,bytes:number){
- if(!p.limit)return "";
- if(!p.rate)return "Monthly limit $"+p.limit+". Cost unknown. Confirm with your provider.";
- return spent(p)+(bytes+4096)*p.rate/1000000>=p.limit?"This request may exceed your $"+p.limit+" monthly limit. You can still send.":"";
+export const catalog = manifest.capabilities.outbound;
+export type Provider = {
+  id: string;
+  origin: string;
+  model: string;
+  binding: string;
+  instructions?: string;
+  rate?: number;
+  limit?: number;
+  month?: string;
+  spent?: number;
+};
+export type Meta = {
+  host: string;
+  at: number;
+  size: number;
+  model: string;
+  outcome: string;
+  tokens?: number;
+};
+export type Settings = {
+  providers: Provider[];
+  prompts?: string[];
+  stay?: boolean;
+  dismissed?: boolean;
+  suggest?: boolean;
+  mutes?: string[];
+};
+export const label = (id: string) => catalog.find((p) => p.id === id)!.label;
+export const binding = (account: string, outbound: string) => ({ account, outbound, name: "key" });
+export const month = () => new Date().toISOString().slice(0, 7);
+export const spent = (p: Provider) => (p.month === month() ? (p.spent ?? 0) : 0);
+export function warning(p: Provider, bytes: number) {
+  if (!p.limit) return "";
+  if (!p.rate) return "Monthly limit $" + p.limit + ". Cost unknown. Confirm with your provider.";
+  return spent(p) + ((bytes + 4096) * p.rate) / 1000000 >= p.limit
+    ? "This request may exceed your $" + p.limit + " monthly limit. You can still send."
+    : "";
 }
-export const defaults=["Explain this","Check the claims","Give me context","What’s missing?"];
-export const unavailable="This version of Hacklet can’t contact AI providers.";
-export function originOf(raw:string){
- const u=new URL(raw);
- if(u.protocol!=="https:"||u.username||u.password||u.origin!==raw.replace(/\/$/,"")||/(^|\.)x\.com$/i.test(u.hostname))throw Error("Enter a public HTTPS origin without a path.");
- return u.origin;
+export const defaults = ["Explain this", "Check the claims", "Give me context", "What’s missing?"];
+export const unavailable = "This version of Hacklet can’t contact AI providers.";
+export function originOf(raw: string) {
+  const u = new URL(raw);
+  if (
+    u.protocol !== "https:" ||
+    u.username ||
+    u.password ||
+    u.origin !== raw.replace(/\/$/, "") ||
+    /(^|\.)x\.com$/i.test(u.hostname)
+  )
+    throw Error("Enter a public HTTPS origin without a path.");
+  return u.origin;
 }
-let supported:Promise<boolean>|undefined;
-export function available(c:Hacklet){
- if(!c.limits.secrets)return Promise.resolve(false);
- // The host permits this no-op only with outbound enabled or in a debuggable build.
- return supported??=c.limits.outbound?Promise.resolve(true):c.outbound.cancel({requestId:0}).then(r=>r===undefined,()=>false);
+let supported: Promise<boolean> | undefined;
+export function available(c: Hacklet) {
+  if (!c.limits.secrets) return Promise.resolve(false);
+  // The host permits this no-op only with outbound enabled or in a debuggable build.
+  if (!c.outbound?.cancel) return Promise.resolve(false);
+  return (supported ??= c.limits.outbound
+    ? Promise.resolve(true)
+    : c.outbound.cancel({ requestId: 0 }).then(
+        (r) => r === undefined,
+        () => false,
+      ));
 }
-export async function read<T>(c:Hacklet,l:Lease,collection:string,fallback:T){
- if(l.signal.aborted)throw Error();
- const doc=await c.storage.get<T>(collection,l.owner);
- if(l.signal.aborted)throw Error();
- return doc.document?.value??fallback;
+export async function read<T>(c: Hacklet, l: Lease, collection: string, fallback: T) {
+  if (l.signal.aborted) throw Error();
+  const doc = await c.storage.get<T>(collection, l.owner);
+  if (l.signal.aborted) throw Error();
+  return doc.document?.value ?? fallback;
 }
-let chain=Promise.resolve();
-export function change<T>(c:Hacklet,l:Lease,collection:string,fallback:T,fn:(prev:T)=>T){
- const task=chain.then(async()=>{
- const key={collection,key:l.owner};
- const d=(await c.storage.get<T>(collection,l.owner)).document;
- if(l.signal.aborted)throw Error();
- const value=fn(d?.value??fallback);if(value===d?.value)return;
- await c.storage.commit({checks:[{...key,expectedRevision:d?.revision??null}],puts:[{...key,value}]});
- });
- chain=task.catch(()=>{});return task;
+let chain = Promise.resolve();
+export function change<T>(c: Hacklet, l: Lease, collection: string, fallback: T, fn: (prev: T) => T) {
+  const task = chain.then(async () => {
+    const key = { collection, key: l.owner };
+    const d = (await c.storage.get<T>(collection, l.owner)).document;
+    if (l.signal.aborted) throw Error();
+    const value = fn(d?.value ?? fallback);
+    if (value === d?.value) return;
+    await c.storage.commit({
+      checks: [{ ...key, expectedRevision: d?.revision ?? null }],
+      puts: [{ ...key, value }],
+    });
+  });
+  chain = task.catch(() => {});
+  return task;
 }
-export const settings=(c:Hacklet,l:Lease)=>read<Settings>(c,l,"ai",{providers:[]});
-export const save=(c:Hacklet,l:Lease,fn:(s:Settings)=>Settings)=>change<Settings>(c,l,"ai",{providers:[]},fn);
-export const recent=(m:Meta)=>m.at>Date.now()-30*86400000;
-const active=new Map<AbortController,string>();
-export function revoke(p:Provider){for(const [a,k] of active)if(k===p.binding)a.abort()}
-export function refusal(id:string,status?:number,reason?:string){
- return status===401||status===403?label(id)+" refused this key. Replace it and try again.":status===429?"Quota or rate limit reached. Try later.":reason==="cancelled"?"Stopped":reason==="timeout"?"The provider timed out. Check before retrying.":status?"Provider returned HTTP "+status+". Check your model and settings.":"Couldn’t reach the provider. Check your connection and destination.";
+export const settings = (c: Hacklet, l: Lease) => read<Settings>(c, l, "ai", { providers: [] });
+export const save = (c: Hacklet, l: Lease, fn: (s: Settings) => Settings) =>
+  change<Settings>(c, l, "ai", { providers: [] }, fn);
+export const recent = (m: Meta) => m.at > Date.now() - 30 * 86400000;
+const active = new Map<AbortController, string>();
+export function revoke(p: Provider) {
+  for (const [a, k] of active) if (k === p.binding) a.abort();
 }
-export async function send(c:Hacklet,l:Lease,p:Provider,input:Omit<OutboundInput,"id"|"account">,chunk:(s:string)=>void,signal?:AbortSignal,usage?:()=>number){
- if(!await available(c))throw Error(unavailable);
- const controller=new AbortController(),abort=()=>controller.abort();
- active.set(controller,p.binding);
- l.signal.addEventListener("abort",abort);signal?.addEventListener("abort",abort);
- const meta:Meta={host:new URL(p.origin).host,model:p.model,at:Date.now(),size:new TextEncoder().encode(input.body??"").length,outcome:"failed"};
- let id:number|undefined,seq=0;
- const stop: (()=>void)[]=[];
- try{
- const current=(await settings(c,l)).providers.find(x=>x.id===p.id);
- if(!current||current.binding!==p.binding||current.origin!==p.origin||l.signal.aborted||signal?.aborted||controller.signal.aborted)throw Error("Provider changed. Review before sending.");
- await new Promise<void>((resolve,reject)=>{
- const timer=setTimeout(()=>{reject(Error("Provider timed out. Check before retrying."));cancel()},610000);
- stop.push(()=>clearTimeout(timer));
- const cancel=()=>{if(id!==undefined)void c.outbound.cancel({requestId:id}).catch(()=>{});reject(Error("Stopped"))};
- controller.signal.addEventListener("abort",cancel);
- stop.push(c.outbound.onChunk(e=>{if(e.requestId!==id)return;try{if(e.seq!==seq++)throw Error();chunk(e.data)}catch{reject(Error("Incomplete or invalid response."));cancel()}}),
- c.outbound.onDone(e=>{if(e.requestId===id)resolve()}),
- c.outbound.onError(e=>{if(e.requestId===id){meta.outcome=e.status?String(e.status):e.reason;reject(Error(refusal(p.id,e.status,e.reason)))}}));
- void c.outbound.request({...input,id:p.id,account:l.owner}).then(r=>{
- if(!("requestId" in r))return reject(Error(unavailable));id=r.requestId;if(controller.signal.aborted)cancel()
- },()=>reject(Error("Request refused. Check the provider and request size.")));
- });
- meta.outcome="done";
- const tokens=usage?.();
- if(tokens&&Number.isSafeInteger(tokens)&&tokens>0){
- meta.tokens=tokens;
- if(p.rate)void save(c,l,s=>({...s,providers:s.providers.map(x=>x.binding===p.binding?{...x,month:month(),spent:spent(x)+tokens*p.rate!/1000000}:x)})).catch(()=>{});
- }
- }finally{
- stop.forEach(f=>f());active.delete(controller);signal?.removeEventListener("abort",abort);l.signal.removeEventListener("abort",abort);
- if(!l.signal.aborted)void change<Meta[]>(c,l,"ai-log",[],rows=>{
- const entries=[meta,...rows.filter(recent)].slice(0,500);
- while(new TextEncoder().encode(JSON.stringify(entries)).length>30000)entries.pop();
- return entries;
- }).catch(()=>{});
- }
+export function refusal(id: string, status?: number, reason?: string) {
+  return status === 401 || status === 403
+    ? label(id) + " refused this key. Replace it and try again."
+    : status === 429
+      ? "Quota or rate limit reached. Try later."
+      : reason === "cancelled"
+        ? "Stopped"
+        : reason === "timeout"
+          ? "The provider timed out. Check before retrying."
+          : status
+            ? "Provider returned HTTP " + status + ". Check your model and settings."
+            : "Couldn’t reach the provider. Check your connection and destination.";
 }
-export const base=(id:string)=>id==="openrouter"?"/api/v1/":"/v1/";
+export async function send(
+  c: Hacklet,
+  l: Lease,
+  p: Provider,
+  input: Omit<OutboundInput, "id" | "account">,
+  chunk: (s: string) => void,
+  signal?: AbortSignal,
+  usage?: () => number,
+) {
+  if (!(await available(c))) throw Error(unavailable);
+  const controller = new AbortController(),
+    abort = () => controller.abort();
+  active.set(controller, p.binding);
+  l.signal.addEventListener("abort", abort);
+  signal?.addEventListener("abort", abort);
+  const meta: Meta = {
+    host: new URL(p.origin).host,
+    model: p.model,
+    at: Date.now(),
+    size: new TextEncoder().encode(input.body ?? "").length,
+    outcome: "failed",
+  };
+  let id: number | undefined,
+    seq = 0;
+  const stop: (() => void)[] = [];
+  try {
+    const current = (await settings(c, l)).providers.find((x) => x.id === p.id);
+    if (
+      !current ||
+      current.binding !== p.binding ||
+      current.origin !== p.origin ||
+      l.signal.aborted ||
+      signal?.aborted ||
+      controller.signal.aborted
+    )
+      throw Error("Provider changed. Review before sending.");
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(Error("Provider timed out. Check before retrying."));
+        cancel();
+      }, 610000);
+      stop.push(() => clearTimeout(timer));
+      const cancel = () => {
+        if (id !== undefined) void c.outbound.cancel({ requestId: id }).catch(() => {});
+        reject(Error("Stopped"));
+      };
+      controller.signal.addEventListener("abort", cancel);
+      // A very fast refusal can arrive before the bridge resolves the request id.
+      const early: { requestId: number; deliver: () => void }[] = [];
+      let overflow = false,
+        received = 0;
+      function receive(requestId: number, deliver: () => void, size = 0) {
+        if (controller.signal.aborted) return;
+        if (id === undefined) {
+          received += size;
+          if (early.length >= 64 || received > 512 * 1024) {
+            overflow = true;
+            return;
+          }
+          early.push({ requestId, deliver });
+        } else if (id === requestId) deliver();
+      }
+      stop.push(
+        c.outbound.onChunk((e) =>
+          receive(
+            e.requestId,
+            () => {
+              try {
+                if (e.seq !== seq++) throw Error();
+                chunk(e.data);
+              } catch {
+                reject(Error("Incomplete or invalid response."));
+                cancel();
+              }
+            },
+            e.data.length,
+          ),
+        ),
+        c.outbound.onDone((e) => receive(e.requestId, resolve)),
+        c.outbound.onError((e) =>
+          receive(e.requestId, () => {
+            meta.outcome = e.status ? String(e.status) : e.reason;
+            reject(Error(refusal(p.id, e.status, e.reason)));
+          }),
+        ),
+      );
+      void c.outbound.request({ ...input, id: p.id, account: l.owner }).then(
+        (r) => {
+          if (!("requestId" in r)) return reject(Error(unavailable));
+          id = r.requestId;
+          if (controller.signal.aborted || overflow) {
+            cancel();
+            return;
+          }
+          for (const e of early) if (e.requestId === id) e.deliver();
+          early.length = 0;
+        },
+        () => reject(Error("Request refused. Check the provider and request size.")),
+      );
+    });
+    meta.outcome = "done";
+    const tokens = usage?.();
+    if (tokens && Number.isSafeInteger(tokens) && tokens > 0) {
+      meta.tokens = tokens;
+      if (p.rate)
+        void save(c, l, (s) => ({
+          ...s,
+          providers: s.providers.map((x) =>
+            x.binding === p.binding
+              ? { ...x, month: month(), spent: spent(x) + (tokens * p.rate!) / 1000000 }
+              : x,
+          ),
+        })).catch(() => {});
+    }
+  } finally {
+    stop.forEach((f) => f());
+    active.delete(controller);
+    signal?.removeEventListener("abort", abort);
+    l.signal.removeEventListener("abort", abort);
+    if (!l.signal.aborted)
+      void change<Meta[]>(c, l, "ai-log", [], (rows) => {
+        const entries = [meta, ...rows.filter(recent)].slice(0, 500);
+        while (new TextEncoder().encode(JSON.stringify(entries)).length > 30000) entries.pop();
+        return entries;
+      }).catch(() => {});
+  }
+}
+export const base = (id: string) => (id === "openrouter" ? "/api/v1/" : "/v1/");
