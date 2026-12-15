@@ -216,7 +216,7 @@ The page provides evidence, the data layer reconciles it, and screens own only p
 
 Storage: applet storage (32 KiB a document, 256 KiB an operation) keeps only small preferences, identifiers and bounded metadata. The archive and the meaning index live in the bookmarks servelet's database, and chats in the applet's own chats servelet, both on the phone, so "chats stay on the device" still holds; Chat needs the servelet running. Tests: quota exhaustion, partial-stream recovery, deletion and database start failure. The feed cache budget stays separate.
 
-Account boundary: on log out, account switch or identity loss the private UI blanks at once (`S-session-expired`); both contexts are invalidated; late results and pending sends are dropped; `hacklet.forgetCached()` runs; the entity table, feeds and viewer are dropped. Only the owner-scoped recovery journal is kept for the returning owner. Personalised Home and Messages are never shown before identity is known. Nothing is copied between accounts. Tests: a switch during upload, sign-out during an ask, a cold launch under another account.
+Account boundary: on log out, account switch or identity loss the private UI blanks at once (`S-session-expired`); both contexts are invalidated; late results and pending sends are dropped; `hacklet.forgetCached()` runs; the entity table, feeds and viewer are dropped. Durable private stores stay partitioned across sign-out. They reopen only after verification of the same owner. Personalised Home and Messages are never shown before identity is known. Nothing is copied between accounts. Tests: a switch during upload, sign-out during an ask, a cold launch under another account.
 
 ## Writes
 
@@ -546,9 +546,9 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SET-13 | P1 | A4h | not started | static |
 | SET-14 | P1 | A4h | not started | static |
 | AUTH-1 | P0 | A2b | blocked, verified viewer missing on Home | static |
-| AUTH-2 | P0 | A2b | blocked, verified viewer missing on Home | static |
-| AUTH-3 | P0 | A2b | blocked, verified viewer missing on Home | static |
-| AUTH-4 | P0 | A2b | blocked, verified viewer missing on Home | static |
+| AUTH-2 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
+| AUTH-3 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
+| AUTH-4 | P0 | A2b | blocked, verified viewer missing on Home | synthetic, phone blocked |
 | STATE-1 | P0 | A2c | not started | static |
 | STATE-2 | P0 | A2c | not started | static |
 | STATE-3 | P0 | A2c | not started | static |
@@ -688,3 +688,4 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | S0 diagnostics shell | Verified on phone | Revision 21 stalled at Opening X. Revision 22 reported first layout, displayed diagnostics and listed enabled capabilities on tap. Normal build excludes the marker. |
 | A1 routing and scaffold | Built | Static checks passed. Revision 28 opened the native unavailable page on the signed-out redirect. |
 | A2a shell | Partial | Revisions 29–31. Home, Chat, Explore, Android Back, appearance, drawer, three palettes and Dim reopen observed. Badges, profile, scrolling, system bars and full route matrix unverified. |
+| A2b account | Blocked on Home identity | WebView on revisions 32 and 33 gave no verified viewer. No sign-out or second account. Synthetic generation, cancellation, cache and erase checks passed. |

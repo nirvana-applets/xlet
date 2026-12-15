@@ -1,3 +1,4 @@
+import { useAccount } from "../account/Account";
 import { useRef, useState } from "react";
 import { useHacklet, useLongPress, useRouter } from "hacklet/sdk/react";
 import { destination } from "../routes";
@@ -21,6 +22,7 @@ const rows: [Glyph,string,string?][] = [
 type Layer = "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
 const help = "https://help.x.com/";
 export function Shell() {
+  const account = useAccount();
   const client = useHacklet();
   const { screen, state, navigate, back, setLeaveGuard } = useRouter();
   const { choice, change } = useAppearance();
@@ -94,7 +96,10 @@ export function Shell() {
         <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}
-      {layer === "Accounts" && <><h2>Accounts</h2><p>Account switching isn't available in this app yet.</p></>}
+      {layer === "Accounts" && <><h2>Accounts</h2>
+        <p role="status">{account.lease ? "Account verified" : account.state === "signed-out" ? "Signed out"
+          : account.state === "clear-failed" ? "Couldn’t clear saved pages" : "Couldn’t verify your account on this page"}</p>
+        {account.state === "clear-failed" && <button className="button secondary" onClick={() => void account.boundary.clear()}>Retry</button>}<p>Account switching isn't available in this app yet.</p></>}
       {layer === "Outside link" && <><h2>Outside link</h2><p>{help}</p>
         <button className="row" onClick={async () => {
           try { await navigator.clipboard.writeText(help); dismiss(); show({text:"Link copied"}); }

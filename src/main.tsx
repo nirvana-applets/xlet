@@ -1,3 +1,5 @@
+import { Account } from "./account/Account";
+import { createBoundary } from "./account/boundary";
 import { createRoot } from "react-dom/client";
 import { connect } from "hacklet/sdk";
 import { createRouter } from "hacklet/sdk/router";
@@ -14,6 +16,6 @@ connect().then(client => {
   const router = createRouter(client, options);
   root.render(__HACKLET_DEBUG__
     ? <Diagnostics client={client} openSignIn={() => router.viewWebsite("primary")} />
-    : <HackletProvider hacklet={client} router={router}><App /></HackletProvider>);
+    : <HackletProvider hacklet={client} router={router}><Account.Provider value={createBoundary(client)}><App /></Account.Provider></HackletProvider>);
   requestAnimationFrame(() => requestAnimationFrame(() => client.ready()));
 }).catch(() => root.render(<p role="alert">Couldn't connect to Hacklet.</p>));

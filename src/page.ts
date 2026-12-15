@@ -1,4 +1,6 @@
-import { definePageModule, value, type PageRuntime } from "hacklet/sdk/page";
+import { definePageModule, feed, value, type PageRuntime } from "hacklet/sdk/page";
+
+import { observeViewer } from "./page/viewer";
 
 declare const __HACKLET_DEBUG__: boolean;
 
@@ -68,6 +70,12 @@ function inspect(doc: Document) {
   if (Array.from(doc.querySelectorAll("main h1,main h2,main span,[role=dialog] span")).some(el => /^(?:enter|create|set up|confirm|forgot|unlock).{0,20}(?:passcode|pin)\b/i.test(el.textContent?.trim() ?? ""))) shapes.push("passcode-prompt");
   return [...operations, ...shapes].join(" ");
 }
-export default definePageModule(__HACKLET_DEBUG__
-  ? { start: observe, readers: { siteCensus: value(inspect) } }
-  : {});
+export default definePageModule({
+  start(page) {
+    observeViewer(page);
+    if (__HACKLET_DEBUG__) observe(page);
+  },
+  readers: __HACKLET_DEBUG__
+    ? { viewer: feed({shape:"value"}), siteCensus: value(inspect) }
+    : { viewer: feed({shape:"value"}) },
+});
