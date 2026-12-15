@@ -56,8 +56,8 @@ export function observeRelationship(page:PageRuntime,owner:()=>string|null,handl
       if (body.errors?.length || body.error) return;
       const user=body.data?.user?.result??body;
       const expected=userId(slot.a.target.toLowerCase());
-      const resultId=user.rest_id??user.id_str;
-      const resultName=(user.core?.screen_name??user.screen_name)?.toLowerCase();
+      const resultId=user.rest_id??user.id_str??user.legacy?.id_str;
+      const resultName=(user.core?.screen_name??user.screen_name??user.legacy?.screen_name)?.toLowerCase();
       const state=user.relationship_perspectives?.following??user.following;
       if ((resultName && resultName!==slot.a.target.toLowerCase()) ||
           (expected && resultId && expected!==resultId)) return;

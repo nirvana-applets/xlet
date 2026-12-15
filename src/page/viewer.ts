@@ -67,14 +67,23 @@ export function observeViewer(page: PageRuntime) {
   enableSettings(()=>owner);
   observeEdit(page,()=>owner,()=>name);
   const userIds=new Map<string,string>();
+  function rememberUser(user:Record<string,any>|undefined){
+    const handle=user?.core?.screen_name??user?.legacy?.screen_name;
+    const id=numeric(user?.rest_id)??numeric(user?.id)??numeric(user?.legacy?.id_str);
+    if(!id || typeof handle!=="string" || !/^\w{1,15}$/.test(handle))return;
+    const key=handle.toLowerCase();
+    userIds.delete(key);
+    if(userIds.size>=256)userIds.delete(userIds.keys().next().value!);
+    userIds.set(key,id);
+  }
   observeSocial(page,handle=>userIds.get(handle));
   observeRelationship(page,()=>owner,()=>name,handle=>userIds.get(handle));
   observeCompose(page,()=>owner);
   observeOptions(page,()=>owner,()=>name);
   const reader=()=>owner;
   const scanSections=observeSections(page,reader,()=>name);
-  const scanSearch=observeSearch(page,reader);
-  const scanProfile=observeProfile(page,reader,()=>name);
+  const scanSearch=observeSearch(page,reader,rememberUser);
+  const scanProfile=observeProfile(page,reader,()=>name,rememberUser);
   const scan = observeArticles(page, reader);
   let avatar:string|undefined,displayName:string|undefined;
   let following:number|undefined,followers:number|undefined;
@@ -108,7 +117,7 @@ export function observeViewer(page: PageRuntime) {
       const handle=(user?.core?.screen_name??user?.legacy?.screen_name??vars.screen_name??vars.screenName)?.toLowerCase();
       const id=numeric(user?.rest_id)??numeric(user?.id)??numeric(atob(user?.id??"").match(/^User:(\d+)$/)?.[1]);
       if (!errors?.length && id && typeof handle==="string" && /^\w{1,15}$/.test(handle)) {
-        if(userIds.size>=64)userIds.clear();
+        if(userIds.size>=256)userIds.delete(userIds.keys().next().value!);
         userIds.set(handle,id);
         profile={handle,id,following:user.relationship_counts?.following??user.legacy?.friends_count,followers:user.relationship_counts?.followers??user.legacy?.followers_count,displayName:String(user.core?.name??user.legacy?.name??handle).slice(0,80),avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
         matchProfile();

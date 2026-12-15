@@ -121,7 +121,7 @@ function relationshipRows(doc:Document) {
   }
   return [...rows.values()];
 }
-export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined) {
+export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHandle:()=>string|undefined,rememberUser:(user:Record<string,any>)=>void) {
   const signatures=new Map<string,string>();
   const profiles=new Map<string,Profile>();
   const pending=new Map<string,ReturnType<typeof timeline>>();
@@ -201,7 +201,9 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
       const instructions=user?.timeline?.timeline?.instructions??user?.timeline_v2?.timeline?.instructions??user?.timeline?.instructions;
       const items:Person[]=[];
       for (const i of instructions??[]) for (const entry of i.entries??[]) {
-        const person=decode(entry.content?.itemContent?.user_results?.result);
+        const result=entry.content?.itemContent?.user_results?.result;
+        if(result)rememberUser(result);
+        const person=decode(result);
         if (person) items.push(person);
       }
       if (items.length && decode(user)?.handle.toLowerCase()===scope.split("-")[1])

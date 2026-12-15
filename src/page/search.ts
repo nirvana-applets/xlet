@@ -90,7 +90,7 @@ function placements(value:unknown,visit:(item:Record<string,any>,ad:boolean)=>bo
   }
   walk(value,0);
 }
-export function observeSearch(page:PageRuntime,owner:()=>string|null) {
+export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUser:(user:Record<string,any>)=>void) {
   viewer=owner;
   const promoted=new Set<string>();
   const previous=new Map<string,string>();
@@ -121,6 +121,10 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
       const empty=Array.isArray(instructions) && instructions.some((i:any)=>
         i.type==="TimelineAddEntries" && Array.isArray(i.entries) && !i.entries.length);
       placements(data,(item,ad)=>{
+        if(mode==="user"){
+          const person=(item.user_results??item.userResult??item.user_result)?.result;
+          if(person){rememberUser(person);return true;}
+        }
         if ((item.tweet_results || item.tweetResult) && ["top","live","media"].includes(mode)) {
           const row=normalize((item.tweet_results??item.tweetResult).result);
           if (row && posts.size<40) {
