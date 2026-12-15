@@ -83,12 +83,15 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
         <button className="button primary" disabled={busy || unknown} onClick={async e=>{
           if (!lease || busy) return;
           setBusy(true);
-          const result=await journal.submit(e.nativeEvent,lease,{action:confirm,target:post.id,desired:{[confirm]:true}});
-          if (lease.signal.aborted) return;
-          setBusy(false);
-          if (result==="observed") {change();show({text:confirm==="delete"?"Post deleted":confirm==="pin"?"Post pinned":"Post unpinned"});}
-          else if (result==="unknown") setUnknown(true);
-          else show({text:"Couldn’t update this post"});
+          try {
+            const result=await journal.submit(e.nativeEvent,lease,{action:confirm,target:post.id,desired:{[confirm]:true}});
+            if (lease.signal.aborted) return;
+            if (result==="observed") {change();show({text:confirm==="delete"?"Post deleted":confirm==="pin"?"Post pinned":"Post unpinned"});}
+            else if (result==="unknown") setUnknown(true);
+            else show({text:"Couldn’t update this post"});
+          } catch {
+            if (!lease.signal.aborted) setUnknown(true);
+          } finally { setBusy(false); }
         }}>{busy?"Updating…":confirm==="delete"?"Delete":confirm==="pin"?"Pin":"Unpin"}</button>
         {unknown && <p role="alert">Couldn’t confirm. Check Unconfirmed actions in Settings.</p>}
       </> : own ? [["delete","Delete"],options?.includes("unpin")?["unpin","Unpin from profile"]:["pin","Pin to your profile"]]
