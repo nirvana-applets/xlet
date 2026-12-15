@@ -5,7 +5,7 @@ import type {Lease,Boundary} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
 import type {Post} from "../shared/post";
 type Kind="post"|"reply"|"quote";
-type Draft={action:Kind;target:string;text:string;files:readonly PickedFile[]};
+type Draft={poll?:string[];second?:string;action:Kind;target:string;text:string;files:readonly PickedFile[]};
 const drafts=new WeakMap<Lease,Draft>();
 const results=new WeakMap<Lease,string>();
 const targets=new WeakMap<Lease,{action:Kind;post:Post}>();
@@ -76,7 +76,7 @@ export async function sendDraft(journal:Journal,event:Event,lease:Lease,draft:Dr
   drafts.set(lease,draft);
   results.delete(lease);
   try {
-    const result=await journal.submit(event,lease,{action:draft.action,target:draft.target,desired:{sent:true},contentDigest:await digest(draft.text)});
+    const result=await journal.submit(event,lease,{action:draft.action,target:draft.target,desired:{sent:true},contentDigest:draft.second?(await digest(draft.text))+"."+(await digest(draft.second)):await digest(draft.poll?JSON.stringify([draft.text,draft.poll]):draft.text)});
     return {result,id:results.get(lease)};
   } finally {drafts.delete(lease);}
 }
@@ -86,7 +86,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
     const lease=boundary.get().lease;
     const draft=lease && drafts.get(lease);
     return draft && lease?.owner===a.owner && draft.target===a.target && draft.action===a.action?
-      {...a,text:draft.text,files:draft.files.length}:null;
+      {...a,text:draft.text,poll:draft.poll,second:draft.second,files:draft.files.length}:null;
   };
   const validate:Driver["validate"]=async a=>{
     const input=payload(a);
@@ -98,7 +98,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
     if (lease?.owner!==a.owner) return null;
     const receipt=async()=>(await ctx.invoke<string>("composeReceipt",a)).value;
     let id=await receipt().catch(()=>null);
-    if (!id && !drafts.has(lease) && lease.handle && (a.contentDigest || a.postId)) {
+    if (!id && (!drafts.has(lease) || a.contentDigest?.includes(".")) && lease.handle && (a.contentDigest || a.postId)) {
       if(!boundary.current(lease))return null;
       const path=a.postId?"/i/web/status/"+a.postId:"/"+lease.handle+(a.action==="reply"?"/with_replies":"");
       const old=ctx.state.generation;
@@ -126,13 +126,30 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
       const current=()=>boundary.current(lease) && gen===ctx.state.generation;
       if (!(await ctx.invoke<{verified:boolean}>("composeOwner",a)).value?.verified || !current()) return null;
       if (input.text) await ctx.fill({css:field,strict:true},input.text);
+      if(input.poll || input.second){
+        if(!current() || files.length || a.action!=="post")return null;
+        const kind=input.poll?"poll":"thread";
+        const result=await ctx.invoke<{blocked:boolean}>("composeExtras",{...input,kind});
+        if(!current())return null;
+        if(result.value?.blocked || result.outcome!=="observed"){
+          client.debug("compose.tools",(await ctx.invoke<Record<string,number>>("composeOwner",a)).value??{});
+          return null;
+        }
+        if(input.poll){
+          const css='[role=dialog] input:is([name^=choice i],[aria-label^=Choice i],[placeholder^=Choice i]):is(:not([type]),[type=text])';
+          for(const [nth,value] of input.poll.entries()){
+            if(!current())return null;
+            await ctx.fill({css,nth},value);
+          }
+        }else if(input.second)await ctx.fill({css:field,nth:1},input.second);
+      }
       if (files.length && current()) {
         const attached=await ctx.attachFiles({css:'[role="dialog"] input[type=file]',strict:true},files);
         if (!current() || attached.outcome!=="observed") return null;
         await ctx.wait({target:{css:'[role="dialog"] :is(img[src^="blob:"],video[src^="blob:"],button[aria-label^="Remove"])'},state:"attached"},6000);
         if (!current()) return null;
       }
-      await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":"Post",exact:true},state:"visible"},5000);
+      await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":input.second?"Post all":"Post",exact:true},state:"visible"},5000);
       return current()?validate(a):null;
     },
     validate,read,

@@ -182,3 +182,7 @@ The owner restores Report after 0030. Open only the live menu item for the curre
 ## decision-0032 · 2026-12-15 · Overlap the two startup documents
 
 The primary Home document still proves the handle and the owner’s profile still proves the numeric id. Start the secondary site's scripts on the settings index while Home loads. Use same-document profile navigation only from that index, with one fresh read on failure. Never put personalized rows on disk or display them before verification.
+
+## decision-0033 · 2026-12-15 · Composer additions
+
+Use the existing private editor and submission grant. A thread requires X’s own Post all control and a linked receipt for each part. A poll requires the exact choices in the editor. Never fall back to sending a plain post or retry a partial thread. Use the system picker for a local GIF. A saved local draft must retain its poll or second part.

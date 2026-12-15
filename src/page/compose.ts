@@ -3,19 +3,19 @@ import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut,numeric} from "./identity";
 
-type Input=Attempt & {text:string;files:number;receipt?:string};
+type Input=Attempt & {poll?:string[];second?:string;text:string;files:number;receipt?:string};
 let viewer:()=>string|null=()=>null;
 let prepared:{owner:string;target:string;action:string;dialog:Element;field:Element;url:string}|undefined;
 export function retireComposer() {
   if (!prepared?.dialog.isConnected) prepared=undefined;
 }
 const canonical=(s:string)=>s.replace(/\r\n?/g,"\n").normalize("NFC");
-let submission:{a:Input;time:number;post?:string}|undefined;
+let submission:{a:Input;time:number;first?:string;post?:string}|undefined;
 const editor='[role="dialog"] textarea:not([aria-hidden=true]),[role="dialog"] [contenteditable=true][role=textbox]';
 function owns(doc:Document,a:Attempt) {
   return !!viewer() && a.owner==="x_"+viewer() && !signedOut(doc);
 }
-export const composeOwner:Command=({document:doc},a:Attempt)=>({verified:owns(doc,a),fields:doc.querySelectorAll(editor).length,dialog:doc.querySelectorAll('[role=dialog]').length,textarea:doc.querySelectorAll('textarea').length,editable:doc.querySelectorAll('[contenteditable=true]').length,compose:doc.location.pathname==="/compose/post",post: [...doc.querySelectorAll('button')].filter(b=>b.textContent?.trim()==="Post").length,links:doc.querySelectorAll('a[href="/compose/post"]').length,buttons:doc.querySelectorAll('button[aria-label="Post"]').length});
+export const composeOwner:Command=({document:doc},a:Attempt)=>({verified:owns(doc,a),choices:doc.querySelectorAll(choices).length,inputs:doc.querySelectorAll('[role=dialog] input[type=text]').length,fields:doc.querySelectorAll(editor).length,dialog:doc.querySelectorAll('[role=dialog]').length,textarea:doc.querySelectorAll('textarea').length,editable:doc.querySelectorAll('[contenteditable=true]').length,compose:doc.location.pathname==="/compose/post",post: [...doc.querySelectorAll('button')].filter(b=>b.textContent?.trim()==="Post").length,links:doc.querySelectorAll('a[href="/compose/post"]').length,buttons:doc.querySelectorAll('button[aria-label="Post"]').length});
 export const composeOpen:Command=({document:doc},a:Attempt)=>{
   if (!owns(doc,a) || doc.querySelector('[role="dialog"]')) return {blocked:true};
   prepared=undefined;
@@ -53,13 +53,48 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
     return true;
   },deadlineMs:5500};
 };
+const choices='[role=dialog] input:is([name^=choice i],[aria-label^=Choice i],[placeholder^=Choice i]):is(:not([type]),[type=text])';
+const controls='[role=dialog] button';
+function editorText(field:Element){
+  return field.tagName==="TEXTAREA"?(field as HTMLTextAreaElement).value:(field as HTMLElement).innerText;
+}
+function tool(doc:Document,kind:string){
+  const labels:Record<string,RegExp>={poll:/^(?:Add a poll|Add poll|Create a poll|Create poll|Poll)$/i,
+    thread:/^(?:Add post|Add another post|Add a post|Add Tweet|Add another Tweet)$/i};
+  if(!Object.hasOwn(labels,kind))return;
+  const matches=[...doc.querySelectorAll(controls)].filter(b=>!b.matches(":disabled,[aria-disabled=true]") &&
+    labels[kind].test(b.getAttribute("aria-label")??b.textContent?.trim()??""));
+  return matches.length===1?matches[0]:undefined;
+}
+export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
+  const button=tool(doc,a.kind),field=doc.querySelector(editor);
+  if(a.kind==="poll" && owns(doc,a) && doc.location.pathname==="/compose/post" && !doc.location.search &&
+    a.action==="post" && a.target==="new" && field && doc.querySelectorAll(editor).length===1 &&
+    canonical(editorText(field))===canonical(a.text) && doc.querySelectorAll(choices).length===2 &&
+    [...doc.querySelectorAll<HTMLInputElement>(choices)].every(c=>!c.value && c.closest("[role=dialog]")===field.closest("[role=dialog]")))
+    return {satisfied:true};
+  const valid=()=>owns(doc,a) && doc.location.pathname==="/compose/post" && !doc.location.search &&
+    a.action==="post" && a.target==="new" && doc.querySelectorAll(editor).length===1 &&
+    doc.querySelector(editor)===field && field && canonical(editorText(field))===canonical(a.text) &&
+    field.closest("[role=dialog]")===button?.closest("[role=dialog]") && tool(doc,a.kind)===button;
+  if(!button || !valid())return {blocked:true};
+  const target={css:controls,nth:[...doc.querySelectorAll(controls)].indexOf(button)};
+  // The narrow layout hides the poll tool while the text field has focus.
+  // Only this non-submitting toolbar action may run without a layout box.
+  const hiddenPoll=a.kind==="poll" && !button.getClientRects().length;
+  return {steps:[{op:"scroll",target,to:"intoView"},{op:"click",target,timeoutMs:2200,force:hiddenPoll}],
+    guard:(el:Element)=>el===button && !!valid(),
+    until:()=>owns(doc,a) && (a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2),deadlineMs:4000};
+};
 function ready(doc:Document,a:Input) {
   if (!owns(doc,a)) return;
   if (a.action==="post") {
     if (doc.location.pathname!=="/compose/post" || doc.location.search || a.target!=="new") return;
   } else if (prepared?.owner!==a.owner || prepared.action!==a.action || prepared.target!==a.target) return;
   const fields=doc.querySelectorAll(editor);
-  if (fields.length!==1) return;
+  if (fields.length!==(a.second?2:1)) return;
+  if ((a.second || a.poll) && (a.action!=="post" || a.files || (a.poll && a.second)))return;
+  if(a.second && canonical(editorText(fields[1]))!==canonical(a.second))return;
   const field=fields[0] as HTMLElement;
   const text=field.tagName==="TEXTAREA"?(field as HTMLTextAreaElement).value:field.innerText;
   const dialog=field.closest('[role="dialog"]')!;
@@ -74,7 +109,13 @@ function ready(doc:Document,a:Input) {
           doc.location.href!==prepared.url) return;
     }
   }
-  const label=a.action==="reply"?"Reply":"Post";
+  if(a.second && fields[1].closest("[role=dialog]")!==dialog)return;
+  const inputs=[...doc.querySelectorAll<HTMLInputElement>(choices)];
+  if(a.poll){
+    if(inputs.length!==2 || a.poll.length!==2 || inputs.some((n,i)=>n.closest("[role=dialog]")!==dialog ||
+      !a.poll![i].trim() || n.value!==a.poll![i]))return;
+  } else if(dialog.querySelector('[data-testid=poll],[name^=choice],input[placeholder^=Choice]'))return;
+  const label=a.action==="reply"?"Reply":a.second?"Post all":"Post";
   const buttons=[...dialog.querySelectorAll("button")].filter(b=>b.textContent?.trim()===label && !b.matches(":disabled,[aria-disabled=true]"));
   if (canonical(text)!==canonical(a.text) || buttons.length!==1 || (!text.trim() && !a.files)) return;
   const previews=dialog.querySelectorAll('img[src^="blob:"],video[src^="blob:"]');
@@ -101,6 +142,13 @@ let recent:Candidate[]=[];
 export const composeReceipt:Command=({document:doc},a:Attempt)=>{
   if (!owns(doc,a)) return null;
   if (submission?.a.id===a.id && submission.a.target===a.target && submission.post) return submission.post;
+  if(a.contentDigest?.includes(".")){
+    const [first,second]=a.contentDigest.split(".");
+    const candidates=recent.filter(row=>row.owner===a.owner && !row.quote && row.created>=a.time-1000 && row.created<a.time+60000);
+    const roots=candidates.filter(row=>!row.parent && row.hash===first &&
+      candidates.filter(reply=>reply.parent===row.id && reply.hash===second).length===1);
+    return roots.length===1?roots[0].id:null;
+  }
   const matches=recent.filter(row=>row.owner===a.owner && (a.postId ? row.id===a.postId :
     !!a.contentDigest && row.hash===a.contentDigest && row.created>=a.time-1000 && row.created<a.time+60000 &&
     (a.action==="reply"?row.parent===a.target:!row.parent) && (a.action==="quote"?row.quote===a.target:!row.quote)));
@@ -147,6 +195,16 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       const handle=user?.core?.screen_name??user?.legacy?.screen_name;
       if (errors?.length || !numeric(result?.rest_id) || !legacy || !handle ||
         "x_"+numeric(user.rest_id)!==a.owner) return;
+      if (a.second) {
+        const vars=r.requestBody?JSON.parse(r.requestBody).variables:undefined;
+        const text=vars?.tweet_text??vars?.tweetText??result.details?.full_text??legacy.full_text;
+        const parent=vars?.reply?.in_reply_to_tweet_id??vars?.reply?.inReplyToTweetId??vars?.reply?.inReplyToTweetIdStr??legacy.in_reply_to_status_id_str??result.details?.in_reply_to_status_id_str??result.reply_to_results?.result?.rest_id??result.reply_to?.tweet_id;
+        if(typeof text!=="string")return;
+        if(!slot.first && !parent && canonical(text)===canonical(a.text))slot.first=result.rest_id;
+        else if(slot.first && parent===slot.first && canonical(text)===canonical(a.second))slot.post=slot.first;
+        return;
+      }
+      if(a.poll && !result.card && !legacy.card && !result.card_results?.result)return;
       if (typeof r.requestBody==="string") {
         const v=JSON.parse(r.requestBody).variables;
         const input=v?.tweet_text??v?.tweetText;
