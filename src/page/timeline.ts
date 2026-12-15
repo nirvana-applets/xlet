@@ -78,7 +78,7 @@ export function normalize(input:Json, nested=false):Post|undefined {
   if (Number.isFinite(Date.parse(legacy.created_at))) post.created=Date.parse(legacy.created_at);
   if (Number(result.details?.created_at_ms)>0) post.created=Number(result.details.created_at_ms);
   const counts=result.counts ?? legacy, viewer=result.perspective ?? legacy;
-  for (const [key,value] of Object.entries({reply:counts.reply_count,repost:counts.retweet_count,like:counts.favorite_count,views:Number(result.views?.count)}))
+  for (const [key,value] of Object.entries({reply:counts.reply_count,repost:counts.retweet_count,like:counts.favorite_count,bookmark:counts.bookmark_count??legacy.bookmark_count,views:Number(result.views?.count??counts.view_count??result.view_count_info?.count)}))
     if (Number.isSafeInteger(value)) Object.assign(post.counts!,{[key]:value});
   for (const [key,value] of Object.entries({like:viewer.favorited,repost:viewer.retweeted,bookmark:viewer.bookmarked}))
     if (typeof value==="boolean") Object.assign(post.actions!,{[key]:value?"on":"off"});

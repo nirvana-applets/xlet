@@ -13,7 +13,8 @@ import { Icon } from "./Icon";
 
 const actions: Action[] = ["reply","repost","like","views","bookmark","share"];
 const shortDate=new Intl.DateTimeFormat('en',{month:'short',day:'numeric'});
-const postDate=new Intl.DateTimeFormat("en",{timeStyle:"short",dateStyle:"medium"});
+const postDate=new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"2-digit"});
+const postClock=new Intl.DateTimeFormat("en-US",{timeStyle:"short"});
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
   open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number,download?:boolean):void;
@@ -23,7 +24,7 @@ function ActionRow({post,events,focal}:{post:Post;events:PostEvents;focal:boolea
   const hold=useLongPress(()=>events.file?.(post));
   return <><div className="actions">{actions.map(name => {
     const state = post.actions?.[name] ?? "off";
-    const count = post.counts?.[name];
+    const count = !focal && name==="bookmark"?undefined:post.counts?.[name];
     if(focal && name==="views")return null;
     if(name==="views")return <span key={name} className="view-count" aria-label={count==null?"Views unavailable":count+" views"}><Icon name="views" size={18}/>{count==null?null:compact.format(count)}</span>;
     const check = state === "unknown";
@@ -115,13 +116,15 @@ function PostContent({post,events,focal=false,related}:CellProps) {
         {card.title}<small>{link.hostname}</small></button>}
       {quote && <QuoteCard quote={quote} events={events}/>}
       {post.note && <details className="cnote"><summary className="cn-h">Community Notes</summary><div className="cn-b">{post.note}</div></details>}
-      {focal && post.created && <div className="meta">{postDate.format(post.created)}
-        {post.counts?.views!=null && <> · <b>{post.counts.views.toLocaleString()}</b> Views</>}</div>}
-      {focal&&<div className="activity-links">
-        {Object.entries({quotes:"Quotes",retweets:"Reposts",...(events.own===post.author.handle.toLowerCase()?{likes:"Likes"}:{}),hidden:"Hidden replies",...(post.edited?{history:"Last edited"}:{})}).map(([kind,label])=>
-          <button key={kind} onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/"+kind)}>{kind==="retweets"?(post.counts?.repost??0).toLocaleString()+" ":kind==="likes"?(post.counts?.like??0).toLocaleString()+" ":""}{label}</button>)}
-      </div>}
+      {focal && post.created && <div className="meta">{postClock.format(post.created)} · {postDate.format(post.created)}
+        {post.counts?.views!=null && <> · <b>{compact.format(post.counts.views)}</b> Views</>}</div>}
       <ActionRow post={post} events={events} focal={focal}/>
+      {focal&&<div className="activity-links">
+        <button onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/retweets")}>Reposts</button>
+        {events.own===post.author.handle.toLowerCase()&&<button onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/likes")}>Likes</button>}
+        {post.edited&&<button onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/history")}>Last edited</button>}
+        <button style={{marginInlineStart:"auto"}} onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/quotes")}>View quotes <Icon name="chev-right" size={16}/></button>
+      </div>}
     </div>
   </article>;
 }

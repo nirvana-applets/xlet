@@ -147,3 +147,9 @@
 .post:not(.focal):active:not(:has(button:active,a:active,details:active)), .actions button:active,
 [role=tab]:active,.keep button:active,.reply-bar:active,.profile-actions button:active,.post .tx button:active { background-color:var(--press) }
 .fab:active { background:var(--accent-press); transform:scale(.96) }
+
+.reply-bar { background:var(--surface-2); margin:8px; border-radius:32px; padding:6px 14px; min-height:56px }
+.reply-bar span { padding-inline:0 }
+.activity-links button { display:inline-flex; align-items:center; gap:4px }
+.focal .actions { border-top:0 }
+.focal .actions .share { justify-content:flex-end }

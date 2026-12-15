@@ -1,3 +1,4 @@
+import {Icon} from "../../ui/Icon";
 import {wasDeleted} from "../../write/options";
 import {setTarget} from "../../write/compose";
 import {postList} from "../../shared/sections";
@@ -257,5 +258,5 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={draw}/>
-    {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>{lease.avatar&&<img width={32} height={32} alt="" src={lease.avatar} referrerPolicy="no-referrer"/>}<span>Post your reply</span></button>}</>;
+    {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>{lease.avatar&&<img width={32} height={32} alt="" src={lease.avatar} referrerPolicy="no-referrer"/>}<span>Post your reply</span><Icon name="image" size={20}/><Icon name="gif" size={20}/><Icon name="expand" size={20}/></button>}</>;
 }
