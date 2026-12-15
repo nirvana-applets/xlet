@@ -1,3 +1,5 @@
+import {Picker} from "../keep/Picker";
+import {keep} from "../../data/keep";
 import {Viewer,type Selection} from "../media/Viewer";
 import {useQuiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
@@ -36,13 +38,34 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   const memory=sessions.get(lease)!;
   const [filter,select]=useState(surface ?? postId ?? memory.tab);
   const [menu,change]=useState<Menu>();
+  const [filing,file]=useState<Post>();
   const [selection,view]=useState<Selection>();
   const [outside,setOutside]=useState("");
   const {navigate}=useRouter();
   const {show}=useToast();
   const client=useHacklet();
   const gap=()=>show({text:"Not available in this app yet"});
+  function picker(post:Post){
+    if(post.ad){show({text:"Can’t file an ad"});return;}
+    file(post);
+  }
+  async function bookmark(post:Post,event:Event){
+    if(post.actions?.bookmark==="unknown")return engagement.toggle(post,"bookmark",event);
+    const store=keep(client,lease);
+    try{
+      const also=(await store.preferences())?.value.also??true;
+      if(lease.signal.aborted)return;
+      if(post.ad){if(also)return engagement.toggle(post,"bookmark",event);return gap();}
+      const removing=post.actions?.bookmark==="on";
+      if(removing&&also)return engagement.toggle(post,"bookmark",event);
+      const website=also?engagement.toggle(post,"bookmark",event):undefined;
+      await store.library();await store.save(post);
+      if(!lease.signal.aborted)show({text:"Saved in Keep",action:{label:"Add to folder",run:()=>picker(post)}});
+      await website;
+    }catch{if(!lease.signal.aborted)show({text:"Couldn’t save in Keep. Check your X bookmark separately."});}
+  }
   const events:PostEvents={
+    file:picker,
     open:p=>{if(p.id!==postId) navigate({url:"/"+p.author.handle+"/status/"+p.id,sameDocument:true});},
     profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
     link:raw=>{
@@ -53,7 +76,8 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     },
     media:(post,index,download)=>view({post,index,download}), menu:post=>change({post,kind:"more"}),
     action:(post,action,check,event)=>{
-      if (action==="like" || action==="bookmark" || (action==="repost" && check)) void engagement.toggle(post,action,event);
+      if(action==="bookmark")void bookmark(post,event);
+      else if (action==="like" || (action==="repost" && check)) void engagement.toggle(post,action,event);
       else if (action==="repost" || action==="reply" || action==="share") change({post,kind:action});
       else gap();
     },
@@ -63,8 +87,9 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
     <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter} lease={lease} filter={filter} events={events}/>
 
+    {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
     {selection && <Viewer lease={lease} value={selection} close={()=>view(undefined)}/>}
-    {menu && <PostMenu menu={menu} change={change} toggle={engagement.toggle}/>}
+    {menu && <PostMenu menu={menu} change={change} file={picker} toggle={(p,a,e)=>a==="bookmark"?void bookmark(p,e):void engagement.toggle(p,a,e)}/>}
     {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Browser unavailable</h2><p>Outside links use your browser’s own sign-in.</p>
       <button className="row" onClick={()=>void navigator.clipboard.writeText(outside).then(()=>{setOutside("");show({text:"Link copied"});}).catch(()=>show({text:"Couldn’t copy link"}))}>Copy link</button><p style={{overflowWrap:"anywhere"}}>{outside}</p>
       <button className="row" onClick={()=>{void client.share({url:outside}).catch(()=>show({text:"Couldn’t share link"}));setOutside("");}}>Share</button>

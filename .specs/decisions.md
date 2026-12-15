@@ -148,3 +148,7 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 
 - 2026-12-15, requested navigation fix. Opening a relationship row can replace the document. A missing menu on the destination gives no evidence of sign-out. Retain the verified session for reading on internal routes until contrary evidence, and let a replacement page scope its reads to that session. Commands that change the site still need independent page proof. A website handoff invalidates the session on return as before.
 - Extends decision-0022 for reads only. Cold starts have no inherited session.
+
+## decision-0025: Immutable local snapshots
+
+2026-12-15, developer approval and implementation choice. Use the local bookmarks service with create-only snapshot PUT and revision-checked edits to separate fields. The archive never refreshes from browsing. Keep metadata and export files exclude viewer flags, media addresses and secrets. Import reads only the open History Bookmarks tab. A stalled page is not completion. See the Keep storage mapping in current.md.

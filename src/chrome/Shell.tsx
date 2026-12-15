@@ -1,3 +1,5 @@
+import {KeepScreen} from "../screens/keep/Keep";
+import "../screens/keep/keep.css";
 import {Quiet} from "../screens/media/Quiet";
 import {openBrowser} from "../ui/Outside";
 import {Overview} from "../screens/sections/Overview";
@@ -34,7 +36,7 @@ const tabs = [
 const rows: [Glyph,string,string?][] = [
   ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls"],
   ["community","Communities","/i/communities/suggested"], ["clock","History","/i/history"],
-  ["list","Lists"], ["spaces","Spaces"], ["briefcase","Creator Studio"], ["rocket","Automate work"],
+  ["list","Lists"], ["bookmark","Keep"], ["spaces","Spaces"], ["briefcase","Creator Studio"], ["rocket","Automate work"],
   ["gear","Settings and privacy","/settings"], ["chat","Grok"],
 ];
 type Layer = "Media" | "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
@@ -78,7 +80,8 @@ export function Shell() {
   function go(label: string, url?: string) {
     dismiss();
     // Appearance and recovery are local. Keep the verified page underneath.
-    if (label==="Profile" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9),sameDocument:true});
+    if (label==="Keep") navigate({screen:"keep",params:{label:"Keep"},skipGuard:true});
+    else if (label==="Profile" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9),sameDocument:true});
     else if (label==="Lists" && account.lease?.owner.startsWith("x_handle_")) navigate({url:"/"+account.lease.owner.slice(9)+"/lists",sameDocument:true});
     else if (url === "/settings") navigate({screen:"local-settings"});
     else if (url) navigate({url,sameDocument:true});
@@ -132,6 +135,7 @@ export function Shell() {
         : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
+        : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id === "recovery-journal" ? <Recovery/>
         : id==="gap" || ["grok","calls","spaces"].includes(id) ? <Gap label={screen.params.label??({grok:"Grok",calls:"Calls",spaces:"Spaces"} as Record<string,string>)[id]}/>
         : id==="settings" || id==="local-settings" ? <Settings key={screen.key} path={id==="settings"?currentUrl.pathname:"/settings"} theme={labels[choice.theme]} appearance={()=>open("Appearance")}/>
@@ -153,7 +157,7 @@ export function Shell() {
         <button className="row" onClick={() => open("Accounts")}><span className="avatar"><Icon name="person"/></span>Accounts<Icon name="more-h"/></button>
         <hr/>
         {rows.map(([icon,label,url]) => <button key={label} className="row" onClick={() => go(label,url)}>
-          <Icon name={icon}/><span>{label}{!url && !((label==="Profile"||label==="Lists") && account.lease?.owner.startsWith("x_handle_")) && <small>Not available in this app yet</small>}</span></button>)}
+          <Icon name={icon}/><span>{label}{!url && label!=="Keep" && !((label==="Profile"||label==="Lists") && account.lease?.owner.startsWith("x_handle_")) && <small>Not available in this app yet</small>}</span></button>)}
         <button className="row" onClick={outside}><Icon name="help"/><span>Help Center<small>↗ Outside link</small></span></button>
         <button className="row" aria-label="Display" onClick={() => open("Appearance")}><Icon name="sun"/>Display</button>
       </>}

@@ -10,7 +10,7 @@ import { useAccount } from "../../account/Account";
 import type { Toggle } from "./useEngagement";
 
 export type Menu={post:Post;kind:"repost"|"share"|"more"|"quote"|"reply"};
-export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>void;toggle:(post:Post,action:Toggle,event:Event)=>void}) {
+export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Menu;change:(menu?:Menu)=>void;toggle:(post:Post,action:Toggle,event:Event)=>void}) {
   const {kind,post}=menu;
   const client=useHacklet();
   const {navigate}=useRouter();
@@ -72,6 +72,7 @@ export function PostMenu({menu,change,toggle}:{menu:Menu;change:(menu?:Menu)=>vo
     </>}
     {kind==="share" && <>
       <h2>Share post</h2>
+      {!post.ad&&<button className="row" onClick={()=>{close();file(post);}}><Icon name="bookmark"/>File in Keep</button>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={share}><Icon name="share"/>Share via…</button>
       <button className="row" onClick={()=>{close();navigate({screen:"gap",params:{label:"Send via Messages"}});}}><Icon name="mail"/>Send via Messages</button>

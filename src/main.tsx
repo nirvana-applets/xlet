@@ -1,3 +1,4 @@
+import {installKeep} from "./data/keep";
 import { installRelationship } from "./write/relationship";
 import { installCompose } from "./write/compose";
 import { installOptions } from "./write/options";
@@ -29,6 +30,7 @@ connect().then(client => {
   const router = createRouter(client, options);
   const boundary = createBoundary(client);
   const journal = createJournal(client,boundary);
+  installKeep(client,boundary);
   installSettings(client,journal,boundary);
   installRelationship(client,journal,boundary);
   installCompose(client,journal,boundary);

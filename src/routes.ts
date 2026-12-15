@@ -77,6 +77,6 @@ export function limitWebsite(value:boolean) { limitedPin = value; }
 export const options: RouterOptions = {
   routes, decide: context => context.pin === "user" &&
     (!limitedPin || protectedStep(context.url)) ? "website" : "custom",
-  screens: ["chat", "chat-thread", "compose", "media", "report", "local-settings",
+  screens: ["keep","chat", "chat-thread", "compose", "media", "report", "local-settings",
     "recovery-journal", "export", "plain-mutes", "notif-people", "search-entry", "gap"],
 };

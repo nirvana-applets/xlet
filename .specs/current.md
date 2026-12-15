@@ -609,29 +609,29 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | D8 | P1 | A7 | metadata unavailable disclosure | phone observed |
 | D9 | P2 | A7 | MP4 only, no GIF encoder | static |
 | D10 | P0 | A7 | unavailable without file | static |
-| L1 | P0 | A7 | not started | static |
-| L2 | P0 | A7 | not started | static |
-| L3 | P0 | A7 | not started | static |
-| L4 | P0 | A7 | not started | static |
-| L5 | P0 | A7 | not started | static |
-| L6 | P0 | A7 | not started | static |
-| L7 | P0 | A7 | not started | static |
-| L8 | P0 | A7 | not started | static |
-| L9 | P1 | A7 | not started | static |
-| L10 | P2 | A7 | not started | static |
-| L11 | P0 | A7 | not started | static |
-| ARCH-1 | P0 | A7 | not started | static |
-| E1 | P0 | A7 | not started | static |
-| E2 | P0 | A7 | not started | static |
-| E3 | P0 | A7 | not started | static |
-| E4 | P0 | A7 | not started | static |
-| E5 | P1 | A7 | not started | static |
-| E6 | P0 | A7 | not started | static |
-| E7 | P1 | A7 | not started | static |
-| E8 | P0 | A7 | not started | static |
-| E9 | P0 | A7 | not started | static |
-| E10 | P0 | A7 | not started | static |
-| E11 | P1 | A7 | not started | static |
+| L1 | P0 | A7 | built, create and delete observed, rename and reorder unverified | phone observed |
+| L2 | P0 | A7 | built, All and Unfiled counts | phone observed |
+| L3 | P0 | A7 | partial, File separate, X toggle integration unverified | phone observed |
+| L4 | P0 | A7 | built, inline create and selection | phone observed |
+| L5 | P0 | A7 | partial, selected six, deletion stopped before submit | phone observed |
+| L6 | P0 | A7 | local service only, no remote sync | phone observed |
+| L7 | P0 | A7 | bounded search text and folder matches | phone observed |
+| L8 | P0 | A7 | partial, five imported, paused without false completion | phone observed |
+| L9 | P1 | A7 | built, note persisted | phone observed |
+| L10 | P2 | A7 | blocked, flat service | static |
+| L11 | P0 | A7 | built, folder removal preserved copy | phone observed |
+| ARCH-1 | P0 | A7 | create-only text snapshot with source, time and namespace | phone observed and synthetic |
+| E1 | P0 | A7 | partial, loaded copies and selection, preview | phone observed |
+| E2 | P0 | A7 | Links, Markdown, CSV | synthetic |
+| E3 | P0 | A7 | partial, JSON saved, no chats or live flags | phone observed |
+| E4 | P0 | A7 | blocked, PNG cards absent | static |
+| E5 | P1 | A7 | partial, text Markdown only | synthetic |
+| E6 | P0 | A7 | waiting for Chat | static |
+| E7 | P1 | A7 | waiting for Chat | static |
+| E8 | P0 | A7 | partial, foreground transfer and cancel, no archive | phone observed |
+| E9 | P0 | A7 | blocked, no image cards | static |
+| E10 | P0 | A7 | saved copy status, no live overlay | synthetic |
+| E11 | P1 | A7 | blocked, no background jobs | static |
 | A1 | P0 | A8 | blocked, provider capabilities unavailable | static |
 | A2 | P0 | A8 | not started | static |
 | A3 | P0 | A8 | not started | static |
@@ -867,3 +867,16 @@ Missing or unproven: joined feed, Community filters, rules and membership, Premi
 - Changes. Validate MP4 variants, suppress referrers, support zoom, paging, native playback, quality, speed, account settings, gallery events and a separate Downloads fallback. Outside HTTPS links try the browser, with Copy and Share on failure.
 - Phone. WebView revisions 136–139. Gallery confirmed photo and video saves. Image 1 to 2 of 3, swipe down, video play/pause controls, inline play with Off and Help Center unavailable observed. Media settings in Dim and Lights out, restored System and Tap to play. A late Cancel appeared to start another download. Separated controls, revision 139 showed 91% then Saved with no duplicate control. No X writes.
 - Verification. Check, typecheck, build and install passed, UI/page 135678/46457 gzip bytes. No new synthetic run. Cancellation before completion, GIFs, zoom, full theme comparison, captions, suggested feed, browser launch and cold network isolation unverified. Hidden page logged repeated blocked video requests.
+
+### Keep storage mapping
+
+Use the bundled library service. Each verified handle owns x:<lowercase handle>, numeric viewers use x:id:<id>. One namespace per account. GET returns counts, namespace revision and up to 200 flat folders with eight colours or none. Use UUIDs, the complete folder-order endpoint, and revision checks for folder edits and deletes. A deleted folder removes membership only. No remote sync, tags or subfolders in the contract.
+
+Use the post id as item id. PUT with null revision only on explicit filing, bookmark or import. An existing snapshot never changes. Source URL, saved time and namespace establish provenance. Keep text, author, date and media descriptions within 32 KiB, exclude flags, tokens, media addresses and HTML. Search text is bounded to 4096 bytes. Notes and membership use separate revision-checked endpoints, 280 code points and 20 folders. Batch changes are local, at most 100 items. Read in cursor pages capped at 192 KiB. Surface conflicts and refresh, never replay a write. Erase deletes this namespace by revision and clears its import checkpoint. Never initiate an X write from the library.
+
+### file immutable local copies and export selected bookmarks
+
+- Goal. File posts privately and keep them readable without a fresh site response.
+- Changes. See decision-0025. Added the account library, folder picker, notes, search, multi-select, foreground History import with Stop, and export of loaded copies. Up to 500 for file preparation, 100 for batch edits. No remote sync, subfolders, PDF, PNG cards, archives or background jobs.
+- Phone. WebView revisions 140–142. Created a folder, filed a post, added a note, saved JSON to Downloads, prepared Markdown. Imported five, paused without claiming completion. Deleting the test folder left six unfiled, still present after install. Opened Keep in System light, Dim and Lights out, restored System. Review blocked Share and removal of the six local copies. No X write.
+- Checks. Applet check, typecheck, build and install passed. UI/page 143194/46457 gzip bytes. Synthetic snapshot size, identity, revoked access, ad rejection, CSV safety and format exclusions passed. Offline restart, full theme matrix, large imports, conflicts, account erase and combined X bookmark remain unverified.
