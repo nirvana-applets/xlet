@@ -31,7 +31,12 @@ export function FeedList<T extends Row>({feed, memory, render, empty, refresh, m
   const [pull,draw] = useState(0);
   const [,measure] = useState(0);
   const gesture = usePullGesture(busy, draw, refresh);
-  const viewport = port.current?.clientHeight || window.innerHeight;
+  const [viewport,resize] = useState(window.innerHeight);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.height || window.innerHeight));
+    observer.observe(port.current!);
+    return () => observer.disconnect();
+  },[]);
   const skeleton = useSkeleton(!feed.rows.length && !feed.empty && !feed.error);
   const visible: ReactNode[] = [];
   let y = 0;
@@ -47,14 +52,19 @@ export function FeedList<T extends Row>({feed, memory, render, empty, refresh, m
   useLayoutEffect(() => {
     const node = port.current!;
     node.scrollTop = memory.top;
-    let frame = 0;
+    // Keep exact restoration without rebuilding the window every pixel.
+    let anchor = memory.top;
+    scroll(anchor);
     const moved = () => {
       memory.top = node.scrollTop;
-      if (!frame) frame = requestAnimationFrame(() => { frame=0; scroll(memory.top); });
+      if (Math.abs(memory.top-anchor) >= Math.max(1,viewport/3)) {
+        anchor=memory.top;
+        scroll(anchor);
+      }
     };
     node.addEventListener("scroll",moved,{passive:true});
-    return () => { node.removeEventListener("scroll",moved); cancelAnimationFrame(frame); };
-  },[memory,skeleton,!!feed.rows.length]);
+    return () => { node.removeEventListener("scroll",moved); };
+  },[memory,skeleton,!!feed.rows.length,viewport]);
   useLayoutEffect(() => {
     const node = port.current!;
     const observer = new ResizeObserver(entries => {
@@ -62,13 +72,13 @@ export function FeedList<T extends Row>({feed, memory, render, empty, refresh, m
       for (const entry of entries) {
         const child = entry.target as HTMLElement;
         const id = child.dataset.row!;
-        const h = child.offsetHeight, old = memory.heights.get(id) ?? 156;
+        const h = entry.contentRect.height, old = memory.heights.get(id) ?? 156;
         if (!h || h === old) continue;
-        if (child.offsetTop + old <= node.scrollTop) delta += h - old;
+        if (parseFloat(child.style.top) + old <= memory.top) delta += h - old;
         memory.heights.set(id,h);
         changed = true;
       }
-      if (delta) node.scrollTop += delta;
+      if (delta) node.scrollTop = memory.top + delta;
       if (changed) measure(n => n+1);
     });
     node.querySelectorAll("[data-row]").forEach(el => observer.observe(el));

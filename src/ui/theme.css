@@ -328,7 +328,7 @@ button, .button, input { min-height:var(--touch); min-width:var(--touch) }
 .avatar { width:var(--av-bar); height:var(--av-bar); background:var(--surface-2); color:var(--ink-2) }
 .ic { flex:none; vertical-align:middle }
 .tb .mid { position:absolute; inset-inline:0; pointer-events:none; display:grid; place-items:center }
-.tb, .bn { transition:margin var(--dur-medium) var(--ease-out) }
+.scrolled .floating .fab { display:none }
 .scrolled .tb { margin-top:calc(-1 * var(--bar)) }
 .scrolled .bn { margin-bottom:calc(-1 * var(--nav)) }
 .bn { padding-bottom:env(safe-area-inset-bottom); flex-basis:calc(var(--nav) + env(safe-area-inset-bottom)) }

@@ -35,7 +35,7 @@ export const locateEngagement:Command=({document:doc},a:Decision)=>
 
 export const activateEngagement:Command=({document:doc},a:Decision)=>{
   const found=control(doc,a,!a.desired[a.action]);
-  if (!a.receipt || !found || !allowed(doc,a) || (active && !active.accepted && Date.now()-active.time<10000)) return {blocked:true};
+  if (!a.receipt || !found || !allowed(doc,a) || (active && !active.accepted && Date.now()-active.time<10000 && !control(doc,active.attempt,!!active.attempt.desired[active.attempt.action]))) return {blocked:true};
   const repost=a.action==="repost";
   const choice=a.desired.repost?"Repost":"Undo repost";
   const opener={op:"click",target:{css:found.selector,strict:true}};
@@ -53,7 +53,7 @@ export const activateEngagement:Command=({document:doc},a:Decision)=>{
       active={attempt:a,time:Date.now(),accepted:false,received:false};
       return true;
     },
-    until:()=>active?.attempt.id===a.id && active.accepted && !!control(doc,a,!!a.desired[a.action]),
+    until:()=>active?.attempt.id===a.id && (active.accepted || a.action==="repost" || (a.action==="like" && !a.desired.like)) && !!control(doc,a,!!a.desired[a.action]),
     deadlineMs:7500};
 };
 
