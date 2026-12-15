@@ -66,8 +66,8 @@ export function Edit() {
       <p>Preview only. Saving text won’t change your images.</p>
       <button className="button secondary" onClick={()=>select(undefined)}>Close</button>
     </Panel>}
-    {names.map(key=>original[key]!==undefined&&<label key={key}>{profileFields[key][0]}
-      <textarea aria-label={profileFields[key][0]} style={{display:"block",width:"100%",background:"var(--canvas)",color:"inherit",border:"1px solid var(--line)",padding:12}} rows={key==="description"?4:1} maxLength={profileFields[key][1]}
+    {names.map(key=>original[key]!==undefined&&<label key={key} className="profile-field">{profileFields[key][0]}
+      <textarea aria-label={profileFields[key][0]} rows={key==="description"?4:1} maxLength={profileFields[key][1]}
         value={text[key]} disabled={busy||unknown} onChange={e=>change({...text,[key]:e.target.value})}/>
       <small>{text[key]?.length}/{profileFields[key][1]}</small></label>)}
     <button className="button primary" disabled={!dirty||busy||unknown} onClick={async e=>{

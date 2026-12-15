@@ -725,3 +725,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --accent-tint: color-mix(in srgb,var(--accent) 12%,var(--canvas));
 }
 .sample.mist { background: linear-gradient(170deg, #e3e5ea 0%, #c3c7cf 40%, #8d929c 72%, #3b3e45 100%); }
+
+.profile-field { display:block; color:var(--ink-2); margin:16px 0; font-size:14px }
+.profile-field textarea { display:block; width:100%; resize:none; background:var(--canvas); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:12px; font:inherit; font-size:16px; margin-block:6px }
+.profile-field textarea:focus { outline:2px solid var(--accent) }
+.profile-field small { display:block; text-align:end; font-variant-numeric:tabular-nums }
