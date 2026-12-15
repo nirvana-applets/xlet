@@ -42,9 +42,19 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       const gen=act.state.generation;
       const current=()=>boundary.current(ticket) && act.state.generation===gen;
       if (old===gen || !current()) return null;
-      const state=(await act.invoke<State>("postState",a)).value;
+      // Hydration mounts the permalink before the actionable controls.
+      // Poll only the read, never the mutation or a contradictory state.
+      const until=Date.now()+3000;
+      let state=(await act.invoke<State>("postState",a)).value;
+      while (current() && state?.on==null && Date.now()<until && a.action!=="delete") {
+        await pause(200);
+        if (!current()) return null;
+        state=(await act.invoke<State>("postState",a)).value;
+      }
       client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired[a.action]});
       if (!current() || state?.on==null) return null;
+      const evidence={...a,fields:{[a.action]:state.on},rejected:state.on===a.desired[a.action]?[]:[a.action]};
+      if (state.own) return evidence;
       // A native Home link can replace the document and invalidate this read.
       // Keep status evidence and independent viewer proof in one generation.
       await act.navigate("https://x.com/home",{sameDocument:true,mode:"replace"});
@@ -65,7 +75,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},6500);
         if (!current()) return null;
       }
-      return {...a,fields:{[a.action]:state.on},rejected:state.on===a.desired[a.action]?[]:[a.action]};
+      return evidence;
     }
   }
   const validate:Driver["validate"]=async a=>(await (selected.get(a)??primary).invoke<Attempt>("locateEngagement",a)).value??null;
