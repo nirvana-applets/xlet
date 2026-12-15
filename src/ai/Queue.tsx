@@ -15,6 +15,7 @@ export function Queue({ lease }: { lease: Lease }) {
     void store.pending().then(set, () => fail("Couldn’t load queue."));
   }
   useEffect(refresh, [key]);
+  const progress = new Map(items.map((item) => [item.id, item]));
   return (
     <>
       {items
@@ -35,7 +36,12 @@ export function Queue({ lease }: { lease: Lease }) {
       )}
       {rows.map((j) => (
         <div className="ai" key={j.id}>
-          <strong>{!j.attempts ? "Queued" : j.attempts === 2 ? "Retry used" : "Interrupted"}</strong>
+          <strong>
+            {j.state === "failed"
+              ? progress.get(j.id)?.status ?? "Answer failed"
+              : j.state === "queued" ? "Queued" : "Interrupted"}
+            {j.attempts >= 2 && " · Retry used"}
+          </strong>
           <p>{j.question}</p>
           <div className="ai-answer">{j.partial}</div>
           {j.attempts < 2 && (

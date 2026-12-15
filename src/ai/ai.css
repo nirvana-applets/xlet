@@ -73,6 +73,9 @@
   padding-block: 12px;
   user-select: text;
 }
+.floating dialog {
+  pointer-events: auto;
+}
 .floating .answer-pill {
   flex: none;
   pointer-events: auto;

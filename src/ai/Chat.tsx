@@ -173,7 +173,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           className="row"
           onClick={() => navigate({ screen: "ai-settings", params: { label: "AI and integrations" } })}
         >
-          Set up a provider
+          AI providers
         </button>
         <button
           className="row"
@@ -494,6 +494,17 @@ export function Pill({ lease }: { lease: Lease }) {
           <div className="ai">
             <h2>{row.status}</h2>
             <div className="ai-answer">{row.text}</div>
+            {!row.stop && !["Ready", "Stopped"].includes(row.status) && (
+              <button
+                className="row"
+                onClick={() => {
+                  show("");
+                  navigate({ screen: "ai-settings", params: { label: "AI and integrations" }, skipGuard: true });
+                }}
+              >
+                Check provider settings
+              </button>
+            )}
             {row.stop && (
               <button className="row" onClick={row.stop}>
                 Stop

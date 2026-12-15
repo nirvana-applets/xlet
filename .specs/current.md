@@ -635,7 +635,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | E9 | P0 | A7 | blocked, no image cards | static |
 | E10 | P0 | A7 | saved copy status, no live overlay | synthetic |
 | E11 | P1 | A7 | blocked, no background jobs | static |
-| A1 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A1 | P0 | A8 | partial, provider list and native OpenAI key entry in Light | phone observed |
 | A2 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A3 | P0 | A8 | built, synthetic early refusal handled | synthetic |
 | A4 | P0 | A8 | built, connection and storage journeys unverified | static |
@@ -666,7 +666,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K11 | P1 | A8 | built, phone acceptance pending | static |
 | K12 | P2 | A8 | blocked, images and notifications unavailable | static |
 | K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
-| PILL-1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| PILL-1 | P0 | A8 | partial, thinking and refusal pill, sheet to settings in Light | phone observed |
 | V1 | P0 | A8f | partial, native key and test, quota unavailable | static |
 | V2 | P0 | A8f | built, bounded author context and local results | synthetic |
 | V3 | P0 | A8f | built, bounded author context and local results | synthetic |
@@ -968,3 +968,7 @@ Health, applet check, typecheck and build passed. Revision 162 installed, UI/pag
 Reuse the measured list for conversations and bound position memory to 16 threads per lease. Account for prepended rows. Keep follow-up controls outside the scroll viewport. Record snapshot time on explicit attachment and omit it from provider payloads. Disable short single-post checks separately from thread review.
 
 Health, applet check, types and build passed. Installed revision 163. CLI gzip 161760/46973 bytes, Node gzip 161969/47112 bytes. Repeated 90 Wasm calls, synthetic recovery, early refusal, parser, link, Check, export and metadata exclusion checks passed. Device launch blocked visual and performance acceptance.
+
+### Refusal recovery on Android 11
+
+Revisions 163–166, Light. Hacklet listed chats and library. Chat showed empty Recents before setup. Native entry identified the provider and destination. A dummy key produced a refusal after explicit review. Saved questions and retry counts survived relaunch. A failed request no longer reads as an interruption. The floating answer dialog now accepts taps and opened provider settings. Successful answers, interrupted streaming and offline behavior remain unverified. Applet check, types, build and install passed, foreground and page JavaScript gzip 161844 and 46973 bytes.
