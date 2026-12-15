@@ -1179,3 +1179,16 @@ The primary page now looks up one account or post menu and reads its available a
 Phone. On 225, Mute and Unmute confirmed in 901 and 1,215 ms and Block and Unblock in 1,264 and 1,964 ms. Both returned to the prior state. A post menu missing website options on 225 showed Follow, Mute and Block on 226. Revision 230 selected a report category and pressed Next. X showed Submitted, despite the applet incorrectly saying no report was submitted. The completion screen showed no withdrawal control. The report was not undone. Revision 231 removed Report and the page commands. See decision 0030.
 
 Still open. Live inline Follow, own post actions, profile Lists and Android sharing were not verified in this pass. Suggestions, notifications for an account, Message, Not interested, list membership, conversation mute, reply permissions, Edit and Highlight remain outside the exposed menu where unsupported.
+
+### Final regression sample · WebView revision 231
+
+Static. Typecheck, applet check, build and developer install passed. Gzip bytes were 170,834 foreground JS, 9,509 CSS, 247 HTML and 53,047 page JS. No new synthetic checks.
+
+Phone. One Home and one detail cycle on the same post. Times in milliseconds, on then off.
+
+| Surface | Like | Bookmark | Repost |
+| --- | --- | --- | --- |
+| Home | 2226 / 1927 | 2070 / 2159 | 1995 / 1593 |
+| Detail | 1525 / 1693 | 1751 / 1673 | 2008 / 1227 |
+
+All twelve had one targeted acknowledgement, the inverse control and no rejection. Home's floating composer covered Bookmark at one scroll position and opened a blank composer. Back and a short scroll exposed the action. The launch helper took about twelve seconds from snapshot preparation to visible rows. Twelve Following scrolls yielded 312 frames, three above 50 ms, peak 67 ms. Startup and scroll still fail. Dim restored. Earlier checks were not all repeated on 231. The unintended report recorded above remains outstanding.
