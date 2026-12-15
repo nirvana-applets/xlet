@@ -1,3 +1,4 @@
+import {digest} from "../shared/digest";
 import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut,numeric} from "./identity";
@@ -36,11 +37,11 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
       link.closest("article")===row && !link.closest('[data-testid="quoteTweet"]') &&
       (link.querySelector("time") || row===doc.querySelector("article")));
   };
-  const steps=[{op:"click",target:{css,strict:true}}] as Array<Record<string,unknown>>;
+  const steps=[{op:"scroll",target:{css,strict:true},to:"intoView"},{op:"click",target:{css,strict:true},timeoutMs:1500}] as Array<Record<string,unknown>>;
   if (a.action==="quote") steps.push({op:"click",target:{css:'[role=menuitem],[role=dialog] button',text:"Quote",exact:true,strict:true},timeoutMs:3000});
   let opened=false;
   return {steps,guard:(el:Element,index:number)=>{
-    if (!owns(doc,a) || !target() || !opener.isConnected || (index?el?.textContent?.trim()!=="Quote":el!==opener)) return false;
+    if (!owns(doc,a) || !target() || !opener.isConnected || (index===2?el?.textContent?.trim()!=="Quote":el!==opener)) return false;
     opened=index===steps.length-1;
     return true;
   },until:()=>{
@@ -66,10 +67,10 @@ function ready(doc:Document,a:Input) {
     if (!prepared || dialog!==prepared.dialog || doc.querySelectorAll('[role="dialog"]').length!==1) return;
     const links=dialog.querySelectorAll('a[href*="/status/"]');
     if (!dialog.querySelector('a[href$="/status/'+a.target+'"]')) {
-      // Mobile replies can omit the parent permalink. Require continuity
+      // Mobile editors can omit the parent permalink. Require continuity
       // from the exact guarded opener through the original editor instead.
       // Opening the modal unmounts the article on mobile.
-      if (a.action!=="reply" || links.length || field!==prepared.field ||
+      if (links.length || field!==prepared.field ||
           doc.location.href!==prepared.url) return;
     }
   }
@@ -95,10 +96,46 @@ export const composeSend:Command=({document:doc},a:Input)=>{
       return true;
     },until:()=>submission?.a.id===a.id && !!submission.post,deadlineMs:9500};
 };
-export const composeReceipt:Command=({document:doc},a:Attempt)=>
-  owns(doc,a) && submission?.a.id===a.id && submission.a.target===a.target ? submission.post??null:null;
+type Candidate={id:string;owner:string;created:number;parent?:string;quote?:string;hash:string};
+let recent:Candidate[]=[];
+export const composeReceipt:Command=({document:doc},a:Attempt)=>{
+  if (!owns(doc,a)) return null;
+  if (submission?.a.id===a.id && submission.a.target===a.target && submission.post) return submission.post;
+  const matches=recent.filter(row=>row.owner===a.owner && (a.postId ? row.id===a.postId :
+    !!a.contentDigest && row.hash===a.contentDigest && row.created>=a.time-1000 && row.created<a.time+60000 &&
+    (a.action==="reply"?row.parent===a.target:!row.parent) && (a.action==="quote"?row.quote===a.target:!row.quote)));
+  return matches.length===1?matches[0].id:null;
+};
 export function observeCompose(page:PageRuntime,owner:()=>string|null) {
   viewer=owner;
+  // Only the author's own placements can settle a lost send. Ignore ambiguous matches.
+  page.net.tap(["/UserOriginalsTimeline","/UserTweets","/UserReplies","/TweetDetail"],r=>{
+    if (r.status!==200 || !["https://x.com","https://api.x.com"].includes(new URL(r.url).origin)) return;
+    try {
+      const data=JSON.parse(r.body).data;
+      const user=data?.user_result_by_screen_name?.result??data?.user?.result;
+      const instructions=user?.timeline_v2?.timeline?.instructions??user?.timeline?.timeline?.instructions??user?.timeline?.instructions??[];
+      const candidates=[data?.tweet_result_by_rest_id?.result];
+      for (const i of instructions) for(const entry of i.entries??[]) {
+        const content=entry.content;
+        candidates.push(content?.itemContent?.tweet_results?.result);
+        for(const child of content?.items??[]) candidates.push(child.item?.itemContent?.tweet_results?.result);
+      }
+      for(const row of candidates.slice(0,60)){
+        const post=row?.tweet??row,id=numeric(post?.rest_id),author=numeric(post?.core?.user_results?.result?.rest_id);
+        if(!id || !author || author!==owner())continue;
+        const legacy=post.legacy,text=post.details?.full_text??legacy?.full_text;
+        if(typeof text!=="string" || legacy?.retweeted_status_result || post.retweeted_status_result)continue;
+        const created=Number(post.details?.created_at_ms)||Date.parse(legacy?.created_at);
+        const parent=legacy?.in_reply_to_status_id_str??post.details?.in_reply_to_status_id_str??post.reply_to_results?.result?.rest_id??post.reply_to?.tweet_id;
+        const quote=legacy?.quoted_status_id_str??post.quoted_tweet_results?.result?.rest_id??post.quoted_status_result?.result?.rest_id;
+        void digest(quote?text.replace(/ https:\/\/t\.co\/\w+$/,""):text).then(hash=>{
+          if(owner()!==author)return;
+          recent=[{id,owner:"x_"+author,created,parent,quote,hash},...recent.filter(r=>r.id!==id)].slice(0,64);
+        }).catch(()=>{});
+      }
+    } catch { /* A missing post does not prove rejection. */ }
+  });
   page.net.tap(["/CreateTweet","/createTweet"],r=>{
     const slot=submission,url=new URL(r.url);
     if (!slot || r.status!==200 || r.method!=="POST" || !["https://x.com","https://api.x.com"].includes(url.origin)
@@ -110,6 +147,22 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       const handle=user?.core?.screen_name??user?.legacy?.screen_name;
       if (errors?.length || !numeric(result?.rest_id) || !legacy || !handle ||
         "x_"+numeric(user.rest_id)!==a.owner) return;
+      if (typeof r.requestBody==="string") {
+        const v=JSON.parse(r.requestBody).variables;
+        const input=v?.tweet_text??v?.tweetText;
+        const reply=v?.reply?.in_reply_to_tweet_id??v?.reply?.inReplyToTweetId??v?.reply?.inReplyToTweetIdStr;
+        const link=v?.attachment_url??v?.attachmentUrl;
+        const quote=link?.match(/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:\w+|i\/web)\/status\/(\d+)(?:\?.*)?$/)?.[1];
+        if (typeof input==="string" && canonical(input)!==canonical(a.text)) return;
+        if ((reply && (a.action!=="reply" || reply!==a.target)) ||
+            (quote && (a.action!=="quote" || quote!==a.target))) return;
+        if (typeof input==="string" &&
+            (a.action==="reply"?reply===a.target:!reply) && (a.action==="quote"?quote===a.target:!link) &&
+            (v.media?.media_entities??v.media?.mediaEntities??[]).length===a.files) {
+          slot.post=result.rest_id;
+          return;
+        }
+      }
       const parent=legacy.in_reply_to_status_id_str??result.details?.in_reply_to_status_id_str??result.reply_to_results?.result?.rest_id??result.reply_to?.tweet_id;
       const quote=legacy.quoted_status_id_str??result.quoted_tweet_results?.result?.rest_id??result.quoted_status_result?.result?.rest_id;
       if ((parent??null)!==(a.action==="reply"?a.target:null) || (quote??null)!==(a.action==="quote"?a.target:null)) return;
@@ -118,5 +171,5 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       if ((result.media_entities2?.length??legacy.extended_entities?.media?.length??legacy.entities?.media?.length??0)!==a.files) return;
       slot.post=result.rest_id;
     } catch { /* Unrecognized receipt stays unknown. */ }
-  });
+  },{requestBody:true});
 }

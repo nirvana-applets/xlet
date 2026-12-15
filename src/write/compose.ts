@@ -1,3 +1,5 @@
+import {digest} from "../shared/digest";
+import {serial} from "./queue";
 import type {Hacklet,PickedFile} from "hacklet/sdk";
 import type {Lease,Boundary} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
@@ -14,37 +16,42 @@ export function setTarget(lease:Lease,action:Kind,post?:Post) {
 export const targetFor=(lease:Lease)=>targets.get(lease);
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 const field='[role="dialog"] textarea:not([aria-hidden=true]),[role="dialog"] [contenteditable=true][role=textbox]';
-export async function prepareComposer(client:Hacklet,lease:Lease,action:Kind,target:string) {
+export function prepareComposer(client:Hacklet,lease:Lease,action:Kind,target:string) {
+  return serial(()=>prepare(client,lease,action,target));
+}
+async function prepare(client:Hacklet,lease:Lease,action:Kind,target:string) {
+  if(lease.signal.aborted)throw Error("Account changed");
   const ctx=client.context("act");
   const a={action,target,owner:lease.owner};
-  const old=ctx.state.generation;
-  await ctx.navigate("https://x.com/home");
-  const deadline=Date.now()+10000;
-  while (Date.now()<deadline && (!ctx.state.bound || old===ctx.state.generation)) {
-    if (lease.signal.aborted) throw Error("Account changed");
-    await pause(150);
+  if (action==="post" || !ctx.state.bound || /\/compose\//.test(ctx.state.url??"") ||
+      (await ctx.invoke<{dialog:number}>("composeOwner",a)).value?.dialog) {
+    const old=ctx.state.generation;
+    await ctx.navigate("https://x.com/home");
+    const deadline=Date.now()+10000;
+    while (!ctx.state.bound || old===ctx.state.generation) {
+      if (lease.signal.aborted || Date.now()>=deadline) throw Error("Editor unavailable");
+      await pause(100);
+    }
+    await ctx.wait({target:{css:'article'},state:"attached"},10000);
   }
-  await ctx.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},12000);
-  const gen=ctx.state.generation;
+  let gen=ctx.state.generation;
   const verify=()=>{if (lease.signal.aborted || gen!==ctx.state.generation) throw Error("Account changed");};
-  await ctx.wait({target:{css:"article"},state:"attached"},8000);
-  await pause(800);
-  verify();
-  const menu=await ctx.invoke("openViewer");
-  if (!menu.noop) {
-    await pause(600); verify();
-    await ctx.invoke("closeViewer");
-    await pause(400);
-  }
   verify();
   if (lease.handle) await ctx.invoke("bindViewer",{handle:lease.handle,id:lease.owner.slice(2)});
   verify();
   const owner=await ctx.invoke<{verified:boolean;links:number;buttons:number}>("composeOwner",a);
   client.debug("compose.owner",owner.value??{missing:true});
   if (!owner.value?.verified) throw Error("Viewer unavailable");
+  async function bindDestination(){
+    if(lease.signal.aborted) throw Error("Account changed");
+    gen=ctx.state.generation;
+    if(lease.handle)await ctx.invoke("bindViewer",{handle:lease.handle,id:lease.owner.slice(2)});
+    verify();
+  }
   if (action==="post") {
     await ctx.navigate("https://x.com/compose/post",{sameDocument:true});
     await ctx.wait({target:{css:field},state:"attached"},5500).catch(()=>{});
+    await bindDestination();
     const proof=await ctx.invoke<{verified:boolean}>("composeOwner",a);
     client.debug("compose.editor",proof.value??{missing:true});
     verify();
@@ -56,7 +63,7 @@ export async function prepareComposer(client:Hacklet,lease:Lease,action:Kind,tar
     if (!handle || !/^\w{1,15}$/.test(handle)) throw Error("Invalid author");
     await ctx.navigate("https://x.com/"+handle+"/status/"+target,{sameDocument:true});
     await ctx.wait({target:{css:'article a[href$="/status/'+target+'"]'},state:"attached"},10000);
-    verify();
+    await bindDestination();
   }
   const result=await ctx.invoke<{blocked?:boolean}>("composeOpen",a);
   verify();
@@ -69,7 +76,7 @@ export async function sendDraft(journal:Journal,event:Event,lease:Lease,draft:Dr
   drafts.set(lease,draft);
   results.delete(lease);
   try {
-    const result=await journal.submit(event,lease,{action:draft.action,target:draft.target,desired:{sent:true}});
+    const result=await journal.submit(event,lease,{action:draft.action,target:draft.target,desired:{sent:true},contentDigest:await digest(draft.text)});
     return {result,id:results.get(lease)};
   } finally {drafts.delete(lease);}
 }
@@ -89,8 +96,24 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
   const read:Driver["read"]=async a=>{
     const lease=boundary.get().lease;
     if (lease?.owner!==a.owner) return null;
-    const id=(await ctx.invoke<string>("composeReceipt",a)).value;
+    const receipt=async()=>(await ctx.invoke<string>("composeReceipt",a)).value;
+    let id=await receipt().catch(()=>null);
+    if (!id && !drafts.has(lease) && lease.handle && (a.contentDigest || a.postId)) {
+      if(!boundary.current(lease))return null;
+      const path=a.postId?"/i/web/status/"+a.postId:"/"+lease.handle+(a.action==="reply"?"/with_replies":"");
+      const old=ctx.state.generation;
+      await ctx.navigate("https://x.com"+path);
+      const deadline=Date.now()+12000;
+      while(boundary.current(lease) && Date.now()<deadline) {
+        if(ctx.state.bound && ctx.state.generation!==old){
+          id=await receipt().catch(()=>null);
+          if(id)break;
+        }
+        await pause(250);
+      }
+    }
     if (!id || !/^\d{1,20}$/.test(id) || !boundary.current(lease)) return null;
+    await journal.recordPost(lease,a,id);
     results.set(lease,id);
     return {...a,fields:{sent:true}};
   };
@@ -108,8 +131,8 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
         if (!current() || attached.outcome!=="observed") return null;
         await ctx.wait({target:{css:'[role="dialog"] :is(img[src^="blob:"],video[src^="blob:"],button[aria-label^="Remove"])'},state:"attached"},6000);
         if (!current()) return null;
-        await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":"Post",exact:true},state:"visible"},12000);
-      } else await pause(350);
+      }
+      await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":"Post",exact:true},state:"visible"},5000);
       return current()?validate(a):null;
     },
     validate,read,

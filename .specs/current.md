@@ -1096,3 +1096,9 @@ Revision 207 failed cold verification. Restricting the interactive signal to tim
 A covered focal button stopped notification-detail input before dispatch. Center the exact guarded button when obstructed. A generic success is sufficient only when the request proves the operation and target, X returns success without errors and the inverse control appears. Keep read-only inspection for older hosts. Serialize journal work, keep unknown attempts checkable, and change Keep after confirmation.
 
 Phone samples in milliseconds, WebView only. Revision 209 Home Like 2125/1700, Bookmark 2226/1736, Repost 2009/1757, on/off. Revision 210 notification detail Like failed before dispatch with a covered control. Revision 211 after centering, Like 1780/1762. One matching response per successful tap. Each pair ended off. These samples do not establish final coverage or independent request counts.
+
+### Composer and relationships
+
+Use a shared queue for editor preparation, checks and journal writes. Match CreateTweet variables and the owner of the returned id. Keep the id and a SHA-256 digest for read-only recovery against the owner's recent posts or replies. A missing or ambiguous match remains unknown. Center the original guarded controls before opening an editor or owner menu.
+
+WebView diagnostics. Revision 212 confirmed a post and a reply to it without Check. Both were deleted, as was the earlier standalone test post. A quote editor closed before dispatch on revision 213 and the draft was discarded. Android Back dismissed the keyboard then closed a blank quote on revision 214. The floating utility intercepted Cancel. Revision 214 Follow and Unfollow both confirmed without Check. X returned create.json and destroy.json with response id_str and no string request body. Match the operation, returned account id and inverse button. Lost-send recovery and attachments remain unverified.

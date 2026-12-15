@@ -4,7 +4,7 @@ import type { Boundary, Lease } from "../account/boundary";
 
 declare const __HACKLET_DEBUG__:boolean;
 type Fields = Record<string, boolean | number>;
-export type Intent = {action:string; target:string; desired:Fields};
+export type Intent = {action:string; target:string; desired:Fields;contentDigest?:string;postId?:string};
 export type Attempt = Intent & {owner:string; id:string; time:number};
 type Proof = Pick<Attempt,"id"|"owner"|"target">;
 type Receipt = Proof & {fields:Fields; rejected?:string[]};
@@ -62,6 +62,10 @@ export function createJournal(client:Hacklet,boundary:Boundary) {
   }
   return {
     register(action:string,driver:Driver) { drivers.set(action,driver); },
+    async recordPost(ticket:Lease,a:Attempt,postId:string) {
+      if (!boundary.current(ticket) || a.owner!==ticket.owner || !/^\d{1,20}$/.test(postId)) return;
+      await update(ticket,rows=>rows.map(row=>matches(a,row)?{...row,postId}:row));
+    },
     async list(ticket:Lease) {
       const doc = await read(ticket.owner);
       if (!boundary.current(ticket)) return [];

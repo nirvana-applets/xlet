@@ -15,7 +15,7 @@ function article(doc:Document,target:string) {
   const rows=[...doc.querySelectorAll("article")].filter(row=>{
     return [...row.querySelectorAll('a[href$="/status/'+target+'"]')].some(link=>
       link.closest("article")===row && !link.closest('[data-testid="quoteTweet"]') &&
-      (link.querySelector("time") || (doc.location.pathname.endsWith("/status/"+target) && row===doc.querySelector("article"))));
+      (link.querySelector("time") || doc.location.pathname.endsWith("/status/"+target)));
   });
   return rows.length===1?rows[0]:undefined;
 }
@@ -36,7 +36,8 @@ export const openOptions:Command=({document:doc},a:Attempt & {handle:string})=>{
   const css='article button[aria-label="More"],article button[data-testid="caret"]';
   const button=row?.querySelector('button[aria-label="More"],button[data-testid="caret"]');
   if (!row || !button || !row.querySelector('a[href="/'+a.handle+'/status/'+a.target+'" i]')) return {blocked:true};
-  return {steps:[{op:"click",target:{css,nth:[...doc.querySelectorAll(css)].indexOf(button)}}],
+  const target={css,nth:[...doc.querySelectorAll(css)].indexOf(button)};
+  return {steps:[{op:"scroll",target,to:"intoView"},{op:"click",target,timeoutMs:1000}],
     guard:(el:Element)=> {
       if (el!==button || !valid(doc,a) || article(doc,a.target)!==row) return false;
       opened={button,owner:a.owner,target:a.target,handle:a.handle};
