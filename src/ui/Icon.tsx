@@ -59,7 +59,7 @@ export type Glyph = keyof typeof glyphs;
 export function Icon({ name, filled = false, size = 24 }: {name: Glyph; filled?: boolean; size?: number}) {
   return <svg className="ic" aria-hidden="true" width={size} height={size} viewBox="0 0 24 24"
     fill={filled && name !== "search" ? "currentColor" : "none"} stroke="currentColor"
-    strokeWidth={filled && name === "search" ? 2.8 : 1.8} strokeLinecap="round" strokeLinejoin="round">
+    strokeWidth={filled && name === "search" ? 2.8 : 1.75} strokeLinecap="round" strokeLinejoin="round">
     {glyphs[name]}
   </svg>;
 }

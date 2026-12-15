@@ -11,7 +11,11 @@
 .field input { border:0; outline:none; width:100%; background:transparent; font-size:var(--fs-focal); color:var(--ink) }
 .field:focus-within label { color:var(--accent-text); border-color:currentColor; box-shadow:inset 0 0 0 1px currentColor }
 .field.invalid,.field.invalid label { color:var(--danger-text); border-color:currentColor }
-.setting { min-height:56px; gap:var(--edge) }
+.row.setting { min-height:56px; gap:var(--edge); padding-block:10px }
+.setting > span { font-weight:500 }
+.setting > span small { line-height:16px; margin-top:2px }
+.row.setting > small { font-size:var(--fs-body); max-width:45%; overflow-wrap:anywhere }
+.setting > svg:last-child { color:var(--ink-2); flex:none }
 .setting > span,.entity .row { flex:1; min-width:0; overflow-wrap:anywhere }
 .entity { display:flex; align-items:center; padding-inline-end:var(--edge) }
 .entity .person,.entity .list { display:grid; place-items:center; width:48px; height:48px; background:var(--surface-2); border-radius:12px; overflow:hidden; flex:none }

@@ -65,7 +65,7 @@
 .poll .opt span { position: relative; z-index: 1; }
 .poll .opt .pc { margin-left: auto; font-weight: 700; }
 .feed { position:relative; height:100%; overflow:auto; overflow-anchor:none; overscroll-behavior:contain }
-.post { gap:4px; padding:4px 12px 0 8px; overflow-wrap:anywhere }
+.post { gap:8px; padding:5px var(--edge) 0 12px; overflow-wrap:anywhere }
 .post button { text-align:start }
 .post .tx { display:block; width:100%; line-height:1.35; font-size:calc(var(--fs-body) * var(--scale,1)) }
 .post.focal .tx { font-size:calc(var(--fs-focal) * var(--scale,1)) }
@@ -78,7 +78,7 @@
 .post .opt { min-height:var(--touch); height:auto; font-size:inherit }
 .blue { color:var(--accent-text) }.gold { color:var(--gold) }.government { color:var(--gov) }
 .lc small { display:block }
-.actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(48px,1fr)); margin-inline-start:-52px; color:var(--ink-2) }
+.actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(48px,1fr)); margin-inline-start:-56px; color:var(--ink-2) }
 .actions button,.actions .view-count { position:relative; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:2px; font-size:var(--fs-caption) }
 .like.on .ic { color:var(--like) }.repost.on .ic { color:var(--repost) }.bookmark.on .ic { color:var(--accent) }
 .actions .pending::after { content:""; position:absolute; inset:auto 6px 3px; height:2px; background:var(--accent); animation:pending 1s infinite alternate }
@@ -89,16 +89,16 @@
 @media(prefers-reduced-motion:reduce){.actions .pending::after{animation:none}}
 .screen:has(.feed) { padding-bottom:0; overflow:hidden }
 .screen > .feed { flex:1; min-height:0; height:auto; padding-bottom:80px }
-.timelines { display:flex; border-bottom:1px solid var(--divider) }
+.timelines { min-height:var(--bar); display:flex; border-bottom:1px solid var(--divider) }
 .timelines button { flex:1; font-weight:600; color:var(--ink-2); position:relative }
-.timelines [aria-selected=true] { color:var(--ink); font-weight:750 }
+.timelines [aria-selected=true] { color:var(--ink); font-weight:800 }
 .timelines [aria-selected=true]::after { content:""; position:absolute; bottom:0; height:4px; width:60px; left:50%; transform:translateX(-50%); border-radius:4px; background:var(--accent) }
 .reply-bar { padding:12px 20px; text-align:start; color:var(--ink-2); border-top:1px solid var(--line) }
 .post.focal { display:block; padding:12px var(--edge) }
 .focal > .icon-button { float:left; margin-right:8px }
 .focal .actions { margin-left:0; border-block:1px solid var(--line) }
 .focal .actions svg { width:22px; height:22px }
-.post .meta { color:var(--ink-2); font-size:14px; padding:14px 0 }
+.post .meta { color:var(--ink-2); font-size:var(--fs-body); padding:12px 0 }
 .post .tx button { display:inline; font:inherit; white-space:pre-wrap; min-width:0; min-height:0; overflow-wrap:anywhere }
 .post .tx button:active { background:var(--press) }
 .post .hd { margin-bottom:-6px }

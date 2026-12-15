@@ -2,5 +2,8 @@
 .search-entry input { flex:1; min-width:0; border:1px solid var(--accent); border-radius:28px; padding:0 18px; background:var(--canvas); color:var(--ink) }
 .search-entry form button,.recent button { color:var(--accent-text) }
 .trend { min-height:78px; overflow-wrap:anywhere; padding-block:14px }
+.trend .portrait { flex:none }
+.trend > span { min-width:0; flex:1 }
+.trend > small { max-width:32% }
 .trend b { font-weight:750 }
 .trend small { display:block; margin-top:4px; color:var(--ink-2) }

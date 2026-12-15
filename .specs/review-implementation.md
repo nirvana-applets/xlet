@@ -111,7 +111,7 @@ No rule break was found: the applet sends no request of its own to X, reads no t
 
 ## Resolution
 
-2026-12-15 · 🦉 x-applet-rebuild · Local commits on feat/x-applet-rebuild. “Fixed” describes the code. Device evidence and remaining limits are in [current](current.md#implementation-review-verification). Interface findings C1–C25 remain for the interface pass.
+2026-12-15 · 🦉 x-applet-rebuild · Local commits on feat/x-applet-rebuild. “Fixed” describes the code. Device evidence and remaining limits are in [current](current.md#implementation-review-verification). The interface pass and its verification limits follow below.
 
 | Finding | Outcome |
 | --- | --- |
@@ -119,7 +119,7 @@ No rule break was found: the applet sends no request of its own to X, reads no t
 | A2 | Fixed a5ff499. Propagate promoted metadata through search placements and document updates. Synthetic promoted results only. |
 | A3 | Fixed a5ff499, 208d415. Evict oldest pending entry and carry repost alias into detail. |
 | A4 | Fixed 70c52af, 94b5f61, 6408d5c. Serialize journal commits and fresh reads, track overlapping attempts by target. |
-| A5 | Partial 70c52af, 94b5f61. Fast confirmation requires targeted acceptance and inverse control in a verified document. Neither live Like produced enough evidence. Kept manual Check. No further writes authorized for another timing run. |
+| A5 | Fixed bbe72b5 for automatic confirmation. Use fresh independently verified reads when targeted proof is absent. Same-document speed remains unresolved. |
 | A6 | Fixed a5ff499, 1a3a292. Cursorless POST observed and both tabs retained their first page. |
 | A7 | Fixed 7f111ae, 0542576, 28aa268. Removed inherited read scope. Unproven replacements may remain unavailable. |
 | A8 | Fixed 208d415. Require positive Messages structure or lock evidence. |
@@ -157,3 +157,35 @@ No rule break was found: the applet sends no request of its own to X, reads no t
 | B21 | Fixed e5b542a. Removed obsolete test command and linkedom dependency. |
 | B22 | Left for developer release. Keep the tracked guidance matched to the released pin. |
 | B23 | Fixed a13c4f9. No assumed model names. Allow loading provider choices or entering one. Retirement was unproven. |
+
+### Interface resolution
+
+2026-12-15 · 🦉 x-applet-rebuild. Fixed refers to implementation. See [phone evidence](current.md#home-frame-pacing) for timing misses and unverified journeys.
+
+| Finding | Outcome |
+| --- | --- |
+| C1 | Fixed 256b064. Stable post handlers, projection cache and isolated toast state. Post opening still has long frames. |
+| C2 | Fixed 256b064. Home overlays move by transform. Other screens keep fixed chrome. |
+| C3 | Fixed 256b064. Content estimates, smaller deferred windows and idle anchor corrections. Frame results vary. |
+| C4 | Fixed 4fc538c. Scroll-gated end sentinel with error retry. |
+| C5 | Fixed 4fc538c. Complete empty snapshots and scoped paging. Live second page unverified. |
+| C6 | Fixed 4fc538c. Preserve shared headers and tab strips, scope new rows separately. |
+| C7 | Fixed 4fc538c. Open article whitespace and exclude nested controls. |
+| C8 | Fixed 4fc538c. One guard dispatches to the top panel. Title changes leave the dialog mounted. |
+| C9 | Fixed 4fc538c. Press feedback on rows, chips, actions, tabs and compose. |
+| C10 | Fixed 7385c40. Patch selected rows and folder state. Collection-wide changes still refresh. |
+| C11 | Fixed 4fc538c. Hashtag redirects to search. Removed unused routes. Chat thread and Setup have live callers. |
+| C12 | Fixed 4fc538c. Transform the pull indicator via ref. |
+| C13 | Fixed 4fc538c and 7385c40. Release Follow, Recovery and erase controls. Show pending requests. |
+| C14 | Fixed 4c49c53. Rename Wi-Fi restriction as a reminder. |
+| C15 | Fixed 4c49c53. Use loaded preference until selection and offer explicit retry with duplicate warning. |
+| C16 | Fixed 7385c40. Bound shares and encoding calls, escape links and re-stage cancelled saves. |
+| C17 | Fixed 4fc538c and 7385c40. Remember Keep on the lease and open import from Keep through Bookmarks. |
+| C18 | Fixed 7385c40. Explain the first 100 limit, draw selection icons, label colours and sort a copy. |
+| C19 | Fixed 4c49c53. Gate players through shared visibility, size images and request supported variants. |
+| C20 | Fixed 4c49c53. Use tokens for media, overlays, controls, shadows and badges. |
+| C21 | Partial 4c49c53. Project images. Direct follow left on the verified profile. No proven List follow write. |
+| C22 | Fixed 4c49c53. Verified composer avatar, truthful Bio and audience copy, noninteractive Views and supported menu actions only. |
+| C23 | Fixed 4c49c53. Explain HTTP and offer Copy link. |
+| C24 | Fixed 4c49c53. Invalidate obsolete retry callbacks immediately. |
+| C25 | Fixed 256b064. Only change system bars with the effective theme. |
