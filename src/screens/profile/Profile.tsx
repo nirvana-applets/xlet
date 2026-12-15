@@ -1,3 +1,4 @@
+import {ProfileLink} from "../../ui/Outside";
 import {acquire,kept} from "../../data";
 import { bioEdits } from "../../write/relationship";
 import {useContext} from "react";
@@ -105,7 +106,8 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           <button className="row" onClick={e=>void change(e.nativeEvent,false)}>Unfollow</button><button className="row" onClick={()=>ask(false)}>Cancel</button></Panel>}</div>
       <h2>{info.name}</h2><small>@{info.handle}</small>
       {info.bio && <p>{info.bio}</p>}
-      <small>{[info.location,info.link,Number.isFinite(date)?"Joined "+new Date(date).toLocaleDateString("en",{month:"long",year:"numeric"}):""].filter(Boolean).join(" · ")}</small>
+      {info.link && <ProfileLink url={info.link}/>}
+      <small>{[info.location,Number.isFinite(date)?"Joined "+new Date(date).toLocaleDateString("en",{month:"long",year:"numeric"}):""].filter(Boolean).join(" · ")}</small>
       <div><button onClick={()=>go(base+"/following")}><b>{info.following?.toLocaleString()}</b> Following</button>
         <button onClick={()=>go(base+"/followers")}><b>{info.followers?.toLocaleString()}</b> Followers</button></div>
     </div>

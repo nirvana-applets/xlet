@@ -46,7 +46,7 @@ export const PostCell = memo(function PostCell({post,events,focal=false,related}
   const time=post.created ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":shortDate.format(post.created) : post.time;
   const {author,quote,card} = post;
   const avatar = imageUrl(author.avatar);
-  const link = card && /^https:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
+  const link = card && /^https?:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
   return <article className={"post"+(focal ? " focal" : "")} onClick={e=>{
     if(!focal && !(e.target as Element).closest("button,a,input,video,details,[role=button]")) events.open(post);
   }}>
