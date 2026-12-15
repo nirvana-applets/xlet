@@ -6,13 +6,29 @@ import {signedOut} from "./identity";
 let viewerHandle:()=>string|undefined=()=>undefined;
 let viewer:()=>string|null=()=>null;
 let attempt:{a:Attempt;time:number;matched:boolean}|undefined;
+function detail(doc:Document,handle:string){
+  const match=doc.location.pathname.match(/^\/(\w{1,15})\/status\/(\d{1,20})$/);
+  return match&&match[1].toLowerCase()===handle.toLowerCase()?match[2]:undefined;
+}
 function owns(doc:Document,a:Attempt) {
   return !!viewer() && a.owner==="x_"+viewer() && /^\w{1,15}$/.test(a.target) &&
-    (doc.location.pathname.toLowerCase()==="/"+a.target.toLowerCase() ||
+    (!!detail(doc,a.target)||doc.location.pathname.toLowerCase()==="/"+a.target.toLowerCase() ||
       /^\/(?:search|\w+\/(?:following|followers|verified_followers|followers_you_follow))$/.test(doc.location.pathname)) && !signedOut(doc);
 }
 function button(doc:Document,a:Attempt,on:boolean) {
   if (!owns(doc,a) || !viewerHandle() || viewerHandle()===a.target.toLowerCase()) return;
+  const id=detail(doc,a.target);
+  if(id){
+    const candidates=[...doc.querySelectorAll("article button[aria-label],article [role=button][aria-label]")].filter(el=>{
+      const article=el.closest("article");
+      const link=article?.querySelector('a[href*="/status/"] time')?.closest("a");
+      return !el.closest('[data-testid=quoteTweet]')&&link?.getAttribute("href")?.toLowerCase()==="/"+a.target.toLowerCase()+"/status/"+id&&
+        /^(follow|following|unfollow) @/i.test(el.getAttribute("aria-label")??"")&&
+        el.getAttribute("aria-label")?.split("@")[1]?.toLowerCase()===a.target.toLowerCase()&&
+        relationshipLabel(el,a.target)===(on?"Following":"Follow");
+    });
+    return candidates.length===1?candidates[0]:undefined;
+  }
   if (doc.location.pathname.toLowerCase()!=="/"+a.target.toLowerCase()) {
     const row=personButton(doc,a.target);
     return row && relationshipLabel(row,a.target)===(on?"Following":"Follow")?row:undefined;

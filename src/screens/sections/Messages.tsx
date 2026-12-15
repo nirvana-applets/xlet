@@ -19,6 +19,8 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
   const [attempt,retry]=useState(0);
   const [busy,wait]=useState(false);
   const [query,search]=useState(chatIntent.get(lease)?.handle??"");
+  const [filter,filterBy]=useState("");
+  const [unread,onlyUnread]=useState(false);
   const [draft,type]=useState("");
   const sending=useRef(false);
   const go=(url:string)=>navigate({url,sameDocument:true});
@@ -31,7 +33,7 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       const snap=store.getSnapshot();
       if (!active || lease.signal.aborted || !store.watch.get().bound || snap.status!=="ready" || (!snap.items.length&&!snap.complete)) return;
       clearTimeout(timer);
-      set(snap.items.length?snap.items:[{id:"empty",title:requests?"No message requests":"No messages yet"}]);
+      set(snap.items.length?snap.items:[{id:"empty",title:key==="messages-requests"?"No message requests":"No messages yet"}]);
     }
     const stop=store.subscribe(read);
     read();
@@ -74,13 +76,18 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
     <button className="button secondary" onClick={cancel}>Cancel</button>
   </section>;
   const conversation=!inbox&&!requests&&!composing;
+  const visible=inbox?rows?.filter(row=>(!unread||row.unread)&&(!filter||row.title.toLowerCase().includes(filter.toLowerCase()))):rows;
   return <>
-    {inbox&&<div className="timelines"><button onClick={()=>go("/i/chat/requests")}>Message requests</button>
-      <button onClick={()=>{chatIntent.delete(lease);go("/i/chat/compose");}}>New message</button></div>}
+    {inbox&&<div className="chat-tools">
+      <input className="search-pill" type="search" aria-label="Search conversations" placeholder="Search" value={filter} onChange={e=>filterBy(e.target.value)}/>
+      <button className="button secondary" aria-pressed={unread} onClick={()=>onlyUnread(!unread)}>{unread?"Unread":"All"}</button>
+      <button onClick={()=>go("/i/chat/requests")}>Message requests</button>
+      <button className="fab" aria-label="New message" onClick={()=>{chatIntent.delete(lease);go("/i/chat/compose");}}><Icon name="chat"/><span>+</span></button></div>}
     {composing&&<div className="search-entry"><input aria-label="Find a recipient" placeholder="Search people" value={query} maxLength={70} onChange={e=>search(e.target.value)}/>
       <button className="row" disabled={!query.trim()||busy} onClick={()=>void act("search",undefined,query.trim())}>Search</button></div>}
     <div className="feed" aria-label={conversation?"Conversation":"Conversations"}>
-      {rows?.map(row=>row.id==="header"?<h2 className="chat-time" key={row.id}>{row.title}</h2>:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
+      {inbox&&visible?.length===0&&<p className="notice">No matching conversations</p>}
+      {visible?.map(row=>row.id==="header"?<h2 className="chat-time" key={row.id}>{row.title}</h2>:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
         <div key={row.id}>{row.detail&&<time className="chat-time">{row.detail}</time>}
           <div className={"chat-bubble"+(row.mine?" mine":"")}>
           {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}>♡</button>}

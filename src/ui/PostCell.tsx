@@ -1,3 +1,7 @@
+import {useAccount} from "../account/Account";
+import {FollowButton} from "../screens/profile/UserRow";
+import {useHacklet} from "hacklet/sdk/react";
+import {useEffect} from "react";
 import type {ComponentProps} from "react";
 import {useLongPress} from "hacklet/sdk/react";
 import {Tile} from "../screens/media/Tile";
@@ -60,6 +64,22 @@ type CellProps={post:Post;events:PostEvents;focal?:boolean;related?:readonly Pos
 export const PostCell=memo(function PostCell(props:CellProps) {
   return props.focal?<FocalPost {...props}/>:<PostContent {...props}/>;
 });
+function DetailFollow({handle}:{handle:string}){
+  const {lease}=useAccount(),client=useHacklet();
+  const [available,set]=useState(false);
+  useEffect(()=>{
+    if(!lease||lease.handle===handle.toLowerCase())return;
+    let live=true;
+    const ctx=client.context("primary");
+    const read=async()=>{
+      const result=await ctx.invoke<{fields:{follow:boolean}}>("relationshipRead",{owner:lease.owner,target:handle.toLowerCase(),desired:{follow:true}}).catch(()=>null);
+      if(live&&!lease.signal.aborted)set(result?.value?.fields.follow===false);
+    };
+    const timer=setTimeout(read,650);
+    return ()=>{live=false;clearTimeout(timer);};
+  },[client,lease,handle]);
+  return lease&&available?<FollowButton lease={lease} handle={handle} following={false}/>:null;
+}
 function FocalPost(props:CellProps) {
   return <PostContent {...props} focal/>;
 }
@@ -82,6 +102,7 @@ function PostContent({post,events,focal=false,related}:CellProps) {
         <Byline author={author}/></button>
         {!focal && time && <Tap className="age" aria-label="Open post" onClick={()=>events.open(post)}>· {time}</Tap>}
         {post.ad && <strong>Ad</strong>}
+        {focal&&!post.ad&&<DetailFollow key={post.id} handle={author.handle}/>}
         <Tap aria-label="More" className="more" onClick={()=>events.menu(post,related)}><Icon name="more-h" size={18}/></Tap>
       </div>
       <PostText post={post} events={events} focal={focal}/>
