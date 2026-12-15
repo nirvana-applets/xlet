@@ -405,7 +405,8 @@ hr { border:none; border-top:1px solid var(--divider) }
 
 :root {
   --media-black:#000; --media-control:#232323; --media-secondary:#ddd;
-  --media-overlay:rgba(0,0,0,.7); --media-shade:rgba(0,0,0,.35);
+  --on-media:#fff;
+  --media-overlay:rgba(0,0,0,.7); --media-shade:rgba(0,0,0,.65);
   --fab-shadow:rgba(0,0,0,.25); --pill-shadow:#0002;
   --poll-win:color-mix(in srgb,var(--accent) 35%,transparent);
 }
@@ -428,7 +429,7 @@ hr { border:none; border-top:1px solid var(--divider) }
 .chat-row small,.chat-time { color:var(--ink-2); font-size:var(--fs-caption) }
 .chat-time { display:block; margin:12px auto 4px; text-align:center }
 .chat-bubble { width:fit-content; max-width:80%; margin:4px 12px; padding:10px 14px; border-radius:20px; background:var(--surface-2); white-space:pre-wrap; overflow-wrap:anywhere }
-.chat-bubble.mine { margin-left:auto; background:var(--accent); color:var(--on-accent) }
+.chat-bubble.mine { margin-left:auto; background:var(--accent-fill); color:var(--on-accent) }
 .chat-compose { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--divider) }
 .chat-compose textarea { flex:1; min-width:0; resize:none; background:var(--surface-2); color:var(--ink); font:inherit; border:0; border-radius:22px; padding:12px 16px }
 .chat-tools { display:flex; align-items:center; gap:10px; padding:8px 16px; flex-wrap:wrap; color:var(--ink-2) }
@@ -447,6 +448,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #4f666d;
   --tab-off: #4f666d;
   --accent: #17679e;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #fdf6e3;
   --accent-text: #17679e;
   --accent-press: #17679e;
@@ -469,6 +472,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #9fadad;
   --tab-off: #9fadad;
   --accent: #5aaeea;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #002b36;
   --accent-text: #5aaeea;
   --accent-press: #5aaeea;
@@ -491,6 +496,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #565d6b;
   --tab-off: #565d6b;
   --accent: #1264e3;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #ffffff;
   --accent-text: #1264e3;
   --accent-press: #1264e3;
@@ -513,6 +520,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #9ea3ad;
   --tab-off: #9ea3ad;
   --accent: #5aa9ff;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #001225;
   --accent-text: #5aa9ff;
   --accent-press: #5aa9ff;
@@ -535,6 +544,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #aeadc9;
   --tab-off: #aeadc9;
   --accent: #f6c79b;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #1d1730;
   --accent-text: #f6c79b;
   --accent-press: #f6c79b;
@@ -557,6 +568,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #a2b2cd;
   --tab-off: #a2b2cd;
   --accent: #f0a060;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #1d1206;
   --accent-text: #f0a060;
   --accent-press: #f0a060;
@@ -579,6 +592,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #a4b29e;
   --tab-off: #a4b29e;
   --accent: #c9dab1;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #142014;
   --accent-text: #c9dab1;
   --accent-press: #c9dab1;
@@ -601,6 +616,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #97bab8;
   --tab-off: #97bab8;
   --accent: #7fd0c6;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #052227;
   --accent-text: #7fd0c6;
   --accent-press: #7fd0c6;
@@ -623,6 +640,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #c6a895;
   --tab-off: #c6a895;
   --accent: #f0a46b;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #2a1408;
   --accent-text: #f0a46b;
   --accent-press: #f0a46b;
@@ -645,6 +664,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #c4a6ac;
   --tab-off: #c4a6ac;
   --accent: #ee7f99;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #2a0910;
   --accent-text: #ee7f99;
   --accent-press: #ee7f99;
@@ -667,6 +688,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #58627e;
   --tab-off: #58627e;
   --accent: #3c4f84;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #ffffff;
   --accent-text: #3c4f84;
   --accent-press: #3c4f84;
@@ -689,6 +712,8 @@ hr { border:none; border-top:1px solid var(--divider) }
   --ink-2: #5d6370;
   --tab-off: #5d6370;
   --accent: #1b1d22;
+  --accent-fill: var(--accent);
+  --on-toast: var(--on-accent);
   --on-accent: #ffffff;
   --accent-text: #2f5bb8;
   --accent-press: #1b1d22;

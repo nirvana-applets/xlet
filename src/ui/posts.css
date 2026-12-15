@@ -41,18 +41,18 @@
 .mg.m4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .mg.tall { height: 280px; }
 .ph { position: relative; min-height: 0; }
-.ph .alt { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-accent); font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; line-height: 18px; }
-.ph .dur { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-accent); font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 4px; line-height: 20px; }
-.ph .gifb { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-accent); font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 4px; line-height: 18px; }
-.ph .mute-b { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--media-overlay); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+.ph .alt { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-media); font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; line-height: 18px; }
+.ph .dur { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-media); font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 4px; line-height: 20px; }
+.ph .gifb { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-media); font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 4px; line-height: 18px; }
+.ph .mute-b { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--media-overlay); color: var(--on-media); display: flex; align-items: center; justify-content: center; }
 .ph .play {
   position: absolute; left: 50%; top: 50%; width:48px; height:48px; margin:-24px 0 0 -24px; border-radius: 50%;
-  background:#0009; color:var(--on-accent); display:flex; align-items:center; justify-content:center;
+  background:#0009; color:var(--on-media); display:flex; align-items:center; justify-content:center;
 }
-.ph .sens { position: absolute; inset: 0; backdrop-filter: blur(16px); background: var(--media-shade); color: var(--on-accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; text-align: center; padding: 12px; }
+.ph .sens { position: absolute; inset: 0; backdrop-filter: blur(16px); background: var(--media-shade); color: var(--on-media); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; text-align: center; padding: 12px; }
 .lc { display:block; width:100%; min-width:0; padding:12px; background:var(--canvas); color:var(--ink); overflow-wrap:anywhere; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .lc .ph { height: 160px; }
-.lc .lc-t { position: absolute; left: 8px; bottom: 8px; right: 40px; background: var(--media-overlay); color: var(--on-accent); font-size: 13px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc .lc-t { position: absolute; left: 8px; bottom: 8px; right: 40px; background: var(--media-overlay); color: var(--on-media); font-size: 13px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-from { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
 .qc { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; overflow: hidden; }
 .qc .hd { font-size: 14px; }
