@@ -1,4 +1,4 @@
-import {historyKey} from "../shared/sections";
+import {historyKey,postList} from "../shared/sections";
 import { searchScope } from "../shared/search";
 import { profileScope } from "../shared/profile";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
@@ -33,6 +33,7 @@ function selected(doc:Document) {
   return name?.startsWith("For you") ? "for-you" : name?.startsWith("Following") ? "following" : null;
 }
 function scope(doc:Document) {
+  if(postList(doc.location.pathname))return null;
   const community=doc.location.pathname.match(/^\/i\/communities\/(\d{1,20})$/);
   if (community && doc.querySelector('a[href^="/i/communities/'+community[1]+'/"]')) return "community-"+community[1];
   const history=historyKey(doc.location.pathname);
@@ -59,7 +60,7 @@ export const selectTimeline:Command = ({document:doc},args) => {
     guard:()=>doc.location.pathname==="/home" && doc.querySelectorAll(tab)[nth]?.textContent?.trim().startsWith(text),until:()=>selected(doc)===filter,deadlineMs:4500};
 };
 export const morePosts:Command = ({document:doc},args) => {
-  const guard=()=>searchScope(new URL(doc.location.href))===args.filter || scope(doc)===args.filter || profileScope(doc.location.pathname)===args.filter;
+  const guard=()=>postList(doc.location.pathname)?.key===args.filter || searchScope(new URL(doc.location.href))===args.filter || scope(doc)===args.filter || profileScope(doc.location.pathname)===args.filter;
   const last=Array.from(doc.querySelectorAll("article")).at(-1);
   if (!guard() || !last) return {blocked:true};
   const y=Math.round(last.getBoundingClientRect().bottom+(doc.defaultView?.scrollY ?? 0));

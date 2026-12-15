@@ -47,6 +47,8 @@ export function normalize(input:Json, nested=false):Post|undefined {
   const post:Post = {id,author:{name:name||handle,handle},text:text.slice(0,8000),
     truncated:text.length>8000 || (!long && !!legacy.truncated),
     counts:{},actions:{}};
+  const edits=result.edit_control?.edit_tweet_ids??result.edit_control?.edit_control_initial?.edit_tweet_ids;
+  if(Array.isArray(edits)&&edits.length>1&&edits.includes(id))post.edited=true;
   if (avatar) post.author.avatar=avatar;
   if (user.is_blue_verified || user.verification?.is_blue_verified) post.author.badge="blue";
   if (media.length) { post.media=media; post.sensitive=!!legacy.possibly_sensitive; }

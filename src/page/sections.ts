@@ -1,5 +1,5 @@
 import {readBatch,type PageRuntime} from "hacklet/sdk/page";
-import {section,type Entry} from "../shared/sections";
+import {section,postList,type Entry} from "../shared/sections";
 import {settingKey,settingLabel} from './settings';
 import {signedOut} from "./identity";
 import {people} from "./profile";
@@ -100,11 +100,53 @@ function lists(doc:Document) {
     /^(you haven.t created any lists|you.re not a member of any lists|no members|no followers|you haven.t been added|nothing to see here|you aren.t a member|create your first list|there aren.t any lists)/i.test(el.textContent?.trim()??""));
   return {rows:[...rows.values()],empty};
 }
+function activityRows(doc:Document,owner:string){
+  const list=postList(doc.location.pathname);
+  if(!list||list.kind==="likes"&&owner!=="handle_"+list.handle)return;
+  const root=doc.querySelector('[role=dialog]')??doc.querySelector('main,[role=main]');
+  if(!root)return;
+  const heading={quotes:"Quotes",retweets:"Reposts",likes:"Likes",history:"Edit history",hidden:"Hidden replies"}[list.kind];
+  const tabs=[...doc.querySelectorAll('[role=tab]')].filter(n=>!n.closest("article,aside"));
+  const selected=tabs.length && !["hidden","history"].includes(list.kind)
+    ? tabs.some(n=>n.getAttribute("aria-selected")==="true" &&
+        (n.hasAttribute("href") ? n.getAttribute("href")===doc.location.pathname : n.textContent?.trim()===heading))
+    : [...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article,aside,nav") &&
+        [n,...n.querySelectorAll("span")].some(el=>el.textContent?.trim()===heading));
+  if(!selected)return;
+  const empty=[...root.querySelectorAll("h1,h2,span,[role=heading]")].some(n=>!n.closest("article,nav,aside")&&
+    /^(?:No (?:quotes|reposts|likes|hidden replies)(?: yet)?|Nobody has (?:reposted|liked|quoted) this post yet|Nothing to see here)[.!]?$/i.test(n.textContent?.trim()??""));
+  if(list.kind==="quotes"||list.kind==="hidden"){
+    const posts=articles(doc).filter(p=>p.id!==list.id && root.querySelector('article a[href$="/status/'+p.id+'"]'));
+    return {posts,rows:[],empty};
+  }
+  const rows:Entry[]=[];
+  if(list.kind==="history"){
+    for(const post of articles(doc))if(post.author.handle.toLowerCase()===list.handle&&post.text)
+      rows.push({id:post.id,title:post.text,detail:"Version on X"});
+  }else{
+    for(const person of people(doc)){
+      if(![...root.querySelectorAll('a[href="/'+person.handle+'" i]')].some(el=>!el.closest('article,aside,nav')))continue;
+      rows.push({id:person.id,title:person.name,detail:"@"+person.handle,path:"/"+person.handle});
+    }
+  }
+  return {rows,empty};
+}
 export function observeSections(page:PageRuntime,viewer:()=>string|null) {
   let previous="";
   const batch=readBatch(()=>{
     const doc=page.document,path=page.location.pathname,key=section(path),owner=viewer();
     if (!owner || !key || signedOut(doc)) return;
+    if(key.startsWith("post-")){
+      const activity=activityRows(doc,owner);
+      if(!activity)return;
+      const scope=owner+"-"+key;
+      const signature=JSON.stringify([scope,activity]);
+      if(signature===previous)return;
+      previous=signature;
+      const records=activity.posts??activity.rows;
+      if(records.length||activity.empty)page.feed(activity.posts?"articles":"sections",scope).publish(records.slice(0,50).map(value=>({key:value.id,value})),{replace:!records.length,complete:!records.length});
+      return;
+    }
     const result=key==="messages"?messages(doc):key.startsWith("lists-")?lists(doc):key.startsWith("alerts-")?alerts(doc,key):overview(doc,key);
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;

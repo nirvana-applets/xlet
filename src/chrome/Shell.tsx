@@ -1,3 +1,4 @@
+import {Engagements} from "../screens/home/Engagements";
 import {KeepScreen} from "../screens/keep/Keep";
 import "../screens/keep/keep.css";
 import {Quiet} from "../screens/media/Quiet";
@@ -105,7 +106,7 @@ export function Shell() {
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
-        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
@@ -125,6 +126,7 @@ export function Shell() {
         : id==="compose" || id==="drafts" ? account.lease?<Composer key={account.lease.generation} lease={account.lease} list={id==="drafts"}/>:<Unavailable url={null}/>
         : (id==="search-entry" || (id==="search" && !query)) && account.lease ? <SearchEntry lease={account.lease} initial={screen.params.query??""}/>
         : (id==="explore" || id==="search") && account.lease ? <Discovery key={currentUrl.href} lease={account.lease} url={currentUrl}/>
+        : id==="post-lists"?account.lease?<Engagements key={currentUrl.pathname} path={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : id==="edit-profile" ? <Edit/>
         : ["messages","conversation","message-requests","message-new"].includes(id) ? account.lease?<Messages key={currentUrl.pathname} lease={account.lease}/>:<WaitingForAccount/>
         : ["bookmarks","history","lists","list","list-edit"].includes(id) ? account.lease?<Library key={currentUrl.pathname} lease={account.lease} path={currentUrl.pathname}/>:<WaitingForAccount/>

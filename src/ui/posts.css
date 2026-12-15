@@ -110,3 +110,6 @@
 .scrolled .floating .fab { visibility:hidden; pointer-events:none }
 .sheet .button.secondary { width:100%; margin-top:10px }
 .grabber { width:36px; height:4px; background:var(--line); border-radius:4px; margin:0 auto 12px }
+
+.activity-links{display:flex;align-items:center;gap:16px;overflow:auto;scrollbar-width:none;border-bottom:1px solid var(--divider)}
+.activity-links button{font-size:14px;font-weight:700;white-space:nowrap;min-height:48px;min-width:48px;color:var(--ink-2)}

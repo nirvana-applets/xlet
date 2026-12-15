@@ -102,7 +102,7 @@ Handle validation: a `:handle` is 1–15 letters, digits or underscores and is n
 | 22 | `edit-profile` | `/settings/profile` (before `/settings/*`) | Edit profile | `S-edit-profile`, `-crop`, `-birthdate`, `-saving`, `-failed` | The profile record; the site's edit form for the write | EDIT-1–3 | Observed. editProfileButton, dialog and textarea. No field readback. |
 | 23 | `settings` | `/settings` and one exact pattern per X-stored page (PRD section 8 lists them). `/settings/direct_messages` is the canonical landing of Messages settings; its rows are local subviews (`S-set-chat`, `S-set-dm-privacy`) | Settings page (one generic component plus a few custom ones) | `S-set-root` to `S-set-resources` | The site's settings responses and documents; scope claims need readback | SET-1–14, SAFE-4, EXPL-4, SPACE-2 | Observed in part. See Census for individual pages. Scope and saves blocked. |
 | 24 | `post` | `/:handle/status/:id`, with media aliases `/photo/:n` and `/video/:n` (open `post` with the viewer on top) | Post detail | `S-post-detail`, `-thread`, `-skeleton`, `-unavailable`, `-error`, `-poll-vote`, `-show-more`, `-more-replies`, `-community-note`, `-translated`, `-entities`, `S-post-private-row*`, `S-check-*`, `S-videos-off-detail` | TweetDetail | POST-1–3, POST-10–15, K1, V2, PRIV-1 | Observed. Article status link opened TweetResultByRestId and TweetDetail, both with tweet_result_by_rest_id. Replies and media aliases unproven. |
-| 25 | `post-lists` | `/:handle/status/:id/quotes`, `/retweets`, `/likes`, `/hidden`, `/history` | Post list or people list | `S-post-quotes`, `S-post-reposts`, `S-post-likes`, `S-post-hidden-replies`, `S-post-edit-history` | SearchTimeline (quoted post), Retweeters, Favoriters, hidden replies, edit history | POST-3, 4, 6 | Blocked. No quotes, people, hidden or edit-history source verified. |
+| 25 | `post-lists` | `/:handle/status/:id/quotes`, `/retweets`, `/likes`, `/hidden`, `/history` | Post list or people list | `S-post-quotes`, `S-post-reposts`, `S-post-likes`, `S-post-hidden-replies`, `S-post-edit-history` | SearchTimeline (quoted post), Retweeters, Favoriters, hidden replies, edit history | POST-3, 4, 6 | Partial. Quotes, Reposts and empty Hidden replies observed. Own Likes and edit history unverified. |
 | 26 | `post-analytics` | `/:handle/status/:id/analytics` | Analytics | `S-post-analytics` | The post's own analytics control, matched in `act`; blocked until the census proves it (decision-0016) | POST-5 | Blocked. No matched analytics control. |
 | 27 | `article` | `/:handle/article/:id` | Article reader | `S-article-reader` | The article page landed by the tap, in `primary`; one bounded read; missing-data state | PROF-7 | Blocked. No article landing verified. |
 | 28 | `follow-lists` | `/:handle/followers`, `/following`, `/verified_followers`, `/followers_you_follow` | People list | `S-followers`, `S-following`, `S-verified-followers`, `S-followers-you-know`, `S-follow-empty` | Followers, Following and their variants | FOLLOW-1, 3 | Observed Following account rows. Other lists unverified. |
@@ -461,16 +461,16 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | HOME-7 | P0 | A3a | built in part, see A3a | static |
 | POST-1 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-2 | P0 | A3a | built in part, see A3a | static |
-| POST-3 | P1 | A3a | not started | static |
-| POST-4 | P0 | A3a | not started | static |
+| POST-3 | P1 | A3a | partial, empty Hidden replies, no sorting | phone observed |
+| POST-4 | P0 | A3a | partial, Quotes and Reposts, own Likes unverified | phone observed |
 | POST-5 | P1 | A3a | not started | static |
-| POST-6 | P1 | A3a | not started | static |
+| POST-6 | P1 | A3a | partial, version evidence and history reader unverified | static |
 | POST-7 | P0 | A4a | partial, menu observed, moderation not verified | phone observed |
 | POST-8 | P0 | A4a | partial, Delete checked on fresh document, pin unverified | phone observed |
 | POST-9 | P0 | A4a | partial, Messages unavailable | phone observed |
 | POST-10 | P0 | A3a | not started | static |
 | POST-11 | P0 | A3a | built in part, see A3a | phone observed |
-| POST-12 | P1 | A3a | partial, controls gated on thread evidence | static |
+| POST-12 | P1 | A3a | partial, evidence-gated controls with retry, expansion unverified | static |
 | POST-13 | P1 | A3a | built in part, see A3a | static |
 | POST-14 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-15 | P2 | A3a | not started | static |
@@ -880,3 +880,10 @@ Use the post id as item id. PUT with null revision only on explicit filing, book
 - Changes. See decision-0025. Added the account library, folder picker, notes, search, multi-select, foreground History import with Stop, and export of loaded copies. Up to 500 for file preparation, 100 for batch edits. No remote sync, subfolders, PDF, PNG cards, archives or background jobs.
 - Phone. WebView revisions 140–142. Created a folder, filed a post, added a note, saved JSON to Downloads, prepared Markdown. Imported five, paused without claiming completion. Deleting the test folder left six unfiled, still present after install. Opened Keep in System light, Dim and Lights out, restored System. Review blocked Share and removal of the six local copies. No X write.
 - Checks. Applet check, typecheck, build and install passed. UI/page 143194/46457 gzip bytes. Synthetic snapshot size, identity, revoked access, ad rejection, CSV safety and format exclusions passed. Offline restart, full theme matrix, large imports, conflicts, account erase and combined X bookmark remain unverified.
+
+### read post engagements and hidden replies from selected X views
+
+- Goal. Open related lists without replacing a conversation with its quotes.
+- Changes. Scope activity by post, viewer, selected tab or heading. Read articles and profile links from the current site view. Gate Likes by author handle and Last edited by version evidence. Offer inline retry for a failed thread expansion.
+- Phone. WebView revision 147. System light Reposts showed profile rows, Quotes showed articles with Load more, Hidden replies showed explicit empty. Dim empty Quotes and Lights out empty Hidden replies. Back worked, restored System. No X writes.
+- Checks. Applet check, typecheck, build and install passed, gzip UI/page 143964/47112 bytes. No new synthetic checks. Own Likes, edit history, nonempty hidden replies, pagination, expansion and full design comparisons unverified. Reply sorting remains absent.

@@ -12,7 +12,7 @@ const postDate=new Intl.DateTimeFormat("en",{timeStyle:"short",dateStyle:"medium
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
   open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number,download?:boolean):void;
-  file?(post:Post):void; link(url:string):void; menu(post:Post):void; action(post:Post,name:Action,check:boolean,event:Event):void;
+  own?:string; file?(post:Post):void; link(url:string):void; menu(post:Post):void; action(post:Post,name:Action,check:boolean,event:Event):void;
 };
 function ActionRow({post,events}:{post:Post;events:PostEvents}) {
   const hold=useLongPress(()=>events.file?.(post));
@@ -68,6 +68,10 @@ export const PostCell = memo(function PostCell({post,events,focal=false}:{post:P
       {post.note && <details className="cnote"><summary className="cn-h">Community Notes</summary><div className="cn-b">{post.note}</div></details>}
       {focal && post.created && <div className="meta">{postDate.format(post.created)}
         {post.counts?.views!=null && <> · <b>{post.counts.views.toLocaleString()}</b> Views</>}</div>}
+      {focal&&<div className="activity-links">
+        {Object.entries({quotes:"Quotes",retweets:"Reposts",...(events.own===post.author.handle.toLowerCase()?{likes:"Likes"}:{}),hidden:"Hidden replies",...(post.edited?{history:"Last edited"}:{})}).map(([kind,label])=>
+          <button key={kind} onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/"+kind)}>{label}</button>)}
+      </div>}
       <ActionRow post={post} events={events}/>
     </div>
   </article>;

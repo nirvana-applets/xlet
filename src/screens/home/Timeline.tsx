@@ -1,3 +1,4 @@
+import {postList} from "../../shared/sections";
 import {Picker} from "../keep/Picker";
 import {keep} from "../../data/keep";
 import {Viewer,type Selection} from "../media/Viewer";
@@ -65,13 +66,13 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     }catch{if(!lease.signal.aborted)show({text:"Couldn’t save in Keep. Check your X bookmark separately."});}
   }
   const events:PostEvents={
-    file:picker,
+    file:picker,own:lease.owner.startsWith("x_handle_")?lease.owner.slice(9):undefined,
     open:p=>{if(p.id!==postId) navigate({url:"/"+p.author.handle+"/status/"+p.id,sameDocument:true});},
     profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
     link:raw=>{
       const url=new URL(raw,"https://x.com");
       if(url.username||url.password)return;
-      if (url.origin==="https://x.com") navigate({url:url.href});
+      if (url.origin==="https://x.com") navigate({url:url.href,sameDocument:!!postList(url.pathname)});
       else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) void openBrowser(client,url.href).then(ok=>{if(!ok&&!lease.signal.aborted)setOutside(url.href);});
     },
     media:(post,index,download)=>view({post,index,download}), menu:post=>change({post,kind:"more"}),
@@ -141,20 +142,22 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     }
     return ()=>{active=false;clearTimeout(timer);stop();store.close();};
   },[client,ctx,lease,filter,request,detail,memory]);
+  const [threadError,threadFail]=useState("");
   const [choices,available]=useState<string[]>([]);
   useEffect(()=>{
     if (!detail || !feed.rows.length) return;
     let live=true;
-    const timer=setTimeout(()=>void ctx.invoke<string[]>("threadChoices",{target:filter,owner:lease.owner})
-      .then(r=>{if (live) available(r.value??[]);}).catch(()=>{}),350);
-    return ()=>{live=false;clearTimeout(timer);};
+    const timers=[350,2200].map(delay=>setTimeout(()=>void ctx.invoke<string[]>("threadChoices",{target:filter,owner:lease.owner})
+      .then(r=>{if (live) available(r.value??[]);}).catch(()=>{}),delay));
+    return ()=>{live=false;timers.forEach(clearTimeout);};
   },[ctx,detail,feed.rows,filter,lease]);
   async function expand(choice:string) {
-    working(true);
+    working(true);threadFail("");
     try {
       const result=await ctx.invoke<{blocked?:boolean}>("threadControl",{choice,owner:lease.owner,target:filter});
-      if (result.value?.blocked || result.outcome!=="observed") set(old=>({...old,error:"more"}));
-    } catch { set(old=>({...old,error:"more"})); }
+      if (result.value?.blocked || result.outcome!=="observed")threadFail(choice);
+      else available((await ctx.invoke<string[]>("threadChoices",{target:filter,owner:lease.owner})).value??[]);
+    } catch {threadFail(choice);}
     finally {working(false);}
   }
   const term=search?.trim().toLowerCase();
@@ -165,7 +168,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && feed.rows.find(post=>post.id===filter);
   return <><FeedList header={header} footer={detail && <div>{choices.map(choice=>
-    <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
+    <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>

@@ -71,7 +71,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   }
   const list=!key.startsWith("alerts-");
   const settings=key.startsWith("settings-"),community=key.startsWith("communities-");
-  const label=settings?"settings":community?"Communities":key==="premium"?"Premium":list?"Lists":"notifications";
+  const label=key.startsWith("post-")?"post activity":settings?"settings":community?"Communities":key==="premium"?"Premium":list?"Lists":"notifications";
   return <>
     {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
@@ -83,7 +83,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       </button>:<div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
         <button className="row" style={!row.path && !row.people?.length?{opacity:1}:undefined} disabled={!row.path && !row.people?.length}
           onClick={()=>row.path?go(row.path):show(row)}>
-          <Icon name={settings?"gear":community?"community":key==="premium"?"verified":list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
+          <Icon name={key.startsWith("post-")?key.endsWith("-history")?"clock":"person":settings?"gear":community?"community":key==="premium"?"verified":list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
           <span style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
         </button>
         {(row.people?.length??0)>1&&<button className="row" onClick={()=>show(row)}>View people</button>}
