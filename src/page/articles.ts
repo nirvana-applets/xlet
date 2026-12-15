@@ -78,8 +78,6 @@ export const morePosts:Command = ({document:doc},args) => {
 export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
   const pending=new Map<string,ReturnType<typeof timeline>>();
   const seen=new Set<string>();
-  const homeSizes=new Map<string,Map<string,number>>();
-  const encoder=new TextEncoder();
   const last=new Map<string,string>();
   const batch=readBatch(() => {
     const owner=viewer(), doc=page.document, key=scope(doc);
@@ -124,29 +122,8 @@ export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
       if (focal) focal.focalAlias=key;
     }
     if (response) { pending.delete(key); if (seen.size>=32) { seen.clear(); seen.add("for-you"); seen.add("following"); } seen.add(key); }
-    if (response && (key==="for-you" || key==="following")) {
-      // The SDK trims the oldest records on append. Keep the visible prefix
-      // when the site prefetches more than a single watch can hold.
-      const sizes=response.append?homeSizes.get(key)??new Map<string,number>():new Map<string,number>();
-      let bytes=2+[...sizes.values()].reduce((total,n)=>total+n,0);
-      let limited=false;
-      const records=[];
-      for (const value of posts) {
-        const record={key:value.id,value};
-        const size=encoder.encode(JSON.stringify(record)).length+1;
-        const delta=size-(sizes.get(value.id)??0);
-        if ((!sizes.has(value.id) && sizes.size>=120) || bytes+delta>199000) { limited=true; break; }
-        sizes.set(value.id,size);
-        bytes+=delta;
-        records.push(record);
-      }
-      homeSizes.set(key,sizes);
-      page.feed("articles",owner+"-"+key).publish(records,{replace:!response.append,
-        complete:response.end,truncated:limited || sizes.size===120});
-      return;
-    }
     page.feed("articles",owner+"-"+key).publish(posts.map(value=>({key:value.id,value})),
-      {replace:!!response && !response.append,...(response?.end ? {complete:true}:{})});
+      {replace:!!response && !response.append,complete:!!response?.end});
   });
   page.net.tap(["/HomeTimeline","/HomeLatestTimelineQuery","/TweetDetail","/TweetResultByRestId"],r=>{
     const url=new URL(r.url);

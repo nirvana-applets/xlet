@@ -156,7 +156,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
     return () => {measuring.current=null;observer.disconnect();};
   },[memory,inset]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh "+label;
-  return <div className="feed" ref={port} {...gesture}>
+  return <div className="feed" role="region" aria-label={feed.rows.length+" "+label} ref={port} {...gesture}>
 
     {header && <div ref={head}>{header}</div>}
     <div ref={indicator} aria-hidden="true" className="pull-indicator">↓</div>

@@ -151,7 +151,10 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     if (request.kind==="open") read();
     if (more || (!detail && !header)) void boundary.ready().then(()=>{ if (!active || lease.signal.aborted) return; return ctx.invoke(more?"morePosts":"selectTimeline",{filter,refresh:request.kind==="refresh"}); }).then(result=>{
       if (!result || !active) return;
-      if (result.outcome!=="observed" || (result.value as {blocked?:boolean})?.blocked) fail();
+      if (result.outcome!=="observed" || (result.value as {blocked?:boolean})?.blocked) {
+        // A restored feed may arrive before the site remounts its tab strip.
+        if (more || request.kind==="refresh" || !store.getSnapshot().rows.length) fail();
+      }
     }).catch(fail);
     else if (request.kind==="refresh") {
       if (header && ctx.state.url) void ctx.navigate(ctx.state.url,{sameDocument:true,mode:"replace"}).catch(fail);
