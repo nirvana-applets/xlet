@@ -42,7 +42,7 @@ export function Statistics({lease:l}:{lease:Lease}){
  if(!info)return <Skeleton label="Loading stats"/>;
  return <section className="ai"><h2>Only you can see this</h2><p>On this device, since tracking began. Saved copies reflect your current library.</p>
  <dl className="stats">{Object.entries({"Saved copies":info.saved,"Questions saved":info.asked,"Answers received":info.answered,"Answer opens from the pill":info.opened,"Writing checks":info.checked,"Gallery downloads":info.downloaded}).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??0}</dd></div>)}</dl>
- <p>Quiet data savings and AI spend are unavailable. Exact media sizes and model prices aren’t reported.</p></section>
+ <p>Exact Quiet data savings aren’t available. Set your provider rates in AI and integrations for monthly usage estimates.</p></section>
 }
 export function Prompts({lease:l,initial,close}:{lease:Lease;initial?:string[];close():void}){
  const c=useHacklet(),[text,edit]=useState((initial??defaults).join("\n")),[error,fail]=useState(false);

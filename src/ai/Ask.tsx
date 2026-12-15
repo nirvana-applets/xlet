@@ -3,7 +3,7 @@ import {enough} from "./pangram";
 import {useToast} from "../ui/feedback";
 import {chats,type Page,type Chat} from "./chats";
 import {jobs,type Job} from "./jobs";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {useAccount} from "../account/Account";
 import type {Post} from "../shared/post";
@@ -11,7 +11,7 @@ import {Icon} from "../ui/Icon";
 import type {PostEvents} from "../ui/PostCell";
 import {Panel} from "../sheets/Panel";
 import {Skeleton} from "../ui/states";
-import {change,available,defaults,label,settings,unavailable,type Settings,type Provider} from "./provider";
+import {save,warning,change,available,defaults,label,settings,unavailable,type Settings,type Provider} from "./provider";
 import {payload,source,type Attachment,type Turn} from "./stream";
 import type {Lease} from "../account/boundary";
 
@@ -46,6 +46,9 @@ export function Ask({lease:l,posts,post="",close,history=[],chat="",initial="",r
  const {show}=useToast();
  const [omitted,omit]=useState<number[]>([]);
  const included=posts.filter((_,i)=>!omitted.includes(i));
+ const store=jobs(c,l);
+ const [watch,track]=useState("");
+ const live=useSyncExternalStore(store.subscribe,store.get).find(x=>x.id===watch);
  const control=useRef(false);
  function load(){fail("");void available(c).then(async ok=>{if(ok)set(await settings(c,l));else fail(unavailable)}).catch(()=>fail("Couldn’t load providers."))}
  useEffect(load,[l]);
@@ -56,10 +59,13 @@ export function Ask({lease:l,posts,post="",close,history=[],chat="",initial="",r
  async function start(provider:Provider,request:ReturnType<typeof payload>){
  if(control.current||l.signal.aborted)return;
  control.current=true;
- show({text:"Asked. The answer will be in Chat."});
- void jobs(c,l).run(provider,request,question,included,post,chat,resume).catch(()=>fail("Unable to start ask."));
- close();
+ const requestId=resume?.id??crypto.randomUUID();
+ void store.run(provider,request,question,included,post,chat,resume,requestId).catch(()=>fail("Unable to start ask."));
+ if(data?.stay)track(requestId);
+ else {show({text:"Asked. The answer will be in Chat."});close()}
  }
+ if(watch)return <Panel title="Answer" kind="sheet" close={close}><div className="ai"><h2>{live?.status??"Check Chat for this answer"}</h2><div className="ai-answer">{live?.text}</div>
+ {live?.stop&&<button className="row" onClick={live.stop}>Stop</button>}<button className="row" onClick={close}>Go aside</button></div></Panel>;
  const configure=()=>{close();if(draft){show({text:"Save your draft before opening AI and integrations."});return}navigate({screen:"ai-settings",params:{label:"AI and integrations"},skipGuard:true})};
  return <Panel title="Ask" kind="sheet" close={close}><div className="ai">
  <h2>{preview?"Review before sending":"Ask"}</h2>
@@ -73,6 +79,8 @@ export function Ask({lease:l,posts,post="",close,history=[],chat="",initial="",r
  <button className="button primary" disabled={!input} onClick={()=>review(true)}>Review</button></>:<>
  {resume&&resume.attempts>0&&<p role="alert">This is your one retry. You may be charged twice.</p>}{draft&&<p>This review saves your draft text in Chat on this phone. It will not change or publish your draft.</p>}<p>Your question{included.length?" and "+included.length+" attached posts (text, authors, links and available times)":""}{history.length?" plus "+history.length+" previous messages":""} will leave this phone and go directly to <b>{p.origin}</b>. Include protected posts only with permission. Provider charges may apply.</p>
  <details><summary>Preview exact request</summary><pre>{input?.body}</pre></details>
+ <p role="status">{input&&warning(p,new TextEncoder().encode(input.body).length)}</p>
+ <button className="row setting" role="switch" aria-checked={!!data?.stay} onClick={()=>{const stay=!data?.stay;set(old=>old&&{...old,stay});void save(c,l,s=>({...s,stay})).catch(()=>fail("Couldn’t remember this choice."))}}>Stay and watch<i className={"sw"+(data?.stay?" on":"")}/></button>
  {<><button className="button primary" disabled={!input} onClick={()=>input&&void start(p,input)}>Send to {label(p.id)}</button>{!resume&&<button className="row" onClick={()=>review(false)}>Edit</button>}</>}
  </>}
 

@@ -3,11 +3,18 @@ import type {Lease} from "../account/boundary";
 import manifest from "../../applet.json";
 
 export const catalog=manifest.capabilities.outbound;
-export type Provider={id:string;origin:string;model:string;binding:string;instructions?:string};
+export type Provider={id:string;origin:string;model:string;binding:string;instructions?:string;rate?:number;limit?:number;month?:string;spent?:number};
 export type Meta={host:string;at:number;size:number;model:string;outcome:string;tokens?:number};
 export type Settings={providers:Provider[];prompts?:string[];stay?:boolean;dismissed?:boolean;suggest?:boolean;mutes?:string[]};
 export const label=(id:string)=>catalog.find(p=>p.id===id)!.label;
 export const binding=(account:string,outbound:string)=>({account,outbound,name:"key"});
+export const month=()=>new Date().toISOString().slice(0,7);
+export const spent=(p:Provider)=>p.month===month()?p.spent??0:0;
+export function warning(p:Provider,bytes:number){
+ if(!p.limit)return "";
+ if(!p.rate)return "Monthly limit $"+p.limit+". Cost unknown. Confirm with your provider.";
+ return spent(p)+(bytes+4096)*p.rate/1000000>=p.limit?"This request may exceed your $"+p.limit+" monthly limit. You can still send.":"";
+}
 export const defaults=["Explain this","Check the claims","Give me context","What’s missing?"];
 export const unavailable="This version of Hacklet can’t contact AI providers.";
 export function originOf(raw:string){
@@ -33,7 +40,8 @@ export function change<T>(c:Hacklet,l:Lease,collection:string,fallback:T,fn:(pre
  const key={collection,key:l.owner};
  const d=(await c.storage.get<T>(collection,l.owner)).document;
  if(l.signal.aborted)throw Error();
- await c.storage.commit({checks:[{...key,expectedRevision:d?.revision??null}],puts:[{...key,value:fn(d?.value??fallback)}]});
+ const value=fn(d?.value??fallback);if(value===d?.value)return;
+ await c.storage.commit({checks:[{...key,expectedRevision:d?.revision??null}],puts:[{...key,value}]});
  });
  chain=task.catch(()=>{});return task;
 }
@@ -45,7 +53,7 @@ export function revoke(p:Provider){for(const [a,k] of active)if(k===p.binding)a.
 export function refusal(id:string,status?:number,reason?:string){
  return status===401||status===403?label(id)+" refused this key. Replace it and try again.":status===429?"Quota or rate limit reached. Try later.":reason==="cancelled"?"Stopped":reason==="timeout"?"The provider timed out. Check before retrying.":status?"Provider returned HTTP "+status+". Check your model and settings.":"Couldn’t reach the provider. Check your connection and destination.";
 }
-export async function send(c:Hacklet,l:Lease,p:Provider,input:Omit<OutboundInput,"id"|"account">,chunk:(s:string)=>void,signal?:AbortSignal){
+export async function send(c:Hacklet,l:Lease,p:Provider,input:Omit<OutboundInput,"id"|"account">,chunk:(s:string)=>void,signal?:AbortSignal,usage?:()=>number){
  if(!await available(c))throw Error(unavailable);
  const controller=new AbortController(),abort=()=>controller.abort();
  active.set(controller,p.binding);
@@ -69,6 +77,11 @@ export async function send(c:Hacklet,l:Lease,p:Provider,input:Omit<OutboundInput
  },()=>reject(Error("Request refused. Check the provider and request size.")));
  });
  meta.outcome="done";
+ const tokens=usage?.();
+ if(tokens&&Number.isSafeInteger(tokens)&&tokens>0){
+ meta.tokens=tokens;
+ if(p.rate)void save(c,l,s=>({...s,providers:s.providers.map(x=>x.binding===p.binding?{...x,month:month(),spent:spent(x)+tokens*p.rate!/1000000}:x)})).catch(()=>{});
+ }
  }finally{
  stop.forEach(f=>f());active.delete(controller);signal?.removeEventListener("abort",abort);l.signal.removeEventListener("abort",abort);
  if(!l.signal.aborted)void change<Meta[]>(c,l,"ai-log",[],rows=>{

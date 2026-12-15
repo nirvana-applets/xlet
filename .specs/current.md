@@ -638,8 +638,8 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A5 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A6 | P0 | A8 | built, connection and storage journeys unverified | static |
-| A7 | P1 | A8 | partial, model and reported tokens | static |
-| A8 | P1 | A8 | not started | static |
+| A7 | P1 | A8 | partial, optional blended rates and reported tokens only | synthetic |
+| A8 | P1 | A8 | partial, optional blended rates and reported tokens only | synthetic |
 | A9 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
 | C1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
@@ -659,7 +659,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K7 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K8 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K9 | P0 | A8 | partial, recovery and partition cancellation exercised | synthetic |
-| K10 | P1 | A8 | not started | static |
+| K10 | P1 | A8 | built, remembered Stay mode | static |
 | K11 | P1 | A8 | built, phone acceptance pending | static |
 | K12 | P2 | A8 | blocked, images and notifications unavailable | static |
 | K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
@@ -941,3 +941,9 @@ Health, applet check, typecheck and build passed. UI/page gzip 157227/46973 byte
 Review exact content, remove individual attachments and send explicitly. Folder suggestions accept only valid list numbers and require a tap. Local mute phrases are parsed on-device. The draft reader leaves the composer intact. The Following brief covers up to 30 loaded posts.
 
 Health, check, types and build passed, UI/page gzip 159250/46973 bytes. Revision 158 installed. Prior parser checks cover the shared transport. T3 launch blocked the device journeys. No caption extraction or generated answer quality verified.
+
+### watch answers in place and warn about estimated spend
+
+Remember Stay in account preferences. Display the matching job only. Estimate spend using a reader-supplied blended rate per million tokens and reported usage. Use request bytes plus a 4096-token allowance for an advisory warning. Reset monthly totals at UTC month changes. Responses without token data remain excluded.
+
+Health, applet check, types and build passed. UI/page gzip 160226/46973 bytes, revision 159 installed. Synthetic near-limit, month rollover, streamed token totals and split events passed. T3 launch blocked phone journeys and typography checks.

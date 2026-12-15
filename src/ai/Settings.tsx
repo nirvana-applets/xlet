@@ -8,7 +8,7 @@ import type {Lease} from "../account/boundary";
 import {SettingRow} from "../ui/Controls";
 import {Skeleton} from "../ui/states";
 import {Panel} from "../sheets/Panel";
-import {available,unavailable,base,binding,catalog,change,label,originOf,read,recent,revoke,save,send,settings,type Meta,type Provider,type Settings} from "./provider";
+import {spent,available,unavailable,base,binding,catalog,change,label,originOf,read,recent,revoke,save,send,settings,type Meta,type Provider,type Settings} from "./provider";
 import "./ai.css";
 export function AISettings({lease:l}:{lease:Lease}){
  const {boundary}=useAccount();
@@ -30,6 +30,11 @@ export function AISettings({lease:l}:{lease:Lease}){
  <SettingRow label="Suggest a folder" checked={!!data.suggest} detail={"On request, send post text and folder names to "+(data.providers.find(p=>p.id!=="pangram")?.origin??"your default provider")+". Review each send."} onPress={()=>void save(c,l,s=>({...s,suggest:!s.suggest})).then(refresh,()=>fail("Couldn’t save preference."))}/>
  <SettingRow label="Mute in Home" detail="Private words and accounts" onPress={()=>open("mutes")}/>
  {panel==="mutes"&&<Mutes lease={l} initial={data.mutes??[]} close={close}/>}
+ <SettingRow label="Monthly usage" detail="Estimates from your rates and reported token counts" onPress={()=>open("usage")}/>
+ {panel==="usage"&&<Panel title="Usage" kind="sheet" close={close}><h2>This month · UTC</h2>
+ <p>Estimates exclude responses with no usage data. Check the provider for exact charges.</p>
+ {data.providers.filter(p=>p.id!=="pangram").map(p=><button key={p.id} className="row" onClick={()=>open(p.id)}>{label(p.id)} · {p.rate?"$"+spent(p).toFixed(4):"Set a rate"}{p.limit?" · Limit $"+p.limit:""}</button>)}
+ <button className="row" onClick={close}>Close</button></Panel>}
  <SettingRow label="Usage and stats" onPress={()=>navigate({screen:"stats",params:{label:"Stats"}})}/>
  <SettingRow label="Backup" disabled detail="Settings transfer is unavailable. Exports never include provider keys." onPress={()=>{}}/>
  <SettingRow label="Request log" detail="Host, model, size, time and outcome · 30 days" onPress={()=>open("log")}/>
@@ -40,7 +45,7 @@ export function AISettings({lease:l}:{lease:Lease}){
  {panel==="log"&&<Panel kind="sheet" title="Request log" close={close}><h2>Request log</h2>
  <p>No questions, posts or keys are recorded here.</p>
  {!log.length?"No recent requests":<button className="row" onClick={()=>void change(c,l,"ai-log",[],()=>[]).then(close,()=>fail("Couldn’t clear log"))}>Clear log</button>}
- {log.map((m,i)=><div className="row" key={i}><span>{m.host} · {m.outcome}<small>{m.model} · {m.size} bytes · {new Date(m.at).toLocaleString()}</small></span></div>)}
+ {log.map((m,i)=><div className="row" key={i}><span>{m.host} · {m.outcome}<small>{m.model} · {m.size} bytes {m.tokens?" · "+m.tokens+" tokens":""} · {new Date(m.at).toLocaleString()}</small></span></div>)}
  <button className="row" onClick={close}>Close</button></Panel>}
  </section>
 }
@@ -48,6 +53,7 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  const c=useHacklet(),entry=catalog.find(x=>x.id===id)!;
  const [origin,url]=useState(previous?.origin??entry.origin??""),[model,choose]=useState(previous?.model??({openai:"gpt-4o-mini",xai:"grok-3",pangram:"Pangram"} as Record<string,string>)[id]??"");
  const [note,report]=useState(""),[busy,wait]=useState(false),[models,list]=useState<string[]>([]),[instructions,edit]=useState(previous?.instructions??"");
+ const [rate,price]=useState(String(previous?.rate??"")),[limit,cap]=useState(String(previous?.limit??""));
  const key=binding(l.owner,id);
  async function run(action:string){
  if(busy||l.signal.aborted)return;wait(true);report("");
@@ -67,6 +73,7 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  let ids:string[]=[];try{ids=JSON.parse(body).data.filter((v:{id:unknown})=>typeof v.id==="string").slice(0,100).map((v:{id:string})=>v.id)}catch{}
  list(ids);report("Connected · "+((performance.now()-start)/1000).toFixed(1)+" seconds");return;
  }
+ if([rate,limit].some(v=>v&&(!Number.isFinite(+v)||+v<=0||+v>1000000)))throw Error("Enter positive amounts or leave blank.");
  if(action==="key"){
  const r=id==="keyless"?await c.outbound.confirmOrigin({id,account:l.owner,origin:dest}):await c.secrets.set({...key,...(!entry.origin?{origin:dest}:{})});
  if(!("status" in r))throw Error(unavailable);
@@ -77,8 +84,8 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  const result=await c.secrets.has(key);
  if(!("present" in result&&result.present))throw Error("Enter a key first.");
  }
- const item={id,origin:dest,model:model.trim(),instructions,binding:action==="key"?crypto.randomUUID():previous!.binding};
- await save(c,l,s=>{const others=s.providers.filter(p=>p.id!==id);return {...s,providers:action==="default"||s.providers[0]?.id===id?[item,...others]:[...others,item]}});
+ const item={id,origin:dest,model:model.trim(),instructions,rate:+rate||undefined,limit:+limit||undefined,binding:action==="key"?crypto.randomUUID():previous!.binding};
+ await save(c,l,s=>{const others=s.providers.filter(p=>p.id!==id);return {...s,providers:action==="default"||s.providers[0]?.id===id?[{...s.providers.find(x=>x.id===id),...item},...others]:[...others,{...s.providers.find(x=>x.id===id),...item}]}});
  close();
  }catch(e){report(e instanceof Error&&e.name==="Error"?e.message:"Couldn’t update provider. Check the destination and try again.")}
  finally{wait(false)}
@@ -88,6 +95,8 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  {previous&&!entry.origin&&<small>Remove this destination before changing hosts.</small>}
  {id!=="pangram"&&<><label>Model<input list="models" value={model} maxLength={128} onChange={e=>choose(e.target.value)}/></label>
  <datalist id="models">{models.map(m=><option key={m} value={m}/>)}</datalist>
+ <label>Blended USD per million tokens (optional)<input inputMode="decimal" value={rate} onChange={e=>price(e.target.value)}/></label>
+ <label>Monthly warning in USD (optional)<input inputMode="decimal" value={limit} onChange={e=>cap(e.target.value)}/></label>
  <label>Instructions<textarea maxLength={500} value={instructions} placeholder="Keep answers short, neutral and sourced." onChange={e=>edit(e.target.value)}/></label></>}
  <p>{!ready?unavailable:id==="keyless"?"Hacklet will confirm this destination.":(previous?"•••••••• · ":"")+"Keys stay in Hacklet’s secure storage on this phone."}</p>
  <p role="status">{busy?"Working…":note}</p>

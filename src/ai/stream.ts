@@ -11,12 +11,12 @@ export function payload(p:Provider,question:string,posts:Attachment[],history:Tu
  const messages=history.map(m=>({role:m.role,content:m.text}));
  messages.push({role:"user",content:posts.length?JSON.stringify({quotedPosts:posts,question}):question});
  const anthropic=p.id==="anthropic";
- const body=JSON.stringify({model:p.model,stream:true,...(anthropic?{system,max_tokens:4096,messages}:{messages:[{role:"system",content:system},...messages]})});
+ const body=JSON.stringify({model:p.model,stream:true,...(anthropic?{system,max_tokens:4096,messages}:{...(p.id==="openai"?{stream_options:{include_usage:true}}:{}),messages:[{role:"system",content:system},...messages]})});
  if(new TextEncoder().encode(JSON.stringify(body)).length>235000)throw Error("Too much context. Start a shorter chat.");
  return {method:"POST" as const,path:base(p.id)+(anthropic?"messages":"chat/completions"),accept:"text/event-stream" as const,contentType:"application/json" as const,body};
 }
 export function decoder(){
- let buffer="",answer="",done=false,tokens=0,bytes=0;
+ let buffer="",answer="",done=false,tokens=0,bytes=0,input=0;
  function line(s:string){
  if(!s.startsWith("data:"))return;
  const value=s.slice(5).trim();
@@ -30,9 +30,10 @@ export function decoder(){
  if(bytes>131072)throw Error("Answer too long");
  answer+=text;
  }
- const n=event.usage?.total_tokens??event.usage?.output_tokens;
+ if(Number.isSafeInteger(event.message?.usage?.input_tokens))input=event.message.usage.input_tokens;
+ const n=event.usage?.total_tokens??(event.usage?.output_tokens+input);
  if(Number.isSafeInteger(n)&&n>=0)tokens=n;
  }
- return {push(s:string){buffer+=s;const lines=buffer.split("\n");buffer=lines.pop()!;for(const item of lines)line(item);return answer},
+ return {usage:()=>tokens,push(s:string){buffer+=s;const lines=buffer.split("\n");buffer=lines.pop()!;for(const item of lines)line(item);return answer},
  finish(){if(buffer)line(buffer);if(!done||!answer.trim())throw Error("The answer was interrupted.");return {answer,tokens}}};
 }

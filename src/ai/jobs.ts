@@ -37,8 +37,8 @@ function create(c:Hacklet,l:Lease){
  // Cancellation is the sole permitted write to the departing partition.
  void c.services.request("chats","/v1/"+l.owner+"/jobs",{method:"DELETE"}).catch(()=>{});
  },{once:true});
- async function run(p:Provider,request:ReturnType<typeof payload>,question:string,posts:Attachment[],post:string,chat:string,old?:Job){
- const id=old?.id??crypto.randomUUID(),controller=new AbortController();
+ async function run(p:Provider,request:ReturnType<typeof payload>,question:string,posts:Attachment[],post:string,chat:string,old?:Job,requestId?:string){
+ const id=old?.id??requestId??crypto.randomUUID(),controller=new AbortController();
  if(l.signal.aborted||running.has(id))return;
  if(old&&(old.attempts>=2||old.provider!==p.binding||old.model!==p.model))throw Error("Original provider unavailable.");
  const queue=navigator.onLine===false||running.size>=5;
@@ -69,7 +69,7 @@ function create(c:Hacklet,l:Lease){
  if(!dirty)return;dirty=false;update("Thinking…",true);
  void checkpoint("running").catch(()=>controller.abort());
  },600);
- await send(c,l,p,request,s=>{partial=stream.push(s);dirty=true},controller.signal);
+ await send(c,l,p,request,s=>{partial=stream.push(s);dirty=true},controller.signal,stream.usage);
  clearInterval(timer);
  const result=stream.finish();
  await checkpoint("done",result.tokens);count(c,l,"answered");update("Ready");
