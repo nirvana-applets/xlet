@@ -28,7 +28,130 @@
         "id": "library",
         "config": "service.json"
       }
-    ]
+    ],
+    "secrets": {
+      "names": [
+        "key"
+      ]
+    },
+    "outbound": [
+      {
+        "id": "openai",
+        "label": "OpenAI",
+        "origin": "https://api.openai.com",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "xai",
+        "label": "xAI",
+        "origin": "https://api.x.ai",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "anthropic",
+        "label": "Anthropic",
+        "origin": "https://api.anthropic.com",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/"
+        ],
+        "headers": {
+          "x-api-key": "{secret:key}",
+          "anthropic-version": "2023-06-01"
+        },
+        "stream": true
+      },
+      {
+        "id": "openrouter",
+        "label": "OpenRouter",
+        "origin": "https://openrouter.ai",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/api/v1/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "pangram",
+        "label": "Pangram",
+        "origin": "https://text.external-api.pangram.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/task"
+        ],
+        "headers": {
+          "x-api-key": "{secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "custom",
+        "label": "OpenAI-compatible",
+        "userOrigin": true,
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "keyless",
+        "label": "Custom without key",
+        "userOrigin": true,
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/"
+        ],
+        "headers": {},
+        "stream": true
+      }
+    ],
+    "mediaSave": {
+      "origins": [
+        "https://pbs.twimg.com",
+        "https://video.twimg.com"
+      ]
+    }
   },
   "shell": {
     "accent": "#1d9bf0",

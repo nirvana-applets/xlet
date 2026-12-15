@@ -329,6 +329,21 @@ The 18 journeys the designs draw. Each must work end to end on the phone, includ
 | Sign-in, account creation, passwords, codes, challenges, passkeys, third-party sign-in, passcode, payment | The website, through `DLG-handoff` or `DLG-challenge` | planned |
 | Location, camera, notifications | Not used: no location tagging, picker only, in-app badges only | not applicable |
 
+## Platform capability checks
+
+The schema 6 manifest adds `capabilities.secrets.names` (`key`, scoped by provider and account), `capabilities.outbound` (OpenAI, xAI, Anthropic, OpenRouter and Pangram with fixed HTTPS origins, plus keyed and keyless custom destinations requiring native confirmation), and `capabilities.mediaSave.origins` (pbs.twimg.com and video.twimg.com over HTTPS). Older hosts may reject the manifest. Only the debug shell exposes probes. Production UI must check the host flags and still implement the account and consent rules.
+
+| Flag | Host | Android 11 evidence and gaps |
+| --- | --- | --- |
+| secrets | true | Native fake-key entry, cancellation, replacement, presence, deletion, capture refusal, unchanged storage revision and no matching log entries |
+| outbound | false | Wi-Fi 401, ordered SSE, cancellation, refusal and size checks passed. Mobile network failed |
+| fileTransfer | true | Canvas PNG saved to Downloads and rendered in Android Print preview through Share |
+| mediaSave | true | Feed image progress, cancellation and Pictures publication. Video remains untested |
+| clipboard | false | Web clipboard write and paste matched. No host method needed |
+| browser | false | Site link refused. No default browser to verify launch |
+| haptics | false | Android received three kinds. Only medium had confirmed vibration |
+| bars | false | Status colors and reset observed. No independently visible navigation bar |
+
 ## Order of work
 
 The order that keeps each step usable and avoids rework. Gates come first; the implementation plan turns this into steps.
