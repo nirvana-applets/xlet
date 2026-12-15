@@ -5,7 +5,7 @@ import manifest from "../../applet.json";
 export const catalog=manifest.capabilities.outbound;
 export type Provider={id:string;origin:string;model:string;binding:string;instructions?:string};
 export type Meta={host:string;at:number;size:number;model:string;outcome:string;tokens?:number};
-export type Settings={providers:Provider[];prompts?:string[];stay?:boolean;dismissed?:boolean};
+export type Settings={providers:Provider[];prompts?:string[];stay?:boolean;dismissed?:boolean;suggest?:boolean;mutes?:string[]};
 export const label=(id:string)=>catalog.find(p=>p.id===id)!.label;
 export const binding=(account:string,outbound:string)=>({account,outbound,name:"key"});
 export const defaults=["Explain this","Check the claims","Give me context","What’s missing?"];

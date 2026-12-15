@@ -1,3 +1,4 @@
+import {Suggest} from "../../ai/Tools";
 import {useEffect,useMemo,useState} from "react";
 import {useHacklet} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
@@ -58,6 +59,7 @@ export function Picker({post,items,lease,mode,close,done}:{post?:Post;items?:Sav
     <p>On this device · {selected.length} of 20 selected</p>
     {error&&<p role="alert">{error}<button className="row" onClick={()=>retry(n=>n+1)}>Refresh</button></p>}
     {!folders&&!error?<Skeleton label="Loading folders" rows={2}/>:<>
+      {post&&folders&&<Suggest lease={lease} post={post} folders={folders} choose={id=>{if(!selected.includes(id))toggle(id)}}/>}
       <form className="keep-form" onSubmit={e=>{e.preventDefault();void submit(true);}}>
         <input placeholder="New folder" aria-label="New folder" maxLength={80} value={name} onChange={e=>type(e.target.value)}/>
         <button disabled={busy||!name.trim()||!folders||folders.length>=200}>Create</button></form>

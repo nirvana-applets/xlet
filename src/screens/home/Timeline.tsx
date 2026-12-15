@@ -12,6 +12,8 @@ import { useAccount } from "../../account/Account";
 import { articleStore } from "../../data/articles";
 import { blank } from "../../data/feed";
 import { position, FeedList } from "../../ui/FeedList";
+import {Brief} from "../../ai/Tools";
+import {settings as aiSettings} from "../../ai/provider";
 import {Welcome} from "../../ai/Setup";
 import { PostCell, type PostEvents } from "../../ui/PostCell";
 import { useToast } from "../../ui/feedback";
@@ -161,6 +163,10 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     } catch {threadFail(choice);}
     finally {working(false);}
   }
+  const home=filter==="for-you"||filter==="following";
+  const [mutes,mute]=useState<string[]>([]),[revealed,revealPost]=useState<string[]>([]);
+  useEffect(()=>{if(home)void aiSettings(client,lease).then(s=>mute(s.mutes??[]),()=>{})},[home,lease]);
+  const muted=(p:Post)=>home&&!p.ad&&!revealed.includes(p.id)&&mutes.some(x=>x.startsWith("@")?x.slice(1)===p.author.handle.toLowerCase():p.text.toLowerCase().includes(x));
   const term=search?.trim().toLowerCase();
   const {prefs}=useQuiet();
   const hide=!detail && prefs.hideVideo;
@@ -168,10 +174,10 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const rows=term?visible.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):visible;
   const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && feed.rows.find(post=>post.id===filter);
-  return <><FeedList header={header??(["for-you","following"].includes(filter)?<Welcome lease={lease}/>:undefined)} footer={detail && <div>{choices.map(choice=>
+  return <><FeedList header={header??(["for-you","following"].includes(filter)?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined)} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
-    render={post=><PostCell post={render(post)} events={events} focal={post.id===filter} related={post.id===filter?visible:undefined}/>}/>
+    render={post=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post.id===filter} related={post.id===filter?visible:undefined}/>}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
 }

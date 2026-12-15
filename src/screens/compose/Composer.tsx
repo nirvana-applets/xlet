@@ -1,3 +1,4 @@
+import {Ask} from "../../ai/Ask";
 import {useContext,useEffect,useRef,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import type {PickedFile} from "hacklet/sdk";
@@ -38,11 +39,11 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   const leave=()=>{setTarget(lease,"post");setLeaveGuard(null);back();};
   const cancel=()=>{if (!busy) dirty&&!unknown?open("discard"):leave();};
   useEffect(()=>{
-    if (!dirty && !busy) return;
+    if (panel==="review"||(!dirty && !busy)) return;
     setLeaveGuard("Discard post?");
     const stop=onConfirmLeave(cancel);
     return ()=>{stop();setLeaveGuard(null);};
-  },[dirty,busy,unknown,setLeaveGuard,onConfirmLeave]);
+  },[panel,dirty,busy,unknown,setLeaveGuard,onConfirmLeave]);
   useEffect(()=>()=>{void client.files.release(held.current.map(f=>f.id)).catch(()=>{});},[client]);
   useEffect(()=>{
     let live=true;
@@ -120,6 +121,8 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     {!parent && <div className="reply-setting">Everyone can reply</div>}
     <div className="compose-tools"><button className="icon-button" disabled={busy||unknown} aria-label="Add media" onClick={()=>void pick().catch(()=>fail("Couldn’t open the picker"))}><Icon name="image"/></button>
       <span className="counter" style={{background:"conic-gradient(var(--accent) "+Math.min(100,count/2.8)+"%,var(--line) 0)"}}><span>{280-count}</span></span></div>
+    {text.trim()&&!busy&&!unknown&&<button className="row" onClick={()=>open("review")}>How could this be misread?</button>}
+    {panel==="review"&&<Ask draft lease={lease} posts={[]} initial={"Identify possible misunderstandings. Don’t rewrite or post. Draft text follows.\n"+text} close={()=>open("")}/>}
     {panel==="discard" && <Panel kind="dialog" title="Save draft?" close={()=>open("")}>
       <h2>Save draft?</h2><p>{parent?"You can save the text as a new post without the original target.":"Save the text on this device."} {files.length>0 && "Attachments won’t be saved."}</p>
       <button className="row" disabled={!text.trim()} onClick={()=>void save().then(leave).catch(()=>{open("");fail("Couldn’t save draft");})}>Save draft</button>

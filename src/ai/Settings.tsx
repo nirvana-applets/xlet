@@ -1,3 +1,4 @@
+import {Mutes} from "./Tools";
 import {Prompts} from "./Setup";
 import {jobs} from "./jobs";
 import {useAccount} from "../account/Account";
@@ -26,6 +27,9 @@ export function AISettings({lease:l}:{lease:Lease}){
  <SettingRow label="Set up" onPress={()=>navigate({screen:"setup",params:{label:"Set up"}})}/>
  <SettingRow label="Suggested questions" detail="Edit, add or reorder prompts" onPress={()=>open("prompts")}/>
  {panel==="prompts"&&<Prompts initial={data.prompts} lease={l} close={close}/>}
+ <SettingRow label="Suggest a folder" checked={!!data.suggest} detail={"On request, send post text and folder names to "+(data.providers.find(p=>p.id!=="pangram")?.origin??"your default provider")+". Review each send."} onPress={()=>void save(c,l,s=>({...s,suggest:!s.suggest})).then(refresh,()=>fail("Couldn’t save preference."))}/>
+ <SettingRow label="Mute in Home" detail="Private words and accounts" onPress={()=>open("mutes")}/>
+ {panel==="mutes"&&<Mutes lease={l} initial={data.mutes??[]} close={close}/>}
  <SettingRow label="Usage and stats" onPress={()=>navigate({screen:"stats",params:{label:"Stats"}})}/>
  <SettingRow label="Backup" disabled detail="Settings transfer is unavailable. Exports never include provider keys." onPress={()=>{}}/>
  <SettingRow label="Request log" detail="Host, model, size, time and outcome · 30 days" onPress={()=>open("log")}/>

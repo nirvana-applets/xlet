@@ -675,7 +675,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | V9 | P1 | A8f | blocked, no result export or automatic checks | static |
 | V10 | P2 | A8f | blocked, no result export or automatic checks | static |
 | V11 | P2 | A8f | built, bounded author context and local results | synthetic |
-| PRIV-1 | P0 | A8 | partial, review each send, no images or replies yet | static |
+| PRIV-1 | P0 | A8 | built, locked actions and first three hints | static |
 | PRIV-2 | P0 | A8 | built, media and folder holds | static |
 | PRIV-3 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
 | PRIV-4 | P0 | A8 | built, connection and storage journeys unverified | static |
@@ -684,15 +684,15 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | AISET-1 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
 | AISET-2 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
 | STATS-1 | P1 | A9 | partial, event counts only, cost and bytes unknown | synthetic |
-| SUG-1 | P1 | A9 | not started | static |
+| SUG-1 | P1 | A9 | built, user review required | static |
 | SEM-1 | P1 | A9 | deferred, no meaning index | static |
 | ASKF-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
-| DIG-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
-| BRIEF-1 | P2 | A9 | not started | static |
-| VTT-1 | P2 | A9 | not started | static |
-| ACARD-1 | P2 | A9 | not started | static |
-| PMUTE-1 | P2 | A9 | not started | static |
-| DRAFT-1 | P3 | A9 | not started | static |
+| DIG-1 | P1 | A9 | partial, loaded fields and posts only, no since-last-open cursor | static |
+| BRIEF-1 | P2 | A9 | partial, loaded fields and posts only, no since-last-open cursor | static |
+| VTT-1 | P2 | A9 | blocked, no verified caption track | static |
+| ACARD-1 | P2 | A9 | partial, loaded fields and posts only, no since-last-open cursor | static |
+| PMUTE-1 | P2 | A9 | built, user review required | static |
+| DRAFT-1 | P3 | A9 | built, user review required | static |
 
 ## Current work and verification
 
@@ -935,3 +935,9 @@ Health, check, types and build passed. UI/page gzip 157231/46973 bytes. Installe
 Replace first-page cleanup with one transaction. Account departure cancels unfinished jobs across the entire partition. Provider replacement or removal cancels only the old binding. Explicit stop clears partial display. Bound the foreground wait even if a terminal event is lost.
 
 Health, applet check, typecheck and build passed. UI/page gzip 157227/46973 bytes, revision 156 installed. 90 synthetic calls passed including a 66-job partition, paging, provider-specific cancellation, isolation and rejected late checkpoint. Account transition on the phone remains unverified.
+
+### review folder suggestions, local mutes and contextual questions
+
+Review exact content, remove individual attachments and send explicitly. Folder suggestions accept only valid list numbers and require a tap. Local mute phrases are parsed on-device. The draft reader leaves the composer intact. The Following brief covers up to 30 loaded posts.
+
+Health, check, types and build passed, UI/page gzip 159250/46973 bytes. Revision 158 installed. Prior parser checks cover the shared transport. T3 launch blocked the device journeys. No caption extraction or generated answer quality verified.
