@@ -395,8 +395,6 @@ function Editor({
         binding: action === "key" ? crypto.randomUUID() : previous!.binding,
       };
       await save(c, l, (s) => {
-        const latest=s.providers.find(p=>p.id===id);
-        Object.assign(item,{month:latest?.month,spent:latest?.spent});
         const others = s.providers.filter((p) => p.id !== id);
         return {
           ...s,
@@ -479,6 +477,7 @@ function Editor({
               Monthly limit in USD (optional)
               <input inputMode="decimal" value={limit} onChange={(e) => cap(e.target.value)} />
             </label>
+            {!!limit&&<button className="row" onClick={()=>cap("")}>Remove monthly limit on save</button>}
             <label>
               Instructions
               <textarea
