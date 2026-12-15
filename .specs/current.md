@@ -643,11 +643,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A9 | P0 | A8 | not started | static |
 | A10 | P0 | A8 | not started | static |
 | C1 | P0 | A8 | blocked, provider capabilities unavailable | static |
-| C2 | P0 | A8 | not started | static |
-| C3 | P0 | A8 | not started | static |
+| C2 | P0 | A8 | partial, local database only | synthetic |
+| C3 | P0 | A8 | partial, local database only | synthetic |
 | C4 | P0 | A8 | not started | static |
 | C5 | P1 | A8 | not started | static |
-| C6 | P1 | A8 | not started | static |
+| C6 | P1 | A8 | partial, local database only | synthetic |
 | C7 | P1 | A8 | not started | static |
 | C8 | P0 | A8 | not started | static |
 | K1 | P0 | A8 | not started | static |
@@ -658,7 +658,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K6 | P0 | A8 | not started | static |
 | K7 | P0 | A8 | not started | static |
 | K8 | P0 | A8 | not started | static |
-| K9 | P0 | A8 | not started | static |
+| K9 | P0 | A8 | partial, local database only | synthetic |
 | K10 | P1 | A8 | not started | static |
 | K11 | P1 | A8 | not started | static |
 | K12 | P2 | A8 | not started | static |
@@ -887,3 +887,9 @@ Use the post id as item id. PUT with null revision only on explicit filing, book
 - Changes. Scope activity by post, viewer, selected tab or heading. Read articles and profile links from the current site view. Gate Likes by author handle and Last edited by version evidence. Offer inline retry for a failed thread expansion.
 - Phone. WebView revision 147. System light Reposts showed profile rows, Quotes showed articles with Load more, Hidden replies showed explicit empty. Dim empty Quotes and Lights out empty Hidden replies. Back worked, restored System. No X writes.
 - Checks. Applet check, typecheck, build and install passed, gzip UI/page 143964/47112 bytes. No new synthetic checks. Own Likes, edit history, nonempty hidden replies, pagination, expansion and full design comparisons unverified. Reply sorting remains absent.
+
+### store account chats, messages and resumable jobs locally
+
+Isolate by caller and account. Check revisions, page by key, and finish answers transactionally. Link shared sources individually because the CLI selects only one servelets directory. No test files created.
+
+Health, applet check, typecheck and build passed. 13 in-memory calls covered isolation, duplicate creation, stale edits, partial recovery, search and erase. UI/page gzip 143825/46973 bytes. Installed revision 148. Two launch attempts stayed in Gallery. No device database journey.

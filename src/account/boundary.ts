@@ -17,6 +17,10 @@ export function createBoundary(client: Hacklet) {
     const key={collection:"searches",key:owner};
     if (doc) await client.storage.commit({checks:[{...key,expectedRevision:doc.revision}],deletes:[key]});
   }});
+  stores.set("chats",{clear(){},async erase(owner){
+    const result=await client.services.request("chats","/v1/"+owner+"/",{method:"DELETE"});
+    if(result.status!==204)throw Error("Chats were not erased");
+  }});
   const primary = client.context("primary");
   const viewer = primary.watch<Identity>("account-viewer", {reader:"viewer"}, {persist:false});
   function publish(next: Snapshot) {

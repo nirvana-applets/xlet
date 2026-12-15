@@ -27,3 +27,5 @@ Use the rebuild checkout of the framework. The manifest still declares the local
 ## Limits
 
 Home and unbuilt routes show native unavailable screens. Appearance and the navigation shell work without an account. Private views require a fresh viewer id from X. The Home census did not establish that id. Writes remain disabled. Sign-in and security checks require the reader to continue on X. Provider keys and AI requests are unavailable in this build.
+
+Chats use the local Go module in servelets/chats. Keep the bookmarks checkout at ../servelets/bookmarks for the relative source links. Use a filesystem with symlink support.

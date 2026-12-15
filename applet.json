@@ -27,6 +27,10 @@
       {
         "id": "library",
         "config": "service.json"
+      },
+      {
+        "id": "chats",
+        "config": "chats.json"
       }
     ],
     "secrets": {

@@ -1,0 +1,10 @@
+{
+  "servelet": 1,
+  "id": "chats",
+  "name": "Chats",
+  "language": "go",
+  "framework": "default",
+  "runtime": "local",
+  "engine": "wasm",
+  "healthPath": "/health"
+}

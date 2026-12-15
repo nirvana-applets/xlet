@@ -1,0 +1,1 @@
+../../../servelets/bookmarks/go.mod
