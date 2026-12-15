@@ -36,7 +36,7 @@ export const relationshipChange:Command=({document:doc},a:Attempt & {receipt:str
     return true;
   },until:()=>attempt?.a.id===a.id && attempt.matched && !!button(doc,a,!!a.desired.follow),deadlineMs:7000};
 };
-export function observeRelationship(page:PageRuntime,owner:()=>string|null,handle:()=>string|undefined) {
+export function observeRelationship(page:PageRuntime,owner:()=>string|null,handle:()=>string|undefined,userId:(handle:string)=>string|undefined) {
   viewerHandle=handle;
   viewer=owner;
   page.net.tap(["/friendships/create","/friendships/destroy","/FollowUser","/UnfollowUser"],r=>{
@@ -45,10 +45,28 @@ export function observeRelationship(page:PageRuntime,owner:()=>string|null,handl
     const url=new URL(r.url);
     if (!["https://x.com","https://api.x.com"].includes(url.origin)) return;
     try {
+      const following=!!slot.a.desired.follow;
+      if (!(following?/\/(?:friendships\/create\.json|FollowUser)$/:/\/(?:friendships\/destroy\.json|UnfollowUser)$/).test(url.pathname)) return;
       const body=JSON.parse(r.body);
+      if (body.errors?.length || body.error) return;
       const user=body.data?.user?.result??body;
-      if (!body.errors?.length && (user.core?.screen_name??user.screen_name)?.toLowerCase()===slot.a.target.toLowerCase()
-        && (user.relationship_perspectives?.following??user.following)===slot.a.desired.follow) slot.matched=true;
+      const expected=userId(slot.a.target.toLowerCase());
+      const resultId=user.rest_id??user.id_str;
+      const resultName=(user.core?.screen_name??user.screen_name)?.toLowerCase();
+      const state=user.relationship_perspectives?.following??user.following;
+      if ((resultName && resultName!==slot.a.target.toLowerCase()) ||
+          (expected && resultId && expected!==resultId)) return;
+      let target=url.searchParams.get("user_id");
+      if (r.requestBody) {
+        if (r.requestBody.trim().startsWith("{")) {
+          const vars=JSON.parse(r.requestBody).variables;
+          target=vars?.user_id??vars?.userId??target;
+        } else target=new URLSearchParams(r.requestBody).get("user_id")??target;
+      }
+      // X's friendship endpoint may return the old following flag. Require the
+      // exact operation, numeric response target and current inverse control.
+      if (target) slot.matched=!!expected && expected===target;
+      else slot.matched=(!!expected && resultId===expected) || (resultName===slot.a.target.toLowerCase() && state===following);
     } catch { /* Unmatched status. */ }
-  });
+  },{requestBody:true});
 }

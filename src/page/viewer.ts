@@ -66,7 +66,8 @@ export function observeViewer(page: PageRuntime) {
   };
   enableSettings(()=>owner);
   observeEdit(page,()=>owner,()=>name);
-  observeRelationship(page,()=>owner,()=>name);
+  const userIds=new Map<string,string>();
+  observeRelationship(page,()=>owner,()=>name,handle=>userIds.get(handle));
   observeCompose(page,()=>owner);
   observeOptions(page,()=>owner,()=>name);
   const reader=()=>owner;
@@ -103,6 +104,8 @@ export function observeViewer(page: PageRuntime) {
       const handle=(user?.core?.screen_name??user?.legacy?.screen_name??vars.screen_name??vars.screenName)?.toLowerCase();
       const id=numeric(user?.rest_id)??numeric(user?.id)??numeric(atob(user?.id??"").match(/^User:(\d+)$/)?.[1]);
       if (!errors?.length && id && typeof handle==="string" && /^\w{1,15}$/.test(handle)) {
+        if(userIds.size>=64)userIds.clear();
+        userIds.set(handle,id);
         profile={handle,id,displayName:String(user.core?.name??user.legacy?.name??handle).slice(0,80),avatar:imageUrl(user.avatar?.image_url??user.legacy?.profile_image_url_https)};
         matchProfile();
       }
