@@ -632,23 +632,23 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | E9 | P0 | A7 | blocked, no image cards | static |
 | E10 | P0 | A7 | saved copy status, no live overlay | synthetic |
 | E11 | P1 | A7 | blocked, no background jobs | static |
-| A1 | P0 | A8 | blocked, provider capabilities unavailable | static |
-| A2 | P0 | A8 | not started | static |
-| A3 | P0 | A8 | not started | static |
-| A4 | P0 | A8 | not started | static |
-| A5 | P0 | A8 | not started | static |
-| A6 | P0 | A8 | not started | static |
+| A1 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A2 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A3 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A4 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A5 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A6 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A7 | P1 | A8 | not started | static |
 | A8 | P1 | A8 | not started | static |
-| A9 | P0 | A8 | not started | static |
-| A10 | P0 | A8 | not started | static |
+| A9 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A10 | P0 | A8 | built, connection and storage journeys unverified | static |
 | C1 | P0 | A8 | blocked, provider capabilities unavailable | static |
 | C2 | P0 | A8 | partial, local database only | synthetic |
 | C3 | P0 | A8 | partial, local database only | synthetic |
 | C4 | P0 | A8 | not started | static |
 | C5 | P1 | A8 | not started | static |
 | C6 | P1 | A8 | partial, local database only | synthetic |
-| C7 | P1 | A8 | not started | static |
+| C7 | P1 | A8 | built, connection and storage journeys unverified | static |
 | C8 | P0 | A8 | not started | static |
 | K1 | P0 | A8 | not started | static |
 | K2 | P0 | A8 | not started | static |
@@ -677,11 +677,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | V11 | P2 | A8f | not started | static |
 | PRIV-1 | P0 | A8 | not started | static |
 | PRIV-2 | P0 | A8 | not started | static |
-| PRIV-3 | P0 | A8 | not started | static |
-| PRIV-4 | P0 | A8 | not started | static |
+| PRIV-3 | P0 | A8 | partial, settings and bounded metadata | static |
+| PRIV-4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | SETUP-1 | P0 | A8 | blocked, provider capabilities unavailable | static |
 | SETUP-2 | P0 | A8 | not started | static |
-| AISET-1 | P0 | A8 | blocked, provider capabilities unavailable | static |
+| AISET-1 | P0 | A8 | partial, settings and bounded metadata | static |
 | AISET-2 | P0 | A8 | not started | static |
 | STATS-1 | P1 | A9 | not started | static |
 | SUG-1 | P1 | A9 | not started | static |
@@ -893,3 +893,9 @@ Use the post id as item id. PUT with null revision only on explicit filing, book
 Isolate by caller and account. Check revisions, page by key, and finish answers transactionally. Link shared sources individually because the CLI selects only one servelets directory. No test files created.
 
 Health, applet check, typecheck and build passed. 13 in-memory calls covered isolation, duplicate creation, stale edits, partial recovery, search and erase. UI/page gzip 143825/46973 bytes. Installed revision 148. Two launch attempts stayed in Gallery. No device database journey.
+
+### configure native provider bindings and request privacy
+
+Use native key entry and confirmation. Changing custom hosts requires removal. A no-op cancellation checks debug availability when the normal flag is false. Log metadata is capped at 30 days, 500 entries or 30 KB. Preview belongs to each sending screen.
+
+Servelet health, applet check, typecheck and build passed. UI/page gzip 147702/46973 bytes, revision 150 installed. Synthetic unavailable, origin validation and authentication refusal passed. Device remained in Gallery. Fake key entry, replacement, deletion, logs and consent unverified.

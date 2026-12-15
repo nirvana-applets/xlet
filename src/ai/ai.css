@@ -1,0 +1,7 @@
+.ai{padding:12px var(--edge);overflow-wrap:anywhere;color:var(--ink)}
+.ai p,.ai small{color:var(--ink-2);line-height:1.45}
+.ai .row{padding-inline:0;border-bottom:1px solid var(--divider)}
+.ai label{display:block;margin:12px 0;color:var(--ink-2)}
+.ai input,.ai textarea{width:100%;min-height:48px;border-radius:14px;padding:12px;background:var(--surface-2);color:var(--ink);font:inherit;border:1px solid var(--line)}
+.ai textarea{min-height:88px}
+.ai pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;background:var(--surface-2);padding:12px;border-radius:14px}

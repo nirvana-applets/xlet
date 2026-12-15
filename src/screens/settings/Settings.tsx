@@ -32,6 +32,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
   function item(id:string){
     const node=tree[id];
     if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"info"} as Record<string,Glyph>)[id]} label={node.title} value={id==="account"&&lease?.owner.startsWith("x_handle_")?"@"+lease.owner.slice(9):undefined} onPress={()=>go("/settings/"+id)}/>;
+    if(id==="AI and integrations")return <SettingRow key={id} icon="chat" label={id} onPress={()=>navigate({screen:"ai-settings",params:{label:id}})}/>;
     if(id==="Appearance") return <SettingRow key={id} icon="sun" label={id} value={theme} detail="On this device" onPress={appearance}/>;
     if(id==="Subscription") return <SettingRow key={id} icon="verified" label={id} onPress={()=>go("/i/premium_sign_up")}/>;
     if(id==="Bookmarks") return <SettingRow key={id} icon="bookmark" label={id} onPress={()=>go("/i/history")}/>;

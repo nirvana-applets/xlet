@@ -21,6 +21,16 @@ export function createBoundary(client: Hacklet) {
     const result=await client.services.request("chats","/v1/"+owner+"/",{method:"DELETE"});
     if(result.status!==204)throw Error("Chats were not erased");
   }});
+  stores.set("providers",{clear(){},async erase(owner){
+    for (const outbound of ["openai","anthropic","xai","openrouter","custom","keyless","pangram"]){
+      const result=await client.secrets.delete({name:"key",account:owner,outbound});
+      if(!("deleted" in result))throw Error("Provider removal unavailable");
+    }
+    for(const collection of ["ai","ai-log","writing-checks"]){
+      const key={collection,key:owner},doc=(await client.storage.get(collection,owner)).document;
+      if(doc)await client.storage.commit({checks:[{...key,expectedRevision:doc.revision}],deletes:[key]});
+    }
+  }});
   const primary = client.context("primary");
   const viewer = primary.watch<Identity>("account-viewer", {reader:"viewer"}, {persist:false});
   function publish(next: Snapshot) {

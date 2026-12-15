@@ -1,3 +1,4 @@
+import {AISettings} from "../ai/Settings";
 import {Engagements} from "../screens/home/Engagements";
 import {KeepScreen} from "../screens/keep/Keep";
 import "../screens/keep/keep.css";
@@ -134,8 +135,9 @@ export function Shell() {
         : id==="home" ? <Timeline/>
         : (id==="profile" || id==="follow-lists") && account.lease ? <ProfileScreen lease={account.lease} list={id==="follow-lists"} path={new URL(state.contexts.primary.url??"https://x.com/").pathname}/>
         : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
-        : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
-        <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
+        : id==="ai-settings"?account.lease?<AISettings key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
+        : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat</h2>
+        <p>Add a provider to ask about posts.</p><button className="button primary" onClick={()=>navigate({screen:"ai-settings",params:{label:"AI and integrations"}})}>Set up a provider</button>
         <button className="button secondary" onClick={() => back()}>Back</button></section>
         : id==="keep"?account.lease?<KeepScreen key={account.lease.generation} lease={account.lease}/>:<WaitingForAccount/>
         : id === "recovery-journal" ? <Recovery/>
