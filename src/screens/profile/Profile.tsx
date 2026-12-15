@@ -18,6 +18,7 @@ import {FeedList,position} from "../../ui/FeedList";
 import {blank} from "../../data/feed";
 import {Timeline} from "../home/Timeline";
 import "./profile.css";
+const short=new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 const tabs:Record<string,string>={Posts:"",Replies:"/with_replies",Media:"/media",Highlights:"/highlights",Articles:"/articles",Likes:"/likes",Videos:"/videos",Reposts:"/reposts"};
 const lists:Record<string,string>={"Verified followers":"verified_followers",Followers:"followers",Following:"following","Followers you know":"followers_you_follow"};
 export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;list?:boolean}) {
@@ -120,22 +121,29 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           <button className="row" onClick={()=>{openMenu(false);navigate({url:base+"/lists",sameDocument:true,skipGuard:true});}}><Icon name="list"/>View Lists</button>
           {!own && (options?<AccountActions handle={info.handle} lease={lease} scope={"profile:"+info.handle.toLowerCase()} options={options} close={()=>openMenu(false)}/>:<p role="status">Checking actions…</p>)}
         </Panel>}
-        {own && <button className="button secondary" onClick={()=>go("/settings/profile")}>Edit profile</button>}
+
         {!own&&<button className="icon-button" aria-label="Message" onClick={()=>{chatIntent.set(lease,{handle:info.handle});go("/i/chat/compose");}}><Icon name="mail"/></button>}
         {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
         {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
-          <button className="button secondary" disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
+          <button className={"button "+(info.relationship==="Follow"?"primary":"secondary")} disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
             {busy?"Updating…":unknown?"Check":info.relationship}</button>}
         {confirm && <Panel kind="dialog" title="Unfollow" close={()=>ask(false)}><h2>Unfollow @{info.handle}?</h2>
           <button className="row" onClick={e=>void change(e.nativeEvent,false)}>Unfollow</button><button className="row" onClick={()=>ask(false)}>Cancel</button></Panel>}</div>
       <h2>{info.name}</h2><small>@{info.handle}</small>
       {info.bio && <p>{info.bio}</p>}
-      {info.link && <ProfileLink url={info.link}/>}
-      <small>{[info.location,Number.isFinite(date)?"Joined "+new Date(date).toLocaleDateString("en",{month:"long",year:"numeric"}):""].filter(Boolean).join(" · ")}</small>
-      <div><button onClick={()=>go(base+"/following")}><b>{info.following?.toLocaleString()}</b> Following</button>
-        <button onClick={()=>go(base+"/followers")}><b>{info.followers?.toLocaleString()}</b> Followers</button></div>
+      <div className="profile-meta">
+        {info.category&&<small><Icon name="briefcase" size={16}/>{info.category}</small>}
+        {info.born&&<small><Icon name="person" size={16}/>{info.born}</small>}
+        {info.link&&<small><Icon name="link" size={16}/><ProfileLink url={info.link} label={info.linkLabel}/></small>}
+        {info.location&&<small><Icon name="pin" size={16}/>{info.location}</small>}
+        {Number.isFinite(date)&&<small><Icon name="clock" size={16}/>Joined {new Date(date).toLocaleDateString("en",{month:"long",year:"numeric"})}</small>}
+      </div>
+      <div><button onClick={()=>go(base+"/following")}><b>{info.following!=null?short.format(info.following):null}</b> Following</button>
+        <button onClick={()=>go(base+"/followers")}><b>{info.followers!=null?short.format(info.followers):null}</b> Followers</button></div>
+      {own&&<div className="profile-own"><button className="button secondary" onClick={()=>void client.share({url:"https://x.com/"+info.handle}).catch(()=>show({text:"Couldn’t share profile"}))}>Share</button>
+        <button className="button secondary" onClick={()=>go("/settings/profile")}>Edit profile</button></div>}
     </div>
-    <div className="profile-tabs" role="tablist">{[...new Set(info.tabs.length?info.tabs:["Posts","Replies","Media"])].filter(t=>own || t!=="Likes").map(label=>
+    <div className="profile-tabs" role="tablist">{[...new Set(info.tabs.length?info.tabs:["Posts","Replies","Media"])].filter(t=>Object.hasOwn(tabs,t)).map(label=>
       <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>navigate({url:base+tabs[label],sameDocument:true,mode:"replace"})}>{label}</button>)}</div>
   </section>;
   if (info.state) return <div className="feed">{header}<Notice title={info.state}/></div>;

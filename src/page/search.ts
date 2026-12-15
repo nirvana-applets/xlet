@@ -174,7 +174,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     const scope=user+"-"+key;
     const rows=new Map<string,Result>();
     if (explore) for (const [id,row] of responses.get(key)??trends(doc)) rows.set(id,row);
-    else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,avatar:p.avatar,isFollowing:p.isFollowing,bio:p.bio,caption:"@"+p.handle,url:"/"+p.handle});
+    else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,avatar:p.avatar,isFollowing:p.isFollowing,bio:p.bio,verified:p.verified,caption:"@"+p.handle,url:"/"+p.handle});
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
     const cached=seen.get(scope);
     if(cached){seen.delete(scope);seen.set(scope,cached);}

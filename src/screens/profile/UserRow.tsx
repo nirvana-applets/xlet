@@ -43,7 +43,7 @@ export function UserRow({person,lease}:{person:Person;lease:Lease}) {
   return <div className="user-line">
     <button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>
       {person.avatar?<img loading="lazy" decoding="async" className="portrait" src={person.avatar} alt="" referrerPolicy="no-referrer"/>:<Icon name="person"/>}
-      <span><b>{person.name}</b><small>@{person.handle}</small>{person.bio&&<span>{person.bio}</span>}</span>
+      <span><b>{person.name}{person.verified&&<Icon name="verified" size={16}/>}</b><small>@{person.handle}</small>{person.bio&&<span>{person.bio}</span>}</span>
     </button>
     {person.isFollowing!=null&&<FollowButton lease={lease} handle={person.handle} following={person.isFollowing}/>}
   </div>;

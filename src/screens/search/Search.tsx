@@ -126,7 +126,7 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
     <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{!explore&&active===id&&<Icon size={16} name={id==="user"?"people":id==="media"?"image":id==="list"?"list":id==="live"?"clock":"sparkle"}/>} {label}</button>)}</div>;
 
   return <>{tabs}{showPosts?<Timeline surface={key} header={<></>} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
-    refresh={retry} reveal={()=>{}} busy={false} render={row=>active==="user"?<UserRow lease={lease} person={{id:row.id,handle:row.url.slice(1),name:row.title,avatar:row.avatar,bio:row.bio,isFollowing:row.isFollowing}}/>:<button className="row trend" onClick={()=>go(row.url)}>
+    refresh={retry} reveal={()=>{}} busy={false} render={row=>active==="user"?<UserRow lease={lease} person={{id:row.id,handle:row.url.slice(1),name:row.title,avatar:row.avatar,bio:row.bio,verified:row.verified,isFollowing:row.isFollowing}}/>:<button className="row trend" onClick={()=>go(row.url)}>
       {active==="list"&&(row.avatar?<img alt="" className="portrait" width={40} height={40} loading="lazy" decoding="async" referrerPolicy="no-referrer" src={row.avatar}/>:<Icon name={"list"}/>)}
       <span><b>{row.title}</b>{row.caption&&<small>{row.caption}</small>}</span>{active==="list"&&<small>View List</small>}</button>}/>}</>;
 }

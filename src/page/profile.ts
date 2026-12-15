@@ -40,6 +40,11 @@ export function people(doc:Document) {
   }
   for (const person of rows.values()) {
     const button=personButton(doc,person.handle);
+    const cell=button?.closest('[data-testid="UserCell"],[role=link],[role=listitem]');
+    if(cell){
+      person.bio=cell.querySelector('[data-testid="UserDescription"],[data-testid="UserCellDescription"],[lang]')?.textContent?.trim().slice(0,300);
+      person.verified=!!cell.querySelector('[data-testid="icon-verified"],svg[aria-label="Verified account"]');
+    }
     if (button) person.isFollowing=relationshipLabel(button,person.handle)==="Following";
   }
   return [...rows.values()];
@@ -61,8 +66,10 @@ function decode(user:Record<string,any>):Profile|undefined {
   const handle=core.screen_name??legacy.screen_name;
   if (typeof handle!=="string" || !/^\w{1,15}$/.test(handle)) return;
   return {id:handle,handle,name:String(core.name??legacy.name??handle).slice(0,80),tabs:[],
+    verified:user.is_blue_verified===true||user.verification?.is_blue_verified===true,
+    category:typeof user.professional?.category?.[0]?.name==="string"?user.professional.category[0].name.slice(0,90):undefined,
     isFollowing:user.relationship_perspectives?.following??legacy.following,
-    avatar:imageUrl(user.avatar?.image_url??legacy.profile_image_url_https),banner:imageUrl(legacy.profile_banner_url??user.profile_banner?.image_url),
+    avatar:imageUrl(user.avatar?.image_url??legacy.profile_image_url_https),banner:imageUrl(legacy.profile_banner_url??user.profile_banner?.image_url??user.profile_banner?.media_info?.original_img_url??user.banner?.image_url),
     bio:String(user.profile_bio?.description??legacy.description??"").slice(0,500),
     location:String(user.location?.location??legacy.location??"").slice(0,100),
     joined:core.created_at??legacy.created_at,link:legacy.entities?.url?.urls?.[0]?.expanded_url,
@@ -117,6 +124,11 @@ function relationshipRows(doc:Document) {
   }
   for (const person of rows.values()) {
     const button=personButton(doc,person.handle);
+    const cell=button?.closest('[data-testid="UserCell"],[role=link],[role=listitem]');
+    if(cell){
+      person.bio=cell.querySelector('[data-testid="UserDescription"],[data-testid="UserCellDescription"],[lang]')?.textContent?.trim().slice(0,300);
+      person.verified=!!cell.querySelector('[data-testid="icon-verified"],svg[aria-label="Verified account"]');
+    }
     if (button) person.isFollowing=relationshipLabel(button,person.handle)==="Following";
   }
   return [...rows.values()];
@@ -162,6 +174,11 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
       .find(a=>!a.closest("article,aside,nav,header,[role=tablist]") && a.origin!=="https://x.com" &&
         a.compareDocumentPosition(doc.querySelector("[role=tablist]")??doc.body)&4);
     info.link??=webLink?.href;
+    if(webLink && info.link===webLink.href)info.linkLabel=webLink.textContent?.trim().slice(0,120);
+    const banner=[...doc.querySelectorAll<HTMLImageElement>('img[src*="/profile_banners/"]')].find(img=>!img.closest("article,aside,nav"));
+    info.banner??=imageUrl(banner?.src);
+    info.born=doc.querySelector('[data-testid="UserBirthdate"]')?.textContent?.trim().slice(0,80);
+    info.category??=doc.querySelector('[data-testid="UserProfessionalCategory"]')?.textContent?.trim().slice(0,90);
     const header=profileButtons(doc,handle);
     info.relationship=header.map(b=>relationshipLabel(b,handle)).find(Boolean);
     const response=pending.get(key);

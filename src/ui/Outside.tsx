@@ -11,7 +11,7 @@ export async function openBrowser(client:Hacklet,url:string){
   catch{return false;}
 }
 
-export function ProfileLink({url}:{url:string}) {
+export function ProfileLink({url,label}:{url:string;label?:string}) {
   const client=useHacklet();
   const {navigate}=useRouterActions();
   const {show}=useToast();
@@ -22,7 +22,7 @@ export function ProfileLink({url}:{url:string}) {
   return <><button className="lk" onClick={()=>{
     if (target.origin==="https://x.com") navigate({url:target.href});
     else void openBrowser(client,url).then(ok=>set(!ok));
-  }}>{target.host+target.pathname.replace(/\/$/,"")}</button>
+  }}>{target.hostname==="t.co"?(label&&!label.includes("t.co/")?label:"Website"):target.host+target.pathname.replace(/\/$/,"")}</button>
   {fallback&&<Panel kind="sheet" title="Outside link" close={()=>set(false)}>
     <p>Browser unavailable</p>
     <button className="row" onClick={()=>void navigator.clipboard.writeText(url).then(()=>set(false),()=>show({text:"Couldn’t copy link"}))}>Copy link</button>
