@@ -1,3 +1,5 @@
+import {rememberPoster} from "../../cards";
+import {useAccount} from "../../account/Account";
 import {flushSync} from "react-dom";
 import {useState,useEffect,useRef} from "react";
 import {useLongPress} from "hacklet/sdk/react";
@@ -18,6 +20,7 @@ function watch(node:Element,change:(visible:boolean)=>void) {
 }
 
 export function Tile({post,index,events}:{post:Quoted;index:number;events:PostEvents}){
+  const {lease}=useAccount();
   const item=post.media![index];
   const {prefs}=useQuiet();
   const [play,set]=useState(false);
@@ -34,6 +37,8 @@ export function Tile({post,index,events}:{post:Quoted;index:number;events:PostEv
     return watch(host.current,show);
   },[auto]);
   const poster=broken?"Open media":<img decoding="async" loading="lazy" referrerPolicy="no-referrer" alt={item.alt}
+    crossOrigin={!original && !index && !post.sensitive?"anonymous":undefined}
+    onLoad={e=>{if(lease && !index && !original && !post.sensitive)rememberPoster(lease,post.id,e.currentTarget);}}
     src={original?item.poster:mediaImage(item.poster,"small")} onError={()=>original?fail(true):retryOriginal(true)}/>;
   if(video&&(auto||play))return <div className="ph" ref={host}>
     {auto&&!visible?poster:

@@ -1,3 +1,4 @@
+import type {Lease} from "./account/boundary";
 import type { Saved } from "./data/keep";
 
 const WIDTH = 1080;
@@ -57,10 +58,27 @@ export function wrapText(context: CanvasRenderingContext2D, text: string, width:
   return lines;
 }
 
-export async function card(item:Saved,theme:keyof typeof COLORS) {
+// Keep only small renderings of posters the timeline has already loaded.
+const posters=new WeakMap<Lease,Map<string,HTMLCanvasElement>>();
+export function rememberPoster(lease:Lease,id:string,image:HTMLImageElement){
+  if(lease.signal.aborted || !image.naturalWidth)return;
+  const cache=posters.get(lease)??new Map<string,HTMLCanvasElement>();
+  if(cache.has(id))return;
+  const thumb=document.createElement("canvas"),scale=Math.min(1,640/Math.max(image.naturalWidth,image.naturalHeight));
+  thumb.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  thumb.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const ctx=thumb.getContext("2d");
+  if(!ctx)return;
+  ctx.drawImage(image,0,0,thumb.width,thumb.height);
+  if(cache.size>=8)cache.delete(cache.keys().next().value!);
+  cache.set(id,thumb);
+  posters.set(lease,cache);
+}
+export async function card(item:Saved,theme:keyof typeof COLORS,lease:Lease) {
   const p=item.snapshot;
-  const content={name:p.name,handle:"@"+p.handle,date:new Date(p.created??item.savedAtMs).toLocaleDateString(),
-    text:p.text+(p.truncated?"…":""),link:item.url,stats:p.media.length?"Media omitted":""};
+  const image=p.media.length?posters.get(lease)?.get(p.id):undefined;
+  const content={name:p.name,handle:"@"+p.handle,date:new Date(p.created??item.savedAtMs).toISOString().slice(0,10),
+    text:p.text+(p.truncated?"…":""),link:item.url};
   const scale=1;
   const colors = COLORS[theme];
   const canvas = document.createElement("canvas");
@@ -71,7 +89,8 @@ export async function card(item:Saved,theme:keyof typeof COLORS) {
   const lines = wrapText(context, content.text, INNER);
   const textTop = PAD + AVATAR + 40;
   const textHeight = lines.length * 60;
-  const footTop = textTop + textHeight + 40;
+  const imageHeight=image?Math.min(900,INNER*image.height/image.width):0;
+  const footTop = textTop + textHeight + 40 + (image?imageHeight+32:0);
   const height = footTop + 32 + 40 + PAD;
 
   // The theme's gradient fills the frame, and the post sits on a rounded panel inside it.
@@ -113,19 +132,23 @@ export async function card(item:Saved,theme:keyof typeof COLORS) {
 
   context.fillStyle = colors.ink;
   context.font = `400 44px ${FONT}`;
-  lines.forEach((line, index) => context.fillText(line, PAD, textTop + 44 + index * 60));
+  const first=content.text.match(/\p{L}/u)?.[0]??"";
+  const rtl=/[\u0590-\u08ff\ufb1d-\ufeff]/u.test(first);
+  context.save();
+  context.direction=rtl?"rtl":"ltr";
+  context.textAlign=rtl?"right":"left";
+  lines.forEach((line,index)=>context.fillText(line,rtl?PAD+INNER:PAD,textTop+44+index*60));
+  context.restore();
+  if(image){
+    const width=imageHeight*image.width/image.height;
+    context.drawImage(image,PAD+(INNER-width)/2,footTop-32-imageHeight,width,imageHeight);
+  }
 
   context.fillStyle = colors.line;
   context.fillRect(PAD, footTop, INNER, 2);
   context.fillStyle = colors.ink2;
   context.font = `400 28px ${FONT}`;
-  const statsWidth = content.stats ? Math.min(context.measureText(content.stats).width, INNER / 2) : 0;
-  if (content.stats) {
-    context.textAlign = "right";
-    context.fillText(fit(context, content.stats, statsWidth), PAD + INNER, footTop + 32 + 28);
-    context.textAlign = "left";
-  }
-  context.fillText(fit(context, content.link, INNER - (statsWidth ? statsWidth + 24 : 0)), PAD, footTop + 32 + 28);
+  context.fillText(fit(context,content.link,INNER),PAD,footTop+60);
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),"image/png"));
   return new Uint8Array(await blob.arrayBuffer());
 }

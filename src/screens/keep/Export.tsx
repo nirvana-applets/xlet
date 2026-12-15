@@ -125,7 +125,7 @@ export function Export({
     task.current = t;
     try {
       if (rows.length > 500) throw Error();
-      const data = reuse??(png?await card(rows[index],palette):new TextEncoder().encode(await contents()));
+      const data = reuse??(png?await card(rows[index],palette,lease):new TextEncoder().encode(await contents()));
       prepared.current=data;
       if (data.length > 16 * 1024 * 1024) throw Error();
       const [ext, mime] = png?["png","image/png"]:formats[kind];
@@ -213,7 +213,7 @@ export function Export({
           {Object.keys(COLORS).map(k=><option key={k}>{k}</option>)}</select></label>
         <label>Saved post<select disabled={busy||ready} value={index} onChange={e=>pick(+e.target.value)}>
           {rows.map((r,i)=><option value={i} key={i}>{i+1} · @{r.snapshot.handle}</option>)}</select></label>
-        <p>One PNG per save. Up to 30 lines of text. Media and private notes are omitted.</p>
+        <p>One PNG per save. Up to 30 lines of text. Includes the first image when still loaded. Private notes stay out.</p>
       </>}
       {!png && !chats && kind !== "Links" && (
         <label className="row">
