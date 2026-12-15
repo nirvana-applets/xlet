@@ -108,3 +108,52 @@ No rule break was found: the applet sends no request of its own to X, reads no t
 - CSV export neutralises formula prefixes; exports exclude keys and provider settings.
 - Diagnostics render only in a debug build.
 - All three themes come from one token set.
+
+## Resolution
+
+2026-12-15 · 🦉 x-applet-rebuild · Local commits on feat/x-applet-rebuild. “Fixed” describes the code. Device evidence and remaining limits are in [current](current.md#implementation-review-verification). Interface findings C1–C25 remain for the interface pass.
+
+| Finding | Outcome |
+| --- | --- |
+| A1 | Fixed 7f111ae, 81a0b57, 0542576. Numeric partition and separate viewer handle. Home and own controls verified. |
+| A2 | Fixed a5ff499. Propagate promoted metadata through search placements and document updates. Synthetic promoted results only. |
+| A3 | Fixed a5ff499, 208d415. Evict oldest pending entry and carry repost alias into detail. |
+| A4 | Fixed 70c52af, 94b5f61, 6408d5c. Serialize journal commits and fresh reads, track overlapping attempts by target. |
+| A5 | Partial 70c52af, 94b5f61. Fast confirmation requires targeted acceptance and inverse control in a verified document. Neither live Like produced enough evidence. Kept manual Check. No further writes authorized for another timing run. |
+| A6 | Fixed a5ff499, 1a3a292. Cursorless POST observed and both tabs retained their first page. |
+| A7 | Fixed 7f111ae, 0542576, 28aa268. Removed inherited read scope. Unproven replacements may remain unavailable. |
+| A8 | Fixed 208d415. Require positive Messages structure or lock evidence. |
+| A9 | Fixed 81a0b57. Bind preparation to the dialog and require the target link. |
+| A10 | Fixed 81a0b57. Canonical line endings and Unicode. Rich editor behavior remains unverified. |
+| A11 | Fixed a5ff499. Guard URL parsing. |
+| A12 | Fixed a5ff499, 1a3a292. Bound list size, reconcile complete snapshots and protect earlier Home rows. |
+| A13 | Fixed a5ff499. Clear stale errors on ready. |
+| A14 | Fixed 208d415. Replace positional snapshots. |
+| A15 | Fixed 208d415. Prefer structural markers with language-dependent fallbacks. |
+| A16 | Fixed a5ff499. Decode pinned entries and preserve the flag. |
+| A17 | Partial 81a0b57, 28aa268. Bound unresolved rows and retire settings guards. Leave age expiry pending a retention decision because deleting unresolved evidence removes the replay guard. |
+| A18 | Fixed 208d415. Share the observer and dispatch by route. |
+| A19 | Fixed a5ff499. Validate saved post ids before path construction. |
+| B1 | Fixed 2b7f5a4, 2642b66. Recover the write chain and retry final storage without provider replay. |
+| B2 | Fixed 06c17c8 with Hacklet dd95551 and c0fe144. No external links. |
+| B3 | Left for developer release. Workflow pin predates required capabilities. |
+| B4 | Left for developer release. Published bundle remains 0.6.0. |
+| B5 | Fixed ca95ee3. Narrow manifest prefixes and check exact method and route pairs in the sender. |
+| B6 | Fixed ca95ee3, 2b7f5a4. Bound output, preserve UTF-8 and mark truncation. |
+| B7 | Fixed ca95ee3. Ignore malformed SSE data and keep explicit errors. |
+| B8 | Fixed 2b7f5a4. Checkpoint active work on revocation without cancelling the entire queue. |
+| B9 | Fixed ca95ee3. Buffer events per request id. |
+| B10 | Fixed a13c4f9. Offer removal when native storage reports a key. |
+| B11 | Fixed ca95ee3. Derive erase bindings from catalog. |
+| B12 | Fixed a13c4f9. Guard erase and allow retry of incomplete erasure. |
+| B13 | Fixed 2642b66. Limit unfinished jobs and prune terminal receipts. |
+| B14 | Fixed 2642b66. Sort-value cursors survive deletion. |
+| B15 | Fixed a13c4f9. Escape Markdown and validate linked post ids and URLs. |
+| B16 | Fixed a13c4f9. Ignore malformed snapshots while preserving messages. |
+| B17 | Fixed ca95ee3. Show fractions and log submission once. Verified field names against [Pangram documentation](https://pangram.readthedocs.io/en/latest/api/rest.html). |
+| B18 | Fixed 2b7f5a4. Cut history before the regenerated question. |
+| B19 | Fixed 2b7f5a4. Wait for question storage before closing. |
+| B20 | Left unchanged. Both servelets already declare Go 1.24. CI’s compiler selection is independent. |
+| B21 | Fixed e5b542a. Removed obsolete test command and linkedom dependency. |
+| B22 | Left for developer release. Keep the tracked guidance matched to the released pin. |
+| B23 | Fixed a13c4f9. No assumed model names. Allow loading provider choices or entering one. Retirement was unproven. |
