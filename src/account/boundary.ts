@@ -1,3 +1,4 @@
+import { catalog } from "../ai/provider";
 import type { Hacklet } from "hacklet/sdk";
 
 export type Identity = {state:"verified"; id:string;handle?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
@@ -22,7 +23,7 @@ export function createBoundary(client: Hacklet) {
     if(result.status!==204)throw Error("Chats were not erased");
   }});
   stores.set("providers",{clear(){},async erase(owner){
-    for (const outbound of ["openai","anthropic","xai","openrouter","custom","keyless","pangram"]){
+    for (const {id:outbound} of catalog){
       const result=await client.secrets.delete({name:"key",account:owner,outbound});
       if(!("deleted" in result))throw Error("Provider removal unavailable");
     }

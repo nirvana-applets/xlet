@@ -22,7 +22,7 @@ export function classify(r: Record<string, unknown>) {
     Math.abs(a + b + h - 1) > 0.02
   )
     throw Error("Pangram returned an incomplete result.");
-  return { label: h === 1 ? "Likely human" : a === 1 ? "Likely AI-written" : "Mixed", fraction: a };
+  return { label: Math.round(a*100)+"% AI-written · "+Math.round(b*100)+"% assisted · "+Math.round(h*100)+"% human", fraction: a };
 }
 export const bodyFor = (text: string) => JSON.stringify({ text, public_dashboard_link: false });
 export async function check(c: Hacklet, l: Lease, p: Provider, text: string, signal: AbortSignal) {
@@ -35,7 +35,7 @@ export async function check(c: Hacklet, l: Lease, p: Provider, text: string, sig
       p,
       body ? { method: "POST", path, contentType: "application/json", body } : { method: "GET", path },
       (s) => (result += s),
-      signal,
+      signal, undefined, undefined, !!body,
     );
     try {
       return JSON.parse(result);

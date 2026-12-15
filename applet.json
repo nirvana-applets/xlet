@@ -48,7 +48,8 @@
           "POST"
         ],
         "paths": [
-          "/v1/"
+          "/v1/models",
+          "/v1/chat/completions"
         ],
         "headers": {
           "Authorization": "Bearer {secret:key}"
@@ -64,7 +65,8 @@
           "POST"
         ],
         "paths": [
-          "/v1/"
+          "/v1/models",
+          "/v1/chat/completions"
         ],
         "headers": {
           "Authorization": "Bearer {secret:key}"
@@ -80,7 +82,8 @@
           "POST"
         ],
         "paths": [
-          "/v1/"
+          "/v1/models",
+          "/v1/messages"
         ],
         "headers": {
           "x-api-key": "{secret:key}",
@@ -97,7 +100,8 @@
           "POST"
         ],
         "paths": [
-          "/api/v1/"
+          "/api/v1/models",
+          "/api/v1/chat/completions"
         ],
         "headers": {
           "Authorization": "Bearer {secret:key}"
@@ -129,7 +133,8 @@
           "POST"
         ],
         "paths": [
-          "/"
+          "/v1/models",
+          "/v1/chat/completions"
         ],
         "headers": {
           "Authorization": "Bearer {secret:key}"
@@ -145,7 +150,8 @@
           "POST"
         ],
         "paths": [
-          "/"
+          "/v1/models",
+          "/v1/chat/completions"
         ],
         "headers": {},
         "stream": true

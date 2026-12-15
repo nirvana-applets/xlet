@@ -118,7 +118,14 @@ export async function send(
   chunk: (s: string) => void,
   signal?: AbortSignal,
   usage?: () => number,
+  complete?: () => boolean,
+  log = true,
 ) {
+  const path=base(p.id);
+  const allowed=p.id==="pangram"
+    ? input.method==="POST" ? input.path==="/task" : /^\/task\/[\w-]{1,100}$/.test(input.path)
+    : input.path===path+(input.method==="GET"?"models":p.id==="anthropic"?"messages":"chat/completions");
+  if (!allowed) throw Error("Unexpected provider endpoint.");
   if (!(await available(c))) throw Error(unavailable);
   const controller = new AbortController(),
     abort = () => controller.abort();
@@ -158,18 +165,18 @@ export async function send(
       };
       controller.signal.addEventListener("abort", cancel);
       // A very fast refusal can arrive before the bridge resolves the request id.
-      const early: { requestId: number; deliver: () => void }[] = [];
-      let overflow = false,
-        received = 0;
+      const early = new Map<number,{events:(()=>void)[];size:number;overflow:boolean}>();
       function receive(requestId: number, deliver: () => void, size = 0) {
         if (controller.signal.aborted) return;
         if (id === undefined) {
-          received += size;
-          if (early.length >= 64 || received > 512 * 1024) {
-            overflow = true;
-            return;
+          let pending=early.get(requestId);
+          if (!pending) {
+            pending={events:[],size:0,overflow:false};
+            early.set(requestId,pending);
           }
-          early.push({ requestId, deliver });
+          pending.size+=size;
+          if (pending.events.length>=64 || pending.size>512*1024) pending.overflow=true;
+          else pending.events.push(deliver);
         } else if (id === requestId) deliver();
       }
       stop.push(
@@ -180,6 +187,10 @@ export async function send(
               try {
                 if (e.seq !== seq++) throw Error();
                 chunk(e.data);
+                if (complete?.()) {
+                  resolve();
+                  cancel();
+                }
               } catch {
                 reject(Error("Incomplete or invalid response."));
                 cancel();
@@ -200,12 +211,13 @@ export async function send(
         (r) => {
           if (!("requestId" in r)) return reject(Error(unavailable));
           id = r.requestId;
-          if (controller.signal.aborted || overflow) {
+          const pending=early.get(id);
+          early.clear();
+          if (controller.signal.aborted || pending?.overflow) {
             cancel();
             return;
           }
-          for (const e of early) if (e.requestId === id) e.deliver();
-          early.length = 0;
+          for (const deliver of pending?.events ?? []) deliver();
         },
         () => reject(Error("Request refused. Check the provider and request size.")),
       );
@@ -229,7 +241,7 @@ export async function send(
     active.delete(controller);
     signal?.removeEventListener("abort", abort);
     l.signal.removeEventListener("abort", abort);
-    if (!l.signal.aborted)
+    if (log && !l.signal.aborted)
       void change<Meta[]>(c, l, "ai-log", [], (rows) => {
         const entries = [meta, ...rows.filter(recent)].slice(0, 500);
         while (new TextEncoder().encode(JSON.stringify(entries)).length > 30000) entries.pop();

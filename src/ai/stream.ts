@@ -38,7 +38,7 @@ export function payload(p: Provider, question: string, posts: Attachment[], hist
     ...(anthropic
       ? { system, max_tokens: 4096, messages }
       : {
-          ...(p.id === "openai" ? { stream_options: { include_usage: true } } : {}),
+          ...(p.id === "openai" ? { max_completion_tokens:4096, stream_options: { include_usage: true } } : {max_tokens:4096}),
           messages: [{ role: "system", content: system }, ...messages],
         }),
   });
@@ -58,6 +58,7 @@ export function decoder() {
     done = false,
     tokens = 0,
     bytes = 0,
+    truncated = false,
     input = 0;
   function line(s: string) {
     if (!s.startsWith("data:")) return;
@@ -66,21 +67,32 @@ export function decoder() {
       done = true;
       return;
     }
-    const event = JSON.parse(value);
+    if (truncated) return;
+    let event;
+    try { event = JSON.parse(value); } catch { return; }
+    if (!event || typeof event!=="object") return;
     if (event.error || event.type === "error") throw Error("Provider interrupted the answer.");
     if (event.type === "message_stop") done = true;
     const text = event.choices?.[0]?.delta?.content ?? event.delta?.text;
     if (typeof text === "string") {
-      bytes += new TextEncoder().encode(text).length;
-      if (bytes > 131072) throw Error("Answer too long");
-      answer += text;
+      const encoded = new TextEncoder().encode(text);
+      if (bytes+encoded.length > 131000) {
+        answer += new TextDecoder().decode(encoded.subarray(0,131000-bytes),{stream:true});
+        truncated = true;
+      } else {
+        bytes += encoded.length;
+        answer += text;
+      }
     }
+    if (event.choices?.[0]?.finish_reason==="length" || event.delta?.stop_reason==="max_tokens") truncated=true;
+    if (truncated) answer+="\n\n[Answer truncated]";
     if (Number.isSafeInteger(event.message?.usage?.input_tokens)) input = event.message.usage.input_tokens;
     const n = event.usage?.total_tokens ?? event.usage?.output_tokens + input;
     if (Number.isSafeInteger(n) && n >= 0) tokens = n;
   }
   return {
     usage: () => tokens,
+    truncated: () => truncated,
     push(s: string) {
       buffer += s;
       const lines = buffer.split("\n");
@@ -90,7 +102,7 @@ export function decoder() {
     },
     finish() {
       if (buffer) line(buffer);
-      if (!done || !answer.trim()) throw Error("The answer was interrupted.");
+      if ((!done && !truncated) || !answer.trim()) throw Error("The answer was interrupted.");
       return { answer, tokens };
     },
   };
