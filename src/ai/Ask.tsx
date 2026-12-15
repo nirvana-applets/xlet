@@ -1,3 +1,4 @@
+import { AddProvider } from "./Settings";
 import { Check } from "./Check";
 import { enough } from "./pangram";
 import { useToast } from "../ui/feedback";
@@ -248,15 +249,7 @@ export function Ask({
         {!data && !error ? (
           <Skeleton label="Loading providers" />
         ) : !p ? (
-          <>
-            <p>{error || "Add a provider to start a chat."}</p>
-            <button className="button primary" onClick={configure}>
-              {draft ? "Back to draft" : "Provider settings"}
-            </button>
-            <button className="row" onClick={load}>
-              Retry
-            </button>
-          </>
+          <>{error && <p role="alert">{error}</p>}<AddProvider lease={l} done={load}/></>
         ) : (
           <>
             {posts.length > 1 && !resume && !chat && (
@@ -343,7 +336,7 @@ export function Ask({
                     your draft.
                   </p>
                 )}
-                <p>
+                {p.id==="demo"?<p>Demo shows a canned answer. Your question stays on this phone.</p>:<p>
                   Your question
                   {included.length
                     ? " and " + included.length + " attached posts (text, authors, links and available times)"
@@ -351,7 +344,7 @@ export function Ask({
                   {history.length ? " plus " + history.length + " previous messages" : ""} will leave this
                   phone and go directly to <b>{p.origin}</b>. Include protected posts only with permission.
                   Provider charges may apply.
-                </p>
+                </p>}
                 <details>
                   <summary>Preview exact request</summary>
                   <pre>{input?.body}</pre>

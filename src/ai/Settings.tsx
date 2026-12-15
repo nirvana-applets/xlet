@@ -31,7 +31,18 @@ import {
   type Settings,
 } from "./provider";
 import "./ai.css";
-export function AISettings({ lease: l }: { lease: Lease }) {
+export function AddProvider({lease, done, check=false}:{lease:Lease;done():void;check?:boolean}) {
+  const [adding,open]=useState(false);
+  return <>
+    <p>{check?"Check needs a Pangram key.":"Choose an AI provider or try Demo offline."}</p>
+    <button className="button primary" onClick={()=>open(true)}>Add a provider</button>
+    {adding && <Panel kind="sheet" title="AI providers" close={()=>open(false)}>
+      <AISettings lease={lease} initial={check?"pangram":""} saved={()=>{open(false);done();}}/>
+      <button className="row" onClick={()=>open(false)}>Back</button>
+    </Panel>}
+  </>;
+}
+export function AISettings({ lease: l, initial="", saved }: { lease: Lease; initial?:string; saved?:()=>void }) {
   const { boundary } = useAccount();
   const erasing=useRef(false);
   const [eraseState,markErase]=useState<"idle"|"busy"|"failed">("idle");
@@ -63,6 +74,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
       .catch(() => fail("Couldn’t read settings."));
   }
   useEffect(refresh, [l]);
+  useEffect(()=>{if(data && initial)open(initial);},[!!data,initial]);
   if (error)
     return (
       <button className="row" onClick={refresh}>
@@ -83,7 +95,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
         phone. Only Hacklet can read your saved key.
       </p>
       {!ready && <p role="status">{unavailable}</p>}
-      {catalog.filter(p=>!bedrock(p.id)||p===regions[0]).map((row) => {
+      {catalog.filter(p=>!saved || (initial==="pangram"?p.id==="pangram":p.id!=="pangram")).filter(p=>!bedrock(p.id)||p===regions[0]).map((row) => {
         const p=bedrock(row.id)?regions.find(r=>data.providers.some(x=>x.id===r.id))??row:row;
         const item = data.providers.find((x) => x.id === p.id);
         return (
@@ -103,7 +115,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
           />
         );
       })}
-      <SettingRow label="Set up" onPress={() => navigate({ screen: "setup", params: { label: "Set up" } })} />
+      {!saved && <><SettingRow label="Set up" onPress={() => navigate({ screen: "setup", params: { label: "Set up" } })} />
       <SettingRow
         label="Suggested questions"
         detail="Edit, add or reorder prompts"
@@ -182,8 +194,9 @@ export function AISettings({ lease: l }: { lease: Lease }) {
           </button>
         </Panel>
       )}
+      </>}
       {entry && (
-        <Editor key={entry.id} region={open}
+        <Editor saved={saved} key={entry.id} region={open}
           lease={l}
           ready={ready || panel==="demo"}
           id={entry.id}
@@ -227,6 +240,7 @@ export function AISettings({ lease: l }: { lease: Lease }) {
   );
 }
 function Editor({
+  saved,
   region,
   lease: l,
   ready,
@@ -235,6 +249,7 @@ function Editor({
   close,
 }: {
   lease: Lease;
+  saved?:()=>void;
   region(id:string):void;
   ready: boolean;
   id: string;
@@ -247,7 +262,7 @@ function Editor({
     [model, choose] = useState(
       previous?.model ??
         (bedrock(id)?awsModels[0]:undefined) ??
-        ({ pangram: "Pangram" } as Record<string, string>)[id] ??
+        ({ openai:"gpt-4.1-mini",anthropic:"claude-sonnet-4-6",xai:"grok-4.1-fast",openrouter:"openrouter/auto", pangram: "Pangram" } as Record<string, string>)[id] ??
         "",
     );
   const [note, report] = useState(""),
@@ -363,7 +378,7 @@ function Editor({
               : [...others, { ...s.providers.find((x) => x.id === id), ...item }],
         };
       });
-      close();
+      (saved??close)();
     } catch (e) {
       report(
         e instanceof Error && e.name === "Error"
@@ -382,7 +397,7 @@ function Editor({
         try {
           const demo=previous ?? {id,model:"Demo",origin,binding:crypto.randomUUID()};
           await save(c,l,s=>({...s,providers:[demo,...s.providers.filter(p=>p.id!==id)]}));
-          close();
+          (saved??close)();
         } catch { report("Couldn’t save Demo."); } finally { wait(false); }
       }}>Use Demo as default</button>
       {previous && <button className="row" disabled={busy} onClick={()=>void run("remove")}>Remove Demo</button>}

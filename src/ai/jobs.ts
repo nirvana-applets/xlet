@@ -78,7 +78,7 @@ function create(c: Hacklet, l: Lease) {
     if (l.signal.aborted || running.has(id)) return;
     if (old && (old.attempts >= 2 || old.provider !== p.binding || old.model !== p.model))
       throw Error("Original provider unavailable.");
-    const queue = navigator.onLine === false || running.size >= 5;
+    const queue = (p.id!=="demo" && navigator.onLine === false) || running.size >= 5;
     running.set(id, controller);
     const target = chat || crypto.randomUUID();
     let revision = old?.revision ?? 1,

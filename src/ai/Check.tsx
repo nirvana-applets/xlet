@@ -1,3 +1,4 @@
+import { AddProvider } from "./Settings";
 import { count } from "./stats";
 import { useState, useEffect, useRef } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
@@ -110,25 +111,10 @@ export function Check({
           ) : (
             <p>Loading…</p>
           )
+        ) : !provider ? (
+          <AddProvider check lease={l} done={()=>refresh(retry+1)}/>
         ) : !enough(text) ? (
           <p>Too short to check reliably · 50 words minimum</p>
-        ) : !provider ? (
-          <>
-            <p>Set up Pangram for a private writing estimate.</p>
-            <button
-              className="row"
-              onClick={() => {
-                close();
-                navigate({
-                  screen: "ai-settings",
-                  params: { label: "AI and integrations" },
-                  skipGuard: true,
-                });
-              }}
-            >
-              Provider settings
-            </button>
-          </>
         ) : (
           <>
             <p>

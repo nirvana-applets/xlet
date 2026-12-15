@@ -1,4 +1,6 @@
+import { AddProvider } from "./Settings";
 import { flushSync } from "react-dom";
+import { settings } from "./provider";
 import { LinkPicker } from "./Link";
 import { count } from "./stats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -26,6 +28,9 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
     db = chats(c, l),
     store = jobs(c, l),
     { show } = useToast();
+  const [missing,markMissing]=useState(false);
+  function providers(){void settings(c,l).then(s=>markMissing(!s.providers.some(p=>p.id!=="pangram")),()=>{});}
+
   const events = useSyncExternalStore(store.subscribe, store.get);
   const [rows, set] = useState<Chat[]>([]),
     [current, select] = useState<Chat>(),
@@ -34,6 +39,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
     [error, fail] = useState(""),
     [busy, wait] = useState(true),
     [panel, open] = useState("");
+  useEffect(providers,[l,panel]);
   const [q, search] = useState(""),
     [filter, choose] = useState("All"),
     [title, name] = useState(""),
@@ -164,6 +170,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
   const header = (
     <>
       <Queue lease={l} />
+      {missing && <div className="ai"><AddProvider lease={l} done={providers}/></div>}
       <div className="ai">
         <button
           className="button primary"
