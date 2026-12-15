@@ -9,7 +9,7 @@ import { observeEdit } from "./edit";
 import { observeRelationship } from "./relationship";
 import { observeProfile } from "./profile";
 import { observeCompose, retireComposer } from "./compose";
-import { observeOptions } from "./options";
+import { observeOptions, observeSocial } from "./options";
 import { observeEngagement } from "./engagement";
 import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { observeArticles } from "./articles";
@@ -67,6 +67,7 @@ export function observeViewer(page: PageRuntime) {
   enableSettings(()=>owner);
   observeEdit(page,()=>owner,()=>name);
   const userIds=new Map<string,string>();
+  observeSocial(page,handle=>userIds.get(handle));
   observeRelationship(page,()=>owner,()=>name,handle=>userIds.get(handle));
   observeCompose(page,()=>owner);
   observeOptions(page,()=>owner,()=>name);

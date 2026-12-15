@@ -1,3 +1,6 @@
+import {AccountActions} from "./AccountActions";
+import {Icon} from "../../ui/Icon";
+import {UserRow} from "./UserRow";
 import {ProfileLink} from "../../ui/Outside";
 import {acquire,kept} from "../../data";
 import { bioEdits } from "../../write/relationship";
@@ -21,12 +24,26 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
   const {navigate}=useRouter();
   const journal=useContext(RecoveryContext)!;
   const {show}=useToast();
+  const [menu,openMenu]=useState(false);
+  const [options,setOptions]=useState<string[]>();
   const [confirm,ask]=useState(false);
   const [busy,work]=useState(false);
   const [unknown,lock]=useState(false);
   const filter=profileScope(path);
   const cached=filter?kept<Person,Profile>(lease,list?"people":"profile",filter):undefined;
   const [info,set]=useState<Profile|undefined>(cached?.value??undefined);
+  const account=info?.handle;
+  useEffect(()=>{
+    if(!menu||!account)return;
+    let live=true;
+    const ctx=client.context("primary");
+    const args={target:"profile:"+account.toLowerCase(),owner:lease.owner,handle:account};
+    setOptions(undefined);
+    const task=ctx.invoke("openOptions",args).then(async r=>r.outcome==="observed"?
+      (await ctx.invoke<string[]>("optionList",args)).value??[]:[]).catch(()=>[]);
+    void task.then(rows=>{if(live)setOptions(rows);});
+    return ()=>{live=false;void task.then(()=>ctx.invoke("closeOptions",args)).catch(()=>{});};
+  },[menu,account,lease,client]);
   const [rows,people]=useState<readonly Person[]>(cached?.items??[]);
   const [failed,fail]=useState(false);
   const [revision,refresh]=useState(0);
@@ -72,7 +89,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           if(result.outcome!=="observed" || result.value?.blocked)miss(true);
         }catch{miss(true);}finally{page(false);}
       }} refresh={retry} reveal={()=>{}} empty="No accounts" busy={paging}
-      render={person=><button className="row" onClick={()=>navigate({url:"/"+person.handle,sameDocument:true})}>{person.avatar&&<img loading="lazy" decoding="async" width={40} height={40} referrerPolicy="no-referrer" className="portrait" src={person.avatar} alt=""/>}<span>{person.name}<small>@{person.handle}</small></span></button>}/>:loading}
+      render={person=><UserRow person={person} lease={lease}/>}/>:loading}
   </>;
   if (!info || !filter) return loading;
   const own=lease.handle===info.handle.toLowerCase();
@@ -95,6 +112,12 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
     <div className="cover">{info.banner&&<img decoding="async" loading="eager" width={600} height={200} alt="" src={info.banner} referrerPolicy="no-referrer"/>}</div>
     <div className="profile-summary">
       <div className="profile-actions">{info.avatar?<img decoding="async" loading="eager" width={82} height={82} alt="" src={info.avatar} referrerPolicy="no-referrer"/>:<span/>}
+        <button className="icon-button" aria-label="Profile options" onClick={()=>openMenu(true)}><Icon name="more-h"/></button>
+        {menu&&<Panel title="Profile options" kind="sheet" close={()=>openMenu(false)}>
+          <button className="row" onClick={()=>void client.share({url:"https://x.com/"+info.handle}).catch(()=>show({text:"Couldn’t share profile"}))}><Icon name="share"/>Share profile</button>
+          <button className="row" onClick={()=>{openMenu(false);navigate({url:base+"/lists",sameDocument:true,skipGuard:true});}}><Icon name="list"/>View Lists</button>
+          {!own && (options?<AccountActions handle={info.handle} lease={lease} scope={"profile:"+info.handle.toLowerCase()} options={options} close={()=>openMenu(false)}/>:<p role="status">Checking actions…</p>)}
+        </Panel>}
         {own && info.bio!==undefined && <button className="button secondary" onClick={()=>{
           bioEdits.set(lease,{original:info.bio!,value:info.bio!});go("/settings/profile");
         }}>Edit bio</button>}

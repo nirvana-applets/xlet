@@ -1,4 +1,4 @@
-export type Person={id:string;handle:string;name:string;avatar?:string;bio?:string};
+export type Person={id:string;handle:string;name:string;avatar?:string;bio?:string;isFollowing?:boolean};
 export type Profile=Person & {banner?:string;followers?:number;following?:number;location?:string;link?:string;joined?:string;tabs:string[];state?:string;relationship?:string};
 export function profileScope(path:string) {
   const parts=path.match(/^\/(\w{1,15})(?:\/(with_replies|media|likes|highlights|articles|videos|reposts|followers|following|verified_followers|followers_you_follow))?$/);

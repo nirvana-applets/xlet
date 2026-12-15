@@ -168,3 +168,9 @@ The approved usability plan extends 0024 and supersedes the per-document require
 ## decision-0029 · 2026-12-15 · Preparation and local dismissal
 
 The owner requested recovery from failed preparation and per-entry dismissal. A replaced document can interrupt a read before a control is ready. Reacquire the document and verify the viewer and exact target during preparation only. Once activation begins, never replay it. Dismiss removes a single inactive journal entry for the current lease and its unknown marker. It makes no claim about the remote outcome and sends nothing to X.
+
+## decision-0030 · 2026-12-15 · Menu scope and report safety
+
+Read the website menu for one exact post or profile under the current lease. Only expose mapped actions. For account changes require a unique handle, matching operation and target evidence. A later Check reads the reopened menu without clicking the action again.
+
+The owner prohibited report submission. Revision 230 violated that constraint during verification. The website submitted immediately on Next after a category selection. Treat every advancement as potentially final. Remove Report and the preparation and advancement commands. Do not probe further on a live account. A safe implementation needs an isolated fixture or an explicitly non-submitting environment.

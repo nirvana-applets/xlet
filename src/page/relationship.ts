@@ -1,6 +1,6 @@
 import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
-import {profileButtons,relationshipLabel} from "./profile";
+import {personButton,profileButtons,relationshipLabel} from "./profile";
 import {signedOut} from "./identity";
 
 let viewerHandle:()=>string|undefined=()=>undefined;
@@ -8,10 +8,15 @@ let viewer:()=>string|null=()=>null;
 let attempt:{a:Attempt;time:number;matched:boolean}|undefined;
 function owns(doc:Document,a:Attempt) {
   return !!viewer() && a.owner==="x_"+viewer() && /^\w{1,15}$/.test(a.target) &&
-    doc.location.pathname.toLowerCase()==="/"+a.target.toLowerCase() && !signedOut(doc);
+    (doc.location.pathname.toLowerCase()==="/"+a.target.toLowerCase() ||
+      /^\/(?:search|\w+\/(?:following|followers|verified_followers|followers_you_follow))$/.test(doc.location.pathname)) && !signedOut(doc);
 }
 function button(doc:Document,a:Attempt,on:boolean) {
   if (!owns(doc,a) || !viewerHandle() || viewerHandle()===a.target.toLowerCase()) return;
+  if (doc.location.pathname.toLowerCase()!=="/"+a.target.toLowerCase()) {
+    const row=personButton(doc,a.target);
+    return row && relationshipLabel(row,a.target)===(on?"Following":"Follow")?row:undefined;
+  }
   const candidates=profileButtons(doc,a.target).filter(n=>relationshipLabel(n,a.target)===(on?"Following":"Follow"));
   if (candidates.length===1) return candidates[0];
 }
@@ -65,7 +70,8 @@ export function observeRelationship(page:PageRuntime,owner:()=>string|null,handl
       }
       // X's friendship endpoint may return the old following flag. Require the
       // exact operation, numeric response target and current inverse control.
-      if (target) slot.matched=!!expected && expected===target;
+      if (target) slot.matched=expected?expected===target:
+        resultName===slot.a.target.toLowerCase() && /^\d+$/.test(target) && resultId===target;
       else slot.matched=(!!expected && resultId===expected) || (resultName===slot.a.target.toLowerCase() && state===following);
     } catch { /* Unmatched status. */ }
   },{requestBody:true});

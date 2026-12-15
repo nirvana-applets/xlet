@@ -1,3 +1,4 @@
+import {AccountActions} from "../profile/AccountActions";
 import {PrivateRow} from "../../ai/Ask";
 import type {PostEvents} from "../../ui/PostCell";
 import { setTarget } from "../../write/compose";
@@ -25,12 +26,13 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   const [busy,setBusy]=useState(false);
   const [unknown,setUnknown]=useState(false);
   useEffect(()=>{
-    if (kind!=="more" || !own || !lease) return;
+    if (kind!=="more" || !lease) return;
     const ctx=client.context("primary");
     const args={owner:lease.owner,target:post.id,handle:post.author.handle};
     let live=true;
     const closeSite=()=>ctx.invoke("closeOptions",args).catch(()=>{});
-    const task=ctx.invoke("openOptions",args).then(async result=>{
+    const task=ctx.invoke<{blocked?:boolean;row?:boolean;button?:boolean}>("openOptions",args).then(async result=>{
+      if (result.value?.blocked) {client.debug("options.missing",{row:!!result.value.row,button:!!result.value.button});return [];}
       if (result.outcome!=="observed" || lease.signal.aborted) return [];
       return (await ctx.invoke<string[]>("optionList",args)).value??[];
     }).catch(()=>[]);
@@ -63,14 +65,15 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       {!post.ad&&<button className="row" onClick={()=>{close();file(post);}}><Icon name="bookmark"/>File in Keep</button>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={share}><Icon name="share"/>Share via…</button>
-      <button className="row" onClick={()=>{close();navigate({screen:"gap",params:{label:"Send via Messages"}});}}><Icon name="mail"/>Send via Messages</button>
       <button className="row" disabled={post.actions?.bookmark==="pending"} onClick={e=>{close();toggle(post,"bookmark",e.nativeEvent);}}>
         <Icon name="bookmark"/>{post.actions?.bookmark==="on"?"Remove Bookmark":post.actions?.bookmark==="unknown"?"Check Bookmark":"Bookmark"}</button>
     </>}
     {kind==="more" && <>
       {menu.events&&menu.related&&<PrivateRow post={post} events={menu.events} related={menu.related}/>}
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
-      {own && !options && <p role="status">Checking available actions…</p>}
+      {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
+      <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/quotes",sameDocument:true,skipGuard:true});}}><Icon name="chart"/>View post engagements</button>
+      {!options && <p role="status">Checking available actions…</p>}
       {confirm ? <>
         <h2>{confirm==="delete"?"Delete this post?":confirm==="pin"?"Pin to your profile?":"Unpin from your profile?"}</h2>
         <p>{confirm==="delete"?"This can’t be undone.":"This changes the post shown at the top of your profile."}</p>

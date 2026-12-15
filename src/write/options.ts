@@ -1,9 +1,38 @@
 import type { Hacklet } from "hacklet/sdk";
-import type { Boundary } from "../account/boundary";
+import type { Boundary,Lease } from "../account/boundary";
 import type { Attempt, Driver, Journal } from "./journal";
 
+export const menuScopes=new WeakMap<Lease,Map<string,string>>();
 export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,verifyPost:Driver["read"]) {
   const ctx=client.context("primary");
+  const scope=(a:Attempt)=>{
+    const lease=boundary.get().lease;
+    return lease && lease.owner===a.owner?menuScopes.get(lease)?.get(a.target):undefined;
+  };
+  const social:Driver["locate"]=async a=>(await ctx.invoke<Attempt>("socialLocate",{...a,scope:scope(a)})).value??null;
+  for (const action of ["mute","block","menuFollow"]) journal.register(action,{
+    locate:social,validate:social,
+    async activate(a) {
+      const lease=boundary.get().lease;
+      const owns=()=>!!lease && boundary.current(lease) && lease.owner===a.owner;
+      const result=await client.actions.perform(a.owner,action+":"+a.target,!!a.desired[action],owns,async receipt=>{
+        const r=await ctx.invoke<{blocked:boolean}>("socialChange",{...a,scope:scope(a),receipt},{deadlineMs:9000});
+        if(!owns())return "unknown";
+        if(r.value?.blocked || (r.outcome==="failed" && !r.completedSteps))return "reject";
+        return r.outcome==="observed"?"confirm":"unknown";
+      },state=>state);
+      return result.state==="unknown"?null:{...a,fields:a.desired,rejected:result.state==="reject"?[action]:[]};
+    },
+    async read(a) {
+      const target=scope(a);
+      if (!target) return null;
+      const options=(await ctx.invoke<string[]>("optionList",{...a,target})).value;
+      const verb=action==="menuFollow"?"follow":action;
+      if (!options || options.includes(verb)===options.includes("un"+verb))return null;
+      const on=options.includes("un"+verb);
+      return {...a,fields:{[action]:on},rejected:on===a.desired[action]?[]:[action]};
+    },
+  });
   const locate:Driver["locate"]=async a=>(await ctx.invoke<Attempt>("locateOption",a)).value??null;
   const driver:Driver={
     locate,validate:locate,

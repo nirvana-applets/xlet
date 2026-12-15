@@ -38,6 +38,10 @@ export function people(doc:Document) {
     if (!match || rows.has(match[2])) continue;
     rows.set(match[2],{id:match[2],handle:match[2],name:match[1].trim(),avatar:imageUrl(cell.querySelector("img")?.src)});
   }
+  for (const person of rows.values()) {
+    const button=personButton(doc,person.handle);
+    if (button) person.isFollowing=relationshipLabel(button,person.handle)==="Following";
+  }
   return [...rows.values()];
 }
 function mediaTiles(doc:Document,handle:string) {
@@ -57,6 +61,7 @@ function decode(user:Record<string,any>):Profile|undefined {
   const handle=core.screen_name??legacy.screen_name;
   if (typeof handle!=="string" || !/^\w{1,15}$/.test(handle)) return;
   return {id:handle,handle,name:String(core.name??legacy.name??handle).slice(0,80),tabs:[],
+    isFollowing:user.relationship_perspectives?.following??legacy.following,
     avatar:imageUrl(user.avatar?.image_url??legacy.profile_image_url_https),banner:imageUrl(legacy.profile_banner_url??user.profile_banner?.image_url),
     bio:String(user.profile_bio?.description??legacy.description??"").slice(0,500),
     location:String(user.location?.location??legacy.location??"").slice(0,100),
@@ -70,6 +75,15 @@ export function relationshipLabel(el:Element,handle:string) {
   if (match) return /^(Following|Unfollow)$/i.test(match[1])?"Following":match[1];
   const text=el.textContent?.trim();
   return text && /^(Follow|Following|Pending|Edit profile)$/.test(text)?text:undefined;
+}
+export function personButton(doc:Document,handle:string) {
+  if (!/^\w{1,15}$/.test(handle))return;
+  const found=[...doc.querySelectorAll('button[aria-label],[role=button][aria-label]')].filter(el=>{
+    const label=el.getAttribute("aria-label")??"";
+    return !el.closest("article,nav,[role=dialog],aside") &&
+      /^(Follow|Following|Unfollow) @/i.test(label) && label.split("@")[1]?.toLowerCase()===handle.toLowerCase();
+  });
+  return found.length===1?found[0]:undefined;
 }
 export function profileButtons(doc:Document,handle:string) {
   const tabs=doc.querySelector('[role=tablist]');
@@ -100,6 +114,10 @@ function relationshipRows(doc:Document) {
     const id=handle.toLowerCase();
     const name=cell.textContent?.split("@")[0].trim().slice(0,80)||handle;
     rows.set(id,{id,handle,name,avatar:imageUrl(cell.querySelector("img")?.src)});
+  }
+  for (const person of rows.values()) {
+    const button=personButton(doc,person.handle);
+    if (button) person.isFollowing=relationshipLabel(button,person.handle)==="Following";
   }
   return [...rows.values()];
 }
@@ -140,6 +158,10 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
     const info:Profile={...(profile??{id:handle,handle,name:handle}),tabs,state};
     info.joined??=doc.querySelector('[data-testid="UserJoinDate"] time')?.getAttribute("datetime")??
       doc.querySelector('[data-testid="UserJoinDate"]')?.textContent?.trim().replace(/^Joined\s+/i,"");
+    const webLink=[...doc.querySelectorAll<HTMLAnchorElement>('a[href^="https://"],a[href^="http://"]')]
+      .find(a=>!a.closest("article,aside,nav,header,[role=tablist]") && a.origin!=="https://x.com" &&
+        a.compareDocumentPosition(doc.querySelector("[role=tablist]")??doc.body)&4);
+    info.link??=webLink?.href;
     const header=profileButtons(doc,handle);
     info.relationship=header.map(b=>relationshipLabel(b,handle)).find(Boolean);
     const response=pending.get(key);
