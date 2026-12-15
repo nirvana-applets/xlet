@@ -14,10 +14,10 @@ function alerts(doc:Document,key:string) {
   const href=tab?.getAttribute("href");
   if (!tab || (href?href!==doc.location.pathname:!tab.textContent?.trim().toLowerCase().startsWith(key.slice(7)))) return;
   const rows=new Map<string,Entry>();
-  for (const el of [...doc.querySelectorAll('[data-testid=notification],[role=listitem],[role=link]:has(img)')].slice(0,80)) {
+  for (const el of [...doc.querySelectorAll('[data-testid=notification],[data-notification-type],[data-notification-id],[role=listitem],[role=link]:has(img)')].slice(0,80)) {
     if (el.closest("article,nav,aside,[role=tablist]") || el.querySelector("article")) continue;
     const title=(el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.textContent)?.trim().slice(0,350);
-    if (!title || !el.matches("[data-testid=notification],[data-notification-id]") && !/liked|reposted|followed|mentioned|posted|replied|quoted|notification|login|sign.in|new post/i.test(title)) continue;
+    if (!title || !el.matches("[data-testid=notification],[data-notification-id],[data-notification-type]") && !el.querySelector("[data-icon]")) continue;
     const urls=[el,...el.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"");
     const people=[...new Set(urls.filter(h=>/^\/\w{1,15}$/.test(h)).map(h=>h.slice(1)))].slice(0,15);
     const path=urls.find(h=>/^\/\w{1,15}\/status\/\d{1,20}$/.test(h));
