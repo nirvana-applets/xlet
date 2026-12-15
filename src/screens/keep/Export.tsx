@@ -182,12 +182,12 @@ export function Export({
     : format(rows.slice(0, 1), folders, kind, notes);
   return (
     <Panel kind="sheet" title="Export" close={close}>
-      <h2>Export · {chats ? chats.length + " chats" : rows.length + " saved copies"}</h2>
+      <h2>{chats ? (chats.length === 1 ? "Export chat" : "Export " + chats.length + " chats") : "Export · " + rows.length + " saved copies"}</h2>
       <div className="keep-rail">
         {(Object.keys(formats) as Format[])
           .filter((f) => !chats || f === "Markdown" || f === "JSON")
           .map((f) => (
-            <button key={f} disabled={busy || ready} aria-pressed={kind === f} onClick={() => choose(f)}>
+            <button key={f} disabled={busy || ready} aria-pressed={kind === f} onClick={() => { report(""); choose(f); }}>
               {f}
             </button>
           ))}
@@ -218,7 +218,9 @@ export function Export({
       )}
       <h3>First item</h3>
       <pre className="keep-preview">{preview.slice(0, 550)}</pre>
-      <small>Up to 500 loaded copies. Text only. PDF, archives and embedded media unavailable.</small>
+      <small>{chats
+        ? "Full conversation text and attached post links. PDF and image cards are unavailable."
+        : "Up to 500 loaded copies. Text only. PDF, archives and embedded media unavailable."}</small>
       <p role="status">{status}</p>
       {!client.limits.fileTransfer ? (
         <button

@@ -616,7 +616,7 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | L2 | P0 | A7 | built, All and Unfiled counts | phone observed |
 | L3 | P0 | A7 | partial, File separate, X toggle integration unverified | phone observed |
 | L4 | P0 | A7 | built, inline create and selection | phone observed |
-| L5 | P0 | A7 | partial, selected six, deletion stopped before submit | phone observed |
+| L5 | P0 | A7 | partial, six unfiled copies removed with notes, zero remaining | phone observed |
 | L6 | P0 | A7 | local service only, no remote sync | phone observed |
 | L7 | P0 | A7 | bounded search text and folder matches | phone observed |
 | L8 | P0 | A7 | partial, five imported, paused without false completion | phone observed |
@@ -624,41 +624,41 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | L10 | P2 | A7 | blocked, flat service | static |
 | L11 | P0 | A7 | built, folder removal preserved copy | phone observed |
 | ARCH-1 | P0 | A7 | create-only text snapshot with source, time and namespace | phone observed and synthetic |
-| E1 | P0 | A7 | partial, JSON and Markdown for loaded chats | synthetic |
+| E1 | P0 | A7 | partial, preview and file save for one chat | phone observed |
 | E2 | P0 | A7 | Links, Markdown, CSV | synthetic |
 | E3 | P0 | A7 | partial, JSON saved, no chats or live flags | phone observed |
 | E4 | P0 | A7 | blocked, PNG cards absent | static |
 | E5 | P1 | A7 | partial, text Markdown only | synthetic |
-| E6 | P0 | A7 | partial, JSON and Markdown for loaded chats | synthetic |
-| E7 | P1 | A7 | partial, Markdown and JSON saved from one conversation | phone observed |
+| E6 | P0 | A7 | partial, Markdown and JSON saved in Light, PDF unavailable | phone observed |
+| E7 | P1 | A7 | blocked, answer image cards absent | static |
 | E8 | P0 | A7 | partial, foreground transfer and cancel, no archive | phone observed |
 | E9 | P0 | A7 | blocked, no image cards | static |
 | E10 | P0 | A7 | saved copy status, no live overlay | synthetic |
 | E11 | P1 | A7 | blocked, no background jobs | static |
 | A1 | P0 | A8 | partial, provider list and native OpenAI key entry in Light | phone observed |
-| A2 | P0 | A8 | built, connection and storage journeys unverified | static |
-| A3 | P0 | A8 | built, synthetic early refusal handled | synthetic |
+| A2 | P0 | A8 | partial, native entry and replacement, default model | phone observed |
+| A3 | P0 | A8 | partial, sample refusal for Pangram | phone observed |
 | A4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A5 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A6 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A7 | P1 | A8 | partial, optional blended rates and reported tokens only | synthetic |
 | A8 | P1 | A8 | partial, optional blended rates and reported tokens only | synthetic |
-| A9 | P0 | A8 | built, connection and storage journeys unverified | static |
+| A9 | P0 | A8 | partial, both test providers returned to Add, retention on removal unverified | phone observed |
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
-| C1 | P0 | A8 | partial, virtual messages and code blocks, limited Markdown | synthetic |
-| C2 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C1 | P0 | A8 | partial, generic question and Stop, successful answers unverified | phone observed |
+| C2 | P0 | A8 | partial, empty and populated Recents | phone observed |
 | C3 | P0 | A8 | partial, generated titles and confirmed deletion in Light | phone observed |
 | C4 | P0 | A8 | partial, link validation and Keep picker, fresh act landing unverified | synthetic |
 | C5 | P1 | A8 | blocked, images and notifications unavailable | static |
-| C6 | P1 | A8 | partial, local chat and pill, device journeys unverified | static |
+| C6 | P1 | A8 | partial, two questions survived restart, sync unavailable | phone observed |
 | C7 | P1 | A8 | built, connection and storage journeys unverified | static |
 | C8 | P0 | A8 | built, no remote tools or actions | static |
-| K1 | P0 | A8 | built, only on opened posts | static |
-| K2 | P0 | A8 | partial, review each send, selectable replies, no images | static |
+| K1 | P0 | A8 | partial, opened post exposed Ask | phone observed |
+| K2 | P0 | A8 | partial, prompt to review, transmission unverified | phone observed |
 | K3 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K4 | P0 | A8 | partial, review each send, selectable replies, no images | static |
-| K5 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| K6 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
+| K5 | P0 | A8 | partial, thinking and failed pill across themes | phone observed |
+| K6 | P0 | A8 | partial, failure sheet and provider settings | phone observed |
 | K7 | P0 | A8 | partial, attributed copies, phone landing unverified | static |
 | K8 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
 | K9 | P0 | A8 | partial, recovery and partition cancellation exercised | synthetic |
@@ -680,14 +680,14 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | V11 | P2 | A8f | built, bounded author context and local results | synthetic |
 | PRIV-1 | P0 | A8 | built, locked actions and first three hints | static |
 | PRIV-2 | P0 | A8 | built, media and folder holds | static |
-| PRIV-3 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
+| PRIV-3 | P0 | A8 | partial, question review and named destination | phone observed |
 | PRIV-4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | SETUP-1 | P0 | A8 | partial, Home invitation and setup choices in Light | phone observed |
 | SETUP-2 | P0 | A8 | built, phone acceptance pending | static |
 | AISET-1 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
 | AISET-2 | P0 | A8 | partial, provider, prompts, usage, Keep and local settings | static |
 | STATS-1 | P1 | A9 | partial, local counts screen in Light | phone observed |
-| SUG-1 | P1 | A9 | built, user review required | static |
+| SUG-1 | P1 | A9 | partial, preference and destination, inference unverified | phone observed |
 | SEM-1 | P1 | A9 | deferred, no meaning index | static |
 | ASKF-1 | P1 | A9 | partial, selected Keep copies and loaded reply digest | static |
 | DIG-1 | P1 | A9 | partial, loaded fields and posts only, no since-last-open cursor | static |
@@ -979,3 +979,16 @@ Revisions 163–166, Light. Hacklet listed chats and library. Chat showed empty 
 - Changes. Unmount the confirmation before asking the router to go back. Otherwise its leave guard consumes Back and leaves deleted text visible.
 - Decisions. Preserve the caller and existing confirmation. Only pop after the service accepts deletion.
 - Verification. Revision 166 kept the deleted thread onscreen. Revision 167 returned directly to empty Recents after deleting the remaining test chat. Android reported both Markdown and JSON saves for a generic conversation on revision 166. Applet check, types, build and install passed. JavaScript gzip 161857 and 46973 bytes. No assistant answer verified.
+
+### fix/(export): describe chat files separately from Keep copies
+
+- Goal. Explain what a chat file contains and avoid reporting the previous format’s result.
+- Changes. Use a singular heading for one chat and a count for several. Describe conversation text and links separately from the Keep limit. Clear status on format change.
+- Decisions. Keep PDF and image card limitations explicit. E6 covers transcript files. E7 remains blocked.
+- Verification. Revision 168, Light. Stopped a generic request, opened its chat, prepared Markdown, cancelled in Android, switched to JSON and verified the preview changed and the old status disappeared. Deleted the chat and removed the dummy provider. Applet check, typecheck, build and install passed. JavaScript gzip 161916 and 46973 bytes, combined foreground script and CSS gzip 169943 bytes.
+
+#### Phone evidence across revisions 163–168
+
+Light, Dim and Lights out reached provider settings, setup, stats, local mute controls, review, refusal pill and sheet, conversation, export preparation and confirmed deletion. Light also covered native key entry, replacement, removal, retry warning and limit, restart persistence, Stop, Android save of Markdown and JSON, a local phrase saved and removed, and six unfiled copies removed with notes. Pangram rejected a sample in Light and Lights out. Dim reached the sample test. Suggestion preference toggled on and off. Post Ask stopped at review. A short post disabled Check. No private post was sent.
+
+Light regression reached both Home timelines, post detail, reply confirmation cancelled, profile Posts, Replies and Media, Explore and search results, notification tabs, History Bookmarks, Lists, Messages unlock disclosure cancelled, Communities, settings, video viewer, Quiet, Keep and Chat. No live X writes. The Android file picker offered no delete action for a saved export. Device exports remain. No proof of full visual parity, startup or frame budgets, every tab’s data, offline recovery, folder inference, live post transmission, successful answers or real-key behavior.
