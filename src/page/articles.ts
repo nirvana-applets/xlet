@@ -1,43 +1,97 @@
-import { readBatch, type PageRuntime } from "hacklet/sdk/page";
+import { readBatch, type Command, type PageRuntime } from "hacklet/sdk/page";
 import { imageUrl, type Post } from "../shared/post";
 
 // Only collect visible articles, never treat a virtualized DOM window as a full timeline.
 export function articles(doc:Document): Post[] {
   const rows = new Map<string,Post>();
-  for (const node of Array.from(doc.querySelectorAll("main article")).slice(0,40)) {
+  for (const node of Array.from(doc.querySelectorAll("article")).slice(0,40)) {
     const link = node.querySelector("a[href*='/status/'] time")?.closest("a") ?? node.querySelector("a[href*='/status/']");
     const target = link?.getAttribute("href")?.match(/^\/([A-Za-z0-9_]{1,15})\/status\/(\d{1,20})$/);
     const text = node.querySelector('[id$="-text"],[data-testid="tweetText"]')?.textContent?.trim();
-    if (!target || !text || rows.has(target[2])) continue;
+    if (!target || rows.has(target[2])) continue;
     const [,handle,id] = target;
     const name = node.querySelector('[id$="-author"],[data-testid="User-Name"]')?.textContent?.split("@")[0].trim().slice(0,80);
     const ad = !!node.closest('[data-testid="placementTracking"]') ||
       Array.from(node.querySelectorAll("span")).some(el => /^(Ad|Promoted)$/.test(el.textContent?.trim() ?? ""));
     const avatar = imageUrl(node.querySelector('img[src*="/profile_images/"]')?.getAttribute("src") ?? undefined);
-    rows.set(id,{id,author:{name:name || handle,handle,...(avatar ? {avatar} : {})},text:text.slice(0,4000),ad});
+    const media=Array.from(node.querySelectorAll("img[src*='/media/'],video[poster]")).slice(0,4).flatMap(el=>{
+      const poster=imageUrl(el.getAttribute("poster") ?? el.getAttribute("src") ?? undefined);
+      return poster ? [{poster,kind:el.matches("video")?"video" as const:"image" as const,alt:el.getAttribute("alt")??""}]:[];
+    });
+    rows.set(id,{media,id,author:{name:name || handle,handle,...(avatar ? {avatar} : {})},text:text?.slice(0,4000) ?? "",truncated:!!node.querySelector('button[aria-label="Show more"]'),ad});
   }
   return [...rows.values()];
 }
 
+import { timeline } from "./timeline";
+const tab = '[role="tab"]';
+function selected(doc:Document) {
+  const name = doc.querySelector(tab+'[aria-selected=true]')?.textContent?.trim();
+  return name?.startsWith("For you") ? "for-you" : name?.startsWith("Following") ? "following" : null;
+}
+function scope(doc:Document) {
+  return doc.location.pathname==="/home" ? selected(doc) : doc.location.pathname.match(/\/status\/(\d+)/)?.[1];
+}
+export const selectTimeline:Command = ({document:doc},args) => {
+  const filter=args?.filter;
+  if (doc.location.pathname!=="/home" || !["for-you","following"].includes(filter)) return {blocked:true};
+  if (selected(doc)===filter && !args.refresh) return {satisfied:true};
+  const text=filter==="for-you"?"For you":"Following";
+  const tabs=Array.from(doc.querySelectorAll(tab));
+  const nth=tabs.findIndex(node=>node.textContent?.trim().startsWith(text));
+  if (nth<0) return {blocked:true};
+  return {steps:[{op:"click",target:{css:tab,nth}}],
+    guard:()=>doc.location.pathname==="/home" && doc.querySelectorAll(tab)[nth]?.textContent?.trim().startsWith(text),until:()=>selected(doc)===filter,deadlineMs:4500};
+};
+export const morePosts:Command = ({document:doc},args) => {
+  const guard=()=>scope(doc)===args.filter;
+  const last=Array.from(doc.querySelectorAll("article")).at(-1);
+  if (!guard() || !last) return {blocked:true};
+  const y=Math.round(last.getBoundingClientRect().bottom+(doc.defaultView?.scrollY ?? 0));
+  return {steps:[{op:"scroll",to:{y}}],guard,until:()=>Array.from(doc.querySelectorAll("article")).at(-1)!==last,deadlineMs:8000};
+};
+
 export function observeArticles(page:PageRuntime, viewer:()=>string|null) {
-  let observer: MutationObserver | undefined;
-  const batch = readBatch(() => {
-    const owner = viewer();
-    if (!owner || page.location.pathname !== "/home") return;
-    const selected = page.document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim();
-    const filter = selected === "For you" ? "for-you" : selected === "Following" ? "following" : null;
-    if (!filter) return;
-    const rows = articles(page.document);
-    if (rows.length) page.feed("articles",owner+"-"+filter).publish(rows.map(value => ({key:value.id,value})), {replace:true});
+  const pending=new Map<string,ReturnType<typeof timeline>>();
+  const seen=new Set<string>();
+  const last=new Map<string,string>();
+  const batch=readBatch(() => {
+    const owner=viewer(), doc=page.document, key=scope(doc);
+    if (!owner || !key) return;
+    const response=pending.get(key);
+    if (!response && page.net.supported && (seen.has(key) || !/^\d+$/.test(key))) return;
+    const posts=response?.rows.length || response?.end ? response.rows : articles(doc);
+    if (!posts.length && !response?.end) return;
+    if (!response) {
+      const signature=JSON.stringify(posts);
+      if (last.get(key)===signature) return;
+      if (last.size>=8) last.clear();
+      last.set(key,signature);
+    }
+    if (/^\d+$/.test(key) && !seen.has(key) && !posts.some(p=>p.id===key)) return;
+    if (response) { pending.delete(key); if (seen.size>=32) seen.clear(); seen.add(key); }
+    page.feed("articles",owner+"-"+key).publish(posts.map(value=>({key:value.id,value})),
+      {replace:!!response && !response.append,...(response?.end ? {complete:true}:{})});
   });
-  page.onDocument(doc => {
-    observer?.disconnect();
-    batch.cancel();
-    if (page.location.pathname !== "/home") return;
-    const main = doc.querySelector("main");
-    if (!main) return;
-    observer = new MutationObserver(() => { if (viewer()) batch.schedule(); });
-    observer.observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-selected"]});
+  page.net.tap(["/HomeTimeline","/HomeLatestTimelineQuery","/TweetDetail","/TweetResultByRestId"],r=>{
+    const url=new URL(r.url);
+    if (!["https://x.com","https://api.x.com"].includes(url.origin) || r.status!==200) return;
+    const op=url.pathname.split("/").at(-1);
+    try {
+      const vars=JSON.parse(url.searchParams.get("variables") ?? "{}");
+      const key=op==="HomeTimeline"?"for-you":op==="HomeLatestTimelineQuery"?"following":vars.focalTweetId ?? vars.tweetId ?? scope(page.document);
+      if (!key || typeof key!=="string" || (pending.size>=8 && !pending.has(key))) return;
+      const data=JSON.parse(r.body).data;
+      const result=timeline(data);
+      result.append=!!vars.cursor;
+      if (result.rows.length || !pending.has(key)) pending.set(key,result);
+      batch.schedule();
+    } catch { /* A partial or malformed response cannot prove an empty feed. */ }
+  });
+  const observer=new MutationObserver(()=>{if (viewer()) batch.schedule();});
+  page.onDocument(doc=>{
+    observer.disconnect();
+    observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:["aria-selected"]});
     batch.schedule();
   });
   return batch.schedule;

@@ -1,3 +1,4 @@
+import { Timeline } from "../screens/home/Timeline";
 import { SettingRow } from "../ui/Controls";
 import { Handoff, SignedOut, useWebsiteReturn } from "../dialogs/Handoff";
 import { Recovery } from "../screens/settings/Recovery";
@@ -33,9 +34,10 @@ export function Shell() {
   const account = useAccount();
   const client = useHacklet();
   const { screen, state, navigate, back, setLeaveGuard } = useRouter();
-  const { choice, change } = useAppearance();
+
   const { show } = useToast();
   const [layer, open] = useState<Layer | null>(null);
+  const { choice, change } = useAppearance([screen?.key,layer,step].join("/"));
   const [hidden, hide] = useState(false);
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
@@ -59,7 +61,7 @@ export function Shell() {
   function choose([key,, ,url]: typeof tabs[number]) {
     hide(false);
     if (client.limits.haptics) void client.haptics.tick({kind:"selection"});
-    if (key === id) { scroll.current?.scrollTo({top:0}); return; }
+    if (key === id) { (scroll.current?.querySelector(".feed") ?? scroll.current)?.scrollTo({top:0}); return; }
     if (key === "chat") navigate({screen:key, mode:"root"});
     else navigate({url, mode:"replace", context:"primary"});
   }
@@ -76,7 +78,7 @@ export function Shell() {
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
-        : <strong className="ttl">{tab?.[1] ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
+        : <strong className="ttl">{tab?.[1] ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>
     <main key={screen.key} ref={scroll} className="screen" onScroll={e => {
@@ -89,6 +91,8 @@ export function Shell() {
           <button className="button primary" onClick={() => request(protectedPage)}>Continue ↗ opens website</button>
           <button className="button secondary" onClick={() => back()}>Cancel</button>
         </section>
+        : id==="home" ? <Timeline/>
+        : (id==="post" || id==="status-short") && /^\d{1,20}$/.test(screen.params.id) ? <Timeline postId={screen.params.id}/>
         : id === "chat" ? <section className="unavailable"><Icon name="chat" size={36}/><h2>Chat is coming</h2>
         <p>Ask your own AI about posts with your own keys. Chat isn't ready in this version.</p>
         <button className="button secondary" onClick={() => back()}>Back</button></section>

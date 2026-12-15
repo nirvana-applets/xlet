@@ -17,7 +17,7 @@ function readChoice(): Appearance {
 }
 const system = matchMedia("(prefers-color-scheme: dark)");
 
-export function useAppearance() {
+export function useAppearance(surface:string) {
   const client = useHacklet();
   const { show } = useToast();
   const [choice, set] = useState(readChoice);
@@ -33,8 +33,8 @@ export function useAppearance() {
     root.dataset.theme = theme;
     root.style.setProperty("--scale", String([.85,.93,1,1.12,1.25][choice.size]));
     const color = getComputedStyle(root).getPropertyValue("--canvas").trim();
-    if (client.limits.bars) void client.shell.setBars({status: color, navigation: color, darkIcons: theme === "light"}).catch(() => {});
-  }, [theme, choice.size, client]);
+    void client.shell.setBars({status: color, navigation: color, darkIcons: theme === "light"}).catch(() => {});
+  }, [theme, choice.size, client, surface]);
   function change(patch: Partial<Appearance>) {
     const value = {...choice, ...patch};
     set(value);

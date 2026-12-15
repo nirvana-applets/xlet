@@ -1,0 +1,86 @@
+import type { Post, Media } from "../shared/post";
+import { imageUrl } from "../shared/post";
+import { numeric } from "./identity";
+
+// Only decode post objects in timeline placements, never arbitrary nested users or recommendations.
+type Json = Record<string,any>;
+const string = (v:unknown) => typeof v === "string" ? v : "";
+export function normalize(input:Json, nested=false):Post|undefined {
+  const result = input?.tweet ?? input;
+  const legacy = result?.legacy;
+  const original = result?.retweeted_status_result?.result ?? legacy?.retweeted_status_result?.result;
+  const user = result?.core?.user_results?.result;
+  const handle = user?.core?.screen_name ?? user?.legacy?.screen_name;
+  const name = string(user?.core?.name ?? user?.legacy?.name);
+  if (original && !nested) {
+    const post = normalize(original,true);
+    if (post) return {...post,repostedBy:name};
+  }
+  const id = numeric(result?.rest_id ?? legacy?.id_str);
+  if (!id || !/^\w{1,15}$/.test(string(handle)) || !legacy) return;
+  const avatar = imageUrl(user.avatar?.image_url ?? user.legacy?.profile_image_url_https);
+  const long = result.note_tweet?.note_tweet_results?.result;
+  let text = string(long?.text ?? result.details?.full_text ?? legacy.full_text);
+  for (const entity of long?.entity_set?.urls ?? result.url_entities ?? legacy.entities?.urls ?? []) {
+    if (entity.url && /^https?:\/\//.test(entity.expanded_url)) text=text.replace(entity.url,()=>entity.expanded_url);
+  }
+  const media:Media[] = [];
+  for (const item of result.media_entities2 ?? legacy.extended_entities?.media ?? legacy.entities?.media ?? []) {
+    const poster = imageUrl(item.media_url_https ?? item.media_info?.original_img_url ?? item.media_results?.result?.media_info?.original_img_url);
+    if (!poster) continue;
+    if (item.url) text=text.replace(item.url,"").trimEnd();
+    else if (Array.isArray(item.indices) && item.indices[1]===text.length && /^https:\/\/t\.co\/\w+$/.test(text.slice(item.indices[0]))) text=text.slice(0,item.indices[0]).trimEnd();
+    media.push({poster,kind:item.type==="video"?"video":item.type==="animated_gif"?"gif":"image",alt:string(item.ext_alt_text)});
+  }
+  const post:Post = {id,author:{name:name||handle,handle},text:text.slice(0,8000),
+    truncated:text.length>8000 || (!long && !!legacy.truncated),
+    counts:{},actions:{}};
+  if (avatar) post.author.avatar=avatar;
+  if (user.is_blue_verified || user.verification?.is_blue_verified) post.author.badge="blue";
+  if (media.length) { post.media=media; post.sensitive=!!legacy.possibly_sensitive; }
+  if (Number.isFinite(Date.parse(legacy.created_at))) post.created=Date.parse(legacy.created_at);
+  if (Number(result.details?.created_at_ms)>0) post.created=Number(result.details.created_at_ms);
+  const counts=result.counts ?? legacy, viewer=result.perspective ?? legacy;
+  for (const [key,value] of Object.entries({reply:counts.reply_count,repost:counts.retweet_count,like:counts.favorite_count,views:Number(result.views?.count)}))
+    if (Number.isSafeInteger(value)) Object.assign(post.counts!,{[key]:value});
+  for (const [key,value] of Object.entries({like:viewer.favorited,repost:viewer.retweeted,bookmark:viewer.bookmarked}))
+    if (typeof value==="boolean") Object.assign(post.actions!,{[key]:value?"on":"off"});
+  const quote = !nested && normalize(result.quoted_tweet_results?.result ?? result.quoted_status_result?.result,true);
+  if (quote) post.quote=quote;
+  const note = string(result.birdwatch_pivot?.note?.text ?? result.birdwatch_pivot?.subtitle?.text);
+  if (note) post.note=note.slice(0,2000);
+  const values = result.card?.legacy?.binding_values;
+  if (Array.isArray(values)) {
+    const fields = new Map(values.map(v=>[v.key,v.value?.string_value]));
+    const options = [1,2,3,4].map(i=>string(fields.get("choice"+i+"_label"))).filter(Boolean);
+    if (options.length>1) post.poll=options.map(label=>({label}));
+  }
+  return post;
+}
+
+export function timeline(data:Json) {
+  const instructions = data?.home?.home_timeline_urt?.instructions ??
+    data?.threaded_conversation_with_injections_v2?.instructions ?? data?.tweet_result_by_rest_id?.result?.timeline?.instructions;
+  const rows = new Map<string,Post>();
+  let end=false;
+  function add(item:Json, ad=false) {
+    const post = normalize(item?.tweet_results?.result ?? item?.tweetResult?.result);
+    if (!post) return;
+    if (ad || item.promotedMetadata || rows.get(post.id)?.ad) post.ad=true;
+    rows.set(post.id,post);
+  }
+  for (const instruction of instructions ?? []) {
+    if (instruction.type==="TimelineTerminateTimeline" && instruction.direction==="Bottom") end=true;
+    for (const entry of instruction.entries ?? instruction.moduleItems ?? []) {
+      const content=entry.content ?? entry.item;
+      if (!content) continue;
+      const ad=!!content.promotedMetadata || /^promoted/.test(entry.entryId);
+      add(content.itemContent,ad);
+      for (const child of content.items ?? []) add(child.item?.itemContent,ad);
+    }
+  }
+  const unavailable=["TweetUnavailable","TweetTombstone"].includes(data?.tweet_result_by_rest_id?.result?.__typename);
+  const focal=normalize(data?.tweet_result_by_rest_id?.result ?? data?.tweetResult?.result);
+  if (focal && !rows.has(focal.id)) rows.set(focal.id,focal);
+  return {rows:[...rows.values()],end:end || unavailable,append:false};
+}

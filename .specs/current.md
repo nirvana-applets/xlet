@@ -419,6 +419,8 @@ Phone, development revisions 23–27, 15 December 2026. Observed means a respons
 
 Local screens have no site landing. Local storage, Chat, media, recovery, export, settings and mute screens remain planned. Search entry has the Explore typeahead evidence above. Report and notification people remain blocked on their source records.
 
+Mobile Home uses details.full_text, counts, perspective, media_entities2 and core.user_results. Selected tab labels include extra text. Same-document navigation briefly unbinds the viewer watch. Freeze the lease until the same document reproves it. X replaces the account button with Back in threads.
+
 ## Requirements
 
 Evidence applies to the part built or the reason for the block. Static evidence for unstarted rows means only that the PRD assigns the work.
@@ -446,15 +448,15 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | SHELL-4 | P1 | A2a | built | static |
 | SHELL-5 | P0 | A2a | built | phone observed, partial |
 | SHELL-6 | P0 | A2a | built, inline entity integration pending | synthetic |
-| HOME-1 | P0 | A3a | not started | static |
+| HOME-1 | P0 | A3a | built in part, see A3a | phone observed |
 | HOME-2 | P1 | A3a | not started | static |
-| HOME-3 | P0 | A3a | not started | static |
-| HOME-4 | P0 | A3a | not started | static |
+| HOME-3 | P0 | A3a | built in part, see A3a | static |
+| HOME-4 | P0 | A3a | built in part, see A3a | phone observed |
 | HOME-5 | P1 | A3a | not started | static |
 | HOME-6 | P1 | A3a | not started | static |
-| HOME-7 | P0 | A3a | not started | static |
-| POST-1 | P0 | A3a | not started | static |
-| POST-2 | P0 | A3a | not started | static |
+| HOME-7 | P0 | A3a | built in part, see A3a | static |
+| POST-1 | P0 | A3a | built in part, see A3a | phone observed |
+| POST-2 | P0 | A3a | built in part, see A3a | static |
 | POST-3 | P1 | A3a | not started | static |
 | POST-4 | P0 | A3a | not started | static |
 | POST-5 | P1 | A3a | not started | static |
@@ -463,10 +465,10 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | POST-8 | P0 | A3a | not started | static |
 | POST-9 | P0 | A3a | not started | static |
 | POST-10 | P0 | A3a | not started | static |
-| POST-11 | P0 | A3a | not started | static |
+| POST-11 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-12 | P1 | A3a | not started | static |
-| POST-13 | P1 | A3a | not started | static |
-| POST-14 | P0 | A3a | not started | static |
+| POST-13 | P1 | A3a | built in part, see A3a | static |
+| POST-14 | P0 | A3a | built in part, see A3a | phone observed |
 | POST-15 | P2 | A3a | not started | static |
 | MEDIA-1 | P0 | A5 | not started | static |
 | MEDIA-2 | P0 | A5 | not started | static |
@@ -703,8 +705,15 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | S0 diagnostics shell | Verified on phone | Revision 21 stalled at Opening X. Revision 22 reported first layout, displayed diagnostics and listed enabled capabilities on tap. Normal build excludes the marker. |
 | A1 routing and scaffold | Built | Static checks passed. Revision 28 opened the native unavailable page on the signed-out redirect. |
 | A2a shell | Partial | Revisions 29–31. Home, Chat, Explore, Android Back, appearance, drawer, three palettes and Dim reopen observed. Badges, profile, scrolling, system bars and full route matrix unverified. |
-| A2b account | Home verified, live sign-out and return blocked | Revisions 54–55 on Android 11. Accounts showed verified in Light, Dim and Lights out. Explore and Back from Settings cleared the old lease on document replacement and Home verified again. Sign-out, second account and GeckoView signed-in checks remain open. Synthetic checks covered conflicting handles, invalid bootstrap ids, sign-out and cancellation. |
+| A2b account | Home verified, live sign-out and return: not verified, needs the developer | Revisions 54–55 on Android 11. Accounts showed verified in Light, Dim and Lights out. Explore and Back from Settings cleared the old lease on document replacement and Home verified again. Sign-out, second account and GeckoView signed-in checks remain open. Synthetic checks covered conflicting handles, invalid bootstrap ids, sign-out and cancellation. |
 | A2c feeds | Components built, integration blocked | Synthetic merge checks and phone appearance preview. No verified private timeline, scroll timing or end proof. |
 | A2d recovery | Contract built, no live driver | Revision 54 locked recovery after loading X Settings. Revision 55 keeps Appearance and Unconfirmed actions local over Home. The empty journal opened in System (light), Dim and Lights out. Back returned through Settings to Home. No pending record or restart verified live. |
 | A2e hand-off | Partial | Revisions 37 and 38. Cancel and Android Back closed the sign-in confirmation. Synthetic matching reached 108 registered paths. No credentials entered or live challenge tested. |
 | A2 controls | Built | Revision 39 showed the selected theme in Settings, opened locked recovery, and returned via Back. Other row variants static only. |
+
+
+### A3a · Home and post reads
+
+WebView 56–67. Both tabs returned distinct feeds. Home, post, replies, Back and appearance exercised across Light, Dim and Lights out, with matching status bars. The first selection had raced the account dialog. Waiting for its dismissal fixed cold selection. Check, typecheck and build passed (114482 and 33521 gzip bytes). No live writes. No usable screen.shown series in this shell. Paint, idle, fling and cold-open budgets remain unverified.
+
+Unverified live: load-more, refresh, incoming pill, restoration at depth, unavailable posts, long text expansion, media variants, notes, polls, entity routing, signed-in GeckoView. Pinned tabs, feedback, sorts, engagement lists, edit history, voting, translation, extra reply controls and profile header remain open. Do not infer identity on a directly loaded thread without proof.

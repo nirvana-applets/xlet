@@ -1,3 +1,4 @@
+import { PostText } from "./PostText";
 import "./posts.css";
 import { memo, useState } from "react";
 import { imageUrl, type Post, type Action, type Quoted } from "../shared/post";
@@ -34,6 +35,8 @@ function MediaGrid({post,events}:{post:Quoted;events:PostEvents}) {
   </button>)}</div>;
 }
 export const PostCell = memo(function PostCell({post,events,focal=false}:{post:Post;events:PostEvents;focal?:boolean}) {
+  const age=(Date.now()-(post.created??0))/60000;
+  const time=post.created ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":new Date(post.created).toLocaleDateString("en",{month:"short",day:"numeric"}) : post.time;
   const {author,quote,card} = post;
   const avatar = imageUrl(author.avatar);
   const link = card && /^https:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
@@ -48,10 +51,10 @@ export const PostCell = memo(function PostCell({post,events,focal=false}:{post:P
         <span className="nm">{author.name}</span>
         {author.badge && <span aria-label="Verified" className={author.badge}><Icon name="verified" size={18}/></span>}
         <span className="hn">@{author.handle}</span></button>
-        {post.time && <small>{post.time}</small>}{post.ad && <strong>Ad</strong>}
+        {!focal && time && <small>{time}</small>}{post.ad && <strong>Ad</strong>}
         <button aria-label="More" className="icon-button" onClick={() => events.menu(post)}><Icon name="more-h" size={18}/></button>
       </div>
-      <button className="tx" aria-label={post.text || "Open post"} onClick={() => events.open(post)}>{post.text}</button>
+      <PostText post={post} events={events} focal={focal}/>
       <MediaGrid post={post} events={events}/>
       {post.poll && <div className="poll">{post.poll.map((o,i) => <div key={i} className="opt">
         <div className="bar" style={{width:Math.min(100,Math.max(0,o.percent ?? 0))+"%"}}/>
@@ -61,7 +64,9 @@ export const PostCell = memo(function PostCell({post,events,focal=false}:{post:P
         {card.title}<small>{link.hostname}</small></button>}
       {quote && <section className="qc"><button onClick={() => events.open(quote)}><b>{quote.author.name}</b> @{quote.author.handle}
         <span className="tx">{quote.text}</span></button><MediaGrid post={quote} events={events}/></section>}
-      {post.note && <section className="cnote"><b className="cn-h">Community Notes</b><div className="cn-b">{post.note}</div></section>}
+      {post.note && <details className="cnote"><summary className="cn-h">Community Notes</summary><div className="cn-b">{post.note}</div></details>}
+      {focal && post.created && <div className="meta">{new Date(post.created).toLocaleString("en",{timeStyle:"short",dateStyle:"medium"})}
+        {post.counts?.views!=null && <> · <b>{post.counts.views.toLocaleString()}</b> Views</>}</div>}
       <ActionRow post={post} events={events}/>
     </div>
   </article>;

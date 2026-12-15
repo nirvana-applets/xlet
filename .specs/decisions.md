@@ -138,3 +138,8 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 - Date and origin: 2026-12-15, orchestrator ruling after Home verification failed.
 - Prefer the numeric viewer id, then the bootstrap session id with its matching user. Otherwise accept one lower-case handle from signed-in Profile navigation or the account menu. Numeric handles have a separate namespace. Correlate the two forms only within the same document. Conflicting evidence invalidates that document.
 - Home on mobile exposes the handle inside the account dialog. Read it through X's Account menu and Close controls. Never use an author or open another destination to infer identity. This extends the evidence for decision-0011 without changing retention.
+
+## decision-0023: Home and engagement verification
+
+- 2026-12-15, orchestrator ruling. The verified WebView viewer plus synthetic revocation and account-change checks allow engagement verification. Live sign-out and return still need the developer. Never sign out to test.
+- Set both Android bars on theme and surface changes even when the development host advertises no bars support. An unavailable answer leaves the host default.

@@ -87,3 +87,20 @@
 .posted { position:sticky; top:8px; z-index:2; margin:auto }
 @keyframes pending { from {transform:scaleX(.15)} to {transform:scaleX(1)} }
 @media(prefers-reduced-motion:reduce){.actions .pending::after{animation:none}}
+.screen:has(.feed) { padding-bottom:0; overflow:hidden }
+.screen > .feed { flex:1; min-height:0; height:auto; padding-bottom:80px }
+.timelines { display:flex; border-bottom:1px solid var(--divider) }
+.timelines button { flex:1; font-weight:600; color:var(--ink-2); position:relative }
+.timelines [aria-selected=true] { color:var(--ink); font-weight:750 }
+.timelines [aria-selected=true]::after { content:""; position:absolute; bottom:0; height:4px; width:60px; left:50%; transform:translateX(-50%); border-radius:4px; background:var(--accent) }
+.reply-bar { padding:12px 20px; text-align:start; color:var(--ink-2); border-top:1px solid var(--line) }
+.post.focal { display:block; padding:12px var(--edge) }
+.focal > .icon-button { float:left; margin-right:8px }
+.focal .actions { margin-left:0; border-block:1px solid var(--line) }
+.focal .actions svg { width:22px; height:22px }
+.post .meta { color:var(--ink-2); font-size:14px; padding:14px 0 }
+.post .tx button { display:inline; font:inherit; white-space:pre-wrap; min-width:0; min-height:0; overflow-wrap:anywhere }
+.post .tx button:active { background:var(--press) }
+.post .hd { margin-bottom:-6px }
+.post .hd .icon-button { color:var(--ink-2); margin-right:-10px }
+.post .hd .icon-button svg { width:18px; height:18px }

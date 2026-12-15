@@ -5,7 +5,7 @@ import type { Post } from "../shared/post";
 import { blank, merge } from "./feed";
 
 // A mounted list owns its subscription. Revocation drops both its in-memory rows and its page watch.
-export function articleStore(client:Hacklet, lease:Lease, filter:"for-you"|"following", reading:()=>boolean) {
+export function articleStore(client:Hacklet, lease:Lease, filter:string, reading:()=>boolean) {
   const watch = feedStore<Post>(client.context("primary"),"articles", {
     key:lease.owner.slice(2)+"-"+filter,persist:false,
   });
@@ -16,7 +16,7 @@ export function articleStore(client:Hacklet, lease:Lease, filter:"for-you"|"foll
     if (lease.signal.aborted) return;
     const snapshot = watch.getSnapshot();
     if (snapshot.status === "ready" && watch.watch.get().bound)
-      feed = merge(feed,{kind:"partial",rows:snapshot.items},reading() && !!feed.rows.length);
+      feed = merge(feed,{kind:"refresh",rows:snapshot.items,end:snapshot.complete && !snapshot.truncated,empty:!snapshot.items.length && snapshot.complete},reading() && !!feed.rows.length);
     else if (snapshot.status === "error" || snapshot.error)
       feed = {...feed,error:"failed"};
     else if (snapshot.status === "stale")

@@ -97,8 +97,11 @@ export function observeViewer(page: PageRuntime) {
     const button = doc.querySelector(menu);
     const dialog = button && requested && accountDialog(doc);
     if (dialog && dialog.name) names.add(dialog.name);
-    if (names.size > 1 || (hadControls && !button && !names.size && owner)) return retire("changed");
-    hadControls ||= !!button || names.size > 0;
+    // X replaces the Home account button with Back inside a thread.
+    // Only a verified, still-live document can carry its identity there.
+    const thread=/^\/\w{1,15}\/status\/\d+/.test(page.location.pathname);
+    if (names.size > 1 || (hadControls && !button && !names.size && owner && !thread)) return retire("changed");
+    hadControls = !thread && (!!button || names.size > 0);
     if (names.size) accept(undefined, [...names][0]);
     if (!retired && !owner && !requested && button && (interactive || doc.querySelector("article")) && !doc.querySelector('[role="dialog"]')) {
       requested = true;

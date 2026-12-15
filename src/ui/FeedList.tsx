@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { usePullGesture } from "hacklet/sdk/react";
 import type { Feed, Row } from "../data/feed";
 import { Skeleton, Notice } from "./states";
-import { Icon } from "./Icon";
+
 
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
@@ -54,7 +54,7 @@ export function FeedList<T extends Row>({feed, memory, render, empty, refresh, m
     };
     node.addEventListener("scroll",moved,{passive:true});
     return () => { node.removeEventListener("scroll",moved); cancelAnimationFrame(frame); };
-  },[memory]);
+  },[memory,skeleton,!!feed.rows.length]);
   useLayoutEffect(() => {
     const node = port.current!;
     const observer = new ResizeObserver(entries => {
@@ -76,8 +76,8 @@ export function FeedList<T extends Row>({feed, memory, render, empty, refresh, m
   },[feed.rows,offset,viewport,memory,skeleton]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh posts";
   return <div className="feed" ref={port} {...gesture}>
-    <button className="icon-button" aria-label="Refresh" disabled={busy} onClick={refresh}><Icon name="refresh"/></button>
-    {(pull > 0 || busy) && <div role="status" style={{paddingTop:pull}}>Refreshing…</div>}
+
+    {(pull > 0 || busy) && <div role="status" style={{paddingTop:pull}}>Loading…</div>}
     {!!feed.incoming.length && <button className="button primary posted" onClick={() => { reveal(); port.current!.scrollTop=0; }}>↑ Posted</button>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
     {skeleton && <Skeleton label="Loading posts"/>}

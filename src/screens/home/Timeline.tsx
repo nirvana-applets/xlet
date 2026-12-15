@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
+import { useAccount } from "../../account/Account";
+import { articleStore } from "../../data/articles";
+import { blank } from "../../data/feed";
+import { position, FeedList } from "../../ui/FeedList";
+import { PostCell, type PostEvents } from "../../ui/PostCell";
+import { useToast } from "../../ui/feedback";
+import type { Post } from "../../shared/post";
+import type { Lease } from "../../account/boundary";
+import { Skeleton, Notice } from "../../ui/states";
+import { Panel } from "../../sheets/Panel";
+
+function session() { return {tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
+const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
+export function Timeline({postId}:{postId?:string}) {
+  const {lease}=useAccount();
+  const {reload}=useRouter();
+  const [expired,set]=useState(false);
+  useEffect(()=>{
+    set(false);
+    if (!lease) { const timer=setTimeout(()=>set(true),13000); return ()=>clearTimeout(timer); }
+  },[lease]);
+  if (!lease) return expired ? <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
+  if (!sessions.has(lease)) sessions.set(lease,session());
+  return <Reader key={lease.generation} lease={lease} postId={postId}/>;
+}
+function Reader({lease,postId}:{lease:Lease;postId?:string}) {
+  const memory=sessions.get(lease)!;
+  const [filter,select]=useState(postId ?? memory.tab);
+  const [outside,setOutside]=useState("");
+  const {navigate}=useRouter();
+  const {show}=useToast();
+  const client=useHacklet();
+  const gap=()=>show({text:"Not available in this app yet"});
+  const events:PostEvents={
+    open:p=>{if(p.id!==postId) navigate({url:"/"+p.author.handle+"/status/"+p.id,sameDocument:true});},
+    profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
+    link:raw=>{
+      const url=new URL(raw,"https://x.com");
+      if (url.origin==="https://x.com") navigate({url:url.href});
+      else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) setOutside(url.href);
+    },
+    media:p=>postId===p.id?gap():events.open(p), menu:gap,
+    action:(p,a)=>a==="reply"?navigate({screen:"compose",params:{reply:p.id}}):gap(),
+  };
+  return <>
+    {!postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
+      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
+    <Stream key={filter} lease={lease} filter={filter} events={events}/>
+    {postId && <button className="reply-bar" onClick={()=>navigate({screen:"compose",params:{reply:postId}})}>Post your reply</button>}
+    {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Outside link</h2><p style={{overflowWrap:"anywhere"}}>{outside}</p>
+      <button className="row" onClick={()=>{void client.share({url:outside});setOutside("");}}>Share</button>
+      <button className="row" onClick={()=>setOutside("")}>Cancel</button></Panel>}
+  </>;
+}
+
+function Stream({lease,filter,events}:{lease:Lease;filter:string;events:PostEvents}) {
+  const client=useHacklet();
+  const {boundary}=useAccount();
+  const ctx=client.context("primary");
+  const positions=sessions.get(lease)!.positions;
+  if (!positions.has(filter)) {
+    if (positions.size>=22) positions.delete(positions.keys().next().value!);
+    positions.set(filter,position());
+  }
+  const memory=positions.get(filter)!;
+  const [feed,set]=useState(blank<Post>);
+  const [request,start]=useState({kind:"open",count:0});
+  const [busy,working]=useState(false);
+  const detail=/^\d+$/.test(filter);
+  useEffect(()=>{
+    let active=true;
+    const more=request.kind==="more";
+    working(request.kind!=="open");
+    const store=articleStore(client,lease,filter,()=>memory.top>40 && !more);
+    const fail=()=>{
+      if (!active || lease.signal.aborted) return;
+      set(old=>({...old,error:more?"more":"failed"})); working(false);
+    };
+    const timer=setTimeout(fail,12000);
+    const read=()=>{
+      if (!active || lease.signal.aborted) return;
+      const next=store.getSnapshot();
+      if (!next.rows.length && !next.empty && !next.error) return;
+      if (detail && !next.empty && !next.rows.some(p=>p.id===filter)) return;
+      if (more && next.rows.length<=request.count && !next.end) return;
+      clearTimeout(timer); working(false); set(next);
+    };
+    const stop=store.subscribe(read);
+    if (request.kind==="open") read();
+    if (more || !detail) void boundary.ready().then(()=>{ if (!active || lease.signal.aborted) return; return ctx.invoke(more?"morePosts":"selectTimeline",{filter,refresh:request.kind==="refresh"}); }).then(result=>{
+      if (!result || !active) return;
+      if (result.outcome!=="observed" || (result.value as {blocked?:boolean})?.blocked) fail();
+    }).catch(fail);
+    else if (request.kind==="refresh") void ctx.reload().catch(fail);
+    return ()=>{active=false;clearTimeout(timer);stop();store.close();};
+  },[client,ctx,lease,filter,request,detail,memory]);
+  return <FeedList feed={feed} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
+    more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
+    empty={detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
+    render={post=><PostCell post={post} events={events} focal={post.id===filter}/>}/>;
+}
