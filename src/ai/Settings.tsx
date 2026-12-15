@@ -1,3 +1,4 @@
+import {jobs} from "./jobs";
 import {useAccount} from "../account/Account";
 import {useEffect,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
@@ -44,6 +45,7 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  if(action==="remove"&&previous){
  revoke(previous);
  const r=await c.secrets.delete(key);if(!("deleted" in r))throw Error(unavailable);
+ await jobs(c,l).remove(previous);
  await save(c,l,s=>({...s,providers:s.providers.filter(p=>p.id!==id)}));close();return;
  }
  if(!ready)throw Error(unavailable);

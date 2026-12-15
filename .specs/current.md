@@ -658,11 +658,11 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K6 | P0 | A8 | not started | static |
 | K7 | P0 | A8 | not started | static |
 | K8 | P0 | A8 | not started | static |
-| K9 | P0 | A8 | partial, local database only | synthetic |
+| K9 | P0 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | K10 | P1 | A8 | not started | static |
 | K11 | P1 | A8 | not started | static |
 | K12 | P2 | A8 | not started | static |
-| K13 | P1 | A8 | not started | static |
+| K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | PILL-1 | P0 | A8 | not started | static |
 | V1 | P0 | A8f | blocked, provider capabilities unavailable | static |
 | V2 | P0 | A8f | not started | static |
@@ -905,3 +905,9 @@ Servelet health, applet check, typecheck and build passed. UI/page gzip 147702/4
 Add the opened post’s locked action row and suggested questions. Always require preview confirmation because protection status may be unknown. Send text and attributed context only, never media credentials. Render the response as inert text and offer Stop.
 
 Health, check, types and build passed. UI/page gzip 149822/46973 bytes, revision 151 installed. Character-split OpenAI and Anthropic events decoded, malformed and incomplete responses failed closed. T3 launch blocked phone verification including themes.
+
+### checkpoint partial answers and require review before retry
+
+Keep streams outside screens. Save changed text every 600 ms. Bind retries to the saved provider generation, model and account. Show the duplicate charge warning before retry. Cancellation during account teardown is best effort. Queue reads currently stop after at least 100 jobs.
+
+Health, applet check, types and build passed. UI/page gzip 151425/46973 bytes, revision 152 installed. Synthetic offline, midstream network loss, checkpoint, explicit recovery and atomic finish passed with the compiled module. Phone launch blocked. Account switch and retirement not verified, needs the developer.

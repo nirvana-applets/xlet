@@ -1,0 +1,98 @@
+import type {Hacklet} from "hacklet/sdk";
+import type {Lease} from "../account/boundary";
+import {chats,type Page,type Chat,type Message} from "./chats";
+import {send,settings,type Provider} from "./provider";
+import {decoder,type Attachment,type payload} from "./stream";
+
+export type Job={id:string;provider:string;model:string;question:string;chat:string;revision:number;partial:string;attempts:number;state:string;createdAtMs:number};
+export type Progress={chat:string;id:string;text:string;status:string;stop?:()=>void};
+const stores=new WeakMap<Lease,ReturnType<typeof create>>();
+export function jobs(c:Hacklet,l:Lease){
+ if(!stores.has(l))stores.set(l,create(c,l));
+ return stores.get(l)!;
+}
+function create(c:Hacklet,l:Lease){
+ const db=chats(c,l),listeners=new Set<()=>void>(),running=new Map<string,AbortController>();
+ let items:Progress[]=[];
+ function publish(row:Progress){
+ if(l.signal.aborted)return;
+ items=[row,...items.filter(x=>x.id!==row.id)].slice(0,25);listeners.forEach(f=>f());
+ }
+ async function pending(){
+ let next="",rows:Job[]=[];
+ do{
+ const page:Page<Job>=await db("/jobs?after="+next);
+ rows.push(...page.items);next=page.next;
+ }while(next&&rows.length<100);
+ return rows.filter(j=>!running.has(j.id));
+ }
+ async function cancel(j:Job){
+ await db("/jobs/"+j.id,"PUT",{state:"cancelled",revision:j.revision,attempts:j.attempts,partial:""});
+ publish({id:j.id,chat:j.chat,text:"",status:"Stopped"});
+ }
+ l.signal.addEventListener("abort",()=>{
+ items=[];running.forEach(a=>a.abort());
+ // Cancellation is the sole permitted write to the departing partition.
+ const retired=chats(c,{...l,signal:new AbortController().signal});
+ void retired<Page<Job>>("/jobs").then(async page=>{
+ for(const j of page.items)await retired("/jobs/"+j.id,"PUT",{state:"cancelled",revision:j.revision,attempts:j.attempts,partial:""});
+ }).catch(()=>{});
+ },{once:true});
+ async function run(p:Provider,request:ReturnType<typeof payload>,question:string,posts:Attachment[],post:string,chat:string,old?:Job){
+ const id=old?.id??crypto.randomUUID(),controller=new AbortController();
+ if(l.signal.aborted||running.has(id))return;
+ if(old&&(old.attempts>=2||old.provider!==p.binding||old.model!==p.model))throw Error("Original provider unavailable.");
+ const queue=navigator.onLine===false||running.size>=5;
+ running.set(id,controller);
+ const target=chat||crypto.randomUUID();
+ let revision=old?.revision??1,attempts=old?.attempts??0,partial=old?.partial??"",created=!!old,dirty=false;
+ const update=(status:string,active=false)=>publish({chat:target,id,text:partial,status,stop:active?()=>controller.abort():undefined});
+ update("Preparing…",true);
+ let writing=Promise.resolve();
+ function checkpoint(state:string,tokens=0){
+ const text=partial;
+ writing=writing.then(async()=>{
+ const result=await db<{revision:number}>("/jobs/"+id,"PUT",{revision,attempts,partial:text,state,tokens});
+ revision=result.revision;
+ });
+ return writing;
+ }
+ let timer:ReturnType<typeof setInterval>|undefined;
+ try{
+ if(!chat)await db("/chats","POST",{id:target,title:question.trim().slice(0,100),post,snapshot:JSON.stringify(posts)});
+ if(!old){await db("/jobs","POST",{id,chat:target,question,provider:p.binding,model:p.model});created=true}
+ if(controller.signal.aborted)throw Error("Stopped");
+ if(queue){update("Queued · open Chat to send");return}
+ attempts++;await checkpoint("running");
+ const stream=decoder();
+ update("Thinking…",true);
+ timer=setInterval(()=>{
+ if(!dirty)return;dirty=false;update("Thinking…",true);
+ void checkpoint("running").catch(()=>controller.abort());
+ },600);
+ await send(c,l,p,request,s=>{partial=stream.push(s);dirty=true},controller.signal);
+ clearInterval(timer);
+ const result=stream.finish();
+ await checkpoint("done",result.tokens);update("Ready");
+ }catch(e){
+ clearInterval(timer);
+ const stopped=controller.signal.aborted||l.signal.aborted;
+ if(created&&!l.signal.aborted){
+ try{await checkpoint(stopped?"cancelled":"failed")}catch{update("Couldn’t save progress. Check Chat.");return}
+ }
+ update(stopped?"Stopped":e instanceof Error?e.message:"Couldn’t finish the answer.");
+ }finally{running.delete(id)}
+ }
+ return {run,pending,cancel,get:()=>items,subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}},
+ dismiss(id:string){items=items.filter(x=>x.id!==id);listeners.forEach(f=>f())},
+ async remove(p:Provider){for(const j of await pending())if(j.provider===p.binding)await cancel(j)},
+ async restore(j:Job){
+ const p=(await settings(c,l)).providers.find(x=>x.binding===j.provider);
+ if(!p||j.attempts>=2)throw Error("Original provider unavailable or retry already used.");
+ const chat=await db<Chat>("/chats/"+j.chat);
+ const messages=await db<Page<Message>>("/chats/"+j.chat+"/messages");
+ const at=messages.items.findIndex(x=>x.id===j.id);
+ if(at<0)throw Error("Question is outside recent history.");
+ return {posts:JSON.parse(chat.snapshot||"[]") as Attachment[],post:chat.post,history:messages.items.slice(at+1,at+21).reverse(),chat:j.chat,initial:j.question,resume:j};
+ }};
+}
