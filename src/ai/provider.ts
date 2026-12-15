@@ -106,11 +106,14 @@ const active = new Map<AbortController, string>();
 export function revoke(p: Provider) {
   for (const [a, k] of active) if (k === p.binding) a.abort();
 }
+export class ProviderError extends Error {}
 export function refusal(id: string, status?: number, reason?: string) {
   return status === 401 || status === 403
     ? label(id) + " refused this key. Replace it and try again."
+    : status===402 ? "No credit left. Add funds with your provider or choose another provider."
+    : status===404 ? "Model or endpoint not found. Choose a different model."
     : status === 429
-      ? "Quota or rate limit reached. Try later."
+      ? "Rate limit reached or quota exhausted. Wait before trying again or check your plan."
       : reason === "cancelled"
         ? "Stopped"
         : reason === "timeout"
@@ -212,8 +215,8 @@ export async function send(
                   resolve();
                   cancel();
                 }
-              } catch {
-                reject(Error("Incomplete or invalid response."));
+              } catch (error) {
+                reject(error instanceof ProviderError ? error : Error("Incomplete or invalid response."));
                 cancel();
               }
             },

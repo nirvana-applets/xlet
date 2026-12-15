@@ -17,7 +17,8 @@ export type Job = {
   state: string;
   createdAtMs: number;
 };
-export type Progress = { chat: string; id: string; text: string; status: string; stop?: () => void };
+export type Progress = {
+  recovery?: {provider:string;question:string;posts:Attachment[];post:string;history:import("./stream").Turn[]}; chat: string; id: string; text: string; status: string; stop?: () => void };
 const stores = new WeakMap<Lease, ReturnType<typeof create>>();
 export function jobs(c: Hacklet, l: Lease) {
   if (!stores.has(l)) stores.set(l, create(c, l));
@@ -72,6 +73,7 @@ function create(c: Hacklet, l: Lease) {
     old?: Job,
     requestId?: string,
     onSaved?: () => void,
+    history:import("./stream").Turn[]=[],
   ) {
     const id = old?.id ?? requestId ?? crypto.randomUUID(),
       controller = new AbortController();
@@ -92,6 +94,8 @@ function create(c: Hacklet, l: Lease) {
         id,
         text: status === "Stopped" ? "" : partial,
         status,
+        recovery:!active && status!=="Ready" && status!=="Stopped" && !status.startsWith("Queued") ?
+          {provider:p.id,question,posts,post,history}:undefined,
         stop: active ? () => controller.abort() : undefined,
       });
     update("Preparing…", true);

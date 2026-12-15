@@ -1,9 +1,9 @@
-import { AddProvider } from "./Settings";
+import { AISettings, AddProvider } from "./Settings";
 import { Check } from "./Check";
 import { enough } from "./pangram";
 import { useToast } from "../ui/feedback";
 import { chats, type Page, type Chat } from "./chats";
-import { jobs, type Job } from "./jobs";
+import { jobs, type Progress, type Job } from "./jobs";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
 import { useAccount } from "../account/Account";
@@ -133,7 +133,24 @@ export function PrivateRow({
     </>
   );
 }
+export function Recovery({lease,row}:{lease:Lease;row:Progress}) {
+  const [mode,show]=useState("");
+  const r=row.recovery;
+  if (!r) return null;
+  const refused=row.status.includes("refused this key");
+  return <>
+    <button className="row" onClick={()=>show("fix")}>{refused?"Fix the key":row.status.includes("not found")?"Change model":"Provider settings"}</button>
+    <button className="row" onClick={()=>show("switch")}>Use another provider this once</button>
+    {mode==="fix" && <Panel title="Provider settings" kind="sheet" close={()=>show("")}>
+      <AISettings lease={lease} initial={r.provider} saved={()=>show("review")}/>
+      <button className="row" onClick={()=>show("")}>Back</button>
+    </Panel>}
+    {(mode==="switch"||mode==="review") && <Ask lease={lease} posts={r.posts} post={r.post} chat={row.chat}
+      initial={r.question} history={r.history} exclude={mode==="switch"?r.provider:""} preferred={mode==="review"?r.provider:""} close={()=>show("")}/>}
+  </>;
+}
 export function Ask({
+  exclude,preferred,
   lease: l,
   posts,
   post = "",
@@ -144,6 +161,7 @@ export function Ask({
   resume,
   draft = false,
 }: {
+  exclude?:string;preferred?:string;
   lease: Lease;
   posts: Attachment[];
   post?: string;
@@ -174,7 +192,9 @@ export function Ask({
     void available(c)
       .then(async (ok) => {
         const s=await settings(c,l);
-        set(ok?s:{...s,providers:s.providers.filter(p=>p.id==="demo")});
+        const list=s.providers.filter(p=>p.id!==exclude && (ok||p.id==="demo"));
+        if(preferred) list.sort((a,b)=>Number(b.id===preferred)-Number(a.id===preferred));
+        set({...s,providers:list});
       })
       .catch(() => fail("Couldn’t load providers."));
   }
@@ -205,7 +225,7 @@ export function Ask({
           show({ text: "Asked. The answer will be in Chat." });
           close();
         }
-      })
+      },history)
       .catch(() => {
         control.current = false;
         fail("Unable to save question. Try again.");
@@ -217,6 +237,7 @@ export function Ask({
         <div className="ai">
           <h2>{live?.status ?? "Check Chat for this answer"}</h2>
           <div className="ai-answer">{live?.text}</div>
+          {live && <Recovery lease={l} row={live}/>}
           {live?.stop && (
             <button className="row" onClick={live.stop}>
               Stop

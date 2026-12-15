@@ -1,5 +1,5 @@
 import type { Provider } from "./provider";
-import { base, bedrock, converse } from "./provider";
+import { ProviderError, refusal, base, bedrock, converse } from "./provider";
 import type { Post, Quoted } from "../shared/post";
 export function postLink(raw: string) {
   return /^https:\/\/x\.com\/(?:[A-Za-z0-9_]{1,15}|i\/web)\/status\/([1-9][0-9]{0,19})\/?(?:[?#][^\s]*)?$/.exec(
@@ -75,7 +75,11 @@ export function decoder(id="") {
     let event;
     try { event = JSON.parse(value); } catch { throw Error("Invalid stream event."); }
     if (!event || typeof event!=="object") return;
-    if (event.error || event.type === "error") throw Error("Provider interrupted the answer.");
+    if (event.error || event.type === "error" || event.choices?.[0]?.finish_reason==="error") {
+      const code=event.error?.code ?? event.error?.type;
+      const status=({insufficient_quota:402,rate_limit_error:429,model_not_found:404,authentication_error:401} as Record<string,number>)[code] ?? Number(code);
+      throw new ProviderError(status && id ? refusal(id,status) : "Provider interrupted the answer. Review before retrying.");
+    }
     if (event.type === "message_stop") done = true;
     const text = event.choices?.[0]?.delta?.content ?? event.delta?.text;
     if (typeof text === "string") {

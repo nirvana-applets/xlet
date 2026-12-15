@@ -8,7 +8,7 @@ import { useHacklet, useRouter } from "hacklet/sdk/react";
 import type { Lease } from "../account/boundary";
 import { jobs } from "./jobs";
 import { Queue } from "./Queue";
-import { Ask } from "./Ask";
+import { Ask, Recovery } from "./Ask";
 import { chats, type Chat, type Page, type Message } from "./chats";
 import type { Attachment } from "./stream";
 import { Panel } from "../sheets/Panel";
@@ -510,7 +510,8 @@ export function Pill({ lease }: { lease: Lease }) {
           <div className="ai">
             <h2>{row.status}</h2>
             <div className="ai-answer">{row.text}</div>
-            {!row.stop && !["Ready", "Stopped"].includes(row.status) && (
+            <Recovery lease={lease} row={row}/>
+            {!row.recovery && !row.stop && !["Ready", "Stopped"].includes(row.status) && (
               <button
                 className="row"
                 onClick={() => {
