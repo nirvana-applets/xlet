@@ -52,7 +52,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
   },[memory,tail,feed.rows.length,!!more,busy,feed.error,feed.end,feed.limited]);
   const [,measure] = useState(0);
   const gesture = usePullGesture(busy, draw, refresh);
-  const [viewport,resize] = useState(window.innerHeight);
+  const [viewport,resize] = useState(()=>window.innerHeight);
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.height || window.innerHeight));
     observer.observe(port.current!);
@@ -146,9 +146,9 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
         startTransition(()=>scroll(next));
       }
     };
-    const moved=()=>{memory.top=node.scrollTop;if (!frame) frame=requestAnimationFrame(updateWindow);};
+    const moved=()=>{if (!frame) frame=requestAnimationFrame(updateWindow);};
     node.addEventListener("scroll",moved,{passive:true});
-    return () => { cancelAnimationFrame(frame); clearTimeout(timer); moving.current=false; correction.current=0; node.removeEventListener("scroll",moved); };
+    return () => { if(frame && node.isConnected && node.scrollTop>0)memory.top=node.scrollTop; cancelAnimationFrame(frame); clearTimeout(timer); moving.current=false; correction.current=0; node.removeEventListener("scroll",moved); };
   },[memory,skeleton,!!feed.rows.length,viewport]);
   useLayoutEffect(() => {
     const node = port.current!;
