@@ -664,17 +664,17 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | K12 | P2 | A8 | blocked, images and notifications unavailable | static |
 | K13 | P1 | A8 | partial, manual queue and one retry, lifecycle unverified | synthetic |
 | PILL-1 | P0 | A8 | partial, local chat and pill, device journeys unverified | static |
-| V1 | P0 | A8f | blocked, provider capabilities unavailable | static |
-| V2 | P0 | A8f | not started | static |
-| V3 | P0 | A8f | not started | static |
-| V4 | P0 | A8f | not started | static |
-| V5 | P0 | A8f | not started | static |
-| V6 | P0 | A8f | not started | static |
-| V7 | P1 | A8f | not started | static |
-| V8 | P0 | A8f | not started | static |
-| V9 | P1 | A8f | not started | static |
-| V10 | P2 | A8f | not started | static |
-| V11 | P2 | A8f | not started | static |
+| V1 | P0 | A8f | partial, native key and test, quota unavailable | static |
+| V2 | P0 | A8f | built, bounded author context and local results | synthetic |
+| V3 | P0 | A8f | built, bounded author context and local results | synthetic |
+| V4 | P0 | A8f | built, bounded author context and local results | synthetic |
+| V5 | P0 | A8f | built, bounded author context and local results | synthetic |
+| V6 | P0 | A8f | built, bounded author context and local results | synthetic |
+| V7 | P1 | A8f | built, bounded author context and local results | synthetic |
+| V8 | P0 | A8f | built, bounded author context and local results | synthetic |
+| V9 | P1 | A8f | blocked, no result export or automatic checks | static |
+| V10 | P2 | A8f | blocked, no result export or automatic checks | static |
+| V11 | P2 | A8f | built, bounded author context and local results | synthetic |
 | PRIV-1 | P0 | A8 | partial, review each send, no images or replies yet | static |
 | PRIV-2 | P0 | A8 | not started | static |
 | PRIV-3 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
@@ -917,3 +917,9 @@ Health, applet check, types and build passed. UI/page gzip 151425/46973 bytes, r
 Add virtual Recents, title and text search, pinned chats, rename and deletion, Keep attachments, follow-ups, code blocks, answer pill and export. First 50 Keep items and 20 recent messages for context. No pasted link retrieval, full Markdown, PDF, image attachment or remote sync.
 
 Servelet health, applet check, types and build passed. UI/page gzip 154011/46973 bytes. Revision 153 installed. Synthetic JSON excluded binding metadata. Markdown preserved attribution and escaped image syntax. T3 launch blocked phone checks including visual comparison and file delivery.
+
+### review and cache private Pangram writing estimates
+
+Require review every time. Allow GET under the same task path for the asynchronous result. Use a 50-word floor and classify fractions conservatively, marking assisted and heterogeneous text Mixed. Cache 120 scoped hashes. No automatic sends or sharing.
+
+Health, check, types and build passed. UI/page gzip 155608/46973 bytes, revision 154 installed. Synthetic task creation, status retrieval, 49/50 words, malformed classification and edit invalidation passed. T3 launch blocked phone verification. Real quota and classification remain unverified.

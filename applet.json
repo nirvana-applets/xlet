@@ -109,6 +109,7 @@
         "label": "Pangram",
         "origin": "https://text.external-api.pangram.com",
         "methods": [
+          "GET",
           "POST"
         ],
         "paths": [

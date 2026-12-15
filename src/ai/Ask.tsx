@@ -1,3 +1,5 @@
+import {Check} from "./Check";
+import {enough} from "./pangram";
 import {chats,type Page,type Chat} from "./chats";
 import {jobs,type Job} from "./jobs";
 import {useEffect,useRef,useState} from "react";
@@ -21,8 +23,10 @@ export function PrivateRow({post,events,related}:{post:Post;events:PostEvents;re
  const posts=[...thread.slice(-10),post,...(post.quote?[post.quote]:[])].map(source);
  return <><div className="private-actions"><Icon name="lock" size={16}/>
  <button onClick={()=>open("ask")}>Ask</button>{count>0&&<button onClick={()=>navigate({screen:"chat",params:{post:post.id}})}>{count} chats</button>}
+ {!!post.text.trim()&&<button disabled={!enough(post.text)&&!thread.length} onClick={()=>open("check")}>Check{!enough(post.text)&&!thread.length&&<small>Too short to check reliably</small>}</button>}
  {!!post.media?.length&&<button onClick={()=>events.media(post,0,true)}>Download</button>}
  <button onClick={()=>events.file?.(post)}>File</button></div>
+ {mode==="check"&&<Check post={post} lease={lease} thread={[...thread,post]} close={()=>open("")}/>}
  {mode==="ask"&&<Ask lease={lease} posts={posts} post={post.id} close={()=>open("")}/>}</>
 }
 export function Ask({lease:l,posts,post="",close,history=[],chat="",initial="",resume}:{lease:Lease;posts:Attachment[];post?:string;close():void;history?:Turn[];chat?:string;initial?:string;resume?:Job}){

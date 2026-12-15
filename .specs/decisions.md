@@ -152,3 +152,7 @@ Material choices of the rebuild. Current behaviour belongs in [the current spec]
 ## decision-0025: Immutable local snapshots
 
 2026-12-15, developer approval and implementation choice. Use the local bookmarks service with create-only snapshot PUT and revision-checked edits to separate fields. The archive never refreshes from browsing. Keep metadata and export files exclude viewer flags, media addresses and secrets. Import reads only the open History Bookmarks tab. A stalled page is not completion. See the Keep storage mapping in current.md.
+
+## decision-0026 · 2026-12-15 · Private writing estimates
+
+Implementation choice for V3–V8. Follow [Pangram’s task API](https://pangram.readthedocs.io/en/latest/api/rest.html) and [short-text guidance](https://www.pangram.com/blog/is-pangram-accurate). A single authorized submission may need bounded status reads. Use the service’s segment fractions, with mixed or assisted writing in the middle category. The minimum is 50 words. Always confirm transmission since protection status can be missing. No earlier decision is superseded.

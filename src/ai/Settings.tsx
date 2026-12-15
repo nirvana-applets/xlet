@@ -53,7 +53,7 @@ function Editor({lease:l,ready,id,previous,close}:{lease:Lease;ready:boolean;id:
  if(!model.trim()||new TextEncoder().encode(model).length>128)throw Error("Enter a model name.");
  if(action==="test"&&previous){
  const start=performance.now();let body="";
- await send(c,l,previous,id==="pangram"?{method:"POST",path:"/task",body:JSON.stringify({text:"Connection test."}),contentType:"application/json"}:{method:"GET",path:base(id)+"models"},s=>body+=s);
+ await send(c,l,previous,id==="pangram"?{method:"POST",path:"/task",body:JSON.stringify({text:"This is a connection test with sample text from the application. ".repeat(5),public_dashboard_link:false}),contentType:"application/json"}:{method:"GET",path:base(id)+"models"},s=>body+=s);
  let ids:string[]=[];try{ids=JSON.parse(body).data.filter((v:{id:unknown})=>typeof v.id==="string").slice(0,100).map((v:{id:string})=>v.id)}catch{}
  list(ids);report("Connected · "+((performance.now()-start)/1000).toFixed(1)+" seconds");return;
  }
