@@ -178,3 +178,7 @@ The owner prohibited report submission. Revision 230 violated that constraint du
 ## decision-0031 · 2026-12-15 · Explicit report submission
 
 The owner restores Report after 0030. Open only the live menu item for the current target. The applet keeps each choice local until the person taps Submit report. Each advancement may be final, even if X labels it Next. Do not replay an unclear outcome. Agents may open and close the category sheet only. Use isolated synthetic pages for selection and submission.
+
+## decision-0032 · 2026-12-15 · Overlap the two startup documents
+
+The primary Home document still proves the handle and the owner’s profile still proves the numeric id. Start the secondary site's scripts on the settings index while Home loads. Use same-document profile navigation only from that index, with one fresh read on failure. Never put personalized rows on disk or display them before verification.

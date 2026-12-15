@@ -75,14 +75,15 @@ export function createBoundary(client: Hacklet) {
     if (primary.state.generation === generation && !client.website.state.shown)
       await primary.invoke("closeViewer");
   }
-  async function resolveProfile(handle:string,gen:number) {
+  async function resolveProfile(handle:string,gen:number,fresh=false):Promise<void> {
     const act=client.context("act"), signal=lifetime.signal;
     const previous=act.state.generation;
-    const watch=act.watch<{handle:string;id:string}>("account-profile",{reader:"profileIdentity"},{persist:false});
+    const warm=!fresh && act.state.bound && act.state.url==="https://x.com/settings";
+    const watch=act.watch<{handle:string;id:string}>(fresh?"account-profile-fresh":"account-profile",{reader:"profileIdentity"},{persist:false});
     try {
-      await act.navigate("https://x.com/"+handle);
+      await act.navigate("https://x.com/"+handle,{sameDocument:warm,mode:"replace"});
       await new Promise<void>((resolve,reject)=>{
-        const timer=setTimeout(()=>finish(false),12000);
+        const timer=setTimeout(()=>finish(false),warm?4500:12000);
         const stop=watch.subscribe(check);
         function finish(ok:boolean) {
           clearTimeout(timer); stop(); signal.removeEventListener("abort",cancel);
@@ -92,7 +93,7 @@ export function createBoundary(client: Hacklet) {
         function check() {
           const event=watch.get();
           if (signal.aborted || gen!==primary.state.generation || client.website.state.shown) return cancel();
-          if (act.state.generation===previous || event.stale || !event.bound || event.status!=="ready" ||
+          if ((!warm && act.state.generation===previous) || act.state.url?.toLowerCase()!=="https://x.com/"+handle || event.stale || !event.bound || event.status!=="ready" ||
               event.value?.handle!==handle || !/^[1-9][0-9]{0,19}$/.test(event.value.id)) return;
           void primary.invoke("bindViewer",event.value).catch(()=>unavailable(gen));
           finish(true);
@@ -100,9 +101,15 @@ export function createBoundary(client: Hacklet) {
         signal.addEventListener("abort",cancel,{once:true});
         check();
       });
+    } catch(error) {
+      if(!warm || signal.aborted || primary.state.generation!==gen || client.website.state.shown || snapshot.lease)throw error;
+      return resolveProfile(handle,gen,true);
     } finally { watch.close(); }
   }
   const act=client.context("act");
+  // Overlap X's script startup with the primary Home document. No profile
+  // or account-specific destination is chosen before the menu proves it.
+  void act.navigate("https://x.com/settings").catch(()=>{});
   const secondary=act.watch<Identity>("act-viewer",{reader:"viewer"},{persist:false});
   const bound=new Map<typeof primary,number>();
   function inherit(ctx:typeof primary,value:Identity|null) {

@@ -236,7 +236,7 @@ img { display: block; max-width: 100%; height: auto; } /* width and height attri
    Only .sk paints and animates; shape classes set size only, so no selector can outrank the shimmer.
    The shine is a pseudo-element moved by transform, which the compositor runs without repainting. */
 .skeleton { overflow: hidden; }
-.home-feed .screen > .skeleton { padding-top: var(--bar); }
+.home-feed .screen > .skeleton { padding-top: calc(2 * var(--bar)); }
 .sk { position: relative; display: block; overflow: hidden; border-radius: 6px; background: var(--skeleton); }
 .sk::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--shimmer), transparent); transform: translateX(-100%); animation: shimmer 1.4s linear infinite; }
 .sk-line { height: 12px; }

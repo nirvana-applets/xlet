@@ -34,7 +34,10 @@ export function Timeline({search,postId,surface,header,empty}:Surface) {
   const {lease,state}=useAccount();
   const {reload,state:route}=useRouter();
   if (!lease) return route.contexts.primary.page.status==="error" || state==="unavailable" || state==="clear-failed" || state==="signed-out" || state==="changed" ?
-    <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <Skeleton label="Loading posts"/>;
+    <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <>
+      {!postId && !surface && <div className="timelines" aria-hidden="true"><button disabled>For you</button><button disabled>Following</button></div>}
+      <Skeleton label="Loading posts"/>
+    </>;
   if (!sessions.has(lease)) sessions.set(lease,session());
   return <Reader search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
 }
@@ -202,6 +205,12 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     finally {working(false);}
   }
   const home=filter==="for-you"||filter==="following";
+  const measured=useRef(false);
+  useEffect(()=>{
+    if(!home || measured.current || !feed.rows.length)return;
+    measured.current=true;
+    client.debug("start.time",{ms:Math.round(performance.now())});
+  },[home,client,feed.rows.length]);
   const [mutes,mute]=useState<string[]>([]),[revealed,revealPost]=useState<string[]>([]);
   useEffect(()=>{if(home)void aiSettings(client,lease).then(s=>mute(s.mutes??[]),()=>{})},[home,lease]);
   const muted=(p:Post)=>home&&!p.ad&&!revealed.includes(p.id)&&mutes.some(x=>x.startsWith("@")?x.slice(1)===p.author.handle.toLowerCase():p.text.toLowerCase().includes(x));
