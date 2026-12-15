@@ -55,7 +55,7 @@ export const activateEngagement:Command=({document:doc},a:Decision)=>{
       pending.set(a.id,{attempt:a,time:Date.now(),targeted:false});
       return true;
     },
-    until:()=>pending.get(a.id)?.targeted===true && !!control(doc,a,!!a.desired[a.action]),
+    until:()=>pending.has(a.id) && allowed(doc,a) && !!control(doc,a,!!a.desired[a.action]),
     deadlineMs:7500};
 };
 

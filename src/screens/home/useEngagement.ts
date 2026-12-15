@@ -1,5 +1,5 @@
 import { engagementStore } from "../../data/engagement";
-import { useRouter } from "hacklet/sdk/react";
+import { useHacklet, useRouter } from "hacklet/sdk/react";
 import { useContext, useEffect, useSyncExternalStore } from "react";
 import type { Lease } from "../../account/boundary";
 import { useToast } from "../../ui/feedback";
@@ -9,6 +9,7 @@ import type { Post } from "../../shared/post";
 export type Toggle="like"|"bookmark"|"repost";
 const toggles:Toggle[]=["like","bookmark","repost"];
 export function useEngagement(lease:Lease) {
+  const client=useHacklet();
   const {navigate}=useRouter();
   const journal=useContext(RecoveryContext)!;
   const {show}=useToast();
@@ -49,6 +50,7 @@ export function useEngagement(lease:Lease) {
       const result=check ? previous ? await journal.check(lease,previous) : "unknown"
         : await journal.submit(event,lease,{action,target:post.id,desired:{[action]:on}});
       if (lease.signal.aborted) return;
+      client.debug("engagement.elapsed",{action,on,check,result,ms:Math.round(performance.now()-event.timeStamp)});
       if (result==="observed") {
         store.set(key,on?"on":"off",on);
         if (action==="bookmark") show({text:on?"Added to your Bookmarks":"Bookmark removed",

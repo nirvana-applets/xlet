@@ -36,12 +36,14 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       }
       if (a.action==="delete") await act.wait({target:{css:'main,[role="main"]'},state:"attached"},10000);
       else await act.wait({target:{css:'article a[href$="/status/'+a.target+'"]'},state:"attached"},10000);
-      const gen=act.state.generation;
-      const current=()=>boundary.current(ticket) && act.state.generation===gen;
-      if (old===gen || !current()) return null;
       // Wait for X to hydrate its links before clicking Home. A full load
       // instead of in-page navigation invalidates the evidence below.
       await pause(a.action==="delete"?5200:2200);
+      // X can redirect the status URL during hydration. Pin the document
+      // immediately before the first evidence read, through viewer proof.
+      const gen=act.state.generation;
+      const current=()=>boundary.current(ticket) && act.state.generation===gen;
+      if (old===gen || !current()) return null;
       const state=(await act.invoke<State>("postState",a)).value;
       client.debug("engagement.check",{matched:state?.on!=null,desired:state?.on===a.desired[a.action]});
       if (!current() || state?.on==null) return null;
@@ -94,12 +96,18 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         const result=await ctx.invoke<{blocked:boolean}>("activateEngagement",{...a,receipt},{deadlineMs:9000});
         if (result.value?.blocked || (result.outcome==="failed" && result.completedSteps===0))
           return {...a,fields:{},rejected:[a.action]};
+        if (result.outcome!=="observed" || !owns() || generation!==ctx.state.generation) return null;
+        // The inverse can be optimistic. Give the mutation a chance to arrive.
+        await pause(650);
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
-        if (result.outcome!=="observed" || !owns() || generation!==ctx.state.generation || !ack.value?.inverse) return null;
-        // A bare "Done" carries no target. Only a matching response can
-        // settle here. Otherwise leave the journal for a manual fresh read.
-        if (!ack.value.targeted) return null;
+        if (!owns() || generation!==ctx.state.generation || !ack.value?.inverse) return null;
+        // Scalar acknowledgements cannot identify a post. Verify each such
+        // target in a fresh, independently owned document, one read at a time.
+        if (!ack.value.targeted) {
+          const fresh=await inspect(a);
+          if (!owns() || fresh?.fields[a.action]!==a.desired[a.action]) return null;
+        }
         return {...a,fields:{[a.action]:a.desired[a.action]},rejected:[] as string[]};
       },result=>!result?"unknown":result.rejected?.length?"reject":"confirm");
       if (outcome.state==="reject") return {...a,fields:{},rejected:[a.action]};

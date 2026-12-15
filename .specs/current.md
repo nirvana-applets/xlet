@@ -1008,3 +1008,37 @@ Light regression reached both Home timelines, post detail, reply confirmation ca
 **Paging.** Temporary counters measured only counts, request method and cursor presence. Revision 176 stalled with the last rendered article target. Revision 177 reached the end of the site page but Following overflowed the SDK limit. Revision 178 observed cursorless POST pagination. For you grew from 38 to 73 with all 38 retained. Following grew from 30 to 117 and then 120 with all 30 retained. At the count or byte budget the applet stops adding rows and offers refresh. Revision 179 removed diagnostics and counters, installed and opened to Home. No startup or frame budget claim.
 
 **Remaining.** A17 keeps up to 100 unresolved attempts and blocks further writes at the limit. Age-based expiry needs a developer retention decision to preserve uncertain-write protection. B3, B4 and B22 await the developer’s Hacklet and applet releases, workflow pin update, publication and guidance sync. B20 needs no change because both modules declare Go 1.24. Interface findings remain separate.
+
+### engagement-confirmation
+
+2026-12-15, WebView, System light. Launch with the bound `agent-device open hacklet.nirvana.computer.dev --activity hacklet.nirvana.computer.dev/hacklet.nirvana.computer.MainActivity`. Package-only open stayed in Gallery. Open X, then Open. Profile → own posts → toggle → inverse → Back. Revision 180 lost the generation during a status redirect. Revision 181 pins the document immediately before reading and requires that document to prove the viewer. Automatic fresh reads cost more than the old four-second sample. The targeted fast path was not established by the phone run. No write retries. Bookmark also saves a local Keep copy by design, independent of removing the X bookmark.
+
+Phone log, IST click time reconstructed from completion minus elapsed milliseconds (native click timestamp through journal settlement). First three lines revision 180, remainder 181. The first two Like and Unlike pairs on 181 used different posts. All ended off. Static check, typecheck and build passed, gzip JS/CSS/page 163517/8236/48046 bytes.
+
+```
+13:20:46.326 Write like on unknown 4516
+13:21:21.406 Check like on observed 6564
+13:22:00.764 Write like off observed 7561
+13:24:05.659 Write like on observed 7993
+13:24:06.437 Write like on observed 14200
+13:24:33.258 Write like off observed 7293
+13:24:34.064 Write like off observed 13430
+13:25:15.487 Write like on observed 7818
+13:25:26.266 Write like off observed 8236
+13:25:38.724 Write repost on observed 8603
+13:26:09.308 Write repost off observed 7607
+13:26:22.701 Write repost on observed 7713
+13:26:36.014 Write repost off observed 9420
+13:26:51.090 Write repost on observed 7932
+13:27:06.981 Write repost off observed 7413
+13:27:32.298 Write bookmark on observed 7603
+13:27:45.176 Write bookmark off observed 7731
+13:27:57.143 Write bookmark on observed 7414
+13:28:09.289 Write bookmark off observed 8128
+13:28:21.945 Write bookmark on observed 7303
+13:28:34.755 Write bookmark off observed 7688
+13:28:57.459 Write like on observed 7444
+13:29:08.969 Write like off observed 7419
+13:29:19.828 Write like on observed 7261
+13:29:30.651 Write like off observed 8078
+```
