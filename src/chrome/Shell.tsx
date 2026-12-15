@@ -69,7 +69,8 @@ export function Shell() {
   const { choice, change } = useAppearance();
   // The chrome moves independently of the feed. Scrolling should not
   // recreate PostEvents and invalidate every memoized visible post.
-  const hide=(hidden:boolean)=>scroll.current?.parentElement?.classList.toggle("scrolled",hidden);
+  const hide=(hidden:boolean)=>scroll.current?.parentElement?.querySelectorAll(".tb,.bn,.timelines,.floating")
+    .forEach(bar=>bar.classList.toggle("scrolled",hidden));
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
   const drawerStart=useRef<{x:number;y:number}|null>(null);
@@ -93,13 +94,19 @@ export function Shell() {
   useLayoutEffect(()=>{
     const node=scroll.current;
     if(!node || !node.parentElement?.classList.contains("home-feed"))return;
-    let userScroll=false;
+    let userScroll=false,frame=0;
     const begin=()=>{userScroll=true;};
     node.addEventListener("touchstart",begin,{passive:true});
     function moved(event:Event) {
       const feed=event.target;
       if(!(feed instanceof HTMLElement) || !feed.classList.contains("feed"))return;
-      const top=feed.scrollTop;
+      if(frame)return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        update(feed.scrollTop);
+      });
+    }
+    function update(top:number){
       if (!userScroll) {last.current=top;return;}
       if(Math.abs(top-last.current)>8 || top<=0) {
         hide(top>55 && top>last.current);
@@ -107,7 +114,7 @@ export function Shell() {
       }
     }
     node.addEventListener("scroll",moved,{passive:true,capture:true});
-    return ()=>{node.removeEventListener("scroll",moved,true);node.removeEventListener("touchstart",begin);};
+    return ()=>{cancelAnimationFrame(frame);node.removeEventListener("scroll",moved,true);node.removeEventListener("touchstart",begin);};
   },[screen?.key]);
   const hold = useLongPress(() => open("Compose"));
   useLayoutEffect(()=>{

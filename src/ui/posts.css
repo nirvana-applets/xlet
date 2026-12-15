@@ -127,7 +127,7 @@
 .like.pending { color:var(--like) }
 .repost.pending { color:var(--repost) }
 .bookmark.pending { color:var(--accent-text) }
-.scrolled .floating .fab { visibility:hidden; pointer-events:none }
+.floating.scrolled .fab { visibility:hidden; pointer-events:none }
 .sheet .button.secondary { width:100%; margin-top:10px }
 .grabber { width:36px; height:4px; background:var(--line); border-radius:4px; margin:0 auto 12px }
 
