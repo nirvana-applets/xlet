@@ -15,4 +15,5 @@ connect().then(client => {
   root.render(__HACKLET_DEBUG__
     ? <Diagnostics client={client} />
     : <p role="status">X is unavailable in this build.</p>);
+  requestAnimationFrame(() => requestAnimationFrame(() => client.ready()));
 }).catch(() => root.render(<p role="alert">Couldn't connect to Hacklet.</p>));
