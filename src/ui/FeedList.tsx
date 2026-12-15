@@ -147,6 +147,7 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   },[memory,skeleton,!!feed.rows.length,viewport]);
   useLayoutEffect(() => {
     const node = port.current!;
+    let frame=0;
     const observer = new ResizeObserver(entries => {
       let delta = 0, changed = false;
       for (const entry of entries) {
@@ -160,11 +161,11 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
       }
       if (moving.current) correction.current+=delta;
       else if (delta) node.scrollTop+=delta;
-      if (changed) measure(n => n+1);
+      if (changed && !frame) frame=requestAnimationFrame(()=>{frame=0;measure(n=>n+1);});
     });
     measuring.current=observer;
     attached.current.forEach(el=>observer.observe(el));
-    return () => {measuring.current=null;observer.disconnect();};
+    return () => {cancelAnimationFrame(frame);measuring.current=null;observer.disconnect();};
   },[memory,inset]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh "+label;
   return <div className="feed" role="region" aria-label={feed.rows.length+" "+label} ref={port} {...gesture}>

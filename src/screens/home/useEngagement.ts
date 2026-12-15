@@ -1,7 +1,7 @@
 import {invalidateHistory} from "../../data";
 import { engagementStore } from "../../data/engagement";
 import { useHacklet, useRouterActions } from "hacklet/sdk/react";
-import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Lease } from "../../account/boundary";
 import { useToast } from "../../ui/feedback";
 import { RecoveryContext } from "../settings/Recovery";
@@ -28,7 +28,7 @@ export function useEngagement(lease:Lease) {
     return ()=>{current=false;};
   },[lease,store,journal]);
   const cache=useMemo(()=>new WeakMap<Post,{row:Post;states:unknown[]}>(),[store]);
-  function render(post:Post):Post {
+  const render=useCallback((post:Post):Post=>{
     const prior=cache.get(post);
     if(prior && toggles.every((action,i)=>prior.states[i]===values.get(action+post.id))) return prior.row;
     let row=post;
@@ -42,7 +42,7 @@ export function useEngagement(lease:Lease) {
     }
     cache.set(post,{row,states:toggles.map(action=>values.get(action+post.id))});
     return row;
-  }
+  },[cache,values]);
   async function toggle(post:Post,action:Toggle,event:Event) {
     const key=action+post.id;
     const prior=store.get().get(key);

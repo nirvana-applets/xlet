@@ -19,6 +19,10 @@ export function merge<T extends Row>(old:Feed<T>, batch:Batch<T>, reading=false)
   if (batch.kind === "refresh" && batch.empty && !batch.rows.length) return {...blank<T>(),empty:true,end:batch.end === true};
   const fresh = new Map(batch.rows.slice(0,120).map(r => [r.id,r]));
   const previous = new Map(old.rows.map(r => [r.id,r]));
+  for(const [id,row] of fresh){
+    const prior=previous.get(id);
+    if(prior && (prior===row || JSON.stringify(prior)===JSON.stringify(row)))fresh.set(id,prior);
+  }
   const append = batch.kind === "append";
   const stale = new Set(append ? old.stale : previous.keys());
   for (const id of fresh.keys()) stale.delete(id);

@@ -8,7 +8,7 @@ import {useQuiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
 import { PostMenu,type Menu } from "./PostMenu";
 import { useEngagement } from "./useEngagement";
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { useHacklet, useRouter, useRouterActions } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
 import { articleStore,retainedArticles } from "../../data/articles";
@@ -26,7 +26,10 @@ import { Panel } from "../../sheets/Panel";
 
 function estimatePost(post:Post) {
   const lines=post.text.slice(0,420).split("\n").reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/39)),0);
-  return 101+lines*20+(post.media?.length?210:0)+(post.quote?100:0)+(post.card?140:0);
+  const width=Math.max(180,window.innerWidth-84);
+  const media=post.media?.length===1?width/(post.media[0].ratio||1.6):post.media?.length?190:0;
+  return 107+lines*20+media+(post.repostedBy?24:0)+(post.quote?100:0)+
+    (post.card?64+(post.card.image?width/1.91:0):0)+(post.poll?.length??0)*48+(post.note?60:0);
 }
 function session() { return {searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
@@ -144,6 +147,13 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const [busy,working]=useState(false);
   const [scope,scopeTo]=useState(filter);
   if(scope!==filter){scopeTo(filter);set(retainedArticles(lease,filter));start({kind:"open",count:0});}
+  const storeRef=useRef<ReturnType<typeof articleStore>|null>(null);
+  const loadingMore=useRef(false);
+  useEffect(()=>{
+    const store=articleStore(client,lease,filter,()=>memory.top>40 && !loadingMore.current);
+    storeRef.current=store;
+    return ()=>{storeRef.current=null;store.close();};
+  },[client,lease,filter,memory]);
   const detail=/^\d+$/.test(filter);
   useEffect(()=>{
     let active=true;
@@ -151,7 +161,8 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     if (visit && request.kind==="refresh") searches.delete(visit);
     const more=request.kind==="more";
     working(request.kind!=="open");
-    const store=articleStore(client,lease,filter,()=>memory.top>40 && !more);
+    loadingMore.current=more;
+    const store=storeRef.current!;
     const fail=()=>{
       if (!active || lease.signal.aborted) return;
       set(old=>({...old,error:more?"more":"failed"})); working(false);
@@ -163,6 +174,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (!next.rows.length && !next.empty && !next.error) return;
       if (detail && !next.empty && !next.rows.some(p=>p.id===filter || p.focalAlias===filter)) return;
       if (more && next.rows.length<=request.count && next.rows.at(-1)?.id===request.tail && !next.end && !next.limited) return;
+      loadingMore.current=false;
       working(false);
       if (visit && more) {
         set(old=>({...next,rows:[...new Map([...old.rows,...next.rows].map(p=>[p.id,p])).values()].slice(0,120)}));
@@ -186,7 +198,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
         if(result.outcome!=="observed" || result.value?.blocked)fail();
       }).catch(fail);
     }
-    return ()=>{active=false;route();stop();store.close();};
+    return ()=>{active=false;route();stop();loadingMore.current=false;};
   },[client,ctx,lease,filter,request,detail,memory,restored,visit,searches]);
   const [threadError,threadFail]=useState("");
   const [choices,available]=useState<string[]>([]);
@@ -215,18 +227,22 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   },[home,client,feed.rows.length]);
   const [mutes,mute]=useState<string[]>([]),[revealed,revealPost]=useState<string[]>([]);
   useEffect(()=>{if(home)void aiSettings(client,lease).then(s=>mute(s.mutes??[]),()=>{})},[home,lease]);
-  const muted=(p:Post)=>home&&!p.ad&&!revealed.includes(p.id)&&mutes.some(x=>x.startsWith("@")?x.slice(1)===p.author.handle.toLowerCase():p.text.toLowerCase().includes(x));
+  const muted=useCallback((p:Post)=>home&&!p.ad&&!revealed.includes(p.id)&&mutes.some(x=>x.startsWith("@")?x.slice(1)===p.author.handle.toLowerCase():p.text.toLowerCase().includes(x)),[home,mutes,revealed]);
   const term=search?.trim().toLowerCase();
   const {prefs}=useQuiet();
   const hide=!detail && prefs.hideVideo;
-  const visible=hide?feed.rows.filter(p=>p.text.trim()||p.quote||p.card||!p.media?.length||!p.media.every(m=>m.kind==="video")):feed.rows;
+  const visible=useMemo(()=>hide?feed.rows.filter(p=>p.text.trim()||p.quote||p.card||!p.media?.length||!p.media.every(m=>m.kind==="video")):feed.rows,[hide,feed.rows]);
   const rows=visible.filter(p=>!wasDeleted(lease,p.id) && (!term || [p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))));
   const filtered=(hide||term||rows.length!==feed.rows.length) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && rows.find(post=>post.id===filter || post.focalAlias===filter);
-  return <><FeedList estimate={estimatePost} header={header??(["for-you","following"].includes(filter)?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined)} footer={detail && <div>{choices.map(choice=>
+  const heading=useMemo(()=>header??(home?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined),[header,home,lease,filter,visible,muted]);
+  const tail=feed.rows.at(-1)?.id;
+  const more=useCallback(()=>start({kind:"more",count:feed.rows.length,tail}),[feed.rows.length,tail]);
+  const draw=useCallback((post:Post)=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>,[muted,render,events,focal,visible]);
+  return <><FeedList estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
-    more={()=>start({kind:"more",count:feed.rows.length,tail:feed.rows.at(-1)?.id})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
+    more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
-    render={post=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>}/>
+    render={draw}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>{lease.avatar&&<img width={32} height={32} alt="" src={lease.avatar} referrerPolicy="no-referrer"/>}<span>Post your reply</span></button>}</>;
 }
