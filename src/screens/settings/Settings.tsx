@@ -1,3 +1,4 @@
+import {SelfTest} from "../../diagnostics/SelfTest";
 import {Alerts} from "../../alerts";
 import {Word} from "./Word";
 import {Quiet} from "../media/Quiet";
@@ -29,11 +30,12 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
   const rows=Object.entries(tree).filter(([id])=>visible(id)).filter(([,v])=>term?matches(v.title):(v.parent??"")===page);
   const go=(url:string)=>navigate({url,sameDocument:true});
   const local=page==="accessibility";
-  const menu=["account","security_and_account_access","privacy_and_safety","notifications","Subscription","direct_messages","explore","spaces","accessibility","Appearance","languages","data","AI and integrations","Bookmarks","Stats","about","Unconfirmed actions","Erase Keep","Erase searches and drafts","Log out"];
+  const menu=["account","security_and_account_access","privacy_and_safety","notifications","Subscription","direct_messages","explore","spaces","accessibility","Appearance","languages","data","AI and integrations","Bookmarks","Stats","Diagnostics","about","Unconfirmed actions","Erase Keep","Erase searches and drafts","Log out"];
   const entries=(term?[...new Set([...menu,...Object.keys(tree).filter(visible)])]:menu).filter(id=>matches(tree[id]?.title??id));
   function item(id:string){
     const node=tree[id];
     if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"info"} as Record<string,Glyph>)[id]} label={node.title} value={id==="account"&&lease?.handle?"@"+lease.handle:undefined} onPress={()=>go("/settings/"+id)}/>;
+    if(id==="Diagnostics")return <SettingRow key={id} label={id} icon="info" detail="Self-test" onPress={()=>open("Diagnostics")}/>;
     if(id==="Stats")return <SettingRow key={id} label={id} icon="views" onPress={()=>navigate({screen:"stats",params:{label:id}})}/>;
     if(id==="AI and integrations")return <SettingRow key={id} icon="chat" label={id} onPress={()=>navigate({screen:"ai-settings",params:{label:id}})}/>;
     if(id==="Appearance") return <SettingRow key={id} icon="sun" label={id} value={theme} detail="On this device" onPress={appearance}/>;
@@ -85,7 +87,8 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
       <h2>Erase Keep?</h2><p>This deletes all saved copies, notes and folders for this account on this device. X bookmarks stay unchanged.</p>
       <button className="row" disabled={busy} onClick={async()=>{wait(true);try{const failed=await boundary.erase(lease,["keep"]);show({text:failed.length?"Couldn’t erase Keep":"Keep erased"});open("");reload();}catch{show({text:"Couldn’t erase Keep. Refresh to check."});}finally{wait(false);}}}>Erase Keep</button>
       <button className="row" disabled={busy} onClick={()=>open("")}>Cancel</button></Panel>}
-    {sheet&&sheet!=="logout"&&sheet!=="media"&&sheet!=="erase-keep"&&<Panel title={sheet==="erase"?"Erase local data":sheet} kind="dialog" close={()=>{if(!busy)open("")}}>
+    {sheet==="Diagnostics"&&<Panel kind="sheet" title="Diagnostics" close={()=>open("")}><SelfTest client={client}/><button className="row" onClick={()=>open("")}>Close</button></Panel>}
+    {sheet&&sheet!=="Diagnostics"&&sheet!=="logout"&&sheet!=="media"&&sheet!=="erase-keep"&&<Panel title={sheet==="erase"?"Erase local data":sheet} kind="dialog" close={()=>{if(!busy)open("")}}>
       {sheet==="erase"?<><h2>Erase searches and drafts?</h2><p>This permanently removes this account’s recent searches and drafts saved in the app on this device. X and your action history stay unchanged.</p>
       <button className="button danger" disabled={busy} onClick={()=>void erase()}>{busy?"Erasing…":"Erase"}</button></>:<>
       <h2>{sheet}</h2><p>{resources[sheet]}</p>

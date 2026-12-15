@@ -1,3 +1,4 @@
+import { SelfTest } from "./SelfTest";
 import { Platform } from "./Platform";
 import { useState } from "react";
 import type { Hacklet } from "hacklet/sdk";
@@ -38,6 +39,7 @@ export function Diagnostics({ client, openSignIn }: { client: Hacklet; openSignI
   return <main style={{ padding: "56px 16px", font: "14px system-ui", overflowWrap: "anywhere" }}>
     <h1>X diagnostics</h1>
     <style>{"button{min-height:48px;min-width:48px}"}</style>
+    <SelfTest client={client}/>
     <Platform client={client} />
     <button onClick={() => inspect("primary")}>Inspect</button>
     <button onClick={() => { const next = (index + 1) % destinations.length; select(next); go(destinations[next]); }}>Next</button>
