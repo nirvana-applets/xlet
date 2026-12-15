@@ -171,6 +171,6 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
-    render={post=><PostCell post={render(post)} events={events} focal={post.id===filter}/>}/>
+    render={post=><PostCell post={render(post)} events={events} focal={post.id===filter} related={post.id===filter?visible:undefined}/>}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
 }

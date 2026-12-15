@@ -642,18 +642,18 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | A8 | P1 | A8 | not started | static |
 | A9 | P0 | A8 | built, connection and storage journeys unverified | static |
 | A10 | P0 | A8 | built, connection and storage journeys unverified | static |
-| C1 | P0 | A8 | blocked, provider capabilities unavailable | static |
+| C1 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
 | C2 | P0 | A8 | partial, local database only | synthetic |
 | C3 | P0 | A8 | partial, local database only | synthetic |
 | C4 | P0 | A8 | not started | static |
 | C5 | P1 | A8 | not started | static |
 | C6 | P1 | A8 | partial, local database only | synthetic |
 | C7 | P1 | A8 | built, connection and storage journeys unverified | static |
-| C8 | P0 | A8 | not started | static |
-| K1 | P0 | A8 | not started | static |
-| K2 | P0 | A8 | not started | static |
+| C8 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
+| K1 | P0 | A8 | partial, review each send, no images or replies yet | static |
+| K2 | P0 | A8 | partial, review each send, no images or replies yet | static |
 | K3 | P0 | A8 | not started | static |
-| K4 | P0 | A8 | not started | static |
+| K4 | P0 | A8 | partial, review each send, no images or replies yet | static |
 | K5 | P0 | A8 | not started | static |
 | K6 | P0 | A8 | not started | static |
 | K7 | P0 | A8 | not started | static |
@@ -675,9 +675,9 @@ Evidence applies to the part built or the reason for the block. Static evidence 
 | V9 | P1 | A8f | not started | static |
 | V10 | P2 | A8f | not started | static |
 | V11 | P2 | A8f | not started | static |
-| PRIV-1 | P0 | A8 | not started | static |
+| PRIV-1 | P0 | A8 | partial, review each send, no images or replies yet | static |
 | PRIV-2 | P0 | A8 | not started | static |
-| PRIV-3 | P0 | A8 | partial, settings and bounded metadata | static |
+| PRIV-3 | P0 | A8 | partial, inert streaming and exact preview | synthetic |
 | PRIV-4 | P0 | A8 | built, connection and storage journeys unverified | static |
 | SETUP-1 | P0 | A8 | blocked, provider capabilities unavailable | static |
 | SETUP-2 | P0 | A8 | not started | static |
@@ -899,3 +899,9 @@ Health, applet check, typecheck and build passed. 13 in-memory calls covered iso
 Use native key entry and confirmation. Changing custom hosts requires removal. A no-op cancellation checks debug availability when the normal flag is false. Log metadata is capped at 30 days, 500 entries or 30 KB. Preview belongs to each sending screen.
 
 Servelet health, applet check, typecheck and build passed. UI/page gzip 147702/46973 bytes, revision 150 installed. Synthetic unavailable, origin validation and authentication refusal passed. Device remained in Gallery. Fake key entry, replacement, deletion, logs and consent unverified.
+
+### preview selected post context and stream inert answers
+
+Add the opened post’s locked action row and suggested questions. Always require preview confirmation because protection status may be unknown. Send text and attributed context only, never media credentials. Render the response as inert text and offer Stop.
+
+Health, check, types and build passed. UI/page gzip 149822/46973 bytes, revision 151 installed. Character-split OpenAI and Anthropic events decoded, malformed and incomplete responses failed closed. T3 launch blocked phone verification including themes.

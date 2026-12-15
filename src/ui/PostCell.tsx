@@ -1,3 +1,4 @@
+import {PrivateRow} from "../ai/Ask";
 import {useLongPress} from "hacklet/sdk/react";
 import {Tile} from "../screens/media/Tile";
 import { PostText } from "./PostText";
@@ -35,7 +36,7 @@ function MediaGrid({post,events}:{post:Quoted;events:PostEvents}) {
   return <div className={"md mg m"+media.length}>{media.map((m,index)=>
     <Tile key={m.poster+index} post={post} index={index} events={events}/>)}</div>;
 }
-export const PostCell = memo(function PostCell({post,events,focal=false}:{post:Post;events:PostEvents;focal?:boolean}) {
+export const PostCell = memo(function PostCell({post,events,focal=false,related}:{post:Post;events:PostEvents;focal?:boolean;related?:readonly Post[]}) {
   const age=(Date.now()-(post.created??0))/60000;
   const time=post.created ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":shortDate.format(post.created) : post.time;
   const {author,quote,card} = post;
@@ -72,7 +73,7 @@ export const PostCell = memo(function PostCell({post,events,focal=false}:{post:P
         {Object.entries({quotes:"Quotes",retweets:"Reposts",...(events.own===post.author.handle.toLowerCase()?{likes:"Likes"}:{}),hidden:"Hidden replies",...(post.edited?{history:"Last edited"}:{})}).map(([kind,label])=>
           <button key={kind} onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/"+kind)}>{label}</button>)}
       </div>}
-      <ActionRow post={post} events={events}/>
+      <ActionRow post={post} events={events}/>{focal&&<PrivateRow post={post} events={events} related={related??[]}/>}
     </div>
   </article>;
 });
