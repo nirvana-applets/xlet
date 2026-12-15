@@ -9,14 +9,19 @@ const key=(a:Attempt)=>"post:"+a.target+":"+a.action;
 export function installEngagement(client:Hacklet,journal:Journal,boundary:Boundary) {
   const primary=client.context("primary"), act=client.context("act");
   const selected=new WeakMap<Attempt,typeof primary>();
-  let inspecting=false;
+  let inspections=Promise.resolve();
+  function inspect(a:Attempt,prepare=false) {
+    const ticket=boundary.get().lease;
+    const next=inspections.then(()=>ticket && boundary.current(ticket)?inspectFresh(a,prepare):null);
+    inspections=next.then(()=>{},()=>{});
+    return next;
+  }
   // X renders its Account menu only on Home. Read the post in a new
   // document, then require the same document to verify its account.
-  async function inspect(a:Attempt,prepare=false) {
+  async function inspectFresh(a:Attempt,prepare=false) {
     const ticket=boundary.get().lease;
-    if (!ticket || ticket.owner!==a.owner || inspecting || !/^\d{1,20}$/.test(a.target)) return null;
-    inspecting=true;
-    try {
+    if (!ticket || ticket.owner!==a.owner || !/^\d{1,20}$/.test(a.target)) return null;
+    {
       const old=act.state.generation;
       await act.navigate("https://x.com/i/web/status/"+a.target);
       if (act.state.generation===old || !act.state.bound) {
@@ -49,6 +54,8 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         await pause(550);
         if (current()) await act.invoke("closeViewer");
       }
+      if (!current()) return null;
+      if (ticket.handle) await act.invoke("bindViewer",{handle:ticket.handle,id:ticket.owner.slice(2)});
       const home=await act.invoke<State>("postState",a);
       if (!current() || !home.value?.own) return null;
       if (prepare) {
@@ -57,7 +64,7 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
         if (!current()) return null;
       }
       return {...a,fields:{[a.action]:state.on},rejected:state.on===a.desired[a.action]?[]:[a.action]};
-    } finally { inspecting=false; }
+    }
   }
   const validate:Driver["validate"]=async a=>(await (selected.get(a)??primary).invoke<Attempt>("locateEngagement",a)).value??null;
   const driver:Driver={
@@ -83,18 +90,17 @@ export function installEngagement(client:Hacklet,journal:Journal,boundary:Bounda
       const owns=()=>!!ticket && boundary.current(ticket) && ticket.owner===a.owner;
       const ctx=selected.get(a)??primary;
       const outcome=await client.actions.perform(a.owner,key(a),!!a.desired[a.action],owns,async receipt=>{
+        const generation=ctx.state.generation;
         const result=await ctx.invoke<{blocked:boolean}>("activateEngagement",{...a,receipt},{deadlineMs:9000});
         if (result.value?.blocked || (result.outcome==="failed" && result.completedSteps===0))
           return {...a,fields:{},rejected:[a.action]};
         const ack=await ctx.invoke<Record<string,boolean>>("engagementReceipt",a);
         client.debug("engagement.ack",ack.value??{missing:true});
-        // X can omit the mutation acknowledgement for either direction. The inverse
-        // control only starts verification. A new document must independently
-        // show the desired state and prove its viewer before we settle.
-        if (result.outcome!=="observed" || !owns() || !ack.value?.inverse) return null;
-        if (!ack.value.accepted && !(a.action==="repost" || a.action==="like")) return null;
-        const check=await inspect(a);
-        return check?.rejected.length ? null : check;
+        if (result.outcome!=="observed" || !owns() || generation!==ctx.state.generation || !ack.value?.inverse) return null;
+        // A bare "Done" carries no target. Only a matching response can
+        // settle here. Otherwise leave the journal for a manual fresh read.
+        if (!ack.value.targeted) return null;
+        return {...a,fields:{[a.action]:a.desired[a.action]},rejected:[] as string[]};
       },result=>!result?"unknown":result.rejected?.length?"reject":"confirm");
       if (outcome.state==="reject") return {...a,fields:{},rejected:[a.action]};
       return outcome.state==="confirm" ? outcome.value??null : null;

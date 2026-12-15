@@ -3,7 +3,7 @@ import type { Attempt } from "../write/journal";
 import { signedOut } from "./identity";
 
 let viewer:()=>string|null=()=>null;
-let active: {attempt:Attempt; time:number; accepted:boolean;received:boolean}|undefined;
+let active: {attempt:Attempt; time:number; accepted:boolean;targeted?:boolean;received:boolean}|undefined;
 type Decision = Attempt & {receipt?:string};
 
 function allowed(doc:Document,a:Decision) {
@@ -53,7 +53,7 @@ export const activateEngagement:Command=({document:doc},a:Decision)=>{
       active={attempt:a,time:Date.now(),accepted:false,received:false};
       return true;
     },
-    until:()=>active?.attempt.id===a.id && (active.accepted || a.action==="repost" || a.action==="like") && !!control(doc,a,!!a.desired[a.action]),
+    until:()=>active?.attempt.id===a.id && active.received && !!control(doc,a,!!a.desired[a.action]),
     deadlineMs:7500};
 };
 
@@ -74,8 +74,6 @@ export function observeEngagement(page:PageRuntime,owner:()=>string|null) {
     slot.received=true;
     try {
       const {data,errors}=JSON.parse(r.body);
-      // The mutation acknowledgement alone has no target. Require a fresh
-      // document for the exact post and re-prove its owner before settling.
       if (errors?.length || !data) return;
       if (a.action==="bookmark") {
         slot.accepted=(a.desired.bookmark?data.tweet_bookmark_put:data.tweet_bookmark_delete)==="Done";
@@ -83,12 +81,13 @@ export function observeEngagement(page:PageRuntime,owner:()=>string|null) {
       }
       if (a.action==="repost") {
         const tweet=(a.desired.repost?data.create_retweet:data.unretweet)?.retweet_results?.result;
-        slot.accepted=!!tweet && (tweet.rest_id===a.target || tweet.legacy?.retweeted_status_result?.result?.rest_id===a.target);
+        slot.targeted=slot.accepted=!!tweet && (a.desired.repost?tweet.legacy?.retweeted_status_result?.result?.rest_id===a.target:tweet.rest_id===a.target);
         return;
       }
       const body=a.desired.like?data.favorite_tweet:data.unfavorite_tweet;
-      if (body==="Done" || (body?.tweet_results?.result?.rest_id===a.target &&
-          body.tweet_results.result.perspective?.favorited===a.desired[a.action])) slot.accepted=true;
+      slot.targeted=body?.tweet_results?.result?.rest_id===a.target &&
+        body.tweet_results.result.perspective?.favorited===a.desired[a.action];
+      slot.accepted=body==="Done" || slot.targeted;
     } catch { /* No evidence from a malformed mutation. */ }
   });
 }
@@ -108,5 +107,5 @@ export const postState:Command=({document:doc},a:Attempt)=>{
 };
 export const engagementReceipt:Command=({document:doc},a:Attempt)=>{
   if (!allowed(doc,a) || active?.attempt.id!==a.id) return null;
-  return {received:active.received,accepted:active.accepted,inverse:!!control(doc,a,!!a.desired[a.action])};
+  return {targeted:!!active.targeted,received:active.received,accepted:active.accepted,inverse:!!control(doc,a,!!a.desired[a.action])};
 };

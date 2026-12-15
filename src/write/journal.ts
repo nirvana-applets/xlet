@@ -25,7 +25,13 @@ export function createJournal(client:Hacklet,boundary:Boundary) {
   async function read(owner:string) {
     return (await client.storage.get<Attempt[]>("unconfirmed",owner)).document;
   }
-  async function update(ticket:Lease,change:(rows:Attempt[])=>Attempt[]) {
+  let commits=Promise.resolve();
+  function update(ticket:Lease,change:(rows:Attempt[])=>Attempt[]) {
+    const result=commits.then(()=>commit(ticket,change));
+    commits=result.catch(()=>{});
+    return result;
+  }
+  async function commit(ticket:Lease,change:(rows:Attempt[])=>Attempt[]) {
     const doc = await read(ticket.owner);
     if (!boundary.current(ticket)) throw new Error("Account changed");
     const value = change(doc?.value ?? []);
