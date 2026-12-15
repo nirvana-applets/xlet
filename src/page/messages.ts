@@ -86,6 +86,7 @@ function current(doc:Document,a:ChatAction){
   return !!viewer() && a.owner==="x_"+viewer() && !signedOut(doc) && a.path===doc.location.pathname && !!messageKey(a.path) && !locked(chatRoot(doc));
 }
 function value(el:Element){return (el as HTMLTextAreaElement).value??el.textContent;}
+let filled:{receipt:string;input:Element;armed:boolean}|undefined;
 export const messageAction:Command=({document:doc},a:ChatAction)=>{
   const blocked={blocked:true};
   if(!current(doc,a))return blocked;
@@ -118,7 +119,7 @@ export const messageAction:Command=({document:doc},a:ChatAction)=>{
       until:()=>owns()&&unique(root,css)?.getAttribute("aria-pressed")==="true",deadlineMs:4000};
   }
   const input=unique(root,editor);
-  if(a.kind==="clear" && input && a.text && value(input)===a.text) {
+  if(a.kind==="clear" && input && a.text && value(input)===a.text && filled?.receipt===a.receipt && filled?.input===input && !filled.armed) {
     return {steps:[{op:"fill",target:target(editor),value:""}],
       guard:(n:Element)=>owns()&&conversation(root,a.path)&&n===input&&value(input)===a.text,
       until:()=>!value(input),deadlineMs:2000};
@@ -126,6 +127,16 @@ export const messageAction:Command=({document:doc},a:ChatAction)=>{
   if(a.kind!=="send"||!input||value(input)||!a.text?.trim()||a.text.length>4000)return blocked;
   const prior=new Set(messages(doc)?.rows.map(r=>r.id));
   return {steps:[{op:"fill",target:target(editor),value:a.text},{op:"click",target:target(send),timeoutMs:2500}],
-    guard:(n:Element,i:number)=>owns()&&conversation(root,a.path)&&unique(root,editor)===input&&(i===0?n===input&&!value(input):n===unique(root,send)&&value(input)===a.text),
+    guard:(n:Element,i:number)=>{
+      if(!owns() || !conversation(root,a.path) || unique(root,editor)!==input)return false;
+      if(i===0){
+        if(n!==input || value(input))return false;
+        filled={receipt:a.receipt!,input,armed:false};
+        return true;
+      }
+      if(filled?.receipt!==a.receipt || !filled || filled.input!==input || n!==unique(root,send) || value(input)!==a.text)return false;
+      filled.armed=true;
+      return true;
+    },
     until:()=>owns()&&!!messages(doc)?.rows.some(r=>"mine" in r&&r.mine&&!prior.has(r.id)&&r.title===a.text),deadlineMs:6500};
 };

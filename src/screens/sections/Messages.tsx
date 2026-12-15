@@ -53,10 +53,11 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
         if(!current())return;
         const result=await client.actions.perform(lease.owner,scope,true,current,async receipt=>{
           const r=await invoke(receipt);
-          if(kind==="send" && r.outcome==="failed" && r.completedSteps===1 && current()){
-            filled=true;
+          if(kind==="send" && r.outcome!=="observed" && r.completedSteps===1 && current()){
             const cleanup=await ctx.invoke("messageAction",{owner:lease.owner,path,kind:"clear",text,receipt}).catch(()=>null);
-            cleared=cleanup?.outcome==="observed" && !cleanup.noop;
+            cleared=cleanup?.outcome==="observed" && cleanup.completedSteps===1 && !cleanup.noop;
+            if(!cleared && r.outcome!=="failed")return "unknown";
+            filled=true;
             return "reject";
           }
           if(r.value?.blocked || (r.outcome==="failed" && r.completedSteps===0))return "reject";
