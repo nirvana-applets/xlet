@@ -1,3 +1,4 @@
+import {imageUrl} from "../shared/post";
 import {readBatch,type PageRuntime} from "hacklet/sdk/page";
 import {section,postList,type Entry} from "../shared/sections";
 import {settingKey,settingLabel} from './settings';
@@ -20,14 +21,16 @@ function alerts(doc:Document,key:string) {
     const path=urls.find(h=>/^\/\w{1,15}\/status\/\d{1,20}$/.test(h));
     const id=urls.find(h=>/^\/i\/timeline\/\w+$/.test(h))??el.getAttribute("data-notification-id")??path;
     if (!id || rows.has(id)) continue;
-    rows.set(id,{id,title,path,people,unread:el.getAttribute("aria-label")?.startsWith("Unread")});
+    const avatars=[...el.querySelectorAll<HTMLImageElement>('img[src*="profile_images"]')].slice(0,6)
+      .flatMap(img=>imageUrl(img.src)??[]);
+    rows.set(id,{id,title,path,people,avatars,unread:el.getAttribute("aria-label")?.startsWith("Unread")});
   }
   for (const post of articles(doc)) {
     const path="/"+post.author.handle+"/status/"+post.id;
     if (post.ad) continue;
     const node=doc.querySelector('article:has(a[href$="/status/'+post.id+'"])');
     const detail=post.text || node?.querySelector('[lang]')?.textContent?.trim() || "";
-    if (!rows.has(path)) rows.set(path,{id:path,title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,people:[post.author.handle]});
+    if (!rows.has(path)) rows.set(path,{id:path,title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]});
   }
   const empty=!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('main h1,main h2,[role=heading],main span,[data-testid=emptyState] span')].some(n=>!n.closest("article") &&
     /^(nothing to see|no notifications|nothing here|no mentions|join the conversation|you.re all caught up|stay in the know|no verified|when someone mentions|when people mention|you haven.t been mentioned)/i.test(n.textContent?.trim()??""));
@@ -172,7 +175,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
       const posts=timeline({threaded_conversation_with_injections_v2:{instructions}}).rows;
       const records=posts.filter(post=>!post.ad).slice(0,80).map(post=>{
         const path="/"+post.author.handle+"/status/"+post.id;
-        const value:Entry={id:path,path,title:post.author.name+" · @"+post.author.handle,detail:post.text.slice(0,450),people:[post.author.handle]};
+        const value:Entry={id:path,path,title:post.author.name+" · @"+post.author.handle,detail:post.text.slice(0,450),avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]};
         return {key:path,value};
       });
       if(records.length)page.feed("sections",owner+"-"+key).publish(records,{replace:false});

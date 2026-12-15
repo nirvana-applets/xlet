@@ -1,3 +1,5 @@
+import {PrivateRow} from "../../ai/Ask";
+import type {PostEvents} from "../../ui/PostCell";
 import { setTarget } from "../../write/compose";
 import { useContext, useEffect, useState } from "react";
 import { RecoveryContext } from "../settings/Recovery";
@@ -9,7 +11,7 @@ import { useToast } from "../../ui/feedback";
 import { useAccount } from "../../account/Account";
 import type { Toggle } from "./useEngagement";
 
-export type Menu={post:Post;kind:"repost"|"share"|"more"};
+export type Menu={post:Post;related?:readonly Post[];events?:PostEvents;kind:"repost"|"share"|"more"};
 export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Menu;change:(menu?:Menu)=>void;toggle:(post:Post,action:Toggle,event:Event)=>void}) {
   const {kind,post}=menu;
   const client=useHacklet();
@@ -50,14 +52,14 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
   };
   const title={repost:"Repost",share:"Share post",more:"Post options"}[kind];
   return <Panel kind="sheet" title={title} close={close}>
-    <div className="grabber"/>
+
     {kind==="repost" && <>
       <button className="row" onClick={e=>{close();toggle(post,"repost",e.nativeEvent);}}><Icon name="repost"/>
         {post.actions?.repost==="on"?"Undo repost":"Repost"}</button>
       <button className="row" onClick={()=>compose("quote")}><Icon name="plus"/>Quote</button>
     </>}
     {kind==="share" && <>
-      <h2>Share post</h2>
+
       {!post.ad&&<button className="row" onClick={()=>{close();file(post);}}><Icon name="bookmark"/>File in Keep</button>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={share}><Icon name="share"/>Share via…</button>
@@ -66,7 +68,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
         <Icon name="bookmark"/>{post.actions?.bookmark==="on"?"Remove Bookmark":post.actions?.bookmark==="unknown"?"Check Bookmark":"Bookmark"}</button>
     </>}
     {kind==="more" && <>
-      <h2>Post options</h2>
+      {menu.events&&menu.related&&<PrivateRow post={post} events={menu.events} related={menu.related}/>}
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
       {own && !options && <p role="status">Checking available actions…</p>}
       {confirm ? <>
@@ -88,6 +90,6 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
           <button className="row" key={key} onClick={()=>ask(key)}>{label}</button>)
         : <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle,sameDocument:true,skipGuard:true});}}>View profile</button>}
     </>}
-    <button className="button secondary" onClick={close}>Cancel</button>
+
   </Panel>;
 }

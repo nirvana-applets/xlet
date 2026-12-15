@@ -173,8 +173,10 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null) {
     const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>seen.get(scope)?.has(post.id)):[];
     for (const post of posts) {
       const source=seen.get(scope)?.get(post.id);
-      if (source?.media?.length) post.media=source.media;
-      if (source?.quote) post.quote=source.quote;
+      if (source) {
+        const ad=post.ad||source.ad;
+        Object.assign(post,source,{ad});
+      }
       if (post.ad) promoted.add(post.id);
       if (promoted.has(post.id)) post.ad=true;
     }

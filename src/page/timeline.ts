@@ -36,6 +36,10 @@ export function normalize(input:Json, nested=false):Post|undefined {
     if (!poster) continue;
     if (item.url) text=text.replace(item.url,"").trimEnd();
     else if (Array.isArray(item.indices) && item.indices[1]===text.length && /^https:\/\/t\.co\/\w+$/.test(text.slice(item.indices[0]))) text=text.slice(0,item.indices[0]).trimEnd();
+    const dims=item.original_info??item.media_info??item.media_results?.result?.media_info??item.sizes?.large;
+    const width=Number(dims?.width??dims?.original_img_width??dims?.w);
+    const height=Number(dims?.height??dims?.original_img_height??dims?.h);
+    const ratio=width>0&&height>0?Math.max(.75,Math.min(16/9,width/height)):undefined;
     const existing=media.find(m=>m.poster===poster);
     const nested=item.media_results?.result;
     const details=[item,item.media_info,nested,nested?.media_info,nested?.legacy].filter(Boolean);
@@ -59,8 +63,9 @@ export function normalize(input:Json, nested=false):Post|undefined {
       existing.hls=hls;
       existing.duration??=duration;
       if(kind==="gif" || existing.kind==="image")existing.kind=kind;
-    } else if (media.length<4) media.push({poster,variants,hls,duration,kind,alt:string(item.ext_alt_text).slice(0,1000)});
+    } else if (media.length<4) media.push({poster,ratio,variants,hls,duration,kind,alt:string(item.ext_alt_text).slice(0,1000)});
   }
+  text=text.replaceAll("&gt;",">").replaceAll("&lt;","<").replaceAll("&amp;","&");
   const post:Post = {id,author:{name:name||handle,handle},text:text.slice(0,8000),
     truncated:text.length>8000 || (!long && !!legacy.truncated),
     counts:{},actions:{}};

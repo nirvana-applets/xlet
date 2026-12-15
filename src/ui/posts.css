@@ -1,5 +1,5 @@
 /* ───────────── 7. Post cell ───────────── */
-.post { display: flex; gap: var(--gap); padding: 12px var(--edge) 4px; border-bottom: 1px solid var(--divider); position: relative; }
+.post { display:grid; grid-template-columns:var(--av) minmax(0,1fr); gap:calc(var(--gutter) - var(--av) - 8px); padding:var(--cell-pad) 12px 0 8px; overflow-wrap:anywhere; border-bottom: 1px solid var(--divider); position: relative; }
 .post.nob { border-bottom: 0; }
 .post .lcol { display: flex; flex-direction: column; align-items: center; flex: none; }
 .post .thl { width: 2px; flex: 1; background: var(--line); margin-top: 4px; min-height: 12px; }
@@ -34,7 +34,7 @@
 /* Media */
 .md { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; position: relative; }
 .mg { display: grid; gap: 2px; height: 190px; }
-.mg.m1 { grid-template-columns: 1fr; height: 200px; }
+.mg.m1 { grid-template-columns:1fr; grid-template-rows:minmax(0,1fr); height:auto; width:100% }
 .mg.m2 { grid-template-columns: 1fr 1fr; }
 .mg.m3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .mg.m3 > :first-child { grid-row: span 2; }
@@ -46,8 +46,8 @@
 .ph .gifb { position: absolute; left: 8px; bottom: 8px; background: var(--media-overlay); color: var(--on-accent); font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 4px; line-height: 18px; }
 .ph .mute-b { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--media-overlay); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
 .ph .play {
-  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%;
-  background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; border: 3px solid var(--on-accent);
+  position: absolute; left: 50%; top: 50%; width:48px; height:48px; margin:-24px 0 0 -24px; border-radius: 50%;
+  background:#0009; color:var(--on-accent); display:flex; align-items:center; justify-content:center;
 }
 .ph .sens { position: absolute; inset: 0; backdrop-filter: blur(16px); background: var(--media-shade); color: var(--on-accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; text-align: center; padding: 12px; }
 .lc { display:block; width:100%; min-width:0; padding:12px; background:var(--canvas); color:var(--ink); overflow-wrap:anywhere; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -65,11 +65,11 @@
 .poll .opt span { position: relative; z-index: 1; }
 .poll .opt .pc { margin-left: auto; font-weight: 700; }
 .feed { position:relative; height:100%; overflow:auto; overflow-anchor:none; overscroll-behavior:contain }
-.post { gap:8px; padding:5px var(--edge) 0 12px; overflow-wrap:anywhere }
+
 .post button { text-align:start }
 .post .tx { display:block; width:100%; line-height:1.35; font-size:calc(var(--fs-body) * var(--scale,1)) }
-.post.focal .tx { font-size:calc(var(--fs-focal) * var(--scale,1)) }
-.post .identity { display:flex; align-items:center; min-width:0; flex:1; gap:4px; font:inherit }
+.post.focal .tx { font-size:calc(17px * var(--scale,1)); line-height:24px }
+.post .identity { display:flex; align-items:center; min-width:0; flex:0 1 auto; gap:4px; font:inherit }
 .post .hd { font-size:inherit; line-height:1.35 }
 .hd small,.stale,.lc small { color:var(--ink-2) }
 .portrait { width:var(--av-feed); height:var(--av-feed); border-radius:50%; object-fit:cover }
@@ -79,9 +79,11 @@
 .blue { color:var(--accent-text) }.gold { color:var(--gold) }.government { color:var(--gov) }
 .lc img { width:100%; height:auto; display:block; margin-bottom:8px }
 .lc small { display:block; padding-top:4px; white-space:normal; overflow-wrap:anywhere }
-.actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(48px,1fr)); margin-inline-start:-56px; color:var(--ink-2) }
-.actions button,.actions .view-count { position:relative; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:2px; font-size:var(--fs-caption) }
+.actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 32px 32px; min-height:42px; color:var(--ink-2) }
+.actions button,.actions .view-count { position:relative; display:flex; justify-content:flex-start; align-items:center; min-width:0; gap:3px; font-size:13px; white-space:nowrap }
 .like.on .ic { color:var(--like) }.repost.on .ic { color:var(--repost) }.bookmark.on .ic { color:var(--accent) }
+.actions button:is(.bookmark,.share) { justify-content:flex-end }
+.actions svg { flex:none }
 .actions .pending::after { content:""; position:absolute; inset:auto 6px 3px; height:2px; background:var(--accent); animation:pending 1s infinite alternate }
 .actions .failed::after,.actions .unknown::after { content:"!"; position:absolute; top:0; right:0; color:var(--danger-text); font-weight:bold }
 .actions .unknown::after { content:"○"; color:var(--ink) }
@@ -90,19 +92,36 @@
 @media(prefers-reduced-motion:reduce){.actions .pending::after{animation:none}}
 .screen:has(.feed) { padding-bottom:0; overflow:hidden }
 .screen > .feed { flex:1; min-height:0; height:auto; padding-bottom:80px }
-.timelines { min-height:var(--bar); display:flex; border-bottom:1px solid var(--divider) }
-.timelines button { flex:1; font-weight:600; color:var(--ink-2); position:relative }
-.timelines [aria-selected=true] { color:var(--ink); font-weight:800 }
-.timelines [aria-selected=true]::after { content:""; position:absolute; bottom:0; height:4px; width:60px; left:50%; transform:translateX(-50%); border-radius:4px; background:var(--accent) }
-.reply-bar { padding:12px 20px; text-align:start; color:var(--ink-2); border-top:1px solid var(--line) }
-.post.focal { display:block; padding:12px var(--edge) }
+.timelines { height:var(--bar); display:flex; overflow-x:auto; scrollbar-width:none; border-bottom:1px solid var(--divider) }
+.timelines button { flex:1 0 auto; padding:0 24px; font-size:15px; font-weight:500; color:var(--ink-2); position:relative }
+.timelines [aria-selected=true] { color:var(--ink); font-weight:700 }
+.timelines [aria-selected=true]::after { content:""; position:absolute; bottom:0; height:2px; width:calc(100% - 24px); left:50%; transform:translateX(-50%); border-radius:4px; background:var(--accent) }
+.reply-bar { display:flex; align-items:center; gap:10px; padding:8px 16px; text-align:start; color:var(--ink-2); border-top:1px solid var(--line) }
+.reply-bar img { border-radius:50% }
+.reply-bar span { flex:1; border-radius:22px; padding:10px 16px; background:var(--surface-2); min-height:40px }
+.post.focal { display:block; padding:12px 10px 0 }
+.focal .ccol > .hd { min-height:48px }
+.post.focal .identity { display:grid; flex:1; grid-template-columns:minmax(0,max-content) auto; justify-content:start; column-gap:4px; row-gap:0 }
+.post.focal .identity .nm { max-width:none }
+.focal .identity .hn { grid-column:1/-1 }
+.focal .actions { grid-template-columns:repeat(5,minmax(0,1fr)); min-height:50px }
+.focal .actions .bookmark { justify-content:center }
 .focal > .icon-button { float:left; margin-right:8px }
 .focal .actions { margin-left:0; border-block:1px solid var(--line) }
 .focal .actions svg { width:22px; height:22px }
 .post .meta { color:var(--ink-2); font-size:var(--fs-body); padding:12px 0 }
 .post .tx button { display:inline; font:inherit; white-space:pre-wrap; min-width:0; min-height:0; overflow-wrap:anywhere }
 .post .tx button:active { background:var(--press) }
-.post .hd { margin-bottom:-6px }
+ .post .hd { min-height:20px; line-height:20px; margin:0 }
+.post .age { color:var(--ink-2); white-space:nowrap; flex:none }
+.post .more { flex:none; width:24px; height:20px }
+.post .identity .hn { flex:0 1 auto }
+.post .identity .nm { max-width:65%; flex-shrink:0 }
+.post .qc > button { width:100%; min-width:0 }
+.post .qc .hd img { border-radius:50%; flex:none }
+.post .qc .tx { margin:4px 0 0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden }
+.post .qc { border-radius:16px }
+.post .mg { border-radius:16px }
 .post .hd .icon-button { color:var(--ink-2); margin-right:-10px }
 .post .hd .icon-button svg { width:18px; height:18px }
 .like.pending { color:var(--like) }

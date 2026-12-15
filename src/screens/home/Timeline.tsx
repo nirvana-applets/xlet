@@ -86,7 +86,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
       if (url.origin==="https://x.com") navigate({url:url.href,sameDocument:!!postList(url.pathname)});
       else if (/^https?:$/.test(url.protocol) && !url.username && !url.password) void openBrowser(client,url.href).then(ok=>{if(!ok&&!lease.signal.aborted)setOutside(url.href);});
     },
-    media:(post,index,download)=>view({post,index,download}), menu:post=>change({post,kind:"more"}),
+    media:(post,index,download)=>view({post,index,download}), menu:(post,related)=>change({post,related,events,kind:"more"}),
     action:(post,action,check,event)=>{
       if(action==="bookmark")void handlers.current.bookmark(post,event);
       else if (action==="like" || (action==="repost" && check)) void handlers.current.toggle(post,action,event);
@@ -217,5 +217,5 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={post=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>}/>
-    {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>Post your reply</button>}</>;
+    {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>{lease.avatar&&<img width={32} height={32} alt="" src={lease.avatar} referrerPolicy="no-referrer"/>}<span>Post your reply</span></button>}</>;
 }

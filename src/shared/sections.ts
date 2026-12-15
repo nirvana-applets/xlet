@@ -1,4 +1,4 @@
-export type Entry={setting?:string;enabled?:boolean;id:string;title:string;detail?:string;path?:string;people?:string[];unread?:boolean};
+export type Entry={avatars?:string[];setting?:string;enabled?:boolean;id:string;title:string;detail?:string;path?:string;people?:string[];unread?:boolean};
 export function historyKey(path:string) {
   if (path==="/i/history" || path==="/i/bookmarks") return "history-bookmarks";
   if (path==="/i/history/likes") return "history-likes";

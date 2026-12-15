@@ -1,12 +1,14 @@
 .profile-head .cover { height:clamp(90px,33vw,180px); background:var(--line) }
 .cover img { width:100%; height:100%; object-fit:cover }
 .profile-summary { padding:0 var(--edge); overflow-wrap:anywhere }
-.profile-summary h2 { margin:4px 0 0; font-size:var(--fs-name) }
+.profile-summary h2 { margin:4px 0 0; font-size:22px; font-weight:800 }
 .profile-summary small { color:var(--ink-2); display:block; font-size:14px }
 .profile-summary p { white-space:pre-line; margin:12px 0 }
 .profile-actions { display:flex; align-items:center; justify-content:space-between; min-height:52px }
-.profile-actions :is(img,span) { width:82px; height:82px; border:3px solid var(--canvas); background:var(--line); border-radius:50%; margin-top:-40px }
+.profile-actions :is(img,span) { width:80px; height:80px; border:4px solid var(--canvas); background:var(--line); border-radius:50%; margin-top:-40px }
 .profile-summary button { margin-right:12px }
 .profile-tabs { display:flex; overflow-x:auto; border-bottom:1px solid var(--divider); scrollbar-width:none }
-.profile-tabs button { white-space:nowrap; flex:1; min-height:var(--bar); padding:0 14px; font-weight:600; color:var(--ink-2); border-bottom:4px solid transparent }
+.profile-tabs button { white-space:nowrap; flex:1; min-height:var(--bar); padding:0 14px; font-weight:600; color:var(--ink-2); border-bottom:2px solid transparent }
 .profile-tabs button[aria-selected=true] { border-color:var(--accent); color:var(--ink); font-weight:800 }
+
+.profile-actions button.button { min-height:36px }

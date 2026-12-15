@@ -35,8 +35,8 @@ import { Unavailable } from "../screens/system/Unavailable";
 
 const tabs = [
   ["home","Home","home","/home"], ["explore","Explore","search","/explore"],
-  ["chat","Chat","chat",""], ["notifications","Notifications","bell","/notifications"],
-  ["messages","Messages","mail","/i/chat"],
+  ["chat","Chat","sparkle",""], ["notifications","Notifications","bell","/notifications"],
+  ["messages","Messages","chat","/i/chat"],
 ] as const;
 const rows: [Glyph,string,string?][] = [
   ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls"],
@@ -69,6 +69,7 @@ export function Shell() {
   const hide=(hidden:boolean)=>scroll.current?.parentElement?.classList.toggle("scrolled",hidden);
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
+  const drawerStart=useRef<{x:number;y:number}|null>(null);
   const previousTab=useRef<string>("/home");
   const returnFromMessages=()=>{
     if (previousTab.current==="chat") navigate({screen:"chat",mode:"root"});
@@ -141,11 +142,19 @@ export function Shell() {
     if (await openBrowser(client,help)) {dismiss();return;}
     open("Outside link");
   }
-  return <div className={'app' + (tab ? ' has-tabs' : '') + (id==='home'?' home-feed':'')}>
+  return <div onTouchStart={e=>{
+    const point=e.touches[0];
+    drawerStart.current=tab && !layer && e.touches.length===1 && point.clientX<48 &&
+      !(e.target as Element).closest("dialog,input,textarea,video,.mg,[role=tablist]")?{x:point.clientX,y:point.clientY}:null;
+  }} onTouchCancel={()=>{drawerStart.current=null;}} onTouchEnd={e=>{
+    const start=drawerStart.current,point=e.changedTouches[0];
+    drawerStart.current=null;
+    if (start && !e.touches.length && point.clientX-start.x>90 && Math.abs(point.clientY-start.y)<45) open("Account");
+  }} className={'app' + (tab ? ' has-tabs' : '') + (id==='home'?' home-feed':'')}>
     {id!=="compose" && id!=="drafts" && <header className="tb">
       {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar">{account.lease?.avatar?<img className="portrait" width={40} height={40} referrerPolicy="no-referrer" src={account.lease.avatar} alt=""/>:<Icon name="person" />}</span></button>
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
-      {id === "home" ? <span className="mid"><Icon name="x" size={32}/></span>
+      {id === "home" ? <button className="mid" aria-label="Scroll to top" onClick={()=>scroll.current?.querySelector(".feed")?.scrollTo({top:0,behavior:"smooth"})}><Icon name="x" size={28}/></button>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
         : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}

@@ -1,7 +1,7 @@
 export type Action = "reply" | "repost" | "like" | "views" | "bookmark" | "share";
 export type Outcome = "off" | "on" | "pending" | "failed" | "unknown";
 export type Author = { name:string; handle:string; avatar?:string; badge?:"blue"|"gold"|"government" };
-export type Media = { kind:"image"|"video"|"gif"; poster:string; alt:string; variants?:Variant[]; hls?:string; duration?:string };
+export type Media = { kind:"image"|"video"|"gif"; poster:string; alt:string; ratio?:number; variants?:Variant[]; hls?:string; duration?:string };
 export type Quoted = {id:string; author:Author; text:string; media?:Media[]; sensitive?:boolean};
 export type Post = Quoted & {
   linkLabels?:Record<string,string>; focalAlias?:string; edited?:boolean; created?:number; truncated?:boolean; time?:string; ad?:boolean; pinned?:boolean; repostedBy?:string; note?:string;

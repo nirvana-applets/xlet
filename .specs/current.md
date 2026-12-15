@@ -1165,3 +1165,9 @@ Static. Typecheck, check and build passed. Phone. Two different durations, 2:09 
 ### Outside links · WebView revision 222
 
 Post text, cards and profile links can hand off HTTP and HTTPS to the browser. Keep site routes in the applet and reject credentials. A failed handoff offers Copy and Share. On the phone Help Center showed a copy sheet before the shell change and a Chrome Custom Tab with Close tab afterward. The first Back remained in Chrome. A subsequent Back restored the source Settings row. The default browser setting was left untouched. This checks the API only. Post, card, profile, HTTP and shortened links still need individual return and position checks.
+
+### Android layout comparison · WebView revisions 223–224
+
+Compared Light on the same 1080 by 2340 phone. Home now aligns a 48 px portrait with the byline at a 64 px text gutter. Actions begin at the text column. The reference has pinned tabs and a people shortcut. Detail now stacks name and handle and uses full-width text, a views-free strip and a reply pill. The Follow pill and bottom navigation still differ. Profile has the banner, overlapping avatar and tabs but fewer controls. The composer has a smaller Post button and no underline. Its toolbar remains limited. Notifications have a type gutter and actor portraits where present. The observed website supplied fewer items than the reference. Search uses the compact cells, with fewer tab icons. The sheet has inset corners and no Cancel button. Its menu inventory still differs. The drawer now opens by swipe past the overlay and has the reference row spacing, but lacks counts and several destinations. Dim and Lights out have no matching official captures. The first detail screenshot revealed a clipped name, addressed in 224. A reply GIF advanced inline and full screen at 0:02 of 0:04.
+
+Static. Typecheck, applet check and build passed. No pixel parity claim.

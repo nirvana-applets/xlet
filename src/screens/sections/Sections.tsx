@@ -14,6 +14,14 @@ import {Notice} from "../../ui/states";
 const titles=new WeakMap<Lease,Map<string,string>>();
 export const listTitle=(lease:Lease|null,id:string)=>lease && titles.get(lease)?.get("/i/lists/"+id);
 const positions=new WeakMap<Lease,Map<string,Position>>();
+function NotificationRow({row,open}:{row:Entry;open:()=>void}) {
+  const icon=/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":/followed/i.test(row.title)?"person":"bell";
+  return <button className="row alert-row" disabled={!row.path&&!row.people?.length} onClick={open}>
+    <Icon name={icon} size={32}/>
+    <span>{row.avatars?.map((src,i)=><img key={i} width={32} height={32} alt="" referrerPolicy="no-referrer" src={src}/>)}
+      <strong>{row.title}</strong>{row.detail&&<small>{row.detail}</small>}</span>
+  </button>;
+}
 export function Sections({lease,path}:{lease:Lease;path:string}) {
   const {navigate,reload}=useRouter();
   const client=useHacklet();
@@ -90,7 +98,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   const settings=key.startsWith("settings-"),community=key.startsWith("communities-");
   const label=key.startsWith("post-")?"post activity":settings?"settings":community?"Communities":key==="premium"?"Premium":list?"Lists":"notifications";
   return <>
-    {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
+    {!list&&<div className="timelines" role="tablist">{["All","Mentions","Verified"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
         onClick={()=>navigate({url:label==="All"?"/notifications":"/notifications/"+label.toLowerCase(),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>}
     <FeedList key={key} feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
@@ -98,11 +106,11 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
       render={row=>row.setting?<button className="row setting" role="switch" aria-checked={row.enabled} disabled={!!saving} onClick={e=>void toggle(e.nativeEvent,row)}>
         <span>{row.title}{saving===row.id&&<small>Checking…</small>}</span><i className={"sw"+(row.enabled?" on":"")}/>
       </button>:<div style={{borderBottom:"1px solid var(--divider)",background:row.unread?"var(--press)":undefined}}>
-        <button className="row" style={!row.path && !row.people?.length?{opacity:1}:undefined} disabled={!row.path && !row.people?.length}
+        {!list?<NotificationRow row={row} open={()=>row.path?go(row.path):show(row)}/>:<button className="row" style={!row.path && !row.people?.length?{opacity:1}:undefined} disabled={!row.path && !row.people?.length}
           onClick={()=>row.path?go(row.path):show(row)}>
           <Icon name={key.startsWith("post-")?key.endsWith("-history")?"clock":"person":settings?"gear":community?"community":key==="premium"?"verified":list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
           <span style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
-        </button>
+        </button>}
         {(row.people?.length??0)>1&&<button className="row" onClick={()=>show(row)}>View people</button>}
       </div>}/>
     {group&&<Panel kind="sheet" title="People" close={()=>show(undefined)}>
