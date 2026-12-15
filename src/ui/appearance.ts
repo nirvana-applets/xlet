@@ -17,7 +17,7 @@ function readChoice(): Appearance {
 }
 const system = matchMedia("(prefers-color-scheme: dark)");
 
-export function useAppearance(surface:string) {
+export function useAppearance() {
   const client = useHacklet();
   const { show } = useToast();
   const [choice, set] = useState(readChoice);
@@ -31,11 +31,14 @@ export function useAppearance(surface:string) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
-    root.style.setProperty("--scale", String([.85,.93,1,1.12,1.25][choice.size]));
+
     // Reading computed style on every route change forces layout of the new list.
     const color = {light:"#ffffff",dim:"#15202b",lightsout:"#000000"}[theme];
     void client.shell.setBars({status: color, navigation: color, darkIcons: theme === "light"}).catch(() => {});
-  }, [theme, choice.size, client, surface]);
+  }, [theme, client]);
+  useLayoutEffect(()=>{
+    document.documentElement.style.setProperty("--scale",String([.85,.93,1,1.12,1.25][choice.size]));
+  },[choice.size]);
   function change(patch: Partial<Appearance>) {
     const value = {...choice, ...patch};
     set(value);

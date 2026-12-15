@@ -62,13 +62,28 @@ export function Shell() {
 
   const { show } = useToast();
   const [layer, open] = useState<Layer | null>(null);
-  const { choice, change } = useAppearance([screen?.key,layer,step].join("/"));
+  const { choice, change } = useAppearance();
   // The chrome moves independently of the feed. Scrolling should not
   // recreate PostEvents and invalidate every memoized visible post.
   const hide=(hidden:boolean)=>scroll.current?.parentElement?.classList.toggle("scrolled",hidden);
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
   useLayoutEffect(()=>{ last.current=0; hide(false); },[screen?.key]);
+  useLayoutEffect(()=>{
+    const node=scroll.current;
+    if(!node || !node.parentElement?.classList.contains("home-feed"))return;
+    function moved(event:Event) {
+      const feed=event.target;
+      if(!(feed instanceof HTMLElement) || !feed.classList.contains("feed"))return;
+      const top=feed.scrollTop;
+      if(Math.abs(top-last.current)>8 || top<=0) {
+        hide(top>55 && top>last.current);
+        last.current=top;
+      }
+    }
+    node.addEventListener("scroll",moved,{passive:true,capture:true});
+    return ()=>node.removeEventListener("scroll",moved,true);
+  },[screen?.key]);
   const hold = useLongPress(() => open("Compose"));
   if (!screen) return <p role="status">Opening X…</p>;
   const id = destination(screen);
@@ -102,7 +117,7 @@ export function Shell() {
     if (await openBrowser(client,help)) {dismiss();return;}
     open("Outside link");
   }
-  return <div className={'app' + (tab ? ' has-tabs' : '')}>
+  return <div className={'app' + (tab ? ' has-tabs' : '') + (id==='home'?' home-feed':'')}>
     {id!=="compose" && id!=="drafts" && <header className="tb">
       {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar"><Icon name="person" /></span></button>
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
@@ -112,11 +127,7 @@ export function Shell() {
         : <strong className="ttl" style={id==="notifications"?{textAlign:"center"}:undefined}>{tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?"List":undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" || id === "local-settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
       {tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings","/settings")}><Icon name="gear"/></button>}
     </header>}
-    <main key={screen.key} ref={scroll} className="screen" onScrollCapture={e => {
-      if (!(e.target instanceof HTMLElement) || (e.target!==e.currentTarget && !e.target.classList.contains("feed"))) return;
-      const top = e.target.scrollTop;
-      if (Math.abs(top - last.current) > 8 || top <= 0) { hide(!!tab && top > 55 && top > last.current); last.current = top; }
-    }}>
+    <main key={screen.key} ref={scroll} className="screen">
       {signedOut ? <SignedOut request={request}/>
         : id === "handoff" && protectedPage ? <section className="unavailable">
           {protectedPage==="passcode" && <Icon name="mail" size={40}/>}

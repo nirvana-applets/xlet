@@ -6,8 +6,8 @@ import {useQuiet} from "../media/Quiet";
 import {openBrowser} from "../../ui/Outside";
 import { PostMenu,type Menu } from "./PostMenu";
 import { useEngagement } from "./useEngagement";
-import { useEffect, useState } from "react";
-import { useHacklet, useRouter } from "hacklet/sdk/react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { useHacklet, useRouterActions } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
 import { articleStore } from "../../data/articles";
 import { blank } from "../../data/feed";
@@ -22,12 +22,16 @@ import type { Lease } from "../../account/boundary";
 import { Skeleton, Notice } from "../../ui/states";
 import { Panel } from "../../sheets/Panel";
 
+function estimatePost(post:Post) {
+  const lines=post.text.slice(0,420).split("\n").reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/39)),0);
+  return 101+lines*20+(post.media?.length?210:0)+(post.quote?100:0)+(post.card?140:0);
+}
 function session() { return {tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
 type Surface={search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
 export function Timeline({search,postId,surface,header,empty}:Surface) {
   const {lease}=useAccount();
-  const {reload}=useRouter();
+  const {reload}=useRouterActions();
   const [expired,set]=useState(false);
   useEffect(()=>{
     set(false);
@@ -45,7 +49,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   const [filing,file]=useState<Post>();
   const [selection,view]=useState<Selection>();
   const [outside,setOutside]=useState("");
-  const {navigate}=useRouter();
+  const {navigate}=useRouterActions();
   const {show}=useToast();
   const client=useHacklet();
   const gap=()=>show({text:"Not available in this app yet"});
@@ -68,7 +72,9 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
       await website;
     }catch{if(!lease.signal.aborted)show({text:"Couldn’t save in Keep. Check your X bookmark separately."});}
   }
-  const events:PostEvents={
+  const handlers=useRef({bookmark,toggle:engagement.toggle});
+  handlers.current={bookmark,toggle:engagement.toggle};
+  const events=useMemo<PostEvents>(()=>({
     file:picker,own:lease.handle,
     open:p=>{if(p.id!==postId) navigate({url:"/"+p.author.handle+"/status/"+p.id,sameDocument:true});},
     profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
@@ -80,12 +86,12 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     },
     media:(post,index,download)=>view({post,index,download}), menu:post=>change({post,kind:"more"}),
     action:(post,action,check,event)=>{
-      if(action==="bookmark")void bookmark(post,event);
-      else if (action==="like" || (action==="repost" && check)) void engagement.toggle(post,action,event);
+      if(action==="bookmark")void handlers.current.bookmark(post,event);
+      else if (action==="like" || (action==="repost" && check)) void handlers.current.toggle(post,action,event);
       else if (action==="repost" || action==="reply" || action==="share") change({post,kind:action});
       else gap();
     },
-  };
+  }),[lease,client,navigate,postId,show]);
   return <>
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}</div>}
@@ -174,7 +180,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const rows=term?visible.filter(p=>[p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))):visible;
   const filtered=(hide||term) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && feed.rows.find(post=>post.id===filter || post.focalAlias===filter);
-  return <><FeedList header={header??(["for-you","following"].includes(filter)?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined)} footer={detail && <div>{choices.map(choice=>
+  return <><FeedList estimate={estimatePost} header={header??(["for-you","following"].includes(filter)?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined)} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={()=>start({kind:"more",count:feed.rows.length})} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}

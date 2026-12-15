@@ -1,6 +1,6 @@
 import { engagementStore } from "../../data/engagement";
-import { useHacklet, useRouter } from "hacklet/sdk/react";
-import { useContext, useEffect, useSyncExternalStore } from "react";
+import { useHacklet, useRouterActions } from "hacklet/sdk/react";
+import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { Lease } from "../../account/boundary";
 import { useToast } from "../../ui/feedback";
 import { RecoveryContext } from "../settings/Recovery";
@@ -10,7 +10,7 @@ export type Toggle="like"|"bookmark"|"repost";
 const toggles:Toggle[]=["like","bookmark","repost"];
 export function useEngagement(lease:Lease) {
   const client=useHacklet();
-  const {navigate}=useRouter();
+  const {navigate}=useRouterActions();
   const journal=useContext(RecoveryContext)!;
   const {show}=useToast();
   const store=engagementStore(lease);
@@ -26,7 +26,10 @@ export function useEngagement(lease:Lease) {
     }).catch(()=>{});
     return ()=>{current=false;};
   },[lease,store,journal]);
+  const cache=useMemo(()=>new WeakMap<Post,{row:Post;states:unknown[]}>(),[store]);
   function render(post:Post):Post {
+    const prior=cache.get(post);
+    if(prior && toggles.every((action,i)=>prior.states[i]===values.get(action+post.id))) return prior.row;
     let row=post;
     for (const action of toggles) {
       const value=values.get(action+post.id);
@@ -36,6 +39,7 @@ export function useEngagement(lease:Lease) {
       row={...row,actions:{...row.actions,[action]:value.state},pendingOn:value.on && value.state==="pending"?action:row.pendingOn,
         counts:{...row.counts,[action]:count===undefined?undefined:Math.max(0,count+delta)}};
     }
+    cache.set(post,{row,states:toggles.map(action=>values.get(action+post.id))});
     return row;
   }
   async function toggle(post:Post,action:Toggle,event:Event) {

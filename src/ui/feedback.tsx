@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface Toast { id: number; text: string; action?: { label: string; run(): unknown } }
-interface Toasts { toast: Toast | null; show(toast: Omit<Toast, "id">): void; clear(): void }
+const CurrentToast=createContext<Toast|null>(null);
+interface Toasts { show(toast: Omit<Toast, "id">): void; clear(): void }
 const ToastContext = createContext<Toasts | null>(null);
 let nextToast = 1;
 
@@ -17,8 +18,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast(shown);
     timer.current = window.setTimeout(() => setToast(current => current?.id === shown.id ? null : current), next.action ? 6000 : 4000);
   }, []);
-  const value = useMemo(() => ({ toast, show, clear }), [toast, show, clear]);
-  return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
+  const value = useMemo(() => ({ show, clear }), [show, clear]);
+  return <ToastContext.Provider value={value}><CurrentToast.Provider value={toast}>{children}</CurrentToast.Provider></ToastContext.Provider>;
 }
 
 export function useToast(): Toasts {
@@ -29,7 +30,8 @@ export function useToast(): Toasts {
 
 /** Keeps the toast mounted for its exit. A failed action says so instead of disappearing. */
 export function ToastRegion() {
-  const { toast, show, clear } = useToast();
+  const toast=useContext(CurrentToast);
+  const { show, clear } = useToast();
   const [shown, setShown] = useState<{ toast: Toast; leaving: boolean } | null>(null);
   useEffect(() => {
     if (toast) { setShown({ toast, leaving: false }); return; }

@@ -328,9 +328,17 @@ button, .button, input { min-height:var(--touch); min-width:var(--touch) }
 .avatar { width:var(--av-bar); height:var(--av-bar); background:var(--surface-2); color:var(--ink-2) }
 .ic { flex:none; vertical-align:middle }
 .tb .mid { position:absolute; inset-inline:0; pointer-events:none; display:grid; place-items:center }
-.scrolled .floating .fab { display:none }
-.scrolled .tb { margin-top:calc(-1 * var(--bar)) }
-.scrolled .bn { margin-bottom:calc(-1 * var(--nav)) }
+.scrolled .floating .fab { opacity:0; pointer-events:none; visibility:hidden }
+.home-feed :is(.tb,.bn,.timelines) { will-change:transform }
+.home-feed > .tb,
+.home-feed > .bn { position:absolute; inset-inline:0 }
+.has-tabs > .tb { top:0 }
+.has-tabs > .bn { bottom:0 }
+.home-feed .timelines { position:absolute; top:var(--bar); inset-inline:0; z-index:4; background:var(--canvas) }
+.home-feed .timelines + .feed { padding-top:calc(var(--bar) + var(--touch) + 1px); padding-bottom:calc(var(--nav) + 80px) }
+.scrolled .tb { transform:translateY(-100%) }
+.home-feed.scrolled .timelines { transform:translateY(calc(-1 * var(--bar))) }
+.scrolled .bn { transform:translateY(100%) }
 .bn { padding-bottom:env(safe-area-inset-bottom); flex-basis:calc(var(--nav) + env(safe-area-inset-bottom)) }
 .app { background:var(--canvas) }
 .screen { display:flex; flex-direction:column }

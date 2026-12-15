@@ -1042,3 +1042,15 @@ Phone log, IST click time reconstructed from completion minus elapsed millisecon
 13:29:19.828 Write like on observed 7261
 13:29:30.651 Write like off observed 8078
 ```
+
+### home-frame-pacing
+
+2026-12-15, Android 11 WebView System light. Non-debug builds with disposable rAF counters. Six alternating bound swipes (520,1650 to 520,610), 500 ms pause, per Home timeline. SDK scroll.frames shows over50 / frames, maximum ms and over33. Independent 1 s rAF windows count gaps above 50.5 ms. Five post text taps and Back, four Following and one For you on 182, five Following on 183/184. Missing rows or a tap without an open excluded. Live rows varied.
+
+| Revision | For you SDK | Following SDK | rAF scroll over threshold, For you / Following | Post 1 s peaks in ms | Post over threshold |
+|---|---|---|---|---|---|
+|182 before|4/285, 112, 12|5/288, 101, 7|2/282, 2/288|50 50 67 34 34|1/270|
+|183 stable events, overlay, smaller steps|3/294, 83, 5|1/288, 87, 5|1/291, 1/295|67 33 34 50 67|3/262|
+|184 passive scroll, transitions, theme-only bars|0/297, 34, 3|0/302, 34, 2|0/300, 0/301|67 34 67 50 34|2/264|
+
+184 met the zero over50 fling requirement in this series. Missed zero over33 and no long frames in 500 ms after navigation. First open had a 58 ms listener frame with 38 ms script, 3 ms forced layout. Third had a 56 ms frame with no attributed script followed by 50 ms with 32 ms script. A Back listener forced 18 ms layout. No proof of a platform cause. No screen.shown first-frame evidence, so the 100 ms navigation requirement is unverified. Probe removed and redundant zero scrollTop restoration skipped on 185. Check, typecheck, build passed, gzip JS/CSS/page 163932/8346/48046. Normal revision 185 For you recheck had 3/300 over50, 69 ms peak, 5 over33. The scrolling result is not repeatably within budget.
