@@ -13,8 +13,9 @@ function valid(doc:Document,a:Pick<Attempt,"owner"|"target">) {
 }
 function article(doc:Document,target:string) {
   const rows=[...doc.querySelectorAll("article")].filter(row=>{
-    const link=row.querySelector("a[href*='/status/'] time")?.closest("a") ?? row.querySelector("a[href*='/status/']");
-    return link?.getAttribute("href")?.endsWith("/status/"+target);
+    return [...row.querySelectorAll('a[href$="/status/'+target+'"]')].some(link=>
+      link.closest("article")===row && !link.closest('[data-testid="quoteTweet"]') &&
+      (link.querySelector("time") || (doc.location.pathname.endsWith("/status/"+target) && row===doc.querySelector("article"))));
   });
   return rows.length===1?rows[0]:undefined;
 }

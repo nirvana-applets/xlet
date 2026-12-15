@@ -94,7 +94,7 @@ function lists(doc:Document) {
       const parts=[...card.querySelectorAll("span")].filter(n=>!n.children.length).map(n=>n.textContent?.trim()).filter(Boolean);
       const label=parts.join(" ") || card.textContent?.trim() || el.getAttribute("aria-label") || el.querySelector("img")?.getAttribute("alt");
       const text=label?.trim()??"";
-      const fields=text.split(/(?<![\\d,.])(?=\d[\d,.]*[KM]?\s+(?:members?|followers?)\b)/i);
+      const fields=text.split(/(?<![\d,.])(?=\d[\d,.]*[KM]?\s+(?:members?|followers?)\b)/i);
       const title=fields.shift()?.trim().slice(0,140) || "List ending in "+path.slice(-4);
       const detail=fields.map(value=>value.trim()).filter(Boolean).join(" · ").slice(0,240);
       if (title && /^\/i\/lists\/\d{1,20}$/.test(path) && !el.closest("article,nav"))

@@ -4,7 +4,7 @@ import {signedOut,numeric} from "./identity";
 
 type Input=Attempt & {text:string;files:number;receipt?:string};
 let viewer:()=>string|null=()=>null;
-let prepared:{owner:string;target:string;action:string;dialog:Element}|undefined;
+let prepared:{owner:string;target:string;action:string;dialog:Element;field:Element;url:string}|undefined;
 export function retireComposer() {
   if (!prepared?.dialog.isConnected) prepared=undefined;
 }
@@ -38,14 +38,17 @@ export const composeOpen:Command=({document:doc},a:Attempt)=>{
   };
   const steps=[{op:"click",target:{css,strict:true}}] as Array<Record<string,unknown>>;
   if (a.action==="quote") steps.push({op:"click",target:{css:'[role=menuitem],[role=dialog] button',text:"Quote",exact:true,strict:true},timeoutMs:3000});
+  let opened=false;
   return {steps,guard:(el:Element,index:number)=>{
     if (!owns(doc,a) || !target() || !opener.isConnected || (index?el?.textContent?.trim()!=="Quote":el!==opener)) return false;
+    opened=index===steps.length-1;
     return true;
   },until:()=>{
+    if (!opened) return false;
     const fields=doc.querySelectorAll(editor);
     const dialog=fields[0]?.closest('[role="dialog"]');
     if (!dialog || fields.length!==1 || !owns(doc,a)) return false;
-    prepared={owner:a.owner,action:a.action,target:a.target,dialog};
+    prepared={owner:a.owner,action:a.action,target:a.target,dialog,field:fields[0],url:doc.location.href};
     return true;
   },deadlineMs:5500};
 };
@@ -59,8 +62,17 @@ function ready(doc:Document,a:Input) {
   const field=fields[0] as HTMLElement;
   const text=field.tagName==="TEXTAREA"?(field as HTMLTextAreaElement).value:field.innerText;
   const dialog=field.closest('[role="dialog"]')!;
-  if (a.action!=="post" && (dialog!==prepared?.dialog ||
-      !dialog.querySelector('a[href$="/status/'+a.target+'"]'))) return;
+  if (a.action!=="post") {
+    if (!prepared || dialog!==prepared.dialog || doc.querySelectorAll('[role="dialog"]').length!==1) return;
+    const links=dialog.querySelectorAll('a[href*="/status/"]');
+    if (!dialog.querySelector('a[href$="/status/'+a.target+'"]')) {
+      // Mobile replies can omit the parent permalink. Require continuity
+      // from the exact guarded opener through the original editor instead.
+      // Opening the modal unmounts the article on mobile.
+      if (a.action!=="reply" || links.length || field!==prepared.field ||
+          doc.location.href!==prepared.url) return;
+    }
+  }
   const label=a.action==="reply"?"Reply":"Post";
   const buttons=[...dialog.querySelectorAll("button")].filter(b=>b.textContent?.trim()===label && !b.matches(":disabled,[aria-disabled=true]"));
   if (canonical(text)!==canonical(a.text) || buttons.length!==1 || (!text.trim() && !a.files)) return;
