@@ -1,3 +1,4 @@
+import {retainedArticles} from "../../data/articles";
 import {Ask} from "../../ai/Ask";
 import {useContext,useEffect,useRef,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
@@ -39,6 +40,13 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   const incomplete=!!poll && poll.some(c=>!c.trim() || c.length>25) ||
     second!==undefined && (!second.trim() || lengthOf(second)>280);
   const count=lengthOf(text);
+  const mention=text.match(/(?:^|\s)@(\w{0,15})$/)?.[1]?.toLowerCase();
+  const matches=mention===undefined?[]:[...new Map([
+    ...(parent?[parent]:[]),
+    ...retainedArticles(lease,"following").rows,
+    ...retainedArticles(lease,"for-you").rows,
+  ].filter(post=>!post.ad&&post.author.handle.toLowerCase().startsWith(mention))
+    .map(post=>[post.author.handle.toLowerCase(),post.author])).values()].slice(0,5);
   const key={collection:"drafts",key:lease.owner};
   const leave=()=>{setTarget(lease,"post");setLeaveGuard(null);back();};
   const cancel=()=>{if (!busy) dirty&&!unknown?open("discard"):leave();};
@@ -131,6 +139,10 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
 
         <textarea autoFocus={!list} aria-label="Post text" disabled={busy||unknown} placeholder={action==="reply"?"Post your reply":"What’s happening?"}
           value={text} maxLength={3000} onChange={e=>edit(e.target.value)}/>
+        {matches.map(person=><button key={person.handle} type="button" className="row" disabled={busy||unknown}
+          onClick={()=>edit(text.slice(0,text.lastIndexOf("@"))+"@"+person.handle+" ")}>
+          <span>{person.name}<small>@{person.handle}</small></span>
+        </button>)}
         <div className="attachments">{files.map(f=><div key={f.id}>
           {f.type.startsWith("video/")?<video src={f.previewUrl} controls/>:<img src={f.previewUrl} alt="Selected attachment"/>}
           <button disabled={busy} onClick={()=>{held.current=files.filter(v=>v!==f);attach(held.current);void client.files.release([f.id]);}}>Remove</button>

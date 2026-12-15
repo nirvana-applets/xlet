@@ -1232,3 +1232,5 @@ The explicit Unlock on X visit keeps the same verified lease on return while the
 Revision 252 returned from the website to the same document. Revision 256 showed one inbox row. Revision 257 opened the new message screen, but opening an inbox row timed out after 4,005 ms. No passcode prompt was present in this inbox. The updated opener, requests, recipient selection, sending and reactions remain synthetic only. No message sent. Request management and message deletion are unfinished.
 
 Edit profile reads and saves name, bio, location and website where X offers the corresponding controls. The recovery action retains its earlier bio key for compatibility. Birthday and media editing remain unfinished.
+
+Composer suggests matching handles from the current account’s loaded Home authors and reply target. Selecting a suggestion only changes the draft.
