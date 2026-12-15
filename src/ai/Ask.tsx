@@ -86,7 +86,7 @@ export function PrivateRow({
           </button>
         )}
         {!!post.text.trim() && (
-          <button disabled={!enough(post.text)} onClick={() => open("check")}>
+          <button onClick={() => open("check")}>
             Check{" "}{!enough(post.text) && <small>Too short to check reliably</small>}
           </button>
         )}

@@ -71,7 +71,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
         <Icon name="bookmark"/>{post.actions?.bookmark==="on"?"Remove Bookmark":post.actions?.bookmark==="unknown"?"Check Bookmark":"Bookmark"}</button>
     </>}
     {kind==="more" && <>
-      {menu.events&&menu.related&&<PrivateRow post={post} events={menu.events} related={menu.related}/>}
+      {menu.events&&<PrivateRow post={post} events={menu.events} related={menu.related??[post]}/>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
       <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
       {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
