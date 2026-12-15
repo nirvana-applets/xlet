@@ -19,6 +19,12 @@ const positions=new WeakMap<Lease,Map<string,ReturnType<typeof position>>>();
 export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean}){
   const client=useHacklet(),{navigate}=useRouter();
   const store=useMemo(()=>keep(client,lease),[client,lease]);
+  const [earlier,offer]=useState<Library>(),[notice,notify]=useState("");
+  useEffect(()=>{
+    let active=true;
+    void store.earlier().then(info=>{if(active)offer(info);},()=>{if(active)notify("Earlier library unavailable.");});
+    return ()=>{active=false;};
+  },[store]);
   const [lib,read]=useState<Library>(),[rows,set]=useState<Saved[]>([]),[next,cursor]=useState<string|null>(null);
   const [folder,choose]=useState(""),[term,type]=useState(""),[query,search]=useState("");
   const [revision,reload]=useState(0),[busy,wait]=useState(false),[loading,load]=useState(true),[error,fail]=useState("");
@@ -135,6 +141,15 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
   </div>;
   return <section className="keep">
     {controls}
+    {!!earlier?.counts.all && <button className="row" disabled={busy||!lib} onClick={async()=>{
+      wait(true);notify("Copying earlier bookmarks…");
+      try{
+        const copied=await store.bring(earlier);
+        offer(undefined);notify(copied+" copied. Existing and earlier bookmarks are unchanged.");
+      }catch{notify("Copy paused. Existing copies will be skipped when you try again.");}
+      finally{wait(false);refresh();}
+    }}>Bring over {earlier.counts.all} bookmarks</button>}
+    {notice&&<small role="status">{notice}</small>}
     {error?<Notice role="alert" title={error}><button className="row" onClick={refresh}>Retry</button><button className="row" onClick={visitHistory}>History</button></Notice>:
       loading?<Skeleton label="Loading Keep"/>:
       <FeedList key={key} memory={cache.get(key)!} feed={{...blank<Saved & {id:string}>(),rows:rows.map(i=>({...i,id:i.itemId})),empty:!rows.length}}

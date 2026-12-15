@@ -10,7 +10,7 @@ export type Page={bookmarks:Saved[];next:string|null};
 export const colors=["","blue","green","yellow","orange","red","pink","purple","gray"];
 const path=(owner:string)=>"/v1/namespaces/x:"+"id:"+owner.slice(2);
 const checkpoint=(owner:string)=>({collection:"keep",key:owner});
-type Preferences={also?:boolean;last?:string;recent?:string[]};
+type Preferences={legacy?:string;also?:boolean;last?:string;recent?:string[]};
 
 function bound(text:string,limit:number){
   const bytes=new TextEncoder().encode(text);
@@ -37,6 +37,16 @@ export function keep(client:Hacklet,lease:Lease) {
     return result.body;
   }
   async function init(){await request("","PUT",{label:"X"});}
+  const legacy=lease.handle && /^\w{1,15}$/.test(lease.handle)?"/v1/namespaces/x:"+lease.handle.toLowerCase():"";
+  async function old<T>(suffix=""){
+    if(!legacy)return;
+    current();
+    const r=await client.services.request<T>("library",legacy+suffix);
+    current();
+    if(r.status===404&&!suffix)return;
+    if(r.status!==200)throw Error("Couldn’t read the earlier library.");
+    return r.body;
+  }
   const entry=checkpoint(lease.owner);
   async function preferences(){
     current();
@@ -46,6 +56,38 @@ export function keep(client:Hacklet,lease:Lease) {
   }
   return {
     init,request,preferences,
+    async earlier(){
+      const info=await old<Library>();
+      if(info && (await preferences())?.value.legacy!==legacy+"/"+info.namespace.revision)return info;
+    },
+    async bring(info:Library){
+      const folders=(await this.library()).folders;
+      const ids=new Map<string,string>();
+      for(const f of info.folders){
+        const match=folders.find(x=>x.name.toLowerCase()===f.name.toLowerCase());
+        ids.set(f.id,(match??await this.create(f.name,f.color)).id);
+      }
+      let next="",copied=0;
+      do{
+        const page=await old<Page>("/bookmarks?limit=20"+(next?"&after="+encodeURIComponent(next):""));
+        if(!page)throw Error();
+        for(const item of page.bookmarks){
+          const id=item.itemId;
+          if(await this.existing(id))continue;
+          const p=item.snapshot as unknown as {postId:string;handle:string;name:string;text:string;dateTime:string;media:string};
+          if(p?.postId!==id||!/^\w{1,15}$/.test(p.handle)||typeof p.text!=="string"||typeof p.name!=="string")throw Error();
+          const text=bound(p.text,18000);
+          const snapshot:Copy={id,handle:p.handle,name:p.name.slice(0,120),text,truncated:text!==p.text,
+            created:Date.parse(p.dateTime)||undefined,media:["photo","gif","video"].includes(p.media)?[{kind:p.media==="photo"?"image":p.media,alt:""}]:[]};
+          await request("/bookmarks/"+id,"PUT",{revision:null,snapshot,url:"https://x.com/"+p.handle+"/status/"+id,
+            searchText:bound(p.handle+" "+p.name+" "+text,4096),note:item.note,savedAtMs:item.savedAtMs,folderIds:item.folderIds.map(x=>ids.get(x))});
+          copied++;
+        }
+        next=page.next??"";
+      }while(next);
+      await this.update({legacy:legacy+"/"+info.namespace.revision});
+      return copied;
+    },
     async update(change:Preferences){
       const doc=await preferences();
       await client.storage.commit({checks:[{...entry,expectedRevision:doc?.revision??null}],puts:[{...entry,value:{...doc?.value,...change}}]});
