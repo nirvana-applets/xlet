@@ -202,3 +202,7 @@ A DOM poster alone does not identify a stream. Only after Play, use the serializ
 ### Muted words
 
 Read the keyword list only on the matching settings page. A new phrase uses X’s own editor defaults, and removing a phrase requires the exact row and confirmation. Do not infer success from a timeout or auto-repeat a change.
+
+## decision-0034 · 2026-12-16 · Timeline poster sizes
+
+Implementation choice for Home. Two windowing experiments still missed frames during sustained flings. Keep the existing virtual window and reuse text height estimates while the same rows and estimator are in use. Measured heights still win. For inline media, apply the existing small image policy to plain file URLs as well as named sizes on the approved image host. Preserve originals for fallback and leave full-screen selection alone. No change to site commands or feed ownership.

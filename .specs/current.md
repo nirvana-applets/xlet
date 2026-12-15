@@ -1246,3 +1246,24 @@ Phone revision 265 showed the muted accounts and muted words empty states. A tem
 ### Phone verification at revision 265
 
 Home and detail confirmed every Like, Bookmark and Repost change and reversal. Follow and its reversal and the test account’s reply and deletion were observed. The fresh launch took 8017 ms from applet open to Home rows, including 7572 ms to verify the account. The full run logged 67 frames above 50 ms, maximum 162 ms. The applet remains over the startup and frame budgets. The complete media, links, themes, remaining menu choices, image posting, composer controls, profile editing, lists, communities and messaging workflows still need work. See the change record for the earlier revision checks and their limits.
+
+### Home frame pacing · 2026-12-16 · Android 11 WebView
+
+Journey. Open Home, fling For you six times in alternating directions, choose Following, then fling forward twelve times. Gestures used the same 1,040-pixel distance and 500 ms pauses. The SDK splits a run at idle gaps. Counts below sum its scroll windows, with the largest rounded maximum. Each row represents one run on changing live content.
+
+| Dev revision | Source or experiment | For you over 50 / frames, peak ms | Following over 50 / frames, peak ms |
+| --- | --- | --- | --- |
+| 265 | Installed baseline | 6/280, 234 | 33/209, 134 |
+| 266 | Earlier source e716b9c | 1/284, 67 | 25/236, 67 |
+| 267 | Flow layout with spacers | 4/272, 67 | 23/224, 84 |
+| 268 | Prepare rows while still | 5/284, 84 | 25/219, 100 |
+| 269 | Small inline posters | 1/304, 50 | 27/218, 84 |
+| 270 | Smaller window steps and spacers | 5/295, 67 | 30/236, 67 |
+| 271 | Synchronous window update | 0/319, 34 | 23/236, 251 |
+| 272 | Small posters and cached estimates | 1/307, 51 | 20/244, 84 |
+
+The earlier 67 slow frames covered a wider run. Both endpoints failed this workload, so a binary search for the first failing commit lacks a passing baseline. The profiler recorded forced layouts of up to 14 ms during the initial Following run. Revision 271 also had a 246 ms frame with 1 ms rendering and no attributed script. The cause of that stall is unknown. Only decision-0034 remains in the build. The zero-miss target still fails on both timelines. The first Home row effect on 272 logged 11,261 ms. A tab switch logs another elapsed time from the same page origin and cannot count as a fresh launch.
+
+Static. Typecheck, applet check and production build passed without warnings. Gzip bytes for UI JavaScript, CSS and page module were 177000, 9661 and 58089 respectively. Synthetic. Thirteen inline assertions checked small, original and query-bearing URLs across four poster paths and rejected a foreign host. These checks do not prove a CDN response or playback. No live account writes.
+
+Phone repeat. After returning to the top of the loaded Following feed on 272, the same twelve forward flings produced 22/205 over 50 ms, peak 67 ms. No evidence of a repeatable pass. Back restoration, startup, engagement, other screens and themes were not reverified in this pass.

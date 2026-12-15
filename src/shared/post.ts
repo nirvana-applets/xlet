@@ -22,6 +22,15 @@ export function mediaImage(raw:string,size:"small"|"large") {
   if(!safe)return;
   const url=new URL(safe);
   if(url.pathname.startsWith("/media/") && url.searchParams.has("name"))url.searchParams.set("name",size);
+  else if(size==="small" && !url.search && /^\/(media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//.test(url.pathname)){
+    // Timeline records also carry plain filenames without a size query.
+    const file=url.pathname.match(/^(.+)\.(jpg|png|webp)$/);
+    if(file){
+      url.pathname=file[1];
+      url.searchParams.set("format",file[2]);
+      url.searchParams.set("name",size);
+    }
+  }
   return url.href;
 }
 export function videoUrl(input:unknown,hls=false) {

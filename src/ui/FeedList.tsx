@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePullGesture } from "hacklet/sdk/react";
 import type { Feed, Row } from "../data/feed";
 import { Skeleton, Notice } from "./states";
@@ -81,10 +81,14 @@ export function FeedList<T extends Row>({estimate,label="posts",header,footer,fe
   },[]);
   const correction=useRef(0);
   const moving=useRef(false);
+  // Text and attachment estimates depend on the feed, not scroll position.
+  // Measured heights still take precedence as rows enter the window.
+  const estimates = useMemo(() => estimate && feed.rows.map(row => estimate(row)), [feed.rows,estimate]);
   const visible: ReactNode[] = [];
   let y = 0;
-  for (const row of feed.rows) {
-    const height = memory.heights.get(row.id) ?? estimate?.(row) ?? 100;
+  for (let index=0; index<feed.rows.length; index++) {
+    const row=feed.rows[index];
+    const height = memory.heights.get(row.id) ?? estimates?.[index] ?? 100;
     if (y + height + inset >= offset - viewport && y + inset <= offset + viewport * 2) {
       visible.push(<div key={row.id} ref={rowRef(row.id)} data-row={row.id} data-height={height} style={{position:"absolute",insetInline:0,top:y,contain:"layout paint"}}>
         {feed.stale.has(row.id) && <small className="stale">Last saved view</small>}{render(row)}
