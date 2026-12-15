@@ -6,6 +6,9 @@ export function installSettings(client:Hacklet,journal:Journal,boundary:Boundary
   const locate=async(a:Attempt)=>(await ctx.invoke<Attempt>("settingLocate",a)).value??null;
   const sent=new Map<string,number>();
   boundary.register("setting-proofs",{clear:()=>sent.clear()});
+  ctx.subscribe(()=>{
+    for (const [id,generation] of sent) if (generation!==ctx.state.generation) sent.delete(id);
+  });
   async function read(a:Attempt){
     const lease=boundary.get().lease;
     if (!lease || lease.owner!==a.owner || new URL(ctx.state.url??"https://x.com").pathname!=="/settings/accessibility") return null;

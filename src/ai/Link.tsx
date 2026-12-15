@@ -36,15 +36,24 @@ export function LinkPicker({
       generation = act.state.generation;
     const current = () => !a.signal.aborted && !lease.signal.aborted && !document.hidden;
     try {
-      await act.navigate("https://x.com/i/web/status/" + id);
-      if (!current()) return;
+      // Prove the viewer before reading a detail route without account controls.
+      await act.navigate("https://x.com/home");
+      await act.wait({target:{css:'button[aria-label="Account menu"]'},state:"visible"},10000);
+      const bound=act.state.generation;
+      const same=()=>current() && bound!==generation && act.state.bound && act.state.generation===bound;
+      if (!same()) throw Error();
+      const menu=await act.invoke("openViewer");
+      if (!menu.noop && same()) {
+        await new Promise(resolve=>setTimeout(resolve,500));
+        if (!same()) throw Error();
+        await act.invoke("closeViewer");
+      }
+      if (!same()) throw Error();
+      if (lease.handle) await act.invoke("bindViewer",{handle:lease.handle,id:lease.owner.slice(2)});
+      if (!same()) throw Error();
+      await act.navigate("https://x.com/i/web/status/"+id,{sameDocument:true});
       await act.wait({ target: { css: 'article a[href$="/status/' + id + '"]' }, state: "attached" }, 10000);
-      const bound = act.state.generation;
-      const matched = () =>
-        current() &&
-        bound !== generation &&
-        act.state.bound &&
-        act.state.generation === bound &&
+      const matched = () => same() &&
         new URL(act.state.url).origin === "https://x.com" &&
         new URL(act.state.url).pathname.endsWith("/status/" + id);
       if (!matched()) throw Error();
