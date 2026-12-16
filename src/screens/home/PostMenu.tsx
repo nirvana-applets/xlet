@@ -3,7 +3,8 @@ import {AccountActions,OptionEditors} from "../profile/AccountActions";
 import {PrivateRow} from "../../ai/Ask";
 import type {PostEvents} from "../../ui/PostCell";
 import { setTarget } from "../../write/compose";
-import { useContext, useEffect, useState } from "react";
+import {WebsiteCue} from "../../ui/states";
+import { useRef, useContext, useEffect, useState } from "react";
 import { RecoveryContext } from "../settings/Recovery";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
 import type { Post } from "../../shared/post";
@@ -17,7 +18,8 @@ export type Menu={post:Post;related?:readonly Post[];events?:PostEvents;kind:"re
 export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Menu;change:(menu?:Menu)=>void;toggle:(post:Post,action:Toggle,event:Event)=>void}) {
   const {kind,post}=menu;
   const client=useHacklet();
-  const {navigate}=useRouter();
+  const {navigate,viewWebsite}=useRouter();
+  const handoff=useRef(false);
   const {show}=useToast();
   const {lease}=useAccount();
   const own=lease?.handle===post.author.handle.toLowerCase();
@@ -44,7 +46,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       if (!list.length) await closeSite();
       if (live) setOptions(list);
     });
-    return ()=>{live=false;void task.then(list=>list.length?closeSite():undefined);};
+    return ()=>{live=false;void task.then(list=>list.length&&!handoff.current?closeSite():undefined);};
   },[kind,own,lease,post.id,post.author.handle,client,attempt]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
   const close=()=>{if (!busy) change();};
@@ -87,6 +89,14 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       {options && !options.length && <button className="row" onClick={()=>{setOptions(undefined);retry(n=>n+1);}}>
         <Icon name="alert"/>Couldn’t load {own?"post":"account"} actions · Retry
       </button>}
+      {!own&&lease&&options?.includes("dismissPost")&&<button className="row" onClick={async()=>{
+        const result=await client.context("primary").invoke<string[]>("optionList",{owner:lease.owner,target:post.id}).catch(()=>null);
+        if(lease.signal.aborted||!result?.value?.includes("dismissPost"))return;
+        // Leave the site menu open so X can present its own immediate Undo.
+        handoff.current=true;
+        close();
+        viewWebsite("primary");
+      }}><Icon name="eye-off"/>Not interested in this post on X <WebsiteCue/></button>}
       {lease&&options&&<OptionEditors lease={lease} scope={post.id} options={options} close={close}/>}
       {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
       <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/quotes",sameDocument:true,skipGuard:true});}}><Icon name="chart"/>View post engagements</button>

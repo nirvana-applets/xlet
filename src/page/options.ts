@@ -88,7 +88,11 @@ export const optionEditor:Command=({document:doc},a:Attempt)=>{
   if(!editor || !allowed())return {blocked:true};
   return {steps:[{op:"click",target:{css:selector,text:label(a.action),exact:true,strict:true}}],
     guard:(el:Element)=>allowed() && el===editor && item(doc,a.action)===editor,
-    until:()=>!editor.isConnected,deadlineMs:2500};
+    until:()=>{
+      if(editor.isConnected)return false;
+      if(opened?.owner===a.owner&&opened.target===a.target)opened=undefined;
+      return true;
+    },deadlineMs:2500};
 };
 export const closeOptions:Command=({document:doc},a:Attempt)=>{
   if (reportPath(doc) || !current(doc,a) || !doc.querySelector(selector)) return {satisfied:true};
