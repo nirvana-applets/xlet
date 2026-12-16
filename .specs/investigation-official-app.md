@@ -6,7 +6,7 @@
 | Problem | Rebuild the X applet from scratch with official-app parity plus the AI-native PRD |
 | Spirit animal | 🦉 Owl |
 | Subject | Official X for Android, `com.twitter.android` 12.50.0 (`12.50.0-prod.01`, the app shows "New version available") |
-| Device | Samsung SM-M307F, Android 11, 1080 × 2340 px, density about 2.6 px per dp |
+| Device | Android phone, Android 11, 1080 × 2340 px, density about 2.6 px per dp |
 | Kind | Read-only UI inventory for parity. No code changed. |
 | Evidence | 149 PNG screenshots, kept outside this repository (local only, never committed: they contain account and third-party data) |
 

@@ -2,7 +2,7 @@
 
 Problem ID `x-applet-rebuild` · 🦉 Owl · X applet rebuild for Hacklet
 
-15 December 2026, IST. Samsung SM-M307F, Android 11, Moksha developer build. Local worktrees on `feat/x-applet-rebuild`, xlet `7cc6f94af013e2bddd631d98c510c0fc6d561854`, runtime `df42ee307fc1cc319fb814aa42fa2f6909398b6d`. Revision 198 per handoff. Launcher says Dev build. No reinstall. Screenshots are kept outside this repository. Append `.png` to evidence names. No notification to a provider or DM recipient.
+15 December 2026, IST. Android phone, Android 11, Moksha developer build. Local worktrees on `feat/x-applet-rebuild`, xlet `7cc6f94af013e2bddd631d98c510c0fc6d561854`, runtime `df42ee307fc1cc319fb814aa42fa2f6909398b6d`. Revision 198 per handoff. Launcher says Dev build. No reinstall. Screenshots are kept outside this repository. Append `.png` to evidence names. No notification to a provider or DM recipient.
 
 ## 1. Coverage
 
