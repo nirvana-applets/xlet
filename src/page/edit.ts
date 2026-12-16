@@ -24,6 +24,18 @@ function read(doc:Document,a:{owner:string;target:string}){
   }
   return Object.keys(values).length?values:undefined;
 }
+// Expose capabilities only. Image data, birth dates and category values stay on X.
+export const profileTools:Command=({document:doc},a)=>{
+  if(!read(doc,a))return [];
+  const pane=field(doc,"name")?.closest(dialog);
+  if(!pane)return [];
+  const tools:string[]=[];
+  if(pane.querySelector('input[type=file][accept*="image"]'))tools.push("Photos");
+  const labels=[...pane.querySelectorAll("span,label,button,a")].map(n=>n.textContent?.trim());
+  if(labels.some(t=>t==="Birth date"||t==="Date of birth"))tools.push("Birth date");
+  if(labels.includes("Category"))tools.push("Category");
+  return tools;
+};
 export const editFields:Command=({document:doc},a)=>read(doc,a)??null;
 function edits(doc:Document,a:Edit){
   const values=read(doc,a);

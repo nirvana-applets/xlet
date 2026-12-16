@@ -1,5 +1,5 @@
 import {names,profileFields,type Values} from "../../shared/edit";
-import {Skeleton} from "../../ui/states";
+import {Skeleton,WebsiteCue} from "../../ui/states";
 import {useContext,useEffect,useState,useRef} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import {useAccount} from "../../account/Account";
@@ -12,9 +12,10 @@ export function Edit() {
   const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const journal=useContext(RecoveryContext)!;
-  const {back,setLeaveGuard,onConfirmLeave}=useRouter();
+  const {back,viewWebsite,setLeaveGuard,onConfirmLeave}=useRouter();
   const client=useHacklet();
   const [text,change]=useState<Values>({});
+  const [tools,offer]=useState<string[]>([]);
   const [original,store]=useState<Values>();
   const [attempt,retry]=useState(0);
   const [error,set]=useState("");
@@ -41,7 +42,12 @@ export function Edit() {
       for(let n=0;n<24 && active && lease&&!lease.signal.aborted;n++){
         const r=await client.context("primary").invoke<Values>("editFields",{owner:lease.owner,target:lease.handle}).catch(()=>null);
         if(!active||lease.signal.aborted)return;
-        if(r?.value){store(r.value);change(r.value);return;}
+        if(r?.value){
+          store(r.value);change(r.value);
+          const tools=await client.context("primary").invoke<string[]>("profileTools",{owner:lease.owner,target:lease.handle}).catch(()=>null);
+          if(active&&!lease.signal.aborted)offer(tools?.value??[]);
+          return;
+        }
         await new Promise(resolve=>setTimeout(resolve,500));
       }
       if(active)set("Couldn’t read your profile editor.");
@@ -61,6 +67,9 @@ export function Edit() {
     <div className="profile-previews">
       {["Profile photo","Banner"].map(kind=><button className="button secondary" key={kind} disabled={busy||unknown} onClick={()=>void pick(kind)}>Preview {kind.toLowerCase()}</button>)}
     </div>
+    {tools.length>0&&<button className="row" disabled={dirty||busy||unknown} onClick={()=>viewWebsite("primary")}>
+      {tools.join(" · ")} on X <WebsiteCue/>
+    </button>}
     {preview&&<Panel kind="dialog" title={preview.kind} close={()=>select(undefined)}>
       <img src={preview.url} alt={preview.kind} style={{display:"block",objectFit:"cover",width:preview.kind==="Banner"?"100%":120,aspectRatio:preview.kind==="Banner"?"3":"1",borderRadius:preview.kind==="Banner"?0:"50%"}}/>
       <p>Preview only. Saving text won’t change your images.</p>

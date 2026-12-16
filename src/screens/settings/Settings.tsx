@@ -85,6 +85,7 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     {page==="about"&&Object.keys(resources).map(label=><SettingRow key={label} label={label} detail="Outside link" onPress={()=>void openBrowser(client,resources[label]).then(ok=>{if(!ok)open(label);})}/>)}
     {page==="muted_keywords"&&<SettingRow label="Add muted word" icon="plus" onPress={()=>go("/settings/add_muted_keyword")}/>}
     {page==="account"&&<SettingRow label="Edit profile" onPress={()=>go("/settings/profile")}/>}
+    {page==="account"&&<SettingRow label="Account settings on X" detail="Opens website" onPress={()=>viewWebsite("primary")}/>}
     {page==="security_and_account_access"&&<SettingRow label="Security on X" detail="Opens website" onPress={()=>go("/settings/security")}/>}
     {sheet==="logout"&&<Panel title="Log out" kind="dialog" close={()=>open("")}>
       <h2>Log out of X?</h2><p>Continue to X to finish signing out. This won’t delete your account.</p>
