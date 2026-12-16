@@ -26,7 +26,7 @@ export function Recovery() {
     return () => { live=false; };
   },[lease,boundary,journal,revision]);
   if (!lease) return <Notice title="Verify your account to see unconfirmed actions"/>;
-  if (result?.generation !== lease.generation) return <Skeleton label="Loading actions" avatar={false}/>;
+  if (result?.generation !== lease.generation) return <Skeleton retry={()=>refresh(n=>n+1)} label="Loading actions" avatar={false}/>;
   if (!result.rows) return <Notice title="Couldn’t load actions"><button onClick={() => refresh(n=>n+1)}>Retry</button></Notice>;
   return <section style={{padding:"var(--edge)"}}>
     <p>These actions may or may not have reached X. Check reads the current state without sending anything again. Dismiss removes only the local record. It won’t undo an action on X.</p>

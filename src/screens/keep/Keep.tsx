@@ -151,7 +151,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
     }}>Bring over {earlier.counts.all} bookmarks</button>}
     {notice&&<small role="status">{notice}</small>}
     {error?<Notice role="alert" title={error}><button className="row" onClick={refresh}>Retry</button><button className="row" onClick={visitHistory}>History</button></Notice>:
-      loading?<Skeleton label="Loading Keep"/>:
+      loading?<Skeleton retry={refresh} label="Loading Keep"/>:
       <FeedList key={key} memory={cache.get(key)!} feed={{...blank<Saved & {id:string}>(),rows:rows.map(i=>({...i,id:i.itemId})),empty:!rows.length}}
         busy={busy} refresh={refresh} more={next?more:undefined} label="saved copies" reveal={()=>{}} empty={query?"No matching saved posts":"No saved posts yet"}
         render={item=><article className="keep-row">

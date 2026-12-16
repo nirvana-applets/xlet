@@ -61,6 +61,19 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
   }
   const threadMemory = memories.get(id ?? "");
   const [anchor, restore] = useState(0);
+  function loadSaved(){
+    loading(true);
+    void keep(c, l)
+      .page("", "")
+      .then(
+        (p) => library(p.bookmarks),
+        () => {
+          close();
+          fail("Couldn’t load Keep.");
+        },
+      )
+      .finally(() => loading(false));
+  }
   async function load(after = "") {
     const token = ++turn.current;
     wait(true);
@@ -196,17 +209,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           className="row"
           onClick={() => {
             open("saved");
-            loading(true);
-            void keep(c, l)
-              .page("", "")
-              .then(
-                (p) => library(p.bookmarks),
-                () => {
-                  close();
-                  fail("Couldn’t load Keep.");
-                },
-              )
-              .finally(() => loading(false));
+            loadSaved();
           }}
         >
           Attach from Keep
@@ -378,7 +381,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           </section>
         </>
       ) : busy ? (
-        <Skeleton label="Loading chat" />
+        <Skeleton retry={()=>void load()} label="Loading chat" />
       ) : null}
       {panel === "ask" && (
         <Ask
@@ -407,7 +410,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
           <button className="button primary" disabled={!attachments.length} onClick={() => open("ask")}>
             Continue · {attachments.length}
           </button>
-          {loadingKeep ? <Skeleton label="Loading Keep" /> : !saved.length && <p>No saved posts loaded</p>}
+          {loadingKeep ? <Skeleton retry={loadSaved} label="Loading Keep" /> : !saved.length && <p>No saved posts loaded</p>}
           {saved.map((s) => {
             const on = attachments.some((p) => p.id === s.itemId);
             return (

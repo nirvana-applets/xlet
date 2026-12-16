@@ -268,7 +268,7 @@ export function Ask({
           </div>
         )}
         {!data && !error ? (
-          <Skeleton label="Loading providers" />
+          <Skeleton retry={load} label="Loading providers" />
         ) : !p ? (
           <>
           {error && <p role="alert">{error}</p>}

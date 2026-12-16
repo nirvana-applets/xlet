@@ -102,7 +102,7 @@ export function Statistics({ lease: l }: { lease: Lease }) {
         Couldn’t load stats. Retry
       </button>
     );
-  if (!info) return <Skeleton label="Loading stats" />;
+  if (!info) return <Skeleton retry={load} label="Loading stats" />;
   return (
     <section className="ai">
       <h2>Only you can see this</h2>

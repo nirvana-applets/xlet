@@ -89,7 +89,7 @@ export function AISettings({ lease: l, initial="", saved,pending }: { pending?:P
         {error} Retry
       </button>
     );
-  if (!data) return <Skeleton label="Loading providers" />;
+  if (!data) return <Skeleton retry={refresh} label="Loading providers" />;
   const entry = catalog.find((p) => p.id === panel);
   function close() {
     open("");
