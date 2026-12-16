@@ -103,7 +103,7 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
           {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}><Icon name="like" size={18}/></button>}
         </div></div>:<button className="row chat-row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>!composing&&row.path?go(row.path):void act(composing?"choose":"open",row.id,row.title)}>
           {row.avatars?.[0]&&<img alt="" width={56} height={56} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}
-          <span id={"chat-"+row.id}><strong>{row.title}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread">●</span>}</button>)}
+          <span id={"chat-"+row.id}><strong>{row.title}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread"><Icon name="dot" size={14}/></span>}</button>)}
     </div>
     {conversation&&<>{chatIntent.get(lease)?.url&&<button className="row" onClick={()=>{type(chatIntent.get(lease)!.url!);chatIntent.delete(lease);}}>Insert shared post link</button>}
       <div className="chat-compose"><textarea rows={1} value={draft} disabled={busy} aria-label="Message" placeholder="Write a message" maxLength={4000} onChange={e=>type(e.target.value)}/>

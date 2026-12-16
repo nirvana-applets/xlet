@@ -120,7 +120,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       {button("Options",()=>open("Options"))}</div>
     <div className="keep-rail">{[{id:"",name:"All",color:""},{id:"unfiled",name:"Unfiled "+(lib?.counts.unfiled??""),color:""},...((matches||lib?.folders)??[])].map(f=>
       <button key={f.id} disabled={busy} aria-pressed={folder===f.id} onClick={()=>{choose(f.id);type("");search("");}}>
-        {f.color&&<span style={{color:f.color}}>● </span>}{f.name}</button>)}
+        {f.color&&<span style={{color:f.color}}><Icon name="dot" size={14}/> </span>}{f.name}</button>)}
       {button("+ Folder",()=>manage(),!lib||lib.folders.length>=200)}</div>
     <div className={multi?"keep-rail keep-actions":"keep-rail"} key={multi?"batch":"normal"}>{multi?<>
       {button("Ask selected",()=>open("Ask"),!selected.length||selected.length>50)}
@@ -184,7 +184,7 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       {(modal==="New"||modal==="Edit")&&<>
         <h2>{modal} folder</h2>
         <input className="keep-input" aria-label="Folder name" maxLength={80} value={value} onChange={e=>edit(e.target.value)}/>
-        <div className="keep-rail">{colors.map(c=><button key={c} aria-label={c?"Folder colour "+c:"No folder colour"} aria-pressed={c===color} onClick={()=>paint(c)}><span style={{color:c||undefined}}>●</span>{c||"None"}</button>)}</div>
+        <div className="keep-rail">{colors.map(c=><button key={c} aria-label={c?"Folder colour "+c:"No folder colour"} aria-pressed={c===color} onClick={()=>paint(c)}><span style={{color:c||undefined}}><Icon name="dot" size={14}/></span>{c||"None"}</button>)}</div>
         <button className="button primary" disabled={busy||!value.trim()} onClick={()=>void change(()=>modal==="Edit"&&active?
           store.request("/folders/"+active.id,"PUT",{name:value,color,revision:active.revision}):store.create(value,color))}>Save folder</button>
         {modal==="Edit"&&active&&<>

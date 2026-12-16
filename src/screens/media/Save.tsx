@@ -1,3 +1,4 @@
+import {Icon} from "../../ui/Icon";
 import {count} from "../../ai/stats";
 import {useState,useSyncExternalStore} from "react";
 import {useHacklet} from "hacklet/sdk/react";
@@ -80,7 +81,7 @@ export function SavePanel({post,index,lease}:{post:Quoted;index:number;lease:Lea
     <h3>Download {video?"video":"photo"} {post.media!.length>1&&"· "+(index+1)+" of "+post.media!.length}</h3>
     {!prefs.notice&&<p>Media belongs to its author. Get permission before sharing it.</p>}
     {video&&variants.length>0&&<>
-      {variants.map((v,i)=><button className="row" key={i} aria-pressed={selected===i} onClick={()=>pick(i)}>{selected===i?"●":"○"} {v.label} · Size unknown</button>)}
+      {variants.map((v,i)=><button className="row" key={i} aria-pressed={selected===i} onClick={()=>pick(i)}><Icon name={selected===i?"dot":"circle"} size={18}/> {v.label} · Size unknown</button>)}
       {(selected===0||selected===variants.length-1)&&<label><input type="checkbox" checked={remember} onChange={e=>set(e.target.checked)}/> Remember {selected===0?"Highest":"Data saver"}</label>}
       {prefs.wifi&&<p>Wi-Fi status unknown. Download once using this connection?</p>}
     </>}

@@ -1,3 +1,4 @@
+import {Icon} from "../../ui/Icon";
 import {useContext,useEffect,useRef,useState} from "react";
 import {useHacklet,useRouter} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
@@ -55,7 +56,7 @@ export function Report({lease}:{lease:Lease}){
     {issue?<p role="alert">{issue}</p>:!step?<p role="status">Loading report…</p>:step.done?<h2>Report submitted</h2>:<>
       <h2>What are you reporting?</h2>
       {step.labels.map((label,i)=><button className="row" key={label} disabled={busy} aria-pressed={index===i}
-        onClick={()=>choose(i)}>{index===i?"◉":"○"} {label}</button>)}
+        onClick={()=>choose(i)}><Icon name={index===i?"dot":"circle"} size={18}/> {label}</button>)}
       <p>X may submit immediately. You can’t undo a submitted report.</p>
       <button className="button primary" disabled={busy || index<0} onClick={e=>void submit(e.nativeEvent)}>Submit report</button>
     </>}

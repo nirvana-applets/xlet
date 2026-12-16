@@ -1,4 +1,6 @@
 const glyphs = {
+  dot:<circle cx="12" cy="12" r="7" fill="currentColor"/>,
+  circle:<circle cx="12" cy="12" r="9"/>,
   pause:<path d="M8 5v14M16 5v14" strokeWidth="4"/>,
   expand:<path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/>,
   muted:<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>,

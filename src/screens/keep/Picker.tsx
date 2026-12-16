@@ -1,3 +1,4 @@
+import {Icon} from "../../ui/Icon";
 import {Suggest} from "../../ai/Tools";
 import {useEffect,useMemo,useState} from "react";
 import {useHacklet} from "hacklet/sdk/react";
@@ -64,7 +65,7 @@ export function Picker({post,items,lease,mode,close,done}:{post?:Post;items?:Sav
         <input placeholder="New folder" aria-label="New folder" maxLength={80} value={name} onChange={e=>type(e.target.value)}/>
         <button disabled={busy||!name.trim()||!folders||folders.length>=200}>Create</button></form>
       <div className="folder-options">{folders?.map(f=><button className="row" role="checkbox" aria-checked={selected.includes(f.id)} key={f.id} disabled={busy||(!selected.includes(f.id)&&selected.length>=20)} onClick={()=>toggle(f.id)}>
-        <span style={{color:f.color||undefined}}>●</span>{f.name}<b>{selected.includes(f.id)?"✓":""}</b></button>)}</div>
+        <span style={{color:f.color||undefined}}><Icon name="dot" size={14}/></span>{f.name}<b>{selected.includes(f.id)&&<Icon name="check" size={18}/>}</b></button>)}</div>
       <button className="button primary" disabled={!folders||busy||mode==="Add"&&!selected.length} onClick={()=>void submit()}>{busy?"Saving…":selected.length?"Save":"Save unfiled"}</button>
     </>}
     <button className="row" disabled={busy} onClick={close}>Cancel</button>

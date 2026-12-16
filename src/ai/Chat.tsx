@@ -1,3 +1,4 @@
+import {Icon} from "../ui/Icon";
 import {configured} from "./provider";
 import { AddProvider } from "./Settings";
 import { flushSync } from "react-dom";
@@ -436,7 +437,7 @@ export function ChatScreen({ lease: l, id, post }: { lease: Lease; id?: string; 
                   )
                 }
               >
-                {on ? "✓ " : ""}
+                {on && <Icon name="check" size={16}/>}
                 {s.snapshot.text.slice(0, 100)}
               </button>
             );
@@ -508,7 +509,7 @@ export function Pill({ lease }: { lease: Lease }) {
         }}
       >
         {items.length > 1 ? items.length + " · " : ""}
-        {row.status === "Ready" ? "● " + row.text.slice(0, 30) : row.status}
+        {row.status === "Ready" ? <><Icon name="dot" size={12}/> {row.text.slice(0, 30)}</> : row.status}
       </button>
       {expanded && (
         <Panel title="Answer" kind="sheet" close={() => show("")}>

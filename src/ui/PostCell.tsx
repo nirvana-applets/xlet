@@ -110,7 +110,7 @@ function PostContent({post,events,focal=false,related}:CellProps) {
       <MediaGrid post={post} events={events}/>
       {post.poll && <div className="poll">{post.poll.map((o,i) => <div key={i} className="opt">
         <div className="bar" style={{width:Math.min(100,Math.max(0,o.percent ?? 0))+"%"}}/>
-        <span>{o.label}{o.selected && " ✓"}</span>{o.percent != null && <span className="pc">{o.percent}%</span>}</div>)}</div>}
+        <span>{o.label}{o.selected && <Icon name="check" size={16}/>}</span>{o.percent != null && <span className="pc">{o.percent}%</span>}</div>)}</div>}
       {card && link && !link.username && !link.password && <button className="lc" aria-label={"Open card · "+link.hostname} onClick={() => events.link(link.href)}>
         {imageUrl(card.image) && <img decoding="async" src={imageUrl(card.image)} alt="" loading="lazy" referrerPolicy="no-referrer"/>}
         {card.title}<small>{link.hostname}</small></button>}

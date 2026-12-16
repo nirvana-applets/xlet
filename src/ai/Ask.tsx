@@ -299,7 +299,7 @@ export function Ask({
                       omit((old) => (old.includes(i) ? old.filter((n) => n !== i) : [...old, i]))
                     }
                   >
-                    {omitted.includes(i) ? "○" : "✓"} @{x.author} · {x.text.slice(0, 88)}
+                    <Icon name={omitted.includes(i)?"circle":"check"} size={18}/> @{x.author} · {x.text.slice(0, 88)}
                   </button>
                 ))}
               </details>
