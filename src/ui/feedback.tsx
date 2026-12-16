@@ -1,13 +1,10 @@
+// src/ui/feedback.tsx
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-interface ToastAction { label: string; run(): unknown }
-/** `also` is a second action after `action`, such as "Open on X" beside "Retry". */
-export interface Toast { id: number; text: string; action?: ToastAction; also?: ToastAction }
+export interface Toast { id: number; text: string; action?: { label: string; run(): unknown } }
+const CurrentToast=createContext<Toast|null>(null);
 interface Toasts { show(toast: Omit<Toast, "id">): void; clear(): void }
-/** The toast functions, the same object for the whole session, so a row that only shows toasts never redraws for one. */
 const ToastContext = createContext<Toasts | null>(null);
-/** The toast on screen, for the region alone. */
-const ShownToast = createContext<Toast | null>(null);
 let nextToast = 1;
 
 /** One toast at a time; a new one replaces the old. A toast with an action stays longer. */
@@ -22,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timer.current = window.setTimeout(() => setToast(current => current?.id === shown.id ? null : current), next.action ? 6000 : 4000);
   }, []);
   const value = useMemo(() => ({ show, clear }), [show, clear]);
-  return <ToastContext.Provider value={value}><ShownToast.Provider value={toast}>{children}</ShownToast.Provider></ToastContext.Provider>;
+  return <ToastContext.Provider value={value}><CurrentToast.Provider value={toast}>{children}</CurrentToast.Provider></ToastContext.Provider>;
 }
 
 export function useToast(): Toasts {
@@ -33,8 +30,8 @@ export function useToast(): Toasts {
 
 /** Keeps the toast mounted for its exit. A failed action says so instead of disappearing. */
 export function ToastRegion() {
+  const toast=useContext(CurrentToast);
   const { show, clear } = useToast();
-  const toast = useContext(ShownToast);
   const [shown, setShown] = useState<{ toast: Toast; leaving: boolean } | null>(null);
   useEffect(() => {
     if (toast) { setShown({ toast, leaving: false }); return; }
@@ -42,7 +39,7 @@ export function ToastRegion() {
     const timer = window.setTimeout(() => setShown(current => current?.leaving ? null : current), 180);
     return () => window.clearTimeout(timer);
   }, [toast]);
-  const run = (action: ToastAction) => {
+  const run = (action: NonNullable<Toast["action"]>) => {
     clear();
     const fail = () => show({ text: `Couldn't ${action.label.toLowerCase()}. Try again.` });
     try { Promise.resolve(action.run()).catch(fail); } catch { fail(); }
@@ -52,7 +49,6 @@ export function ToastRegion() {
     {current && <div className={`toast${shown.leaving ? " leaving" : ""}`} key={current.id}>
       <span>{current.text}</span>
       {current.action && <button type="button" disabled={shown.leaving} onClick={() => run(current.action!)}>{current.action.label}</button>}
-      {current.action && current.also && <button type="button" disabled={shown.leaving} onClick={() => run(current.also!)}>{current.also.label}</button>}
     </div>}
   </div>;
 }

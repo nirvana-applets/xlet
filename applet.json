@@ -16,8 +16,8 @@
     },
     {
       "id": "act",
-      "startUrl": "https://x.com/home",
-      "start": "lazy"
+      "startUrl": "https://x.com/settings",
+      "start": "eager"
     }
   ],
   "capabilities": {
@@ -27,11 +27,266 @@
       {
         "id": "library",
         "config": "service.json"
+      },
+      {
+        "id": "chats",
+        "config": "chats.json"
       }
-    ]
+    ],
+    "secrets": {
+      "names": [
+        "key"
+      ]
+    },
+    "outbound": [
+      {
+        "id": "openai",
+        "label": "OpenAI",
+        "origin": "https://api.openai.com",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/models",
+          "/v1/chat/completions"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "xai",
+        "label": "xAI Grok",
+        "origin": "https://api.x.ai",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/models",
+          "/v1/responses"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "anthropic",
+        "label": "Anthropic",
+        "origin": "https://api.anthropic.com",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/models",
+          "/v1/messages"
+        ],
+        "headers": {
+          "x-api-key": "{secret:key}",
+          "anthropic-version": "2023-06-01"
+        },
+        "stream": true
+      },
+      {
+        "id": "openrouter",
+        "label": "OpenRouter",
+        "origin": "https://openrouter.ai",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/api/v1/models",
+          "/api/v1/key",
+          "/api/v1/chat/completions"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "pangram",
+        "label": "Pangram",
+        "origin": "https://text.external-api.pangram.com",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/task"
+        ],
+        "headers": {
+          "x-api-key": "{secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "custom",
+        "label": "OpenAI-compatible",
+        "userOrigin": true,
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/models",
+          "/v1/chat/completions"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": true
+      },
+      {
+        "id": "keyless",
+        "label": "Custom without key",
+        "userOrigin": true,
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "paths": [
+          "/v1/models",
+          "/v1/chat/completions"
+        ],
+        "headers": {},
+        "stream": true
+      },
+      {
+        "id": "bedrock-us-east-1",
+        "label": "Amazon Bedrock us-east-1",
+        "origin": "https://bedrock-runtime.us-east-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-us-east-2",
+        "label": "Amazon Bedrock us-east-2",
+        "origin": "https://bedrock-runtime.us-east-2.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-us-west-2",
+        "label": "Amazon Bedrock us-west-2",
+        "origin": "https://bedrock-runtime.us-west-2.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-eu-west-1",
+        "label": "Amazon Bedrock eu-west-1",
+        "origin": "https://bedrock-runtime.eu-west-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-eu-central-1",
+        "label": "Amazon Bedrock eu-central-1",
+        "origin": "https://bedrock-runtime.eu-central-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-ap-south-1",
+        "label": "Amazon Bedrock ap-south-1",
+        "origin": "https://bedrock-runtime.ap-south-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-ap-southeast-1",
+        "label": "Amazon Bedrock ap-southeast-1",
+        "origin": "https://bedrock-runtime.ap-southeast-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      },
+      {
+        "id": "bedrock-ap-northeast-1",
+        "label": "Amazon Bedrock ap-northeast-1",
+        "origin": "https://bedrock-runtime.ap-northeast-1.amazonaws.com",
+        "methods": [
+          "POST"
+        ],
+        "paths": [
+          "/model/"
+        ],
+        "headers": {
+          "Authorization": "Bearer {secret:key}"
+        },
+        "stream": false
+      }
+    ],
+    "mediaSave": {
+      "origins": [
+        "https://pbs.twimg.com",
+        "https://video.twimg.com"
+      ]
+    }
   },
   "shell": {
-    "accent": "#268bd2",
+    "accent": "#1d9bf0",
     "icon": "assets/icon.png"
   },
   "build": {

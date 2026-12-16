@@ -1,0 +1,37 @@
+.profile-head .cover { height:clamp(90px,33vw,180px); background:var(--line) }
+.cover img { width:100%; height:100%; object-fit:cover }
+.profile-summary { padding:0 var(--edge); overflow-wrap:anywhere }
+.profile-summary h2 { margin:4px 0 0; font-size:22px; font-weight:800 }
+.profile-summary small { color:var(--ink-2); display:block; font-size:14px }
+.profile-summary p { white-space:pre-line; margin:12px 0 }
+.profile-actions { display:flex; align-items:center; justify-content:space-between; min-height:52px }
+.profile-actions :is(img,span) { width:80px; height:80px; border:4px solid var(--canvas); background:var(--line); border-radius:50%; margin-top:-40px }
+.profile-summary button { margin-right:12px }
+.profile-tabs { display:flex; overflow-x:auto; border-bottom:1px solid var(--divider); scrollbar-width:none }
+.profile-tabs button { white-space:nowrap; flex:1; min-height:var(--bar); padding:0 14px; font-weight:600; color:var(--ink-2); border-bottom:2px solid transparent }
+.profile-tabs button[aria-selected=true] { border-color:var(--accent); color:var(--ink); font-weight:800 }
+
+.profile-actions button.button { min-height:36px }
+.user-line { display:flex; align-items:center; padding-right:16px; border-bottom:1px solid var(--divider) }
+.user-line .row { min-width:0; flex:1; overflow-wrap:anywhere }
+.user-line .portrait { width:44px; height:44px; flex:none }
+.user-line .row > span { min-width:0 }
+.user-line .row > span > span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.follow-pill { min-height:32px; font-weight:700; font-size:14px }
+.profile-previews { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 20px }
+
+.profile-meta,.profile-own { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 }
+.profile-meta small { display:flex; align-items:center; gap:5px; min-width:0 }
+.profile-meta .lk { color:var(--accent-text); overflow-wrap:anywhere }
+.profile-own button { flex:1; margin:0; min-height:44px }
+.profile-actions .primary,.button.primary.follow-pill { background:var(--ink); color:var(--canvas); padding:0 16px; min-height:34px }
+.user-line .row b svg { color:var(--accent); margin-inline-start:4px; vertical-align:middle }
+.user-line .row small { display:block; margin-block:2px 5px }
+
+.app:has(.profile-head) > .tb { position:absolute; inset:0 0 auto; z-index:5; background:transparent; border:0; pointer-events:none }
+.app:has(.profile-head) > .tb .ttl { display:none }
+.app:has(.profile-head) > .tb button { pointer-events:auto; border-radius:50%; color:white; background:#0009 }
+.profile-own .button.primary { color:var(--canvas); background:var(--ink) }
+.profile-summary .profile-own .button { margin:0 }
+.profile-actions > img { margin-inline-end:auto }
+.profile-head .profile-tabs button { display:grid; place-items:center }
