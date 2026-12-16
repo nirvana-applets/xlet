@@ -228,3 +228,9 @@ The requested monthly limit blocks new sends at recorded spend. Estimates cannot
 ## decision-0037 · 2026-12-16 · Flow review
 
 The owner wants a bounded wait on every X read. Replace pending skeletons after ten seconds or offline, retry reads on reconnect and preserve loaded rows. Omit unresolved subscription links. Back must retain Home and settings position within the current lease. A delayed write may trigger a fresh observation only. Never repeat the action. Preserve Dim alongside the official light and dark treatments.
+
+Keep restored Home rows per lease and tab, merge refreshed values by post ID, and hold new rows behind the new-posts control. Keep the startup proof intact. The large variance was mostly before X exposed an interactive menu. An earlier menu attempt failed verification. No feed is written to disk.
+
+Treat a conversation without a verifiable destination as read-only. Use the stable post permalink for repost preparation. An unknown toggle gets one observation and no repeated click. Restrict membership controls to a unique collection header and settings changes to an exact page and label. Leave missing or ambiguous controls unavailable.
+
+Reuse X’s editors for site-only menu actions and for GIFs and drafts from an empty composer. A handoff must not silently discard a populated local draft. Return from the action context to the primary context and repeat account verification. Local profile image previews do not save images. Default to muted visible playback at the highest offered bitrate while preserving explicit media preferences.
