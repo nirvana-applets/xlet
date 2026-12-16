@@ -27,3 +27,11 @@
 .profile-actions .primary,.button.primary.follow-pill { background:var(--ink); color:var(--canvas); padding:0 16px; min-height:34px }
 .user-line .row b svg { color:var(--accent); margin-inline-start:4px; vertical-align:middle }
 .user-line .row small { display:block; margin-block:2px 5px }
+
+.app:has(.profile-head) > .tb { position:absolute; inset:0 0 auto; z-index:5; background:transparent; border:0; pointer-events:none }
+.app:has(.profile-head) > .tb .ttl { display:none }
+.app:has(.profile-head) > .tb button { pointer-events:auto; border-radius:50%; color:white; background:#0009 }
+.profile-own .button.primary { color:var(--canvas); background:var(--ink) }
+.profile-summary .profile-own .button { margin:0 }
+.profile-actions > img { margin-inline-end:auto }
+.profile-head .profile-tabs button { display:grid; place-items:center }

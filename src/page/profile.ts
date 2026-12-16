@@ -5,6 +5,14 @@ import {articles} from "./articles";
 import {timeline} from "./timeline";
 import {signedOut} from "./identity";
 
+function biography(cell:Element,handle:string){
+  const explicit=cell.querySelector('[data-testid="UserDescription"],[data-testid="UserCellDescription"]')?.textContent?.trim();
+  if(explicit)return explicit.slice(0,300);
+  const lines=(cell as HTMLElement).innerText?.split("\n").map(line=>line.trim())??[];
+  const index=lines.findIndex(line=>line.toLowerCase()==="@"+handle.toLowerCase());
+  if(index<0)return;
+  return lines.slice(index+1).filter(line=>line && !/^(Follow|Following|Pending|Follows you|Verified)$/i.test(line)).join(" ").slice(0,300);
+}
 export function people(doc:Document) {
   const rows=new Map<string,Person>();
   for (const node of [...doc.querySelectorAll('[data-testid=UserCell],[role=listitem],button:has(a[href^="/"])')].slice(0,60)) {
@@ -12,7 +20,7 @@ export function people(doc:Document) {
     const handle=node.querySelector('a[href^="/"]')?.getAttribute("href")?.match(/^\/(\w{1,15})$/)?.[1];
     if (!handle || !node.textContent?.toLowerCase().includes("@"+handle.toLowerCase())) continue;
     const name=node.textContent.split("@")[0].trim().slice(0,80)||handle;
-    rows.set(handle,{id:handle,handle,name,avatar:imageUrl(node.querySelector("img")?.src)});
+    rows.set(handle,{id:handle,handle,name,bio:biography(node,handle),avatar:imageUrl(node.querySelector("img")?.src)});
   }
   for (const link of [...doc.querySelectorAll('a[href^="/"]')].slice(0,160)) {
     if (link.closest("article,nav,[role=tablist]")) continue;
@@ -42,7 +50,7 @@ export function people(doc:Document) {
     const button=personButton(doc,person.handle);
     const cell=button?.closest('[data-testid="UserCell"],[role=link],[role=listitem]');
     if(cell){
-      person.bio=cell.querySelector('[data-testid="UserDescription"],[data-testid="UserCellDescription"],[lang]')?.textContent?.trim().slice(0,300);
+      person.bio=biography(cell,person.handle) || person.bio;
       person.verified=!!cell.querySelector('[data-testid="icon-verified"],svg[aria-label="Verified account"]');
     }
     if (button) person.isFollowing=relationshipLabel(button,person.handle)==="Following";
@@ -120,13 +128,13 @@ function relationshipRows(doc:Document) {
     if (!handle) continue;
     const id=handle.toLowerCase();
     const name=cell.textContent?.split("@")[0].trim().slice(0,80)||handle;
-    rows.set(id,{id,handle,name,avatar:imageUrl(cell.querySelector("img")?.src)});
+    rows.set(id,{id,handle,name,bio:biography(cell,handle),avatar:imageUrl(cell.querySelector("img")?.src)});
   }
   for (const person of rows.values()) {
     const button=personButton(doc,person.handle);
     const cell=button?.closest('[data-testid="UserCell"],[role=link],[role=listitem]');
     if(cell){
-      person.bio=cell.querySelector('[data-testid="UserDescription"],[data-testid="UserCellDescription"],[lang]')?.textContent?.trim().slice(0,300);
+      person.bio=biography(cell,person.handle) || person.bio;
       person.verified=!!cell.querySelector('[data-testid="icon-verified"],svg[aria-label="Verified account"]');
     }
     if (button) person.isFollowing=relationshipLabel(button,person.handle)==="Following";
@@ -186,6 +194,15 @@ export function observeProfile(page:PageRuntime,viewer:()=>string|null,viewerHan
     const selected=doc.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim();
     const onMedia=!selected || selected==="Media" || selected==="Videos";
     const candidates=response?.rows.length?response.rows:media?onMedia?[...mediaTiles(doc,handle),...articles(doc)]:[]:articles(doc);
+    const metadata=new Map(response?.rows.length?articles(doc).map(row=>[row.id,row]):[]);
+    for(const candidate of candidates){
+      const local=metadata.get(candidate.id);
+      if(!local)continue;
+      candidate.created??=local.created;
+      candidate.time??=local.time;
+      candidate.pinned??=local.pinned;
+      candidate.counts={...local.counts,...candidate.counts};
+    }
     const rows=candidates.filter(row=>!media || !!row.media?.length).filter(row=>
       row.author.handle.toLowerCase()===handle || !!row.repostedBy || path.endsWith("/likes") && !!response);
     const empty=media ? [...doc.querySelectorAll('span,h1,h2,[role=heading]')].some(n=>!n.closest('article') && /^(?:you haven.t posted videos yet|photos and videos you post|when you post photos|you haven.t (?:posted|shared) any (?:media|photos)|no media yet)/i.test(n.textContent?.trim()??'')) : [...doc.querySelectorAll('h1,h2,[role=heading]')].some(n=>!n.closest("article") && /hasn.t posted|hasn.t reposted|no posts yet|hasn.t liked|hasn.t shared/i.test(n.textContent??""));

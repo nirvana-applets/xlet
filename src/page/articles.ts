@@ -36,10 +36,16 @@ export function articles(doc:Document): Post[] {
       if (key==="like" || key==="bookmark" || key==="repost")
         actions[key]=control.getAttribute("aria-pressed")==="true" || /(?:undo repost|unlike|liked|remove bookmark)$/i.test(label)?"on":"off";
     }
+    const views=node.querySelector('a[href$="/analytics"]')?.textContent?.trim().replaceAll(",","").match(/^([\d.]+)([KMB]?)$/i);
+    if(views && counts.views==null){
+      const count=Math.round(Number(views[1])*1000**["","K","M","B"].indexOf(views[2].toUpperCase()));
+      if(Number.isSafeInteger(count))counts.views=count;
+    }
     const author=node.querySelector('[id$="-author"],[data-testid="User-Name"]');
     const verified=author && !author.closest('[data-testid="quoteTweet"]') &&
       author.querySelector('[data-testid="icon-verified"],svg[aria-label="Verified account"],svg[aria-label="Verified"]');
-    rows.set(id,{media,id,counts,actions,created:Number.isFinite(created)?created:undefined,time:time?.textContent?.trim(),
+    const pinned=[...node.querySelectorAll('[data-testid="socialContext"],span')].some(n=>n.textContent?.trim()==="Pinned" && !n.closest('[lang]'));
+    rows.set(id,{media,id,pinned,counts,actions,created:Number.isFinite(created)?created:undefined,time:time?.textContent?.trim(),
       author:{name:name || handle,handle,badge:verified?"blue":undefined,...(avatar ? {avatar} : {})},text:text?.slice(0,4000) ?? "",truncated:!!node.querySelector('button[aria-label="Show more"]'),ad});
   }
   return [...rows.values()];

@@ -123,13 +123,8 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           {!own && (options?<AccountActions handle={info.handle} lease={lease} scope={"profile:"+info.handle.toLowerCase()} options={options} close={()=>openMenu(false)}/>:<p role="status">Checking actions…</p>)}
         </Panel>}
 
-        {!own&&<button className="icon-button" aria-label="Message" onClick={()=>{chatIntent.set(lease,{handle:info.handle});go("/i/chat/compose");}}><Icon name="mail"/></button>}
-        {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
-        {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
-          <button className={"button "+(info.relationship==="Follow"?"primary":"secondary")} disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
-            {busy?"Updating…":unknown?"Check":info.relationship}</button>}
-        {confirm && <Panel kind="dialog" title="Unfollow" close={()=>ask(false)}><h2>Unfollow @{info.handle}?</h2>
-          <button className="row" onClick={e=>void change(e.nativeEvent,false)}>Unfollow</button><button className="row" onClick={()=>ask(false)}>Cancel</button></Panel>}</div>
+        {!own&&<button className="icon-button" aria-label="Share profile" onClick={()=>void client.share({url:"https://x.com/"+info.handle}).catch(()=>show({text:"Couldn’t share profile"}))}><Icon name="share"/></button>}
+      </div>
       <h2>{info.name}</h2><small>@{info.handle}</small>
       {info.bio && <p>{info.bio}</p>}
       <div className="profile-meta">
@@ -141,11 +136,19 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
       </div>
       <div><button onClick={()=>go(base+"/following")}><b>{info.following!=null?short.format(info.following):null}</b> Following</button>
         <button onClick={()=>go(base+"/followers")}><b>{info.followers!=null?short.format(info.followers):null}</b> Followers</button></div>
+      {!own&&<div className="profile-own">
+        {!own&&<button className="button secondary" aria-label="Message" onClick={()=>{chatIntent.set(lease,{handle:info.handle});go("/i/chat/compose");}}>Message</button>}
+        {!own && info.relationship==="Pending" && <small>Follow request pending</small>}
+        {!own && (info.relationship==="Follow" || info.relationship==="Following" || unknown) &&
+          <button className={"button "+(info.relationship==="Follow"?"primary":"secondary")} disabled={busy} onClick={e=>info.relationship==="Following"&&!unknown?ask(true):void change(e.nativeEvent,true)}>
+            {busy?"Updating…":unknown?"Check":info.relationship}</button>}
+        {confirm && <Panel kind="dialog" title="Unfollow" close={()=>ask(false)}><h2>Unfollow @{info.handle}?</h2>
+          <button className="row" onClick={e=>void change(e.nativeEvent,false)}>Unfollow</button><button className="row" onClick={()=>ask(false)}>Cancel</button></Panel>}</div>}
       {own&&<div className="profile-own"><button className="button secondary" onClick={()=>void client.share({url:"https://x.com/"+info.handle}).catch(()=>show({text:"Couldn’t share profile"}))}>Share</button>
         <button className="button secondary" onClick={()=>go("/settings/profile")}>Edit profile</button></div>}
     </div>
     <div className="profile-tabs" role="tablist">{[...new Set(info.tabs.length?info.tabs:["Posts","Replies","Media"])].filter(t=>Object.hasOwn(tabs,t)).map(label=>
-      <button key={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>navigate({url:base+tabs[label],sameDocument:true,mode:"replace"})}>{label}</button>)}</div>
+      <button key={label} aria-label={label} role="tab" aria-selected={path===base+tabs[label]} onClick={()=>navigate({url:base+tabs[label],sameDocument:true,mode:"replace"})}>{label==="Replies"?<Icon name="reply"/>:label==="Media"?<Icon name="image"/>:label==="Likes"?<Icon name="like"/>:label==="Reposts"?<Icon name="repost"/>:label}</button>)}</div>
   </section>;
   if (info.state) return <div className="feed">{header}<Notice title={info.state}/></div>;
   return <Timeline empty={path.endsWith("/media")?"No media to show":undefined} surface={filter} header={header}/>;
