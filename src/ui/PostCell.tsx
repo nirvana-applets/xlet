@@ -24,7 +24,7 @@ export function ActionRow({post,events,focal}:{post:Post;events:PostEvents;focal
   const hold=useLongPress(()=>events.file?.(post));
   return <><div className="actions">{actions.map(name => {
     const state = post.actions?.[name] ?? "off";
-    const count = !focal && name==="bookmark"?undefined:post.counts?.[name];
+    const count = !focal && name==="bookmark"?undefined:post.counts?.[name] || undefined;
     if(focal && name==="views")return null;
     if(name==="views")return <span key={name} className="view-count" aria-label={count==null?"Views unavailable":count+" views"}><Icon name="views" size={18}/>{count==null?null:compact.format(count)}</span>;
     const check = state === "unknown";
@@ -65,7 +65,7 @@ type CellProps={post:Post;events:PostEvents;focal?:boolean;related?:readonly Pos
 export const PostCell=memo(function PostCell(props:CellProps) {
   return props.focal?<FocalPost {...props}/>:<PostContent {...props}/>;
 });
-function DetailFollow({handle}:{handle:string}){
+export function DetailFollow({handle}:{handle:string}){
   const {lease}=useAccount(),client=useHacklet();
   const [available,set]=useState(false);
   useEffect(()=>{
@@ -102,9 +102,9 @@ function PostContent({post,events,focal=false,related}:CellProps) {
       <div className="hd"><button className="identity" onClick={() => events.profile(author.handle)}>
         <Byline author={author}/></button>
         {!focal && time && <Tap className="age" aria-label="Open post" onClick={()=>events.open(post)}>· {time}</Tap>}
-        {post.ad && <strong>Ad</strong>}
+        {post.ad && <strong className="adline">Ad</strong>}
         {focal&&!post.ad&&<DetailFollow key={post.id} handle={author.handle}/>}
-        <Tap aria-label="More" className="more" onClick={()=>events.menu(post,related)}><Icon name="more-h" size={18}/></Tap>
+        <Tap aria-label="More" className="more" onClick={()=>events.menu(post,related)}><Icon name="more-v" size={21}/></Tap>
       </div>
       <PostText post={post} events={events} focal={focal}/>
       <MediaGrid post={post} events={events}/>

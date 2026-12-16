@@ -67,8 +67,8 @@
 .feed { position:relative; height:100%; overflow:auto; overflow-anchor:none; overscroll-behavior:contain }
 
 .post button { text-align:start }
-.post .tx { display:block; width:100%; line-height:1.35; font-size:calc(var(--fs-body) * var(--scale,1)) }
-.post.focal .tx { font-size:calc(17px * var(--scale,1)); line-height:24px }
+.post .tx { display:block; width:100%; line-height:1.35; font-size:calc(17px * var(--scale,1)) }
+.post.focal .tx { font-size:calc(18px * var(--scale,1)); line-height:24px }
 .post .identity { display:flex; align-items:center; min-width:0; flex:0 1 auto; gap:4px; font:inherit }
 .post .hd { font-size:inherit; line-height:1.35 }
 .hd small,.lc small { color:var(--ink-2) }
@@ -79,11 +79,11 @@
 .blue { color:var(--accent-text) }.gold { color:var(--gold) }.government { color:var(--gov) }
 .lc img { width:100%; height:auto; aspect-ratio:1.91; object-fit:cover; display:block; margin-bottom:8px }
 .lc small { display:block; padding-top:4px; white-space:normal; overflow-wrap:anywhere }
-.actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 48px 48px; min-height:48px; color:var(--ink-2) }
-.actions button,.actions .view-count { position:relative; display:flex; justify-content:flex-start; align-items:center; min-width:0; gap:3px; font-size:13px; white-space:nowrap }
+.actions { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) 36px 36px; min-height:48px; color:var(--ink-2) }
+.actions button,.actions .view-count { position:relative; display:flex; justify-content:flex-start; align-items:center; min-width:0; gap:3px; font-size:14px; white-space:nowrap }
 .like.on .ic { color:var(--like) }.repost.on .ic { color:var(--repost) }.bookmark.on .ic { color:var(--accent) }
 .actions button:is(.bookmark,.share) { justify-content:center }
-.actions svg { flex:none }
+.actions svg { flex:none; width:21px; height:21px }
 .actions .pending::after { content:""; position:absolute; inset:auto 6px 3px; height:2px; background:var(--accent); animation:pending 1s infinite alternate }
 .actions .failed::after,.actions .unknown::after { content:"!"; position:absolute; top:0; right:0; color:var(--danger-text); font-weight:bold }
 .actions .unknown::after { content:"○"; color:var(--ink) }
@@ -111,7 +111,7 @@
 .focal .actions .bookmark { justify-content:center }
 .focal > .icon-button { float:left; margin-right:8px }
 .focal .actions { margin-left:0; border-block:1px solid var(--line) }
-.focal .actions svg { width:22px; height:22px }
+.focal .actions svg { width:26px; height:26px }
 .post .meta { color:var(--ink-2); font-size:var(--fs-body); padding:12px 0 }
 .post .tx button { display:inline; font:inherit; white-space:pre-wrap; min-width:0; min-height:0; overflow-wrap:anywhere }
 .post .tx button:active { background:var(--press) }
@@ -160,4 +160,12 @@
 @media (orientation:landscape) {
   .post .mg.m1 { max-height:calc(100dvh - 2 * var(--bar) - var(--nav) - 12px) }
   .post .mg.m1 .ph > img { object-fit:contain; background:var(--media-black) }
+}
+
+.post .ccol > .hd { font-size:calc(16px * var(--scale,1)) }
+.hd .adline { white-space:nowrap; flex:none; margin-left:auto }
+.hd .adline + .more { margin-left:0 }
+@media(max-width:380px) {
+  .post:not(.focal) .actions { margin-inline-start:-12px }
+  .actions button,.actions .view-count { font-size:12px; gap:1px }
 }

@@ -12,6 +12,7 @@ import { useEngagement } from "./useEngagement";
 import { useLayoutEffect, useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { useHacklet, useRouter, useRouterActions } from "hacklet/sdk/react";
 import { useAccount } from "../../account/Account";
+import {retainedPost} from "../../data";
 import { articleStore,retainedArticles } from "../../data/articles";
 import type {Feed} from "../../data/feed";
 import { position, FeedList } from "../../ui/FeedList";
@@ -29,7 +30,7 @@ function estimatePost(post:Post) {
   const lines=post.text.slice(0,420).split("\n").reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/39)),0);
   const width=Math.max(180,window.innerWidth-84);
   const media=post.media?.length===1?width/(post.media[0].ratio||1.6):post.media?.length?190:0;
-  return 107+lines*20+media+(post.repostedBy?24:0)+(post.quote?100:0)+
+  return 107+lines*23+media+(post.repostedBy?24:0)+(post.quote?100:0)+
     (post.card?64+(post.card.image?width/1.91:0):0)+(post.poll?.length??0)*48+(post.note?60:0);
 }
 function session() { return {home:new Map<string,Feed<Post>>(),searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
@@ -137,7 +138,11 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const homeFeeds=sessions.get(lease)!.home;
   const isHome=filter==="for-you"||filter==="following";
   const [restored]=useState(()=>isHome?homeFeeds.get(filter):searches.get(visit));
-  const [feed,set]=useState(()=>restored??retainedArticles(lease,filter));
+  const [feed,set]=useState(()=>{
+    const initial=restored??retainedArticles(lease,filter);
+    const seed=/^\d+$/.test(filter) && !initial.rows.length && !initial.empty && retainedPost(lease,filter);
+    return seed?{...initial,rows:[seed]}:initial;
+  });
   useLayoutEffect(()=>{
     if(isHome && feed.rows.length && !lease.signal.aborted)homeFeeds.set(filter,feed);
   },[homeFeeds,isHome,lease,filter,feed]);

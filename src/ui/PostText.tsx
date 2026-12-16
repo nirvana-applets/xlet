@@ -19,8 +19,8 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
       if (!(i%2)) return part;
       const url=/^[#$]/.test(part)?"/search?q="+encodeURIComponent(part):part;
       const external=URL.canParse(part) ? new URL(part) : null;
-      const label=external?.hostname==="t.co"?"Open link":post.linkLabels?.[part]??
-        (external && part.length>44?(external.hostname+external.pathname).slice(0,40)+"…":part);
+      const label=post.linkLabels?.[part]??
+        (external?.hostname==="t.co"?external.host+external.pathname:external && part.length>44?(external.hostname+external.pathname).slice(0,40)+"…":part);
       return <a key={i} className="lk" href={part.startsWith("@")?"/"+part.slice(1):url} onClick={e=>{
         e.preventDefault();
         if (part.startsWith("@")) events.profile(part.slice(1));
@@ -30,6 +30,6 @@ export function PostText({post,events,focal}:{post:Post;events:PostEvents;focal:
     {shorten&&"…"}
     {(shorten || (!focal && post.truncated)) && <button className="showmore" onClick={()=>shorten?set(true):events.open(post)}> Show more</button>}
     {focal && post.truncated && <button className="lk" onClick={()=>viewWebsite("primary")}>Read on X <WebsiteCue/></button>}
-    {!post.text && !focal && <button className="lk" onClick={()=>events.open(post)}>Open post</button>}
+    {!post.text && !post.ad && !focal && !post.media?.length && !post.quote && !post.card && <button className="lk" onClick={()=>events.open(post)}>Open post</button>}
   </div>;
 }

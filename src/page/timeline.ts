@@ -82,7 +82,7 @@ export function normalize(input:Json, nested=false):Post|undefined {
     if (Number.isSafeInteger(value)) Object.assign(post.counts!,{[key]:value});
   for (const [key,value] of Object.entries({like:viewer.favorited,repost:viewer.retweeted,bookmark:viewer.bookmarked}))
     if (typeof value==="boolean") Object.assign(post.actions!,{[key]:value?"on":"off"});
-  const quote = !nested && normalize(result.quoted_tweet_results?.result ?? result.quoted_status_result?.result,true);
+  const quote = !nested && normalize(result.quoted_tweet_results?.result ?? result.quoted_status_result?.result ?? legacy.quoted_status_result?.result ?? result.quoted_tweet_result?.result,true);
   if (quote) post.quote=quote;
   const note = string(result.birdwatch_pivot?.note?.text ?? result.birdwatch_pivot?.subtitle?.text);
   if (note) post.note=note.slice(0,2000);
