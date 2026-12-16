@@ -11,7 +11,7 @@ export function installSettings(client:Hacklet,journal:Journal,boundary:Boundary
   });
   async function read(a:Attempt){
     const lease=boundary.get().lease;
-    if (!lease || lease.owner!==a.owner || new URL(ctx.state.url??"https://x.com").pathname!=="/settings/accessibility") return null;
+    if (!lease || lease.owner!==a.owner || new URL(ctx.state.url??"https://x.com").pathname!=="/settings/"+(a.target.includes(".")?a.target.split(".")[0]:"accessibility")) return null;
     // A check on a later, independently verified document must not
     // reload it again. X hides the account menu behind Settings on reload.
     const generation=sent.get(a.id);

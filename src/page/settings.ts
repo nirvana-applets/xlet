@@ -2,7 +2,15 @@ import type {Command} from "hacklet/sdk/page";
 import {signedOut} from "./identity";
 import type {Attempt} from "../write/journal";
 const labels=new Map([["Increase color contrast","contrast"],["Reduce motion","motion"],["Receive image description reminder","description"]]);
-const selector='[role=dialog] [role=switch][aria-checked]';
+const settingsByPage:Record<string,Map<string,string>>={
+  accessibility:labels,
+  explore:new Map([["Show content in this location","local-trends"],["Trends for you","personal-trends"]]),
+  direct_messages:new Map([["Show read receipts","read-receipts"],["Filter low-quality messages","filter-messages"]]),
+  data:new Map([["Data saver","save-data"]]),
+  "notifications/filters":new Map([["Quality filter","quality-filter"]]),
+  display:new Map([["Show media previews","previews"]]),
+};
+const selector=':is([role=dialog],main,[role=main]) :is([role=switch],[role=checkbox])[aria-checked]';
 let owner:()=>string|null=()=>null;
 export function enableSettings(viewer:()=>string|null){owner=viewer;}
 export function settingLabel(node:Element){
@@ -10,9 +18,12 @@ export function settingLabel(node:Element){
     node.parentElement?.parentElement?.querySelector("span")?.textContent)?.trim().slice(0,120);
 }
 export function settingKey(doc:Document,node:Element) {
-  if (!owner() || signedOut(doc) || doc.location.pathname!=="/settings/accessibility" ||
+  if (!owner() || signedOut(doc) || !doc.location.pathname.startsWith("/settings/") || node.closest("article,nav,aside") ||
     !node.matches(selector) || node.matches(":disabled,[aria-disabled=true]")) return;
-  return labels.get(settingLabel(node)??"");
+  const path=doc.location.pathname.slice(10);
+  if(!Object.hasOwn(settingsByPage,path))return;
+  const key=settingsByPage[path].get(settingLabel(node)??"");
+  return key && (path==="accessibility"?key:path+"."+key);
 }
 function find(doc:Document,a:Attempt) {
   if (a.action!=="setting" || a.owner!=="x_"+owner() || typeof a.desired.enabled!=="boolean") return;

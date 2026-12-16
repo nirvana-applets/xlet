@@ -37,7 +37,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
     try {
       const prior=(await journal.list(lease)).find(a=>a.action==="setting" && a.target===row.setting);
       const result=prior?await journal.check(lease,prior):await journal.submit(event,lease,{action:"setting",target:row.setting,desired:{enabled:!row.enabled}});
-      if (!lease.signal.aborted) toast({text:result==="observed"?"Setting confirmed":result==="unknown"?"Reopen Accessibility from Home to check this change.":"Setting wasn’t changed"});
+      if (!lease.signal.aborted) toast({text:result==="observed"?"Setting confirmed":result==="unknown"?"Reopen this settings page to check this change.":"Setting wasn’t changed"});
     } catch {toast({text:"Couldn’t check this setting"});}
     finally {save("");}
   }
@@ -48,19 +48,19 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   const [feed,set]=useState(initial);
   const [scope,scopeTo]=useState(key);
   if(scope!==key){scopeTo(key);set(initial());}
-  const verified=path==="/settings/accessibility" && feed.rows.some(row=>row.setting);
+  const verified=path.startsWith("/settings/") && feed.rows.some(row=>row.setting);
   useEffect(()=>{
     if (!verified || lease.signal.aborted) return;
     let live=true;
     void journal.list(lease).then(async rows=>{
-      for(const a of rows.filter(row=>row.action==="setting")){
+      for(const a of rows.filter(row=>row.action==="setting" && feed.rows.some(entry=>entry.setting===row.target))){
         if (!live || lease.signal.aborted) break;
         const result=await journal.check(lease,a);
         if(live && result==="observed") toast({text:"Setting confirmed"});
       }
     }).catch(()=>{});
     return ()=>{live=false;};
-  },[lease,verified,journal,toast]);
+  },[lease,verified,journal,toast,path]);
   const [revision,retry]=useState(0);
   const [group,show]=useState<Entry>();
   const go=(url:string)=>navigate({url,sameDocument:true,skipGuard:!!group});
