@@ -238,3 +238,6 @@ Reuse X’s editors for site-only menu actions and for GIFs and drafts from an e
 ## decision-0038 · 2026-12-16 · Phone comparison
 
 Use full post rows for Media search per the owner's phone comparison. Keep searches scoped to the exact query and selected tab. A new document may show verified matching page rows even if account binding missed the response. Never reuse a previous query's document rows on an in-page transition. Preserve explicit playback preferences and keep feeds in memory. Share may open a conversation but cannot send.
+
+
+For a confirmed empty GIF filter, preserve the exact search and offer a separate query only on tap. A cursor alone is not a post. Prefer a smaller offered rendition for inline previews, leaving explicit playback choices intact. Use a live matching post to enrich a saved copy without storing new account or media fields. Keep account checks during startup even when the profile read is slow.

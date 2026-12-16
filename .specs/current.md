@@ -1363,3 +1363,38 @@ Startup varied. On 311 the menu signal took 14195 ms and the first rows metric w
 ## Phone comparison follow-up
 
 Retry a failed search on its own URL after reconnect. Media results use the post list, including its loading state. Back from a saved post should restore Keep. Preserve the verified account boundary and any saved playback choice.
+
+### Comparison checks on Android 11
+
+Static checks cover compilation and package validation only. No new tests. Phone checks used the development application on a physical Samsung handset. No account writes or credentials were needed.
+
+- 315 and 316. A filtered GIF search timed out even after Retry. A real offline transition was not repeated.
+- 317. More on a post detail offered account actions and report entry. No report action was selected.
+- 318. All, Verified and Mentions appeared in order with the settings control. Notification content parity remains unconfirmed.
+- 319 and 320. A landscape capture measured 2340 by 1080. Portrait playback and the new-posts indicator were not verified together. A saved copy opened detail and Back restored Keep. Older snapshots have no image URLs. They can show an image only if a matching live post is still available.
+- 321 and 322. Inline autoplay now selects a smaller offered rendition. No autoplay timing was verified. The inbox opened and a read-only conversation had a disabled Send. Inbox startup still depends on the site's chat document.
+- 323 through 325. Bottom navigation appeared on detail and Settings. Checked More and Share separately. Share offered private tools, copy and system sharing. No destructive confirmation was exercised.
+- 326 through 329. Own profile showed its tabs, compose and Home. Opened a full-screen video and captured it after idle. Ordinary search returned posts on Top, full posts with playback on Media and Follow controls on People. Explore offered a menu per trend. The composer showed media, poll and more tools but could not verify a reply audience. Chat opened after cancellation.
+
+- 330 through 333. Captured drawer, Settings, both timelines, detail and the player. After idle, Show controls restored Back, Download, Pause and Unmute. A filtered GIF search returned two cursor entries, zero posts and an empty page on Top and Media. The applet now shows the empty result and offers a separate broader search. That search showed two playable GIF controls. Online pull refresh returned posts again. No GIF autoplay or recovery across an outage was timed.
+
+### Performance sample
+
+On 331, twelve separated scroll gestures per tab produced 8 of 281 frames above 50 ms on Home and 5 of 289 on Following. Both peaked near 67 ms. Home held 36 rows including 7 with media and 10 quotes. Following grew from 30 to 115 before scrolling, with 32 media and 49 quotes. Neither list received a new batch during the sampled gestures. Both used the same window. This did not reproduce the earlier 37–46 slow frames in roughly 370. The later change removes repeated width reads and budgets height for quoted media. It still needs a continuous-scroll trace.
+
+Eight first-row samples after development installs ranged from 5736 to 13275 ms. These measure applet start, not force-stopped launches or the Reload X command. The slow run included a warm profile timeout and another profile load. The frame shows connection progress and the observed handle during verification. No feed or unverified identity is persisted. Navigation, sustained scrolling, data delivery and idle budgets are not certified.
+
+### Remaining differences
+
+Missing website fields can leave photos, profile metadata, reply audience, story art, drawer totals and conversation times unavailable. There is no sports feed, suggested-chat list, recipient picker, video dock, native gallery, camera, live broadcast, undo or redo. The player retains Download and quality controls. The assistant, Keep, applet settings and chat filters remain available. Reply sorting covers loaded groups only. The private assistant had no configured provider. No account mutation, destructive dialog submission or report flow was tested.
+
+
+### Final follow-up
+
+Phone. On 334, the site showed two activity articles and the reader returned one bare row. On 343, two rows had previews and times. One had an avatar. The digest supplied none. The page returned ISO timestamps even though its field name suggests milliseconds. Activity links can sit beside the article or inside a digest. The reader now joins those links by status ID within the verified viewer and selected tab. Diagnostic counters were removed before installing 344.
+
+Static. Type checking, applet validation and build passed for 344. Gzip sizes were 197485 bytes of UI script, 13828 bytes of CSS and 63934 bytes of page code. The schema remains 6. Search Retry reconstructs the requested query and tab, and a reconnect can retry while the first read is still pending. The audience control must belong to the editor dialog.
+
+Synthetic. Twenty query and tab combinations produced distinct scopes and round-tripped. A synthetic media check rejected an unrelated host and resized an allowed CDN URL. These checks do not measure site behaviour.
+
+Phone on 344. The notifications screen showed All, Verified and Mentions. After a pull on Media, the same tab stayed selected with two Play video controls, Compose post and Home. The empty composer exposed a disabled audience control. Cancel returned without posting. One Reload X sample reported 6860 ms from applet script start to rows. This excludes any preceding host work. Returned to the development launcher in portrait.
