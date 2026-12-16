@@ -21,7 +21,7 @@ function NotificationRow({row,open}:{row:Entry;open:()=>void}) {
   return <button className="row alert-row" disabled={!row.path&&!row.people?.length} onClick={open}>
     <Icon name={icon} size={32}/>
     <span>{row.avatars?.map((src,i)=><img key={i} width={32} height={32} alt="" referrerPolicy="no-referrer" src={src}/>)}
-      <strong>{row.title}</strong>{row.detail&&<small>{row.detail}</small>}</span>
+      <strong>{row.title}</strong>{row.time&&<time> · {row.time}</time>}{row.detail&&<small>{row.detail}</small>}</span>
   </button>;
 }
 export function Sections({lease,path}:{lease:Lease;path:string}) {
@@ -112,7 +112,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
         {!list?<NotificationRow row={row} open={()=>row.path?go(row.path):show(row)}/>:<button className="row" style={!row.path && !row.people?.length?{opacity:1}:undefined} disabled={!row.path && !row.people?.length}
           onClick={()=>row.path?go(row.path):show(row)}>
           <Icon name={key.startsWith("post-")?key.endsWith("-history")?"clock":"person":settings?"gear":community?"community":key==="premium"?"verified":list?"list":/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":"bell"}/>
-          <span style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
+          <span className="section-summary" style={{overflowWrap:"anywhere"}}>{row.title}{row.detail&&<small>{row.detail}</small>}</span>
         </button>}
         {(row.people?.length??0)>1&&<button className="row" onClick={()=>show(row)}>View people</button>}
       </div>}/>

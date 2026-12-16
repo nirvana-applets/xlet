@@ -737,3 +737,15 @@ dialog.sheet[aria-label="Post options"] .row { min-height:56px; gap:16px; font-w
 .share-tools { display:flex; overflow-x:auto; border-top:1px solid var(--line); padding-top:14px; justify-content:space-around }
 .sheet .share-tools .row { display:flex; flex-direction:column; gap:6px; flex:1 0 78px; font-size:12px; text-align:center }
 .share-tools svg { padding:12px; width:48px; height:48px; border-radius:50%; color:var(--canvas); background:var(--ink) }
+
+.alert-row time,.section-summary small { color:var(--ink-2); font-size:14px }
+.section-summary small { display:block; margin-top:4px }
+.alert-row img { border-radius:50%; margin-inline-end:5px }
+.alert-row strong { display:block }
+.trend.trend-lead { min-height:144px; align-items:flex-end; background:var(--surface-2); border-bottom:1px solid var(--line) }
+.trend-lead b { font-size:22px; line-height:1.2 }
+.app .timelines [aria-selected=true]::after { background:var(--ink) }
+.app .profile-tabs button[aria-selected=true] { border-color:var(--ink) }
+@media (orientation:landscape) and (min-width:601px) {
+  .app { max-width:600px; margin-inline:auto; border-inline:1px solid var(--line) }
+}

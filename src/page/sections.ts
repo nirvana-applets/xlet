@@ -30,14 +30,16 @@ function alerts(doc:Document,key:string) {
       type && /^(follow|person|userPlus)$/i.test(type)?"Follows":
       type && /^mention$/i.test(type)?"Mentions":undefined;
     const unread=el.matches('[data-unread=true],[aria-current=true]') || !!el.querySelector('[data-testid="unreadIndicator"]');
-    rows.set(id,{id,title,path,people,avatars,unread,activity});
+    const time=el.querySelector("time")?.textContent?.trim().slice(0,40);
+    const detail=el.querySelector('[data-testid="tweetText"],[data-testid="notificationText"],[lang]')?.textContent?.trim().slice(0,450);
+    rows.set(id,{id,title,path,people,avatars,unread,activity,time,detail:detail!==title?detail:undefined});
   }
   for (const post of articles(doc)) {
     const path="/"+post.author.handle+"/status/"+post.id;
     if (post.ad) continue;
     const node=doc.querySelector('article:has(a[href$="/status/'+post.id+'"])');
     const detail=post.text || node?.querySelector('[lang]')?.textContent?.trim() || "";
-    if (!rows.has(path)) rows.set(path,{id:path,title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]});
+    if (!rows.has(path)) rows.set(path,{id:path,time:post.time??(post.created?new Date(post.created).toLocaleDateString():undefined),title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]});
   }
   const empty=!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('main h1,main h2,[role=heading],main span,[data-testid=emptyState] span')].some(n=>!n.closest("article") &&
     /^(nothing to see|no notifications|nothing here|no mentions|join the conversation|you.re all caught up|stay in the know|no verified|when someone mentions|when people mention|you haven.t been mentioned)/i.test(n.textContent?.trim()??""));
