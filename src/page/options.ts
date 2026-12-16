@@ -45,8 +45,15 @@ function label(action:string) {
 function item(doc:Document,action:string) {
   const expected=label(action)?.toLowerCase();
   if (!expected) return;
+  const labels=new Set([expected]);
+  if(action==="lists"){
+    labels.add("add/remove from lists");
+    labels.add("add/remove @"+opened?.handle.toLowerCase()+" from lists");
+    labels.add("add or remove @"+opened?.handle.toLowerCase()+" from lists");
+  }
+  if(action==="note")labels.add("request a community note");
   const nodes=[...doc.querySelectorAll(selector)].filter(n=>!n.closest("article") &&
-    n.textContent?.trim().toLowerCase()===expected && !n.matches(":disabled,[aria-disabled=true]"));
+    labels.has(n.textContent?.trim().toLowerCase()??"") && !n.matches(":disabled,[aria-disabled=true]"));
   return nodes.length===1?nodes[0]:undefined;
 }
 export const openOptions:Command=({document:doc},a:Attempt & {handle:string})=>{
@@ -86,7 +93,7 @@ export const optionEditor:Command=({document:doc},a:Attempt)=>{
   const allowed=()=>current(doc,a) && (a.action==="lists" || (!opened?.profile &&
     (a.action==="note" || (["replies","disclosure"].includes(a.action) && viewerHandle()===opened?.handle.toLowerCase()))));
   if(!editor || !allowed())return {blocked:true};
-  return {steps:[{op:"click",target:{css:selector,text:label(a.action),exact:true,strict:true}}],
+  return {steps:[{op:"click",target:{css:selector,text:editor.textContent?.trim(),exact:true,strict:true}}],
     guard:(el:Element)=>allowed() && el===editor && item(doc,a.action)===editor,
     until:()=>{
       if(editor.isConnected)return false;

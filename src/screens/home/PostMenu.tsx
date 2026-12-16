@@ -35,6 +35,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
     const ctx=client.context("primary");
     const args={owner:lease.owner,target:post.id,handle:post.author.handle};
     let live=true;
+    const timeout=setTimeout(()=>{if(live)setOptions([]);},10000);
     const closeSite=()=>ctx.invoke("closeOptions",args).catch(()=>{});
     const task=ctx.invoke<{blocked?:boolean;row?:boolean;button?:boolean}>("openOptions",args).then(async result=>{
       if (result.value?.blocked) {client.debug("options.missing",{row:!!result.value.row,button:!!result.value.button});return [];}
@@ -42,11 +43,12 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       return (await ctx.invoke<string[]>("optionList",args)).value??[];
     }).catch(()=>[]);
     void task.then(async list=>{
+      clearTimeout(timeout);
       if(!own && !list.some(key=>["follow","unfollow","block","unblock","mute","unmute","report"].includes(key)))list=[];
       if (!list.length) await closeSite();
       if (live) setOptions(list);
     });
-    return ()=>{live=false;void task.then(list=>list.length&&!handoff.current?closeSite():undefined);};
+    return ()=>{live=false;clearTimeout(timeout);void task.then(list=>list.length&&!handoff.current?closeSite():undefined);};
   },[kind,own,lease,post.id,post.author.handle,client,attempt]);
   const url="https://x.com/"+post.author.handle+"/status/"+post.id;
   const close=()=>{if (!busy) change();};
