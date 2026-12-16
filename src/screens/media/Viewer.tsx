@@ -5,6 +5,8 @@ import {useHacklet} from "hacklet/sdk/react";
 import {useLayoutEffect,useEffect,useRef,useState} from "react";
 import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
+import {ActionRow,type PostEvents} from "../../ui/PostCell";
+import type {Post} from "../../shared/post";
 import {imageUrl,mediaImage,videoUrl,type Quoted,type Media} from "../../shared/post";
 import type {Lease} from "../../account/boundary";
 import {SavePanel} from "./Save";
@@ -125,7 +127,7 @@ function Photo({item,move,close}:{item:Media;move:(by:number)=>void;close:()=>vo
     }}><img decoding="async" loading="eager" width={window.innerWidth} height={window.innerHeight} draggable={false} style={{transform:"translate("+pan[0]+"px,"+pan[1]+"px) scale("+scale+")"}} onError={()=>fail(true)} alt={item.alt} src={mediaImage(item.poster,"large")} referrerPolicy="no-referrer"/></button>;
 }
 export type Selection={post:Quoted;index:number;download?:boolean};
-export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease:Lease}){
+export function Viewer({value,close,lease,events,render}:{events:PostEvents;render:(post:Post)=>Post;value:Selection;close:()=>void;lease:Lease}){
   const {post}=value;
   const client=useHacklet();
   useEffect(()=>{
@@ -153,5 +155,9 @@ export function Viewer({value,close,lease}:{value:Selection;close:()=>void;lease
       <span><b>{post.author.name}</b> @{post.author.handle}<small>{item.alt||post.text.replace(/https?:\/\/t\.co\/\w+/g,"").trim()}</small></span>
       <button disabled={index===items.length-1} onClick={()=>move(1)} aria-label="Next" style={{transform:"rotate(180deg)"}}><Icon name="back"/></button>
     </div>}
+    {!save && "actions" in post && <ActionRow focal post={render(post as Post)} events={{...events,action:(p,a,check,e)=>{
+      if(a==="share"||a==="reply"||a==="repost")close();
+      events.action(p,a,check,e);
+    }}}/>}
   </Panel>;
 }

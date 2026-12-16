@@ -20,7 +20,7 @@ export type PostEvents = {
   open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number,download?:boolean):void;
   own?:string; file?(post:Post):void; link(url:string):void; menu(post:Post,related?:readonly Post[]):void; action(post:Post,name:Action,check:boolean,event:Event):void;
 };
-function ActionRow({post,events,focal}:{post:Post;events:PostEvents;focal:boolean}) {
+export function ActionRow({post,events,focal}:{post:Post;events:PostEvents;focal:boolean}) {
   const hold=useLongPress(()=>events.file?.(post));
   return <><div className="actions">{actions.map(name => {
     const state = post.actions?.[name] ?? "off";

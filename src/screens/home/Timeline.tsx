@@ -113,7 +113,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
-    {selection && <Viewer lease={lease} value={selection} close={()=>view(undefined)}/>}
+    {selection && <Viewer events={events} render={engagement.render} lease={lease} value={selection} close={()=>view(undefined)}/>}
     {menu && <PostMenu menu={menu} change={change} file={picker} toggle={(p,a,e)=>a==="bookmark"?void bookmark(p,e):void engagement.toggle(p,a,e)}/>}
     {outside && <Panel title="Outside link" close={()=>setOutside("")} kind="sheet"><h2>Browser unavailable</h2><p>Outside links use your browser’s own sign-in.</p>
       <button className="row" onClick={()=>void navigator.clipboard.writeText(outside).then(()=>{setOutside("");show({text:"Link copied"});}).catch(()=>show({text:"Couldn’t copy link"}))}>Copy link</button><p style={{overflowWrap:"anywhere"}}>{outside}</p>

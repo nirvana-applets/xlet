@@ -35,3 +35,7 @@ dialog.viewer {width:100%;height:100%;max-width:none;max-height:none;background:
 .media-results .ph > img,.media-results video { width:100%; height:100%; object-fit:cover }
 .media-results .ph > img,.media-results .movie { position:absolute; inset:0 }
 .media-results .expand { z-index:1 }
+
+.viewer .actions { grid-template-columns:repeat(5,1fr); color:white; padding:0 12px max(8px,env(safe-area-inset-bottom)) }
+.viewer .actions button { justify-content:center }
+.viewer .media-caption span { min-width:0; flex:1; overflow-wrap:anywhere }
