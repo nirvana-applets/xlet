@@ -23,7 +23,16 @@ export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,
     return {...a,fields:{member:item.on}};
   }
   const before:Driver["locate"]=async a=>(await membership(a))?.fields.member===!a.desired.member?a:null;
-  journal.register("membership",{locate:before,validate:before,read:membership,async activate(a){
+  journal.register("membership",{locate:before,validate:before,async read(a){
+    const lease=boundary.get().lease;
+    const result=await membership(a);
+    if(!lease||lease.owner!==a.owner||!boundary.current(lease)||result?.fields.member!==a.desired.member)return null;
+    for(const saved of await client.actions.lookup(a.owner,"membership:"+a.target)){
+      if(!boundary.current(lease)||saved.state==="dispatching"||saved.desired!==a.desired.member)return null;
+      await saved.consume();
+    }
+    return result;
+  },async activate(a){
     const lease=boundary.get().lease;
     const owns=()=>!!lease&&boundary.current(lease)&&lease.owner===a.owner;
     const result=await client.actions.perform(a.owner,"membership:"+a.target,!!a.desired.member,owns,async receipt=>{

@@ -279,8 +279,11 @@ function collection(doc:Document,a:Pick<Attempt,"owner"|"target">){
   const anchors=[...doc.querySelectorAll('main a[href],[role=main] a[href]')].filter(link=>
     !link.closest("article,aside,nav") && ["members","followers","about"].some(s=>link.getAttribute("href")===a.target+"/"+s));
   if(!anchors.length)return;
-  const header=anchors[0].closest("main,[role=main]")!;
-  const title=header.querySelector('h1,h2,[role=heading]')?.textContent?.trim().slice(0,120);
+  const main=anchors[0].closest("main,[role=main]")!;
+  let header=anchors[0].parentElement;
+  while(header && header!==main && !header.querySelector("button"))header=header.parentElement;
+  if(!header || header===main || header.querySelector('article,aside,nav,[role=listitem],[data-testid=UserCell],[role=tablist]'))return;
+  const title=main.querySelector('h1,h2,[role=heading]')?.textContent?.trim().slice(0,120);
   const banner=[...header.querySelectorAll<HTMLImageElement>("img")].find(n=>!n.closest("article,aside,nav")&&/\/(?:list_banners|community_banner|communities)\//.test(n.src));
   const labels=list?["Follow","Following"]:["Join","Joined"];
   const buttons=[...header.querySelectorAll("button")].filter(n=>!n.closest("article,aside,nav,[role=listitem],[data-testid=UserCell]") &&
@@ -295,7 +298,7 @@ export const collectionRead:Command=({document:doc},a:Attempt)=>{
 };
 export const collectionChange:Command=({document:doc},a:Attempt & {receipt?:string})=>{
   const before=collection(doc,a),button=before?.button;
-  if(!button||!a.receipt||a.action!=="membership"||before.on!==!a.desired.member)return {blocked:true};
+  if(typeof a.desired.member!=="boolean"||!button||!a.receipt||a.action!=="membership"||before.on!==!a.desired.member)return {blocked:true};
   const list=a.target.startsWith("/i/lists/");
   const steps:Array<Record<string,unknown>>=[{op:"click",target:{css:collectionButtons,nth:[...doc.querySelectorAll(collectionButtons)].indexOf(button)}}];
   const confirm=list?"Unfollow":"Leave";

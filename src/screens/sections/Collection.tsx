@@ -11,6 +11,7 @@ export function Collection({lease,path}:{lease:Lease;path:string}){
   const [item,set]=useState<Info>(),[busy,wait]=useState(false);
   const list=path.startsWith("/i/lists/");
   useEffect(()=>{
+    if(busy)return;
     let active=true;
     const timers=[350,1800,4800,9000].map(ms=>setTimeout(async()=>{
       if(!active||lease.signal.aborted)return;
@@ -18,7 +19,7 @@ export function Collection({lease,path}:{lease:Lease;path:string}){
       if(active&&!lease.signal.aborted&&result?.value)set(result.value);
     },ms));
     return ()=>{active=false;timers.forEach(clearTimeout);};
-  },[client,path,lease]);
+  },[client,path,lease,busy]);
   if(!item)return null;
   return <section>
     {item.banner&&<img alt="" src={item.banner} referrerPolicy="no-referrer" style={{width:"100%",aspectRatio:3,objectFit:"cover"}}/>}
