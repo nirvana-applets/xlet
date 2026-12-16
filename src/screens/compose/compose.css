@@ -1,0 +1,33 @@
+.composer { display:flex; flex-direction:column; flex:1; min-height:0; padding:0 16px; }
+.compose-head,.compose-line,.compose-tools { display:flex; align-items:center; gap:12px; color:var(--accent-text) }
+.compose-head { padding:6px 0 6px var(--menu-corner); }
+.compose-head .icon-button { margin-right:auto; color:var(--ink) }
+.compose-head .primary { min-height:34px; color:white; background:var(--accent); padding-inline:18px }
+.compose-body { overflow:auto; flex:1; padding:12px 0; }
+.compose-line { align-items:start; }
+.compose-line > div { flex:1; min-width:0 }
+.audience { display:inline-block; border:1px solid var(--line); border-radius:20px; padding:3px 12px; font-size:14px; font-weight:700 }
+.composer textarea { display:block; width:100%; min-height:150px; padding:8px 4px; resize:none; border:none; background:transparent; font:inherit; font-size:calc(18px * var(--scale)); line-height:1.333; color:var(--ink) }
+.compose-tools { border-top:1px solid var(--divider); min-height:52px }
+.reply-setting { padding:12px 0; color:var(--accent-text); font-size:var(--fs-caption) }
+.composer textarea:focus { outline:0 }
+.composer textarea:focus-visible { box-shadow:none }
+.counter { margin-left:auto; border-radius:50%; padding:3px; }
+.counter span { display:grid; place-items:center; background:var(--canvas); border-radius:50%; width:32px; height:32px; font-size:12px }
+.attachments { display:grid; grid-template-columns:repeat(2,1fr); gap:4px }
+.attachments :is(img,video) { width:100%; max-height:200px; object-fit:cover; border-radius:14px }
+.attachments button { min-height:48px }
+
+.compose-poll,.thread-part { border:1px solid var(--divider); border-radius:16px; padding:12px; margin:8px 0 16px }
+.compose-poll input { display:block; width:100%; background:transparent; color:inherit; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:8px }
+.compose-poll button,.thread-part button { color:var(--accent-text) }
+.compose-tools { gap:4px }
+.compose-tools button:disabled { opacity:.45 }
+
+.screen:has(> .composer) { padding-bottom:0; overflow:hidden }
+.screen > .composer { flex:1 1 0; min-height:0 }
+.composer .reply-setting { display:flex; align-items:center; gap:6px; min-height:44px; font-weight:600 }
+.compose-tools { flex:none; padding-bottom:env(safe-area-inset-bottom) }
+.compose-tools [aria-label="Add another post"] { border-radius:50%; color:white; background:var(--accent); width:36px; height:36px; min-width:36px; min-height:36px }
+.compose-tools .counter span { width:26px; height:26px }
+.compose-tools .icon-button { min-width:38px; width:40px }

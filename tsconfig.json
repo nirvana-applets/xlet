@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "strict": true,
+    "strict": true, "resolveJsonModule": true,
     "noEmit": true,
     "target": "ES2022",
     "module": "ESNext",
