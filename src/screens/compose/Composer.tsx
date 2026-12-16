@@ -11,7 +11,7 @@ import {Icon} from "../../ui/Icon";
 import {useToast} from "../../ui/feedback";
 import "./compose.css";
 
-type Saved={id:string;text:string;time:number;poll?:string[];second?:string};
+type Saved={id:string;text:string;time:number;poll?:string[];second?:string;thread?:string[]};
 function lengthOf(text:string) {
   return [...text.replace(/https?:\/\/\S+/g,"x".repeat(23))].reduce((n,c)=>n+(c.codePointAt(0)!>4351?2:1),0);
 }
@@ -26,7 +26,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   const [id,identify]=useState<string>(()=>crypto.randomUUID());
   const [text,edit]=useState("");
   const [poll,choices]=useState<string[]>();
-  const [second,extend]=useState<string>();
+  const [thread,extend]=useState<string[]>([]);
   const [files,attach]=useState<PickedFile[]>([]);
   const held=useRef<PickedFile[]>([]);
   const [panel,open]=useState(list?"drafts":"");
@@ -54,9 +54,9 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     }catch{if(current()&&change){ready(undefined);fail("Check the reply settings before posting.");}}
     finally{if(change)work(false);}
   }
-  const dirty=!!(text || files.length || second!==undefined || poll);
+  const dirty=!!(text || files.length || thread.length>0 || poll);
   const incomplete=!!poll && poll.some(c=>!c.trim() || c.length>25) ||
-    second!==undefined && (!second.trim() || lengthOf(second)>280);
+    thread.some(part=>!part.trim() || lengthOf(part)>280);
   const count=lengthOf(text);
   const mention=text.match(/(?:^|\s)@(\w{0,15})$/)?.[1]?.toLowerCase();
   const matches=mention===undefined?[]:[...new Map([
@@ -94,7 +94,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     const doc=(await client.storage.get<Saved[]>("drafts",lease.owner)).document;
     if (lease.signal.aborted) throw Error();
     const value=(doc?.value??[]).filter(d=>d.id!==draftId);
-    if (!remove) value.unshift({id,text,poll,second,time:Date.now()});
+    if (!remove) value.unshift({id,text,poll,thread,time:Date.now()});
     await client.storage.commit({checks:[{...key,expectedRevision:doc?.revision??null}],puts:[{...key,value}]});
   }
   async function addPoll(){
@@ -130,7 +130,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       fail("X’s editor closed. Reopen it to continue.");ready(undefined);return;
     }
     work(true);fail("");
-    const {result,id:post}=await sendDraft(journal,event,lease,{action,target:parent?.id??"new",text,files,poll,second,replyRule:rule});
+    const {result,id:post}=await sendDraft(journal,event,lease,{action,target:parent?.id??"new",text,files,poll,thread,replyRule:rule});
     if (lease.signal.aborted) return;
     work(false);
     if (result==="observed" && post) {
@@ -150,7 +150,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     <div className="compose-head"><button aria-label="Cancel" className="icon-button" disabled={busy} onClick={cancel}><Icon name="close"/></button>
       {!parent && <button disabled={dirty||busy} onClick={()=>open("drafts")}>Drafts</button>}
       <button className="button primary" disabled={busy || unknown || generation===undefined || options.length>0 || incomplete || (!text.trim()&&!files.length) || count>280}
-        onClick={e=>void submit(e.nativeEvent)}>{busy?"Sending…":action==="reply"?"Reply":second!==undefined?"Post all":"Post"}</button></div>
+        onClick={e=>void submit(e.nativeEvent)}>{busy?"Sending…":action==="reply"?"Reply":thread.length>0?"Post all":"Post"}</button></div>
     <div className="compose-body">
       {parent && <div className="qc"><b>{action==="reply"?"Replying to":"Quoting"} @{parent.author.handle}</b><p>{parent.text}</p></div>}
       <div className="compose-line">{lease.avatar?<img className="portrait" width={40} height={40} decoding="async" referrerPolicy="no-referrer" src={lease.avatar} alt=""/>:<Icon name="person" size={36}/>}<div>
@@ -171,23 +171,24 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
           onChange={e=>choices(poll.map((c,j)=>i===j?e.target.value:c))}/>)}
         <small>Duration follows X’s default.</small>
         <button className="row" onClick={()=>{choices(undefined);ready(undefined);retry(n=>n+1);}}>Remove poll</button></fieldset>}
-      {second!==undefined&&<div className="thread-part">
-        <textarea aria-label="Second post" placeholder="Add another post" value={second} disabled={busy||unknown} onChange={e=>extend(e.target.value)}/>
-        <span>{280-lengthOf(second)}</span>
-        <button className="row" disabled={busy||unknown} onClick={()=>extend(undefined)}>Remove post</button></div>}
+      {thread.map((part,i)=><div className="thread-part" key={i}>
+        <textarea aria-label={"Post "+(i+2)} placeholder="Add another post" value={part} disabled={busy||unknown}
+          onChange={e=>extend(thread.map((v,j)=>i===j?e.target.value:v))}/>
+        <span>{280-lengthOf(part)}</span>
+        <button className="row" disabled={busy||unknown} onClick={()=>extend(thread.filter((_,j)=>i!==j))}>Remove post</button></div>)}
       {error?<p role="alert">{error} {!unknown && <button className="button secondary" onClick={()=>{fail("");retry(n=>n+1);}}>Retry</button>}</p>:
         generation===undefined && <p role="status">Opening X’s editor…</p>}
     </div>
     {!parent&&generation!==undefined&&rule&&<button className="reply-setting" disabled={busy||unknown||!!options.length} onClick={()=>void replies(generation,{open:true})}>{rule}</button>}
     {generation!==undefined&&options.map(choice=><button className="row" key={choice} disabled={busy} onClick={()=>void replies(generation,{choice})}>{choice}</button>)}
-    <div className="compose-tools"><button className="icon-button" disabled={busy||unknown||!!poll||second!==undefined} aria-label="Add media" onClick={()=>void pick().catch(()=>fail("Couldn’t open the picker"))}><Icon name="image"/></button>
-      <button className="icon-button" aria-label="Add a GIF" disabled={busy||unknown||!!poll||second!==undefined||!!files.length}
+    <div className="compose-tools"><button className="icon-button" disabled={busy||unknown||!!poll||thread.length>0} aria-label="Add media" onClick={()=>void pick().catch(()=>fail("Couldn’t open the picker"))}><Icon name="image"/></button>
+      <button className="icon-button" aria-label="Add a GIF" disabled={busy||unknown||!!poll||thread.length>0||!!files.length}
         onClick={()=>void pick(true).catch(()=>fail("Couldn’t open the GIF picker"))}><Icon name="gif"/></button>
-      {!parent&&<button className="icon-button" aria-label="Add a poll" disabled={generation===undefined||busy||unknown||!!poll||second!==undefined||!!files.length}
+      {!parent&&<button className="icon-button" aria-label="Add a poll" disabled={generation===undefined||busy||unknown||!!poll||thread.length>0||!!files.length}
         onClick={()=>void addPoll()}><Icon name="chart"/></button>}
       <span className="counter" style={{background:"conic-gradient(var(--accent) "+Math.min(100,count/2.8)+"%,var(--line) 0)"}}><span>{280-count}</span></span>
-      {!parent&&<button className="icon-button" aria-label="Add another post" disabled={busy||unknown||!!poll||second!==undefined||!!files.length}
-        onClick={()=>extend("")}><Icon name="plus"/></button>}</div>
+      {!parent&&<button className="icon-button" aria-label="Add another post" disabled={busy||unknown||!!poll||!!files.length}
+        onClick={()=>extend([...thread,""])}><Icon name="plus"/></button>}</div>
     {text.trim()&&!busy&&!unknown&&<button className="row" onClick={()=>open("review")}>How could this be misread?</button>}
     {panel==="review"&&<Ask draft lease={lease} posts={[]} initial={"Identify possible misunderstandings. Don’t rewrite or post. Draft text follows.\n"+text} close={()=>open("")}/>}
     {panel==="discard" && <Panel kind="dialog" title="Save draft?" close={()=>open("")}>
@@ -195,7 +196,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       <button className="row" disabled={!text.trim()} onClick={()=>void save().then(leave).catch(()=>{open("");fail("Couldn’t save draft");})}>Save draft</button>
       <button className="row" onClick={leave}>Discard</button><button className="row" onClick={()=>open("")}>Keep editing</button></Panel>}
     {panel==="drafts" && <Panel kind="sheet" title="Drafts" close={()=>open("")}><h2>Drafts on this device</h2>
-      {!drafts?<p>{error||"Loading…"}</p>:!drafts.length?<p>No drafts yet</p>:drafts.map(d=><div key={d.id} className="compose-line"><button className="row" onClick={()=>{identify(d.id);edit(d.text);choices(d.poll);extend(d.second);open("");}}>{d.text.slice(0,120)}</button>
+      {!drafts?<p>{error||"Loading…"}</p>:!drafts.length?<p>No drafts yet</p>:drafts.map(d=><div key={d.id} className="compose-line"><button className="row" onClick={()=>{identify(d.id);edit(d.text);choices(d.poll);extend(d.thread??(d.second!==undefined?[d.second]:[]));open("");}}>{d.text.slice(0,120)}</button>
         <button aria-label="Delete local draft" onClick={()=>void save(true,d.id).then(()=>load(rows=>rows?.filter(row=>row.id!==d.id))).catch(()=>fail("Couldn’t delete this draft"))}>Delete</button></div>)}
       <button className="row" onClick={()=>open("")}>Close</button></Panel>}
   </section>;

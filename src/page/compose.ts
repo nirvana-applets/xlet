@@ -3,14 +3,14 @@ import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut,numeric} from "./identity";
 
-type Input=Attempt & {replyRule?:string;poll?:string[];second?:string;text:string;files:number;receipt?:string};
+type Input=Attempt & {replyRule?:string;poll?:string[];thread?:string[];prior?:number;text:string;files:number;receipt?:string};
 let viewer:()=>string|null=()=>null;
 let prepared:{owner:string;target:string;action:string;dialog:Element;field:Element;url:string}|undefined;
 export function retireComposer() {
   if (!prepared?.dialog.isConnected) prepared=undefined;
 }
 const canonical=(s:string)=>s.replace(/\r\n?/g,"\n").normalize("NFC");
-let submission:{a:Input;time:number;first?:string;post?:string;bodyMatched?:boolean}|undefined;
+let submission:{a:Input;time:number;chain?:string[];post?:string;bodyMatched?:boolean}|undefined;
 const editor='[role="dialog"] textarea:not([aria-hidden=true]),[role="dialog"] [contenteditable=true][role=textbox]';
 function owns(doc:Document,a:Attempt) {
   return !!viewer() && a.owner==="x_"+viewer() && !signedOut(doc);
@@ -74,13 +74,17 @@ function tool(doc:Document,kind:string){
 }
 export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
   const button=tool(doc,a.kind),field=doc.querySelector(editor);
+  const prior=a.kind==="thread"?a.prior??0:0;
+  const priorMatches=()=>[...doc.querySelectorAll(editor)].every((node,i)=>!i||
+    node.closest("[role=dialog]")===field?.closest("[role=dialog]") &&
+    canonical(editorText(node))===canonical(a.thread?.[i-1]??""));
   if(a.kind==="poll" && owns(doc,a) && doc.location.pathname==="/compose/post" && !doc.location.search &&
     a.action==="post" && a.target==="new" && field && doc.querySelectorAll(editor).length===1 &&
     canonical(editorText(field))===canonical(a.text) && doc.querySelectorAll(choices).length===2 &&
     [...doc.querySelectorAll<HTMLInputElement>(choices)].every(c=>!c.value && c.closest("[role=dialog]")===field.closest("[role=dialog]")))
     return {satisfied:true};
   const valid=()=>owns(doc,a) && doc.location.pathname==="/compose/post" && !doc.location.search &&
-    a.action==="post" && a.target==="new" && doc.querySelectorAll(editor).length===1 &&
+    a.action==="post" && a.target==="new" && doc.querySelectorAll(editor).length===1+prior && priorMatches() &&
     doc.querySelector(editor)===field && field && canonical(editorText(field))===canonical(a.text) &&
     field.closest("[role=dialog]")===button?.closest("[role=dialog]") && tool(doc,a.kind)===button;
   if(!button || !valid())return {blocked:true};
@@ -90,7 +94,7 @@ export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
   const hiddenPoll=a.kind==="poll" && !button.getClientRects().length;
   return {steps:[{op:"scroll",target,to:"intoView"},{op:"click",target,timeoutMs:2200,force:hiddenPoll}],
     guard:(el:Element)=>el===button && !!valid(),
-    until:()=>owns(doc,a) && (a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2),deadlineMs:4000};
+    until:()=>owns(doc,a) && (a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2+prior),deadlineMs:4000};
 };
 const replyControl='[role=dialog] :is(button,[role=button])';
 const replyOptions='[role=menuitem],[role=menuitemradio],[role=radio]';
@@ -122,9 +126,9 @@ function ready(doc:Document,a:Input) {
     if (doc.location.pathname!=="/compose/post" || doc.location.search || a.target!=="new") return;
   } else if (prepared?.owner!==a.owner || prepared.action!==a.action || prepared.target!==a.target) return;
   const fields=doc.querySelectorAll(editor);
-  if (fields.length!==(a.second?2:1)) return;
-  if ((a.second || a.poll) && (a.action!=="post" || a.files || (a.poll && a.second)))return;
-  if(a.second && canonical(editorText(fields[1]))!==canonical(a.second))return;
+  if (fields.length!==(1+(a.thread?.length??0))) return;
+  if ((a.thread?.length || a.poll) && (a.action!=="post" || a.files || (a.poll && a.thread?.length)))return;
+  if(a.thread?.some((part,i)=>!part.trim()||canonical(editorText(fields[i+1]))!==canonical(part)))return;
   const field=fields[0] as HTMLElement;
   const text=field.tagName==="TEXTAREA"?(field as HTMLTextAreaElement).value:field.innerText;
   const dialog=field.closest('[role="dialog"]')!;
@@ -139,13 +143,13 @@ function ready(doc:Document,a:Input) {
           doc.location.href!==prepared.url) return;
     }
   }
-  if(a.second && fields[1].closest("[role=dialog]")!==dialog)return;
+  if([...fields].some(field=>field.closest("[role=dialog]")!==dialog))return;
   const inputs=[...doc.querySelectorAll<HTMLInputElement>(choices)];
   if(a.poll){
     if(inputs.length!==2 || a.poll.length!==2 || inputs.some((n,i)=>n.closest("[role=dialog]")!==dialog ||
       !a.poll![i].trim() || n.value!==a.poll![i]))return;
   } else if(dialog.querySelector('[data-testid=poll],[name^=choice],input[placeholder^=Choice]'))return;
-  const label=a.action==="reply"?"Reply":a.second?"Post all":"Post";
+  const label=a.action==="reply"?"Reply":a.thread?.length?"Post all":"Post";
   const buttons=[...dialog.querySelectorAll("button")].filter(b=>b.textContent?.trim()===label && !b.matches(":disabled,[aria-disabled=true]"));
   if (canonical(text)!==canonical(a.text) || buttons.length!==1 || (!text.trim() && !a.files)) return;
   const previews=dialog.querySelectorAll('img[src^="blob:"],video[src^="blob:"]');
@@ -174,10 +178,18 @@ export const composeReceipt:Command=({document:doc},a:Attempt)=>{
   if (!owns(doc,a)) return null;
   if (submission?.a.id===a.id && submission.a.target===a.target && submission.post) return submission.post;
   if(a.contentDigest?.includes(".")){
-    const [first,second]=a.contentDigest.split(".");
+    const [first,...rest]=a.contentDigest.split(".");
     const candidates=recent.filter(row=>row.owner===a.owner && !row.quote && row.created>=a.time-1000 && row.created<a.time+60000);
-    const roots=candidates.filter(row=>!row.parent && row.hash===first &&
-      candidates.filter(reply=>reply.parent===row.id && reply.hash===second).length===1);
+    const roots=candidates.filter(row=>{
+      if(row.parent||row.hash!==first)return false;
+      let parent=row.id;
+      for(const hash of rest){
+        const next=candidates.filter(reply=>reply.parent===parent && reply.hash===hash);
+        if(next.length!==1)return false;
+        parent=next[0].id;
+      }
+      return true;
+    });
     return roots.length===1?roots[0].id:null;
   }
   const matches=recent.filter(row=>row.owner===a.owner && (a.postId ? row.id===a.postId :
@@ -226,13 +238,16 @@ export function observeCompose(page:PageRuntime,owner:()=>string|null) {
       const handle=user?.core?.screen_name??user?.legacy?.screen_name;
       if (errors?.length || !numeric(result?.rest_id) || !legacy || !handle ||
         "x_"+numeric(user.rest_id)!==a.owner) return;
-      if (a.second) {
+      if (a.thread?.length) {
         const vars=r.requestBody?JSON.parse(r.requestBody).variables:undefined;
         const text=vars?.tweet_text??vars?.tweetText??result.details?.full_text??legacy.full_text;
         const parent=vars?.reply?.in_reply_to_tweet_id??vars?.reply?.inReplyToTweetId??vars?.reply?.inReplyToTweetIdStr??legacy.in_reply_to_status_id_str??result.details?.in_reply_to_status_id_str??result.reply_to_results?.result?.rest_id??result.reply_to?.tweet_id;
         if(typeof text!=="string")return;
-        if(!slot.first && !parent && canonical(text)===canonical(a.text))slot.first=result.rest_id;
-        else if(slot.first && parent===slot.first && canonical(text)===canonical(a.second))slot.post=slot.first;
+        const chain=slot.chain??=[];
+        const expected=chain.length?a.thread[chain.length-1]:a.text;
+        if(expected===undefined || (chain.length?parent!==chain.at(-1):!!parent) || canonical(text)!==canonical(expected))return;
+        chain.push(result.rest_id);
+        if(chain.length===a.thread.length+1)slot.post=chain[0];
         return;
       }
       if(a.poll && !result.card && !legacy.card && !result.card_results?.result)return;

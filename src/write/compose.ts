@@ -5,7 +5,7 @@ import type {Lease,Boundary} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
 import type {Post} from "../shared/post";
 type Kind="post"|"reply"|"quote";
-type Draft={replyRule?:string;poll?:string[];second?:string;action:Kind;target:string;text:string;files:readonly PickedFile[]};
+type Draft={replyRule?:string;poll?:string[];thread:string[];action:Kind;target:string;text:string;files:readonly PickedFile[]};
 const drafts=new WeakMap<Lease,Draft>();
 const results=new WeakMap<Lease,string>();
 const targets=new WeakMap<Lease,{action:Kind;post:Post}>();
@@ -76,7 +76,7 @@ export async function sendDraft(journal:Journal,event:Event,lease:Lease,draft:Dr
   drafts.set(lease,draft);
   results.delete(lease);
   try {
-    const result=await journal.submit(event,lease,{action:draft.action,target:draft.target,desired:{sent:true},contentDigest:draft.second?(await digest(draft.text))+"."+(await digest(draft.second)):await digest(draft.poll?JSON.stringify([draft.text,draft.poll]):draft.text)});
+    const result=await journal.submit(event,lease,{action:draft.action,target:draft.target,desired:{sent:true},contentDigest:draft.thread.length?(await Promise.all([draft.text,...draft.thread].map(digest))).join("."):await digest(draft.poll?JSON.stringify([draft.text,draft.poll]):draft.text)});
     return {result,id:results.get(lease)};
   } finally {drafts.delete(lease);}
 }
@@ -86,7 +86,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
     const lease=boundary.get().lease;
     const draft=lease && drafts.get(lease);
     return draft && lease?.owner===a.owner && draft.target===a.target && draft.action===a.action?
-      {...a,replyRule:draft.replyRule,text:draft.text,poll:draft.poll,second:draft.second,files:draft.files.length}:null;
+      {...a,replyRule:draft.replyRule,text:draft.text,poll:draft.poll,thread:draft.thread,files:draft.files.length}:null;
   };
   const validate:Driver["validate"]=async a=>{
     const input=payload(a);
@@ -128,7 +128,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
       const current=()=>boundary.current(lease) && gen===ctx.state.generation;
       if (!(await ctx.invoke<{verified:boolean}>("composeOwner",a)).value?.verified || !current()) return null;
       if (input.text) await ctx.fill({css:field,strict:true},input.text);
-      if(input.poll || input.second){
+      if(input.poll || input.thread.length){
         if(!current() || files.length || a.action!=="post")return null;
         const kind=input.poll?"poll":"thread";
         const result=await ctx.invoke<{blocked:boolean}>("composeExtras",{...input,kind});
@@ -143,7 +143,14 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
             if(!current())return null;
             await ctx.fill({css,nth},value);
           }
-        }else if(input.second)await ctx.fill({css:field,nth:1},input.second);
+        }else for(const [index,part] of input.thread.entries()){
+          if(!current())return null;
+          if(index){
+            const added=await ctx.invoke<{blocked:boolean}>("composeExtras",{...input,kind,prior:index});
+            if(!current()||added.value?.blocked||added.outcome!=="observed")return null;
+          }
+          await ctx.fill({css:field,nth:index+1},part);
+        }
       }
       if (files.length && current()) {
         const attached=await ctx.attachFiles({css:'[role="dialog"] input[type=file]',strict:true},files);
@@ -151,7 +158,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
         await ctx.wait({target:{css:'[role="dialog"] :is(img[src^="blob:"],video[src^="blob:"],button[aria-label^="Remove"])'},state:"attached"},6000);
         if (!current()) return null;
       }
-      await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":input.second?"Post all":"Post",exact:true},state:"visible"},5000);
+      await ctx.wait({target:{css:'[role="dialog"] button:not(:disabled):not([aria-disabled=true])',text:a.action==="reply"?"Reply":input.thread.length?"Post all":"Post",exact:true},state:"visible"},5000);
       return current()?validate(a):null;
     },
     validate,read,
