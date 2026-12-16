@@ -1,4 +1,3 @@
-import {Tile} from "../media/Tile";
 import {Icon} from "../../ui/Icon";
 import {wasDeleted} from "../../write/options";
 import {setTarget} from "../../write/compose";
@@ -261,15 +260,6 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const tail=feed.rows.at(-1)?.id;
   const more=useCallback(()=>start({kind:"more",count:feed.rows.length,tail}),[feed.rows.length,tail]);
   const draw=useCallback((post:Post)=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>,[muted,render,events,focal,visible]);
-  if(filter.startsWith("search-media-") && feed.rows.length){
-    const cells=rows.filter(post=>post.media?.length);
-    const groups=Array.from({length:Math.ceil(cells.length/3)},(_,i)=>({id:cells[i*3].id,items:cells.slice(i*3,i*3+3)}));
-    return <FeedList label="media" memory={memory} feed={{...feed,rows:groups,incoming:[],empty:!groups.length}}
-      busy={busy} refresh={()=>start({kind:"refresh",count:0})} more={more} reveal={()=>{}} empty="No media found"
-      render={group=><div className="media-results">{group.items.map(post=>post.sensitive?
-        <button className="ph" key={post.id} onClick={()=>events.open(post)}>Sensitive media</button>:
-        <Tile key={post.id} post={post} index={0} events={events}/>)}</div>}/>;
-  }
   return <><FeedList avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows].slice(0,120),incoming:[]}))}

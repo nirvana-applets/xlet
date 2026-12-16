@@ -111,13 +111,14 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     const request=new URL(r.url),live=new URL(page.location.href),key=searchScope(live),user=owner();
     if (!user || !key?.startsWith("search-") || r.status!==200 || !["https://x.com","https://api.x.com"].includes(request.origin)) return;
     try {
-      const args=request.searchParams.has("variables")?JSON.parse(request.searchParams.get("variables")!):
+      const variables=request.searchParams.has("variables")?JSON.parse(request.searchParams.get("variables")!):
         JSON.parse(r.requestBody??"{}").variables;
+      const args=typeof variables==="string"?JSON.parse(variables):variables;
       const mode=live.searchParams.get("f")||"top";
       if (!args?.rawQuery || args.rawQuery!==live.searchParams.get("q") || !Object.hasOwn(resultTabs,args.product) || resultTabs[args.product]!==mode) return;
       const rows=new Map<string,Result>(),posts=new Map<string,Post>();
-      const {data,errors}=JSON.parse(r.body);
-      if (!data || errors?.length) return;
+      const {data}=JSON.parse(r.body);
+      if (!data) return;
       const search=data.search_by_raw_query??data.search_by_rawQuery??data.searchByRawQuery;
       const instructions=search?.search_timeline?.timeline?.instructions??search?.timeline?.instructions;
       const empty=Array.isArray(instructions) && instructions.some((i:any)=>
@@ -127,8 +128,8 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
           const person=(item.user_results??item.userResult??item.user_result)?.result;
           if(person){rememberUser(person);return true;}
         }
-        if ((item.tweet_results || item.tweetResult) && ["top","live","media"].includes(mode)) {
-          const row=normalize((item.tweet_results??item.tweetResult).result);
+        if ((item.tweet_results || item.tweetResult || item.tweet_result) && ["top","live","media"].includes(mode)) {
+          const row=normalize((item.tweet_results??item.tweetResult??item.tweet_result).result);
           if (row && posts.size<40) {
             if (ad) promoted.add(row.id);
             if (promoted.has(row.id)) row.ad=true;
@@ -182,7 +183,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     const cached=seen.get(scope);
     if(cached){seen.delete(scope);seen.set(scope,cached);}
     // A full reload can finish the search before the viewer binds.
-    const fresh=initialSearch===key && box?.value===query && selectedKey===mode && !cached;
+    const fresh=initialSearch===key && (!box || box.value===query) && selectedKey===mode && !cached?.size;
     const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>fresh || cached?.has(post.id)):[];
     for (const post of posts) {
       const source=cached?.get(post.id);

@@ -74,7 +74,7 @@ export function SearchEntry({lease,initial,people=false}:{lease:Lease;initial:st
   function submit(q:string) {
     if (!q || lease.signal.aborted) return;
     void save(q).catch(()=>fail("Couldn’t save this search"));
-    navigate({url:resultsUrl(q,people?"user":"top"),sameDocument:true});
+    navigate({url:resultsUrl(q,people?"user":"top"),sameDocument:!/(?:^|\s)filter:gif(?:\s|$)/i.test(q)});
   }
   return <section className="search-entry">
     <form onSubmit={e=>{e.preventDefault();submit(query);}}><input aria-label="Search X" type="search" enterKeyHint="search" autoFocus
