@@ -14,14 +14,15 @@ function alerts(doc:Document,key:string) {
   const href=tab?.getAttribute("href");
   if (!tab || (href?href!==doc.location.pathname:!tab.textContent?.trim().toLowerCase().startsWith(key.slice(7)))) return;
   const rows=new Map<string,Entry>();
-  for (const el of [...doc.querySelectorAll('[data-testid=notification],[data-notification-type],[data-notification-id],[role=listitem],[role=link]:has(img)')].slice(0,80)) {
+  for (const el of [...doc.querySelectorAll('[data-testid=notification],[data-notification-type],[data-notification-id],main [data-testid=cellInnerDiv],main [role=listitem],main [role=link]:has(img)')].slice(0,80)) {
     if (el.closest("article,nav,aside,[role=tablist]") || el.querySelector("article")) continue;
     const title=(el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.textContent)?.trim().slice(0,350);
-    if (!title || !el.matches("[data-testid=notification],[data-notification-id],[data-notification-type]") && !el.querySelector("[data-icon]")) continue;
+    if (!title || !el.matches("[data-testid=notification],[data-notification-id],[data-notification-type]") && !el.querySelector('[data-icon],time,img[src*="profile_images"]')) continue;
     const urls=[el,...el.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"");
     const people=[...new Set(urls.filter(h=>/^\/\w{1,15}$/.test(h)).map(h=>h.slice(1)))].slice(0,15);
     const path=urls.find(h=>/^\/\w{1,15}\/status\/\d{1,20}$/.test(h));
-    const id=urls.find(h=>/^\/i\/timeline\/\w+$/.test(h))??el.getAttribute("data-notification-id")??path;
+    const id=el.getAttribute("data-notification-id")??urls.find(h=>/^\/i\/timeline\/[\w-]+$/.test(h))??path??
+      (people.length && el.querySelector("time") ? "activity-"+people[0]+"-"+el.querySelector("time")?.getAttribute("datetime") : undefined);
     if (!id || rows.has(id)) continue;
     const avatars=[...el.querySelectorAll<HTMLImageElement>('img[src*="profile_images"]')].slice(0,6)
       .flatMap(img=>imageUrl(img.src)??[]);
@@ -32,7 +33,10 @@ function alerts(doc:Document,key:string) {
     const unread=el.matches('[data-unread=true],[aria-current=true]') || !!el.querySelector('[data-testid="unreadIndicator"]');
     const time=el.querySelector("time")?.textContent?.trim().slice(0,40);
     const detail=el.querySelector('[data-testid="tweetText"],[data-testid="notificationText"],[lang]')?.textContent?.trim().slice(0,450);
-    rows.set(id,{id,title,path,people,avatars,unread,activity,time,detail:detail!==title?detail:undefined});
+    const lines=(el as HTMLElement).innerText?.split("\n").map(line=>line.trim()).filter(line=>line && line!==time)??[];
+    const preview=lines.slice(1).join(" ").slice(0,450);
+    const summary=lines[0]?.slice(0,350)||title;
+    rows.set(id,{id,title:summary,path,people,avatars,unread,activity,time,detail:preview || (detail!==summary?detail:undefined)});
   }
   for (const post of articles(doc)) {
     const path="/"+post.author.handle+"/status/"+post.id;
@@ -193,7 +197,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
       const posts=timeline({threaded_conversation_with_injections_v2:{instructions}}).rows;
       const records=posts.filter(post=>!post.ad).slice(0,80).map(post=>{
         const path="/"+post.author.handle+"/status/"+post.id;
-        const value:Entry={id:path,path,title:post.author.name+" · @"+post.author.handle,detail:post.text.slice(0,450),avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]};
+        const value:Entry={id:path,path,time:post.time??(post.created?new Date(post.created).toLocaleDateString():undefined),title:post.author.name+" · @"+post.author.handle,detail:post.text.slice(0,450),avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]};
         return {key:path,value};
       });
       if(records.length)page.feed("sections",owner+"-"+key).publish(records,{replace:false});
@@ -225,7 +229,7 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
     const signature=JSON.stringify([scope,result]);
     if(unchanged(scope,signature))return;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
-      {replace:key.startsWith("settings-") || key.startsWith("alerts-") || chat || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
+      {replace:key.startsWith("settings-") || chat || result.rows.some(row=>/^item\d+$/.test(row.id)) || !result.rows.length,complete:!result.rows.length});
   });
   return batch.schedule;
 }

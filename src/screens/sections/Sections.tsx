@@ -20,8 +20,8 @@ function NotificationRow({row,open}:{row:Entry;open:()=>void}) {
   const icon=/liked/i.test(row.title)?"like":/reposted/i.test(row.title)?"repost":/followed/i.test(row.title)?"person":"bell";
   return <button className="row alert-row" disabled={!row.path&&!row.people?.length} onClick={open}>
     <Icon name={icon} size={32}/>
-    <span>{row.avatars?.map((src,i)=><img key={i} width={32} height={32} alt="" referrerPolicy="no-referrer" src={src}/>)}
-      <strong>{row.title}</strong>{row.time&&<time> · {row.time}</time>}{row.detail&&<small>{row.detail}</small>}</span>
+    <span>{row.time&&<time style={{float:"right"}}>{row.time}</time>}{row.avatars?.map((src,i)=><img key={i} width={32} height={32} alt="" referrerPolicy="no-referrer" src={src}/>)}
+      <strong>{row.title}</strong>{row.detail&&<small>{row.detail}</small>}</span>
   </button>;
 }
 export function Sections({lease,path}:{lease:Lease;path:string}) {
@@ -101,7 +101,7 @@ export function Sections({lease,path}:{lease:Lease;path:string}) {
   const settings=key.startsWith("settings-"),community=key.startsWith("communities-");
   const label=key.startsWith("post-")?"post activity":settings?"settings":community?"Communities":key==="premium"?"Premium":list?"Lists":"notifications";
   return <>
-    {!list&&<div className="timelines" role="tablist">{["All","Mentions","Verified"].map(label=>
+    {!list&&<div className="timelines" role="tablist">{["All","Verified","Mentions"].map(label=>
       <button role="tab" key={label} aria-selected={key==="alerts-"+label.toLowerCase()}
         onClick={()=>navigate({url:label==="All"?"/notifications":"/notifications/"+label.toLowerCase(),sameDocument:true,mode:"replace"})}>{label}</button>)}</div>}
     <FeedList key={key} feed={feed} memory={cache.get(key)!} empty={key.endsWith("-memberships")?"You haven’t been added to any Lists yet":list?"Nothing here yet":key==="alerts-mentions"?"No mentions yet":key==="alerts-verified"?"Nothing to see here yet":"Join the conversation"}
