@@ -41,7 +41,9 @@ function trends(doc:Document) {
     const title=parts.find(p=>!/^\d+$|^·$|trending|[\d.,]+[KM]? posts?$/i.test(p));
     if (!title || title.length>100) continue;
     const url=resultsUrl(title);
-    rows.set(url,{id:url,title,url,caption:parts.filter(p=>p!==title).join(" · ").slice(0,130)});
+    const image=el.querySelector<HTMLImageElement>('img[src*="/media/"],img[src*="/card_img/"],img[src*="_thumb/"]');
+    const faces=[...el.querySelectorAll<HTMLImageElement>('img[src*="profile_images"]')].slice(0,3).flatMap(img=>imageUrl(img.src)??[]);
+    rows.set(url,{id:url,title,url,avatar:imageUrl(image?.src),faces,caption:parts.filter(p=>p!==title).join(" · ").slice(0,130)});
   }
   return rows;
 }
@@ -65,7 +67,8 @@ function trendRecords(root:unknown) {
       const caption=[metadata?.domain_context??item.social_context?.text??item.domain_context,metadata?.meta_description??item.meta_description]
         .filter(v=>typeof v==="string").join(" · ").slice(0,180);
       const id=resultsUrl(q.slice(0,200));
-      out.set(id,{id,title,caption,url:id});
+      const avatar=imageUrl(item.image?.url??item.image?.original_img_url??metadata?.image?.url);
+      out.set(id,{id,title,caption,url:id,avatar});
       return;
     }
     for (const child of Object.values(item)) {
@@ -177,7 +180,13 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     if (!explore && box && box.value!==query) return;
     const scope=user+"-"+key;
     const rows=new Map<string,Result>();
-    if (explore) for (const [id,row] of responses.get(key)??trends(doc)) rows.set(id,row);
+    if (explore) {
+      const local=trends(doc);
+      for (const [id,row] of responses.get(key)??local){
+        const match=local.get(id)??[...local.values()].find(r=>r.title===row.title);
+        rows.set(id,{...row,avatar:row.avatar??match?.avatar,faces:match?.faces});
+      }
+    }
     else if (mode==="user") for (const p of people(doc)) rows.set(p.id,{id:p.id,title:p.name,avatar:p.avatar,isFollowing:p.isFollowing,bio:p.bio,verified:p.verified,caption:"@"+p.handle,url:"/"+p.handle});
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
     const cached=seen.get(scope);

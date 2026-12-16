@@ -7,3 +7,13 @@
 .trend > small { max-width:32% }
 .trend b { font-weight:750 }
 .trend small { display:block; margin-top:4px; color:var(--ink-2) }
+
+.trend-wrap { display:flex; align-items:flex-start }
+.trend-wrap .trend { flex:1; min-width:0; padding-right:0 }
+.trend-wrap small img { border-radius:50%; margin-right:-3px }
+.trend-image { border-radius:12px; object-fit:cover }
+.trend-wrap .trend-lead { flex-direction:column-reverse; align-items:stretch; background:none }
+.trend-lead .trend-image { width:100%; height:170px }
+.results-tabs button { flex:1 0 20%; padding:0; font-size:14px }
+.results-tabs button svg { width:12px }
+.search-entry form input { background:var(--surface-2); border:0; box-shadow:none }

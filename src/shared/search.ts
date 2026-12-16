@@ -1,4 +1,4 @@
-export type Result={verified?:boolean;id:string;title:string;caption?:string;isFollowing?:boolean;bio?:string;avatar?:string;url:string};
+export type Result={faces?:string[];verified?:boolean;id:string;title:string;caption?:string;isFollowing?:boolean;bio?:string;avatar?:string;url:string};
 export type Suggestions={owner:string;query:string;rows:Result[]};
 export const resultTabs:Record<string,string>={Top:"top",Latest:"live",People:"user",Media:"media",Lists:"list"};
 export const exploreTabs:Record<string,string>={"For you":"for-you",Trending:"trending",News:"news",Sports:"sports",Entertainment:"entertainment"};
