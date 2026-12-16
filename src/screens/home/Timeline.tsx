@@ -16,6 +16,8 @@ import {retainedPost} from "../../data";
 import { articleStore,retainedArticles } from "../../data/articles";
 import type {Feed} from "../../data/feed";
 import { position, FeedList } from "../../ui/FeedList";
+import {Ask} from "../../ai/Ask";
+import {source} from "../../ai/stream";
 import {Brief} from "../../ai/Tools";
 import {settings as aiSettings} from "../../ai/provider";
 import {Welcome} from "../../ai/Setup";
@@ -26,11 +28,13 @@ import type { Lease } from "../../account/boundary";
 import { Skeleton, Notice } from "../../ui/states";
 import { Panel } from "../../sheets/Panel";
 
-function estimatePost(post:Post) {
+function estimatePost(post:Post,viewport:number) {
   const lines=post.text.slice(0,420).split("\n").reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/39)),0);
-  const width=Math.max(180,window.innerWidth-84);
+  const width=Math.max(180,viewport-84);
+  const quoted=post.quote?.media;
+  const preview=post.quote?.sensitive?48:quoted?.length===1?width/(quoted[0].ratio||1.6):quoted?.length?190:0;
   const media=post.media?.length===1?width/(post.media[0].ratio||1.6):post.media?.length?190:0;
-  return 107+lines*23+media+(post.repostedBy?24:0)+(post.quote?100:0)+
+  return 107+lines*23+media+(post.repostedBy?24:0)+(post.quote?100+preview:0)+
     (post.card?64+(post.card.image?width/1.91:0):0)+(post.poll?.length??0)*48+(post.note?60:0);
 }
 function session() { return {home:new Map<string,Feed<Post>>(),searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
@@ -54,6 +58,8 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   const [tab,select]=useState(memory.tab);
   const filter=surface??postId??tab;
   const [menu,change]=useState<Menu>();
+  const [question,ask]=useState<Post>();
+  const [chooseFeed,showFeeds]=useState(false);
   const [filing,file]=useState<Post>();
   const [selection,view]=useState<Selection>();
   const [outside,setOutside]=useState("");
@@ -89,7 +95,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   const events=useMemo<PostEvents>(()=>({
     file:picker,own:lease.handle,
     open:p=>{if(p.id!==postId) navigate({url:"/"+p.author.handle+"/status/"+p.id,sameDocument:true});},
-    profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
+    ask,profile:handle=>navigate({url:"/"+handle,sameDocument:true}),
     link:raw=>{
       const url=new URL(raw,"https://x.com");
       if(url.username||url.password)return;
@@ -109,10 +115,11 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   }),[lease,client,navigate,postId,show]);
   return <>
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
-      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?<>For you <Icon name="down" size={14}/></>:"Following"}</button>)}
+      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{if(key===filter)showFeeds(true);else {memory.tab=key;select(key);}}}>{key==="for-you"?<>For you <Icon name="down" size={14}/></>:"Following"}</button>)}
       {lease.handle&&<button onClick={()=>navigate({url:"/"+lease.handle+"/lists",sameDocument:true})}>Lists</button>}<button aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="plus" size={18}/></button></div>}
-    <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
+    <Stream chooseFeed={chooseFeed} closeFeeds={()=>showFeeds(false)} search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
+    {question&&<Ask lease={lease} post={question.id} posts={[source(question)]} close={()=>ask(undefined)}/>}
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
     {selection && <Viewer events={events} render={engagement.render} lease={lease} value={selection} close={()=>view(undefined)}/>}
     {menu && <PostMenu menu={menu} change={change} file={picker} toggle={(p,a,e)=>a==="bookmark"?void bookmark(p,e):void engagement.toggle(p,a,e)}/>}
@@ -123,7 +130,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   </>;
 }
 
-function Stream({search,lease,filter,events,render,header,empty}:{search?:string;empty?:string;header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
+function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,empty}:{chooseFeed:boolean;closeFeeds:()=>void;search?:string;empty?:string;header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
   const client=useHacklet();
   const {boundary}=useAccount();
   const ctx=client.context("primary");
@@ -262,11 +269,15 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   const rows=visible.filter(p=>!wasDeleted(lease,p.id) && (!term || [p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))));
   const filtered=(hide||term||rows.length!==feed.rows.length) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && rows.find(post=>post.id===filter || post.focalAlias===filter);
-  const heading=useMemo(()=>header??(home?<><Welcome lease={lease}/>{filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}</>:undefined),[header,home,lease,filter,visible,muted]);
+  const heading=useMemo(()=>header??(home?<Welcome lease={lease}/>:undefined),[header,home,lease]);
   const tail=feed.rows.at(-1)?.id;
   const more=useCallback(()=>start({kind:"more",count:feed.rows.length,tail}),[feed.rows.length,tail]);
   const draw=useCallback((post:Post)=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>,[muted,render,events,focal,visible]);
-  return <><FeedList avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
+  return <>{home&&chooseFeed&&<Panel kind="sheet" title="Timeline" close={closeFeeds}>
+      <button className="row" onClick={()=>{closeFeeds();start({kind:"refresh",count:0});}}>Refresh posts</button>
+      {filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}
+      <button className="row" onClick={closeFeeds}>Cancel</button>
+    </Panel>}<FeedList avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows].slice(0,120),incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}

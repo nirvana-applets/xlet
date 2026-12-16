@@ -42,12 +42,12 @@ export const tabs = [
   ["messages","Messages","chat","/i/chat"],
 ] as const;
 const rows: [Glyph,string,string?][] = [
-  ["person","Profile"], ["phone","Calls","/i/calls"],
+  ["person","Profile"], ["verified","Premium","/i/premium_sign_up"], ["phone","Calls","/i/calls"],
   ["community","Communities","/i/communities/suggested"], ["bookmark","History","/i/history"],
   ["list","Lists"], ["bookmark","Keep"], ["spaces","Spaces","/i/spaces"],
   ["gear","Settings and privacy","/settings"], ["chat","Grok"],
 ];
-type Layer = "Media" | "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
+type Layer = "Search filters" | "Media" | "Account" | "Appearance" | "Outside link" | "Compose" | "Accounts";
 const previewOnly = () => {};
 const help = "https://help.x.com/";
 function WaitingForAccount() {
@@ -181,7 +181,7 @@ export function Shell() {
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
         : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}><Icon name="search" size={18}/><span className="q">{query}</span></button>
         : id==="settings"&&/^\/settings\/?$/.test(currentUrl.pathname)?<div className="settings-search" id="settings-search"/> : id==="conversation"?<strong id="conversation-title" className="ttl"/> : <strong className="ttl" style={id==="notifications"||id==="messages"?{textAlign:"center"}:undefined}>{id==="messages"?"Chat":id==="message-requests"?"Message requests":tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
-      {id==="home" ? <button className="icon-button end" aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="personPlus"/></button> : tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings",id==="explore"?"/settings/explore":"/settings")}><Icon name="gear"/></button>}
+      {id==="home" ? <button className="icon-button end" aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="personPlus"/></button> : id==="search"&&query?<button className="icon-button" aria-label="Search filters" onClick={()=>open("Search filters")}><Icon name="filter"/></button> : tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings",id==="explore"?"/settings/explore":"/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={["profile","follow-lists","bookmarks","history","lists","list","community","notifications","search","explore"].includes(id)
       ? [account.lease?.generation,id,screen.params.handle,screen.params.id,query].join("/") : screen.key} ref={scroll} className="screen">
@@ -228,6 +228,14 @@ export function Shell() {
     {step && <Handoff step={step} cancel={cancel}/>}
     {layer && <Panel title={layer} close={() => open(layer === "Accounts" || layer === "Outside link" ? "Account" : null)}
       kind={layer === "Account" ? "drawer" : layer === "Compose" ? "menu" : "sheet"}>
+      {layer==="Search filters"&&<>
+        {["images","videos","links"].map(filter=><button key={filter} className="row" onClick={()=>{
+          const term=query.replace(/(?:^|\s)filter:(?:images|videos|links)(?=\s|$)/gi,"").trim();
+          dismiss();
+          navigate({url:"/search?q="+encodeURIComponent((term+" filter:"+filter).trim()),sameDocument:true,skipGuard:true});
+        }}>Only {filter}</button>)}
+        <button className="row" onClick={dismiss}>Cancel</button>
+      </>}
       {layer === "Account" && <>
         <button className="row" onClick={() => open("Accounts")}><span className="avatar">{account.lease?.avatar?<img className="portrait" width={40} height={40} referrerPolicy="no-referrer" src={account.lease.avatar} alt=""/>:<Icon name="person"/>}</span><span className="drawer-name">{account.lease?.displayName??account.lease?.handle??"Accounts"}{account.lease?.handle&&<small>@{account.lease.handle}</small>}</span><Icon name="more-h"/></button>
         {account.lease?.handle && <div className="drawer-counts">

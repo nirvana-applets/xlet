@@ -169,3 +169,6 @@
   .post:not(.focal) .actions { margin-inline-start:-12px }
   .actions button,.actions .view-count { font-size:12px; gap:1px }
 }
+
+.post .ask-post { margin-inline-start:auto; color:var(--ink-2); flex:none }
+.post .ask-post + .more { margin-left:0 }

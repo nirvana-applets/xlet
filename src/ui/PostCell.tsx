@@ -18,7 +18,7 @@ const postClock=new Intl.DateTimeFormat("en-US",{timeStyle:"short"});
 const compact = new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 export type PostEvents = {
   open(post:Quoted):void; profile(handle:string):void; media(post:Quoted,index:number,download?:boolean):void;
-  own?:string; file?(post:Post):void; link(url:string):void; menu(post:Post,related?:readonly Post[]):void; action(post:Post,name:Action,check:boolean,event:Event):void;
+  own?:string; ask?(post:Post):void; file?(post:Post):void; link(url:string):void; menu(post:Post,related?:readonly Post[]):void; action(post:Post,name:Action,check:boolean,event:Event):void;
 };
 export function ActionRow({post,events,focal}:{post:Post;events:PostEvents;focal:boolean}) {
   const hold=useLongPress(()=>events.file?.(post));
@@ -76,8 +76,8 @@ export function DetailFollow({handle}:{handle:string}){
       const result=await ctx.invoke<{fields:{follow:boolean}}>("relationshipRead",{owner:lease.owner,target:handle.toLowerCase(),desired:{follow:true}}).catch(()=>null);
       if(live&&!lease.signal.aborted)set(result?.value?.fields.follow===false);
     };
-    const timer=setTimeout(read,650);
-    return ()=>{live=false;clearTimeout(timer);};
+    const timers=[650,2400].map(delay=>setTimeout(read,delay));
+    return ()=>{live=false;timers.forEach(clearTimeout);};
   },[client,lease,handle]);
   return lease&&available?<FollowButton lease={lease} handle={handle} following={false}/>:null;
 }
@@ -104,6 +104,7 @@ function PostContent({post,events,focal=false,related}:CellProps) {
         {!focal && time && <Tap className="age" aria-label="Open post" onClick={()=>events.open(post)}>· {time}</Tap>}
         {post.ad && <strong className="adline">Ad</strong>}
         {focal&&!post.ad&&<DetailFollow key={post.id} handle={author.handle}/>}
+        {events.ask&&!post.ad&&<Tap aria-label="Ask about post" className="ask-post" onClick={()=>events.ask?.(post)}><Icon name="assistant" size={18}/></Tap>}
         <Tap aria-label="More" className="more" onClick={()=>events.menu(post,related)}><Icon name="more-v" size={21}/></Tap>
       </div>
       <PostText post={post} events={events} focal={focal}/>

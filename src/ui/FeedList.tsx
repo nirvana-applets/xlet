@@ -8,7 +8,7 @@ import { Skeleton, Notice } from "./states";
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
 type Props<T> = {
-  avatar?:(item:T)=>string|undefined;estimate?:(item:T)=>number;label?:string;header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
+  avatar?:(item:T)=>string|undefined;estimate?:(item:T,width:number)=>number;label?:string;header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
@@ -52,9 +52,13 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
   },[memory,tail,feed.rows.length,!!more,busy,feed.error,feed.end,feed.limited]);
   const [,measure] = useState(0);
   const gesture = usePullGesture(busy, draw, refresh);
+  const [width,setWidth]=useState(()=>window.innerWidth);
   const [viewport,resize] = useState(()=>window.innerHeight);
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.height || window.innerHeight));
+    const observer = new ResizeObserver(([entry]) => {
+      resize(entry.contentRect.height || window.innerHeight);
+      if(entry.contentRect.width)setWidth(entry.contentRect.width);
+    });
     observer.observe(port.current!);
     return () => observer.disconnect();
   },[]);
@@ -86,7 +90,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
   const moving=useRef(false);
   // Text and attachment estimates depend on the feed, not scroll position.
   // Measured heights still take precedence as rows enter the window.
-  const estimates = useMemo(() => estimate && feed.rows.map(row => estimate(row)), [feed.rows,estimate]);
+  const estimates = useMemo(() => estimate && feed.rows.map(row => estimate(row,width)), [feed.rows,estimate,width]);
   // Keep the first surviving row at the same viewport coordinate on eviction.
   const previous=useRef({rows:feed.rows,estimates,memory});
   useLayoutEffect(()=>{
