@@ -47,6 +47,9 @@ connect().then(client => {
     if (!previous || shown) return;
     void boundary.clear().then(()=>{
       if (router.revealed() || boundary.get().state==="clear-failed") return;
+      // The action context can navigate to the verification profile while
+      // the primary page reloads. Never render it as the returning screen.
+      if (previous==="act") router.select("primary");
       router.reload("primary");
       if (previous!=="primary") router.reload(previous);
     });
