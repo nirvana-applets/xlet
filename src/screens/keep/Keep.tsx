@@ -1,3 +1,5 @@
+import {retainedPost} from "../../data";
+import {mediaImage} from "../../shared/post";
 import {Icon} from "../../ui/Icon";
 import {Ask} from "../../ai/Ask";
 import {useEffect,useMemo,useState} from "react";
@@ -14,10 +16,11 @@ import {Import} from "./Import";
 import "./keep.css";
 
 type Modal="Ask"|"File"|"Add"|"Move"|"Export"|"Note"|"Remove"|"New"|"Edit"|"Delete"|"Import"|"Erase"|"Options";
+export const keepOrigin=new WeakMap<Lease,{id:string;index:number;folder:string;query:string}>();
 export const pendingImport=new WeakSet<Lease>();
 const positions=new WeakMap<Lease,Map<string,ReturnType<typeof position>>>();
 export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean}){
-  const client=useHacklet(),{navigate}=useRouter();
+  const client=useHacklet(),{navigate,state}=useRouter();
   const store=useMemo(()=>keep(client,lease),[client,lease]);
   const [earlier,offer]=useState<Library>(),[notice,notify]=useState("");
   useEffect(()=>{
@@ -26,7 +29,9 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
     return ()=>{active=false;};
   },[store]);
   const [lib,read]=useState<Library>(),[rows,set]=useState<Saved[]>([]),[next,cursor]=useState<string|null>(null);
-  const [folder,choose]=useState(""),[term,type]=useState(""),[query,search]=useState("");
+  const origin=!history?keepOrigin.get(lease):undefined;
+  const [folder,choose]=useState(origin?.folder??""),[term,type]=useState(origin?.query??""),[query,search]=useState(origin?.query??"");
+  useEffect(()=>{if(!history)keepOrigin.delete(lease);},[lease,history]);
   const [revision,reload]=useState(0),[busy,wait]=useState(false),[loading,load]=useState(true),[error,fail]=useState("");
   const [modal,open]=useState<Modal>(),[selected,select]=useState<Saved[]>([]),[multi,selecting]=useState(false);
   const [value,edit]=useState(""),[color,paint]=useState(""),[also,sync]=useState(true);
@@ -154,20 +159,26 @@ export function KeepScreen({lease,history=false}:{lease:Lease;history?:boolean})
       loading?<Skeleton retry={refresh} label="Loading Keep"/>:
       <FeedList key={key} memory={cache.get(key)!} feed={{...blank<Saved & {id:string}>(),rows:rows.map(i=>({...i,id:i.itemId})),empty:!rows.length}}
         busy={busy} refresh={refresh} more={next?more:undefined} label="saved copies" reveal={()=>{}} empty={query?"No matching saved posts":"No saved posts yet"}
-        render={item=><article className="keep-row">
+        render={item=>{
+          const live=retainedPost(lease,item.snapshot.id);
+          return <article className="keep-row">
           <button className="keep-copy" aria-pressed={multi?selected.some(i=>i.itemId===item.itemId):undefined}
-            onClick={()=>{if(multi)pick(item);else navigate({url:item.url,sameDocument:true});}}>
-            <span className="keep-avatar" aria-hidden="true">{Array.from(item.snapshot.name||item.snapshot.handle)[0]?.toUpperCase()}</span>
+            onClick={()=>{if(multi)pick(item);else {
+              if(!history)keepOrigin.set(lease,{id:item.snapshot.id,index:state.contexts.primary.index,folder,query});
+              navigate({url:item.url,sameDocument:true});
+            }}}>
+            {live?.author.avatar?<img className="keep-avatar" alt="" src={live.author.avatar} referrerPolicy="no-referrer"/>:<span className="keep-avatar" aria-hidden="true">{Array.from(item.snapshot.name||item.snapshot.handle)[0]?.toUpperCase()}</span>}
             <b>{multi&&<span className="keep-check" aria-hidden="true">{selected.some(i=>i.itemId===item.itemId)&&<Icon name="check" size={16}/>}</span>}{item.snapshot.name}</b> <span>@{item.snapshot.handle}</span>
             <small>Saved copy · {new Date(item.savedAtMs).toLocaleDateString()} · Current status unknown</small>
             <p dir="auto">{item.snapshot.text}{item.snapshot.truncated?"…":""}</p>
-            {item.snapshot.media?.map((m,i)=><small key={i}>{m.kind==="image"?"Photo":m.kind==="gif"?"GIF":"Video"} {m.alt?.toLowerCase()!==m.kind&&m.alt}</small>)}
+            {item.snapshot.media?.map((m,i)=>!live?.sensitive && live?.media?.[i]?.poster?
+              <img key={i} alt={m.alt} loading="lazy" referrerPolicy="no-referrer" style={{width:"100%",maxHeight:240,objectFit:"contain",borderRadius:12}} src={mediaImage(live.media[i].poster,"small")}/>:<small key={i}>{m.kind==="image"?"Photo":m.kind==="gif"?"GIF":"Video"} {m.alt?.toLowerCase()!==m.kind&&m.alt}</small>)}
             {item.note&&<p className="private-note">Private note · {item.note}</p>}
             <small>{lib?.folders.filter(f=>item.folderIds.includes(f.id)).map(f=>f.name).join(" · ")}</small>
           </button>
           {!multi&&<div className="keep-rail">{(["File","Note","Export","Erase"] as const).map(m=>
             <button key={m} onClick={()=>{select([item]);edit(item.note);open(m);}}>{m==="Erase"?"Remove":m}</button>)}</div>}
-        </article>}/>}
+        </article>;}}/>}
     {modal==="Ask"&&<Ask lease={lease} close={close} posts={selected.map(s=>({id:s.itemId,url:s.url,author:s.snapshot.handle,time:s.snapshot.created,text:s.snapshot.text}))}/>}
     {modal==="Import"&&<Import lease={lease} close={done}/>}
     {(modal==="File"||modal==="Move"||modal==="Add")&&<Picker lease={lease} mode={modal} items={selected} close={close} done={done}/>}

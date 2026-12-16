@@ -6,7 +6,7 @@ import {Setup,Statistics} from "../ai/Setup";
 import {ChatScreen,Pill} from "../ai/Chat";
 import {AISettings} from "../ai/Settings";
 import {Engagements} from "../screens/home/Engagements";
-import {KeepScreen} from "../screens/keep/Keep";
+import {KeepScreen,keepOrigin} from "../screens/keep/Keep";
 import "../screens/keep/keep.css";
 import {Quiet} from "../screens/media/Quiet";
 import {openBrowser} from "../ui/Outside";
@@ -75,6 +75,17 @@ export function Shell() {
   const scroll = useRef<HTMLElement>(null);
   const last = useRef(0);
   const drawerStart=useRef<{x:number;y:number}|null>(null);
+  const fromKeep=useRef(false);
+  useLayoutEffect(()=>{
+    const lease=account.lease,origin=lease && keepOrigin.get(lease);
+    if(!lease || !origin){fromKeep.current=false;return;}
+    const primary=state.contexts.primary;
+    if(primary.index>origin.index && screen?.params.id===origin.id)fromKeep.current=true;
+    if(fromKeep.current && primary.index===origin.index && !screen?.overlay){
+      fromKeep.current=false;
+      navigate({screen:"keep",params:{label:"Keep"},skipGuard:true});
+    }
+  },[account.lease,state.contexts.primary.index,screen?.key,navigate]);
   const previousTab=useRef<string>("/home");
   const returnFromMessages=()=>{
     if (previousTab.current==="chat") navigate({screen:"chat",mode:"root"});

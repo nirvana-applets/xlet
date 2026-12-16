@@ -58,3 +58,14 @@ export function acquire<R,V=unknown>(client:Hacklet,lease:Lease,name:string,scop
     }
   }};
 }
+
+// Older saved copies deliberately contain no remote media URLs. Reuse only
+// images already identified by a matching live post in this account's cache.
+export function retainedPost(lease:Lease,id:string){
+  if(lease.signal.aborted)return;
+  for(const [key,entry] of leases.get(lease)??[]){
+    if(entry.invalid || !key.startsWith("primary:articles:"))continue;
+    const post=(entry.store as FeedStore<import("../shared/post").Post>).getSnapshot().items.find(item=>item.id===id);
+    if(post)return post;
+  }
+}
