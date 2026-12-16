@@ -180,20 +180,22 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh "+label;
   return <div className="feed" role="region" aria-label={feed.rows.length+" "+label} ref={port} {...gesture}>
 
-    {header && <div ref={head}>{header}</div>}
+
     <div ref={indicator} aria-hidden="true" className="pull-indicator"><Icon name="arrow-up"/></div>
-    {busy && <div role="status" aria-label="Refreshing" className="feed-busy"><i/></div>}
-    {away && !!feed.incoming.length && <div className="posted"><button className="button primary" onClick={() => { reveal(); port.current!.scrollTop=0; }}>
+    {busy && !feed.rows.length && <div role="status" aria-label="Refreshing" className="feed-busy"><i/></div>}
+    {away && !!feed.incoming.length && <div className="posted"><button aria-label="New posts" className="button primary" onClick={() => { reveal(); port.current!.scrollTop=0; }}>
       <Icon name="arrow-up" size={18}/>
       {avatar && [...new Set(feed.incoming.slice(0,6).map(avatar))].filter(Boolean).slice(0,3).map(src=>
         <img key={src} src={src} alt="" width={22} height={22} referrerPolicy="no-referrer"/>)}
-      New posts
+      {!avatar && "New posts"}
     </button></div>}
+    {header && <div ref={head}>{header}</div>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button secondary" onClick={refresh}>Retry</button></Notice>}
     {skeleton && <Skeleton retry={refresh} label={"Loading "+label}/>}
     {!skeleton && feed.empty && <Notice title={empty}/>}
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
     {!!feed.rows.length && footer}
+    {busy && !!feed.rows.length && <div className="feed-progress" role="status" aria-label="Refreshing"><i/></div>}
     {feed.error === "more" ? <button className="row" onClick={more}>Couldn't load more. Retry</button>
       : feed.end && feed.rows.length ? <p role="status">End of feed</p>
       : more && feed.rows.length > 0 && <div style={{height:1}} ref={sentinel}/>}

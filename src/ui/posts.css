@@ -88,7 +88,8 @@
 .actions .failed::after,.actions .unknown::after { content:"!"; position:absolute; top:0; right:0; color:var(--danger-text); font-weight:bold }
 .actions .unknown::after { content:"○"; color:var(--ink) }
 .posted { position:sticky; top:8px; height:0; z-index:2; display:flex; justify-content:center; align-items:flex-start }
-.home-feed .posted { top:calc(2 * var(--bar) + 8px) }
+.home-feed .posted { top:8px }
+.timelines.scrolled + .feed .posted { top:calc(8px - 2 * var(--bar)) }
 .posted img { border-radius:50%; margin-inline-start:-6px; border:1px solid var(--canvas) }
 @keyframes pending { from {transform:scaleX(.15)} to {transform:scaleX(1)} }
 @media(prefers-reduced-motion:reduce){.actions .pending::after{animation:none}}
@@ -153,3 +154,10 @@
 .activity-links button { display:inline-flex; align-items:center; gap:4px }
 .focal .actions { border-top:0 }
 .focal .actions .share { justify-content:flex-end }
+
+.feed-progress { display:grid; height:40px; place-items:center; color:var(--accent-text) }
+.feed-progress i { width:20px; height:20px; border:2px solid var(--line); border-top-color:currentColor; border-radius:50%; animation:refresh-spin .8s linear infinite }
+@media (orientation:landscape) {
+  .post .mg.m1 { max-height:calc(100dvh - 2 * var(--bar) - var(--nav) - 12px) }
+  .post .mg.m1 .ph > img { object-fit:contain; background:var(--media-black) }
+}
