@@ -5,7 +5,7 @@ import type {Lease,Boundary} from "../account/boundary";
 import type {Attempt,Driver,Journal} from "./journal";
 import type {Post} from "../shared/post";
 type Kind="post"|"reply"|"quote";
-type Draft={replyRule?:string;poll?:string[];thread:string[];action:Kind;target:string;text:string;files:readonly PickedFile[]};
+type Draft={replyRule?:string;poll?:string[];duration?:number[];thread:string[];action:Kind;target:string;text:string;files:readonly PickedFile[]};
 const drafts=new WeakMap<Lease,Draft>();
 const results=new WeakMap<Lease,string>();
 const targets=new WeakMap<Lease,{action:Kind;post:Post}>();
@@ -86,7 +86,7 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
     const lease=boundary.get().lease;
     const draft=lease && drafts.get(lease);
     return draft && lease?.owner===a.owner && draft.target===a.target && draft.action===a.action?
-      {...a,replyRule:draft.replyRule,text:draft.text,poll:draft.poll,thread:draft.thread,files:draft.files.length}:null;
+      {...a,replyRule:draft.replyRule,text:draft.text,poll:draft.poll,duration:draft.duration,thread:draft.thread,files:draft.files.length}:null;
   };
   const validate:Driver["validate"]=async a=>{
     const input=payload(a);
@@ -139,6 +139,15 @@ export function installCompose(client:Hacklet,journal:Journal,boundary:Boundary)
         }
         if(input.poll){
           const css='[role=dialog] input:is([name^=choice i],[aria-label^=Choice i],[placeholder^=Choice i]):is(:not([type]),[type=text])';
+          for(let prior=2;prior<input.poll.length;prior++){
+            if(!current())return null;
+            const extra=await ctx.invoke<{blocked:boolean}>("composeExtras",{...input,kind:"choice",prior});
+            if(!current()||extra.value?.blocked||extra.outcome!=="observed")return null;
+          }
+          for(const [i,value] of (input.duration??[]).entries()){
+            if(!current())return null;
+            await ctx.select({css:'[role=dialog] select[aria-label="'+["Days","Hours","Minutes"][i]+'" i]',strict:true},{values:[String(value)]});
+          }
           for(const [nth,value] of input.poll.entries()){
             if(!current())return null;
             await ctx.fill({css,nth},value);

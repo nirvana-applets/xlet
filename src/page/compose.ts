@@ -3,7 +3,7 @@ import type {Command,PageRuntime} from "hacklet/sdk/page";
 import type {Attempt} from "../write/journal";
 import {signedOut,numeric} from "./identity";
 
-type Input=Attempt & {replyRule?:string;poll?:string[];thread?:string[];prior?:number;text:string;files:number;receipt?:string};
+type Input=Attempt & {replyRule?:string;poll?:string[];duration?:number[];thread?:string[];prior?:number;text:string;files:number;receipt?:string};
 let viewer:()=>string|null=()=>null;
 let prepared:{owner:string;target:string;action:string;dialog:Element;field:Element;url:string}|undefined;
 export function retireComposer() {
@@ -65,7 +65,7 @@ function editorText(field:Element){
   return field.tagName==="TEXTAREA"?(field as HTMLTextAreaElement).value:(field as HTMLElement).innerText;
 }
 function tool(doc:Document,kind:string){
-  const labels:Record<string,RegExp>={poll:/^(?:Add a poll|Add poll|Create a poll|Create poll|Poll)$/i,
+  const labels:Record<string,RegExp>={choice:/^Add (?:a |another )?(?:poll )?choice(?: [34])?$/i,poll:/^(?:Add a poll|Add poll|Create a poll|Create poll|Poll)$/i,
     thread:/^(?:Add post|Add another post|Add a post|Add Tweet|Add another Tweet)$/i};
   if(!Object.hasOwn(labels,kind))return;
   const matches=[...doc.querySelectorAll(controls)].filter(b=>!b.matches(":disabled,[aria-disabled=true]") &&
@@ -88,13 +88,15 @@ export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
     doc.querySelector(editor)===field && field && canonical(editorText(field))===canonical(a.text) &&
     field.closest("[role=dialog]")===button?.closest("[role=dialog]") && tool(doc,a.kind)===button;
   if(!button || !valid())return {blocked:true};
+  const count=doc.querySelectorAll(choices).length;
+  if(a.kind==="choice" && (count<2 || count>=4 || count!==a.prior))return {blocked:true};
   const target={css:controls,nth:[...doc.querySelectorAll(controls)].indexOf(button)};
   // The narrow layout hides the poll tool while the text field has focus.
   // Only this non-submitting toolbar action may run without a layout box.
   const hiddenPoll=a.kind==="poll" && !button.getClientRects().length;
   return {steps:[{op:"scroll",target,to:"intoView"},{op:"click",target,timeoutMs:2200,force:hiddenPoll}],
     guard:(el:Element)=>el===button && !!valid(),
-    until:()=>owns(doc,a) && (a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2+prior),deadlineMs:4000};
+    until:()=>owns(doc,a) && (a.kind==="choice"?doc.querySelectorAll(choices).length===count+1:a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2+prior),deadlineMs:4000};
 };
 const replyControl='[role=dialog] :is(button,[role=button])';
 const replyOptions='[role=menuitem],[role=menuitemradio],[role=radio]';
@@ -146,7 +148,11 @@ function ready(doc:Document,a:Input) {
   if([...fields].some(field=>field.closest("[role=dialog]")!==dialog))return;
   const inputs=[...doc.querySelectorAll<HTMLInputElement>(choices)];
   if(a.poll){
-    if(inputs.length!==2 || a.poll.length!==2 || inputs.some((n,i)=>n.closest("[role=dialog]")!==dialog ||
+    if(a.duration && (a.duration.length!==3 || a.duration.some((v,i)=>{
+      const nodes=dialog.querySelectorAll<HTMLSelectElement>('select[aria-label="'+["Days","Hours","Minutes"][i]+'" i]');
+      return nodes.length!==1 || nodes[0].value!==String(v);
+    })))return;
+    if(inputs.length!==a.poll.length || inputs.length<2 || inputs.length>4 || inputs.some((n,i)=>n.closest("[role=dialog]")!==dialog ||
       !a.poll![i].trim() || n.value!==a.poll![i]))return;
   } else if(dialog.querySelector('[data-testid=poll],[name^=choice],input[placeholder^=Choice]'))return;
   const label=a.action==="reply"?"Reply":a.thread?.length?"Post all":"Post";

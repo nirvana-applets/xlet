@@ -11,7 +11,7 @@ import {Icon} from "../../ui/Icon";
 import {useToast} from "../../ui/feedback";
 import "./compose.css";
 
-type Saved={id:string;text:string;time:number;poll?:string[];second?:string;thread?:string[]};
+type Saved={id:string;text:string;time:number;poll?:string[];duration?:number[];second?:string;thread?:string[]};
 function lengthOf(text:string) {
   return [...text.replace(/https?:\/\/\S+/g,"x".repeat(23))].reduce((n,c)=>n+(c.codePointAt(0)!>4351?2:1),0);
 }
@@ -25,6 +25,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   const action=target?.action??"post",parent=target?.post;
   const [id,identify]=useState<string>(()=>crypto.randomUUID());
   const [text,edit]=useState("");
+  const [duration,setDuration]=useState<number[]>();
   const [poll,choices]=useState<string[]>();
   const [thread,extend]=useState<string[]>([]);
   const [files,attach]=useState<PickedFile[]>([]);
@@ -55,7 +56,8 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     finally{if(change)work(false);}
   }
   const dirty=!!(text || files.length || thread.length>0 || poll);
-  const incomplete=!!poll && poll.some(c=>!c.trim() || c.length>25) ||
+  const minutes=duration?duration[0]*1440+duration[1]*60+duration[2]:1440;
+  const incomplete=!!poll && (minutes<5||minutes>10080||poll.some(c=>!c.trim() || c.length>25)) ||
     thread.some(part=>!part.trim() || lengthOf(part)>280);
   const count=lengthOf(text);
   const mention=text.match(/(?:^|\s)@(\w{0,15})$/)?.[1]?.toLowerCase();
@@ -94,7 +96,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     const doc=(await client.storage.get<Saved[]>("drafts",lease.owner)).document;
     if (lease.signal.aborted) throw Error();
     const value=(doc?.value??[]).filter(d=>d.id!==draftId);
-    if (!remove) value.unshift({id,text,poll,thread,time:Date.now()});
+    if (!remove) value.unshift({id,text,poll,duration:poll?duration:undefined,thread,time:Date.now()});
     await client.storage.commit({checks:[{...key,expectedRevision:doc?.revision??null}],puts:[{...key,value}]});
   }
   async function addPoll(){
@@ -130,7 +132,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       fail("X’s editor closed. Reopen it to continue.");ready(undefined);return;
     }
     work(true);fail("");
-    const {result,id:post}=await sendDraft(journal,event,lease,{action,target:parent?.id??"new",text,files,poll,thread,replyRule:rule});
+    const {result,id:post}=await sendDraft(journal,event,lease,{action,target:parent?.id??"new",text,files,poll,duration:poll?duration:undefined,thread,replyRule:rule});
     if (lease.signal.aborted) return;
     work(false);
     if (result==="observed" && post) {
@@ -169,8 +171,15 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       {poll&&<fieldset className="compose-poll" disabled={busy||unknown}><legend>Poll</legend>
         {poll.map((choice,i)=><input key={i} placeholder={"Choice "+(i+1)} aria-label={"Choice "+(i+1)} maxLength={25} value={choice}
           onChange={e=>choices(poll.map((c,j)=>i===j?e.target.value:c))}/>)}
-        <small>Duration follows X’s default.</small>
-        <button className="row" onClick={()=>{choices(undefined);ready(undefined);retry(n=>n+1);}}>Remove poll</button></fieldset>}
+        {poll.length<4&&<button className="row" onClick={()=>choices([...poll,""])}>Add choice</button>}
+        {poll.length>2&&<button className="row" onClick={()=>choices(poll.slice(0,-1))}>Remove last choice</button>}
+        <button className="row" onClick={()=>setDuration(duration?undefined:[1,0,0])}>{duration?"Use X’s default length":"Set poll length"}</button>
+        {duration&&<div className="poll-length">{["Days","Hours","Minutes"].map((unit,i)=><label key={unit}>{unit}
+          <select value={duration[i]} onChange={e=>setDuration(duration.map((v,j)=>j===i?Number(e.target.value):v))}>
+            {Array.from({length:[8,24,60][i]},(_,n)=><option key={n}>{n}</option>)}
+          </select></label>)}</div>}
+        {duration&&(minutes<5||minutes>10080)&&<small>Choose between 5 minutes and 7 days.</small>}
+        <button className="row" onClick={()=>{choices(undefined);setDuration(undefined);ready(undefined);retry(n=>n+1);}}>Remove poll</button></fieldset>}
       {thread.map((part,i)=><div className="thread-part" key={i}>
         <textarea aria-label={"Post "+(i+2)} placeholder="Add another post" value={part} disabled={busy||unknown}
           onChange={e=>extend(thread.map((v,j)=>i===j?e.target.value:v))}/>
@@ -196,7 +205,7 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
       <button className="row" disabled={!text.trim()} onClick={()=>void save().then(leave).catch(()=>{open("");fail("Couldn’t save draft");})}>Save draft</button>
       <button className="row" onClick={leave}>Discard</button><button className="row" onClick={()=>open("")}>Keep editing</button></Panel>}
     {panel==="drafts" && <Panel kind="sheet" title="Drafts" close={()=>open("")}><h2>Drafts on this device</h2>
-      {!drafts?<p>{error||"Loading…"}</p>:!drafts.length?<p>No drafts yet</p>:drafts.map(d=><div key={d.id} className="compose-line"><button className="row" onClick={()=>{identify(d.id);edit(d.text);choices(d.poll);extend(d.thread??(d.second!==undefined?[d.second]:[]));open("");}}>{d.text.slice(0,120)}</button>
+      {!drafts?<p>{error||"Loading…"}</p>:!drafts.length?<p>No drafts yet</p>:drafts.map(d=><div key={d.id} className="compose-line"><button className="row" onClick={()=>{identify(d.id);edit(d.text);choices(d.poll);setDuration(d.duration);extend(d.thread??(d.second!==undefined?[d.second]:[]));open("");}}>{d.text.slice(0,120)}</button>
         <button aria-label="Delete local draft" onClick={()=>void save(true,d.id).then(()=>load(rows=>rows?.filter(row=>row.id!==d.id))).catch(()=>fail("Couldn’t delete this draft"))}>Delete</button></div>)}
       <button className="row" onClick={()=>open("")}>Close</button></Panel>}
   </section>;
