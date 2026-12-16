@@ -44,3 +44,28 @@ dialog.viewer {width:100%;height:100%;max-width:none;max-height:none;background:
 .media-stage,.ph { position:relative }
 .ph .mute-b { color:white; width:40px; height:40px }
 .movie .dur { pointer-events:none }
+
+.viewer-content { display:flex; flex-direction:column; height:100%; min-height:0; position:relative; background:#000 }
+.viewer-content .media-stage { position:static }
+.viewer-content .viewer-head { position:absolute; top:0; inset-inline:0; z-index:1; background:linear-gradient(#0009,transparent) }
+.viewer-content .viewer-head button,.viewer-content .actions button { background:#ffffff24; border-radius:32px }
+.viewer-content .media-caption { justify-content:flex-start; padding:8px 14px }
+.viewer-content .media-caption span { flex:1; min-width:0; overflow-wrap:anywhere }
+.viewer-content .media-caption button:disabled { display:none }
+.viewer-content .media-caption small { -webkit-line-clamp:1 }
+.viewer-content .actions { gap:6px; padding:4px 12px 12px }
+.viewer-content .actions button { min-width:0; font-size:12px; min-height:38px }
+.viewer-content:has(video) { padding-bottom:64px }
+.viewer-content .movie { position:static; container-type:normal }
+.viewer-content .movie video { object-fit:contain }
+.viewer-content .transport { bottom:6px; padding-inline:10px; background:transparent }
+.viewer-content .transport input { position:absolute; bottom:31px; width:calc(100% - 24px); left:12px; accent-color:white; margin:0 }
+.viewer-content .transport small { margin-inline-end:auto; font-size:14px }
+.viewer-content .player-options { position:absolute; right:68px; bottom:2px; z-index:1 }
+.viewer-content .player-options button { background:none; font-size:14px; padding:0 6px }
+.viewer-content :is(.viewer-head,.transport,.player-options,.actions,.media-caption) { transition:opacity .2s }
+.viewer-content.controls-hidden:not(:has(dialog[open])) :is(.viewer-head,.transport,.player-options,.actions,.media-caption) { visibility:hidden; opacity:0; pointer-events:none }
+
+.wake-player { position:absolute; inset:0; z-index:2 }
+.viewer-content.controls-hidden:not(:has(dialog[open])) .media-stage:has(video) { position:absolute; inset:0 }
+.viewer-content.controls-hidden:not(:has(dialog[open])) .actions { pointer-events:none }

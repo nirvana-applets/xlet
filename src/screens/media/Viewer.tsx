@@ -5,7 +5,7 @@ import {useHacklet} from "hacklet/sdk/react";
 import {useLayoutEffect,useEffect,useRef,useState} from "react";
 import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
-import {ActionRow,type PostEvents} from "../../ui/PostCell";
+import {ActionRow,DetailFollow,type PostEvents} from "../../ui/PostCell";
 import type {Post} from "../../shared/post";
 import {imageUrl,mediaImage,videoUrl,type Quoted,type Media} from "../../shared/post";
 import type {Lease} from "../../account/boundary";
@@ -100,13 +100,13 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
       <button className="mute-b" aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}><Icon name={muted?"muted":"sound"} size={18}/></button>
     </> : item.kind!=="gif" && <div className="transport">
       <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node){if(node.paused){restore(node);void node.play().catch(()=>{});}else node.pause();}}}><Icon name={playing?"pause":"play"} size={20}/></button>
-      <small>{clock(time)} / {clock(duration)}</small>
+      <small>−{clock(Math.ceil(Math.max(0,duration-time)))}</small>
       <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current){ref.current.currentTime=Number(e.target.value);remember(ref.current);}}}/>
       <button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}><Icon name={muted?"muted":"sound"} size={20}/></button>
     </div>}</div>
     {!inline&&item.kind!=="gif"&&<div className="player-options">
-      {!!variants.length&&<button onClick={()=>show("Quality")}>Quality · {variants[quality]?.label}</button>}
-      <button onClick={()=>show("Playback speed")}>Speed · {rate.current}×</button>
+      {!!variants.length&&<button onClick={()=>show("Quality")}>{variants[quality]?.label}</button>}
+      <button onClick={()=>show("Playback speed")}>{rate.current}×</button>
       {settings&&<Panel kind="sheet" title={settings} close={()=>show(undefined)}>
         {settings==="Quality"?variants.map((v,i)=><button className="row" key={i} aria-pressed={quality===i}
           onClick={()=>{position.current=ref.current?.currentTime??0;choose(i);show(undefined);}}>
@@ -160,21 +160,34 @@ export function Viewer({value,close,lease,events,render}:{events:PostEvents;rend
   const items=post.media!;
   const [index,select]=useState(value.index),[save,set]=useState(!!value.download);
   const item=items[index];
+  const [hidden,hide]=useState(false);
+  const [interaction,touch]=useState(0);
+  useEffect(()=>{
+    hide(false);
+    if(save || item.kind==="image")return;
+    const timeout=setTimeout(()=>hide(true),3000);
+    return ()=>clearTimeout(timeout);
+  },[interaction,index,save,item.kind]);
   const move=(by:number)=>{select(Math.min(items.length-1,Math.max(0,index+by)));set(false);};
   return <Panel kind="viewer" title="Media" close={()=>save?set(false):close()}>
-    <div className="viewer-head"><button aria-label="Close" onClick={close}><Icon name="close"/></button>
-      <b>{index+1} / {items.length}</b><button aria-label="Download" onClick={()=>set(!save)}><Icon name="download"/></button></div>
+    <div className={"viewer-content"+(hidden?" controls-hidden":"")} onPointerDown={()=>touch(n=>n+1)}>
+    {hidden&&<button className="wake-player" aria-label="Show controls" onClick={()=>touch(n=>n+1)}/>}
+    <div className="viewer-head"><button aria-label="Back" onClick={close}><Icon name="back"/></button>
+      {items.length>1&&<b>{index+1} / {items.length}</b>}<button aria-label="Download" onClick={()=>set(!save)}><Icon name="more-v"/></button></div>
     <div className="media-stage" key={index}>
       {item.kind==="image"?<Photo item={item} move={move} close={close}/>:<Player key={item.poster} item={item} id={post.id}/>}
     </div>
     {save?<SavePanel key={index} lease={lease} post={post} index={index}/>:<div className="media-caption">
+      {post.author.avatar&&<img width={40} height={40} className="portrait" alt="" src={post.author.avatar} referrerPolicy="no-referrer"/>}
       <button disabled={!index} onClick={()=>move(-1)} aria-label="Previous"><Icon name="back"/></button>
       <span><b>{post.author.name}</b> @{post.author.handle}<small>{item.alt||post.text.replace(/https?:\/\/t\.co\/\w+/g,"").trim()}</small></span>
+      <DetailFollow handle={post.author.handle}/>
       <button disabled={index===items.length-1} onClick={()=>move(1)} aria-label="Next" style={{transform:"rotate(180deg)"}}><Icon name="back"/></button>
     </div>}
     {!save && "actions" in post && <ActionRow focal post={render(post as Post)} events={{...events,action:(p,a,check,e)=>{
       if(a==="share"||a==="reply"||a==="repost")close();
       events.action(p,a,check,e);
     }}}/>}
+    </div>
   </Panel>;
 }
