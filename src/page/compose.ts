@@ -126,14 +126,16 @@ export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
     guard:(el:Element)=>el===button && !!valid(),
     until:()=>owns(doc,a) && (a.kind==="choice"?doc.querySelectorAll(choices).length===count+1:a.kind==="poll"?doc.querySelectorAll(choices).length===2:doc.querySelectorAll(editor).length===2+prior),deadlineMs:4000};
 };
-const replyControl=':is([role=dialog],main,[role=main]) :is(button,[role=button])';
+const replyControl='[role=dialog] :is(button,[role=button])';
 const replyOptions='[role=menuitem],[role=menuitemradio],[role=radio]';
 function replyLabel(el:Element){
   const label=el.getAttribute("aria-label")?.trim();
   return label?.endsWith(" can reply")?label:(el.textContent?.trim()||label||"").trim();
 }
 function replyButton(doc:Document){
-  const found=[...doc.querySelectorAll(replyControl)].filter(el=>/^(everyone|verified accounts|accounts you follow|people you follow|only accounts you mention|only people you mention|accounts you mention) can reply$/i.test(replyLabel(el)));
+  const dialog=doc.querySelector(editor)?.closest("[role=dialog]");
+  if(!dialog)return;
+  const found=[...doc.querySelectorAll(replyControl)].filter(el=>el.closest("[role=dialog]")===dialog && /^(everyone|verified accounts|accounts you follow|people you follow|only accounts you mention|only people you mention|accounts you mention) can reply$/i.test(replyLabel(el)));
   return found.length===1?found[0]:undefined;
 }
 export const composeReplies:Command=({document:doc},a:Input & {choice?:string;open?:boolean})=>{
