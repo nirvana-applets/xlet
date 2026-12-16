@@ -14,11 +14,16 @@ function alerts(doc:Document,key:string) {
   const href=tab?.getAttribute("href");
   if (!tab || (href?href!==doc.location.pathname:!tab.textContent?.trim().toLowerCase().startsWith(key.slice(7)))) return;
   const rows=new Map<string,Entry>();
-  for (const el of [...doc.querySelectorAll('[data-testid=notification],[data-notification-type],[data-notification-id],main [data-testid=cellInnerDiv],main [role=listitem],main [role=link]:has(img)')].slice(0,80)) {
-    if (el.closest("article,nav,aside,[role=tablist]") || el.querySelector("article")) continue;
+  for (const el of [...doc.querySelectorAll('main article,[role=main] article,[data-testid=notification],[data-notification-type],[data-notification-id],main [data-testid=cellInnerDiv],main [role=listitem],main [role=link]:has(img)')].slice(0,80)) {
+    if (el.closest("nav,aside,[role=tablist]") || el.parentElement?.closest("article") || el.querySelector("article")) continue;
+    // Normal posts have their own reader. Activity articles often have no time element.
+    if (el.matches("article") && el.querySelector("a[href*='/status/'] time")) continue;
     const title=(el.getAttribute("aria-label") || (el as HTMLElement).innerText || el.textContent)?.trim().slice(0,350);
     if (!title || !el.matches("[data-testid=notification],[data-notification-id],[data-notification-type]") && !el.querySelector('[data-icon],time,img[src*="profile_images"]')) continue;
-    const urls=[el,...el.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"");
+    // Some activity cards keep the permalink beside the article.
+    const parent=el.parentElement;
+    const card=el.matches("article") && parent?.querySelectorAll("article").length===1?parent:el;
+    const urls=[card,...card.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"");
     const people=[...new Set(urls.filter(h=>/^\/\w{1,15}$/.test(h)).map(h=>h.slice(1)))].slice(0,15);
     const path=urls.find(h=>/^\/\w{1,15}\/status\/\d{1,20}$/.test(h));
     const id=el.getAttribute("data-notification-id")??urls.find(h=>/^\/i\/timeline\/[\w-]+$/.test(h))??path??
@@ -31,7 +36,8 @@ function alerts(doc:Document,key:string) {
       type && /^(follow|person|userPlus)$/i.test(type)?"Follows":
       type && /^mention$/i.test(type)?"Mentions":undefined;
     const unread=el.matches('[data-unread=true],[aria-current=true]') || !!el.querySelector('[data-testid="unreadIndicator"]');
-    const time=el.querySelector("time")?.textContent?.trim().slice(0,40);
+    const time=el.querySelector("time")?.textContent?.trim().slice(0,40) ??
+      [...el.querySelectorAll("span")].find(span=>/^\d{1,3}[smhdw]$/.test(span.textContent?.trim()??""))?.textContent?.trim();
     const detail=el.querySelector('[data-testid="tweetText"],[data-testid="notificationText"],[lang]')?.textContent?.trim().slice(0,450);
     const lines=(el as HTMLElement).innerText?.split("\n").map(line=>line.trim()).filter(line=>line && line!==time)??[];
     const preview=lines.slice(1).join(" ").slice(0,450);
@@ -43,7 +49,7 @@ function alerts(doc:Document,key:string) {
     if (post.ad) continue;
     const node=doc.querySelector('article:has(a[href$="/status/'+post.id+'"])');
     const detail=post.text || node?.querySelector('[lang]')?.textContent?.trim() || "";
-    if (!rows.has(path)) rows.set(path,{id:path,time:post.time??(post.created?new Date(post.created).toLocaleDateString():undefined),title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]});
+    if (![...rows.values()].some(row=>row.path===path)) rows.set(path,{id:path,time:post.time??(post.created?new Date(post.created).toLocaleDateString():undefined),title:post.author.name+(key==="alerts-mentions"?" mentioned you":" posted")+" · @"+post.author.handle,detail:detail.slice(0,450),path,avatars:post.author.avatar?[post.author.avatar]:[],people:[post.author.handle]});
   }
   const empty=!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('main h1,main h2,[role=heading],main span,[data-testid=emptyState] span')].some(n=>!n.closest("article") &&
     /^(nothing to see|no notifications|nothing here|no mentions|join the conversation|you.re all caught up|stay in the know|no verified|when someone mentions|when people mention|you haven.t been mentioned)/i.test(n.textContent?.trim()??""));
@@ -183,6 +189,10 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
     previous.set(scope,signature);
     return false;
   }
+  // X sends activity cards separately from ordinary timeline posts.
+  // Merge by the linked status, never by viewport position.
+  let activityScope="";
+  const cards=new Map<string,Partial<Entry>>();
   page.net.tap(["/NotificationsTimeline"],r=>{
     const url=new URL(r.url),owner=viewer(),key=section(page.location.pathname);
     if(!owner || !key?.startsWith("alerts-") || r.status!==200 ||
@@ -191,6 +201,52 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
       const variables=JSON.parse(url.searchParams.get("variables")??"{}");
       if(String(variables.timelineType).toLowerCase()!==key.slice(7))return;
       const body=JSON.parse(r.body),data=body.data??body;
+      const user=data.viewer_v2?.user_results?.result;
+      if(user?.rest_id && user.rest_id!==owner)return;
+      const scope=owner+"-"+key;
+      const activity=user?.notification_timeline?.timeline?.instructions;
+      if(Array.isArray(activity)){
+        if(scope!==activityScope || !variables.cursor)cards.clear();
+        activityScope=scope;
+        for(const instruction of activity){
+          if(!Array.isArray(instruction.entries))continue;
+          for(const entry of instruction.entries.slice(0,80)){
+            if(!entry?.entry_id?.startsWith("notification-"))continue;
+            const item=entry.content?.itemContent;
+            const template=item?.template;
+            // Digests link several posts in the context instead of one in the headline.
+            const entities=template?.additional_context?.entities;
+            const links:unknown[]=[item?.url];
+            if(Array.isArray(entities)){
+              for(const entity of entities.slice(0,16)){
+                if(entity && typeof entity==="object")links.push(...Object.values(entity));
+              }
+            }
+            const statuses=links.flatMap(link=>{
+              const url=typeof link==="object" && link && "url" in link?link.url:link;
+              if(typeof url!=="string")return [];
+              const id=url.match(/\/status\/(\d{1,20})(?:[/?#]|$)/)?.[1];
+              return id?[id]:[];
+            });
+            if(!statuses.length)continue;
+            const author=template?.target_objects?.[0]?.tweet_results?.result?.core?.user_results?.result;
+            const actor=template?.from_users?.[0]?.user_results?.result??author;
+            const avatar=imageUrl(actor?.avatar?.image_url??actor?.legacy?.profile_image_url_https);
+            const title=item.rich_message?.text;
+            const detail=template?.additional_context?.text;
+            const created=Number(item.timestamp_ms)||Date.parse(item.timestamp_ms);
+            const age=(Date.now()-created)/60000;
+            const time=created>0 && age>=0 ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":
+              new Date(created).toLocaleDateString(undefined,{month:"short",day:"numeric"}):undefined;
+            for(const status of statuses.slice(0,8)){
+              if(cards.size>=80)cards.delete(cards.keys().next().value!);
+              cards.set(status,{title:typeof title==="string"?title.slice(0,350):undefined,
+                detail:typeof detail==="string"?detail.slice(0,450):undefined,time,avatars:avatar?[avatar]:[]});
+            }
+          }
+        }
+        batch.schedule();
+      }
       const instructions=data.viewer?.notifications_timeline?.timeline?.instructions??
         data.notifications_timeline?.timeline?.instructions??data.timeline?.instructions;
       if(!Array.isArray(instructions))return;
@@ -226,6 +282,16 @@ export function observeSections(page:PageRuntime,viewer:()=>string|null,viewerHa
     const result=chat?messages(doc):key.startsWith("lists-")?lists(doc):key.startsWith("alerts-")?alerts(doc,key):overview(doc,key);
     if (!result || (!result.rows.length && !result.empty)) return;
     const scope=owner+"-"+key;
+    if(scope===activityScope){
+      for(const row of result.rows as Entry[]){
+        const card=cards.get(row.path?.split("/").pop()??"");
+        if(!card)continue;
+        row.time=card.time??row.time;
+        if(card.title)row.title=card.title;
+        if(card.detail && card.detail!==row.title)row.detail=card.detail;
+        if(!row.avatars?.length && card.avatars?.length)row.avatars=card.avatars;
+      }
+    }
     const signature=JSON.stringify([scope,result]);
     if(unchanged(scope,signature))return;
     page.feed("sections",scope).publish(result.rows.slice(0,60).map(value=>({key:value.id,value})),
