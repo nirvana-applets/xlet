@@ -4,9 +4,9 @@ export type Setting={title:string;icon?:Glyph;parent?:string};
 export const tree:Record<string,Setting>={
   account:{title:"Account",icon:"person"},
   security_and_account_access:{title:"Security and access",icon:"lock"},
-  privacy_and_safety:{title:"Privacy and safety",icon:"gear"},
+  privacy_and_safety:{title:"Privacy and safety",icon:"shield"},
   notifications:{title:"Notifications",icon:"bell"},
-  accessibility:{title:"Accessibility",icon:"sun"},
+  accessibility:{title:"Accessibility",icon:"accessibility"},
   about:{title:"Additional resources",icon:"help"},
   screen_name:{title:"Username",parent:"account"},
   about_your_account:{title:"About your account",parent:"account"},

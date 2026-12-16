@@ -1,4 +1,7 @@
 const glyphs = {
+  assistant:<><path d="M4 15a9 9 0 0 1 13-11M20 9a9 9 0 0 1-13 11M3 21 21 3"/></>,
+  accessibility:<><circle cx="12" cy="4" r="2"/><path d="M3 8h18M12 8v6m-6 8 6-8 6 8"/></>,
+  filter:<path d="M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6m8 4v6"/>,
   personPlus:<path d="M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 21a7 7 0 0 1 14 0m3-16v8m-4-4h8"/>,
   shield:<path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6z"/>,
   ban:<><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></>,

@@ -64,6 +64,17 @@ export function observeViewer(page: PageRuntime) {
     const photos=[...page.document.querySelectorAll<HTMLImageElement>('[role="dialog"] img,button[aria-label="Account menu"] img')];
     const sources=new Set(photos.map(img=>imageUrl(img.src)).filter(url=>url && /\/(?:default_)?profile_images\//.test(url)));
     if(sources.size===1)avatar=[...sources][0];
+    const drawer=page.document.querySelector('[role="dialog"]');
+    const lines=(drawer as HTMLElement|null)?.innerText.split("\n").map(line=>line.trim()).filter(Boolean)??[];
+    const index=lines.findIndex(line=>line.toLowerCase()==="@"+name);
+    if(index>0)displayName=lines[index-1].slice(0,80);
+    for(const link of drawer?.querySelectorAll("a[href]")??[]){
+      const path=link.getAttribute("href")?.toLowerCase();
+      const count=link.textContent?.trim().match(/^([0-9,]+)\s*(?:Following|Followers?)$/i)?.[1];
+      if(!count)continue;
+      if(path==="/"+name+"/following")following=Number(count.replaceAll(",",""));
+      if(path==="/"+name+"/followers"||path==="/"+name+"/verified_followers")followers=Number(count.replaceAll(",",""));
+    }
     accept(undefined,name);
   };
   enableSettings(()=>owner);
@@ -101,11 +112,11 @@ export function observeViewer(page: PageRuntime) {
   let avatar:string|undefined,displayName:string|undefined;
   let following:number|undefined,followers:number|undefined;
   bind=(key,handle,photo,label,follows,fans)=>{
-    following=Number.isSafeInteger(follows)?follows:undefined;
-    followers=Number.isSafeInteger(fans)?fans:undefined;
+    following=Number.isSafeInteger(follows)?follows:following;
+    followers=Number.isSafeInteger(fans)?fans:followers;
     if (retired || typeof handle!=="string" || !/^\w{1,15}$/.test(handle)) return;
     avatar=photo??avatar;
-    displayName=label;
+    displayName=label && label.toLowerCase()!==handle.toLowerCase()?label:displayName??label;
     accept(key,handle);
   };
   // A public profile resolves a verified handle. It never proves the viewer.
@@ -116,6 +127,16 @@ export function observeViewer(page: PageRuntime) {
     const portrait=[...page.document.querySelectorAll<HTMLImageElement>('img[src*="/profile_images/"],img[src*="/default_profile_images/"]')]
       .find(img=>!img.closest("article,aside,nav") && img.closest("a")?.getAttribute("href")?.toLowerCase()==="/"+profile?.handle+"/photo");
     profile.avatar??=imageUrl(portrait?.src);
+    const count=(path:string)=>{
+      const link=[...page.document.querySelectorAll('a[href="/'+profile!.handle+'/'+path+'" i]')].find(el=>!el.closest("nav,article,aside"));
+      const value=link?.textContent?.trim().match(/^([0-9,]+)\s*(?:Following|Followers?)$/i)?.[1];
+      return value?Number(value.replaceAll(",","")):undefined;
+    };
+    profile.following??=count("following");
+    profile.followers??=count("verified_followers")??count("followers");
+    const identity=page.document.querySelector('[data-testid="UserName"]');
+    const title=identity?.querySelector("span")?.textContent?.trim();
+    if(title && identity?.textContent?.toLowerCase().includes("@"+profile.handle))profile.displayName=title.slice(0,80);
     page.feed("profileIdentity").set(profile);
     profile=undefined;
   }

@@ -37,11 +37,12 @@ function session() { return {home:new Map<string,Feed<Post>>(),searches:new Map<
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
 type Surface={search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
 export function Timeline({search,postId,surface,header,empty}:Surface) {
-  const {lease,state}=useAccount();
+  const {lease,state,checkingHandle}=useAccount();
   const {reload,state:route}=useRouter();
   if (!lease) return route.contexts.primary.page.status==="error" || state==="unavailable" || state==="clear-failed" || state==="signed-out" || state==="changed" ?
     <Notice title="Couldn’t verify this account"><button className="button" onClick={()=>reload()}>Retry</button></Notice> : <>
       {!postId && !surface && <div className="timelines" aria-hidden="true"><button disabled>For you</button><button disabled>Following</button></div>}
+      <div className="startup" role="status">{checkingHandle?"Checking @"+checkingHandle:"Connecting to X…"}</div>
       <Skeleton retry={()=>reload()} label="Loading posts"/>
     </>;
   if (!sessions.has(lease)) sessions.set(lease,session());

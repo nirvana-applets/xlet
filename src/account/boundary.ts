@@ -3,7 +3,7 @@ import type { Hacklet } from "hacklet/sdk";
 
 export type Identity = {state:"verified"; id:string;handle?:string;displayName?:string;following?:number;followers?:number;avatar?:string} | {state:"handle";handle:string} | {state:"menu" | "unverified" | "signed-out" | "changed"};
 export type Lease = { owner:string; handle?:string; displayName?:string;following?:number;followers?:number;avatar?:string; generation:number; signal: AbortSignal };
-type Snapshot = { lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" | "unavailable" };
+type Snapshot = { checkingHandle?:string; lease: Lease | null; state: Identity["state"] | "clearing" | "clear-failed" | "unavailable" };
 type Store = { clear(): void; erase?(owner:string): Promise<void> };
 
 export function createBoundary(client: Hacklet) {
@@ -163,6 +163,7 @@ export function createBoundary(client: Hacklet) {
       if (lease?.handle===handle) {
         void primary.invoke("bindViewer",{handle,id:lease.owner.slice(2)}).catch(()=>{});
       } else {
+        publish({lease:null,state:"unverified",checkingHandle:handle});
         ready=resolveProfile(handle,gen).catch(()=>unavailable(gen));
       }
       return;

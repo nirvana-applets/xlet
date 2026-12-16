@@ -776,3 +776,14 @@ dialog.sheet[aria-label="Post options"] .row { min-height:56px; gap:16px; font-w
 .share-body .share-tools .row svg { width:52px; height:52px; padding:13px; flex:none }
 .sheet[aria-label="Share post"]:has(dialog[open]) { background:transparent; box-shadow:none }
 .sheet[aria-label="Share post"]:has(dialog[open]) .share-body > :not(dialog):not(:has(dialog[open])) { visibility:hidden }
+
+.startup { padding:16px; color:var(--ink-2); font-size:14px; text-align:center }
+.home-feed .startup { margin-top:calc(2 * var(--bar)) }
+.home-feed .screen > .startup + .skeleton { padding-top:0 }
+
+.settings-search { flex:1; min-width:0 }
+.settings-search form { border-radius:24px; background:var(--surface-2); padding:0 12px }
+.settings-search .search-entry form input { padding:0; height:40px }
+.drawer-name { font-size:20px; font-weight:700 }
+.drawer-name small { display:block; font-weight:400; font-size:15px }
+.drawer .row:has(.website-cue),.drawer .row:has(.ic):nth-last-child(-n+4) { font-size:15px; min-height:46px }

@@ -1,3 +1,4 @@
+import {createPortal} from "react-dom";
 import {WebsiteCue} from "../../ui/states";
 import {SelfTest} from "../../diagnostics/SelfTest";
 import {Alerts} from "../../alerts";
@@ -12,7 +13,7 @@ import {useToast} from "../../ui/feedback";
 import {Panel} from "../../sheets/Panel";
 import {Sections} from "../sections/Sections";
 import {section} from "../../shared/sections";
-import type {Glyph} from "../../ui/Icon";
+import {Icon,type Glyph} from "../../ui/Icon";
 import {tree} from "./tree";
 
 const resources:Record<string,string>={"Help Center":"https://help.x.com/","Terms of Service":"https://x.com/tos","Privacy Policy":"https://x.com/privacy"};
@@ -44,10 +45,19 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
   const go=(url:string)=>navigate({url,sameDocument:true});
   const local=page==="accessibility";
   const menu=["account","security_and_account_access","privacy_and_safety","notifications","direct_messages","explore","spaces","accessibility","Appearance","languages","data","AI and integrations","Bookmarks","Stats","Diagnostics","about","Unconfirmed actions","Erase Keep","Erase searches and drafts","Log out"];
+  const descriptions:Record<string,string>={
+    account:"Account information and profile",
+    security_and_account_access:"Security, connected apps and sessions",
+    privacy_and_safety:"What you share and see on X",
+    notifications:"Choose which alerts you receive",
+    direct_messages:"Manage who can message you",
+    explore:"Location and trends",spaces:"Control who can see your listening activity",
+    languages:"Choose languages for your content",accessibility:"Display and playback options"
+  };
   const entries=(term?[...new Set([...menu,...Object.keys(tree).filter(visible)])]:menu).filter(id=>matches(tree[id]?.title??id));
   function item(id:string){
     const node=tree[id];
-    if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"info"} as Record<string,Glyph>)[id]} label={node.title} value={id==="account"&&lease?.handle?"@"+lease.handle:undefined} onPress={()=>go("/settings/"+id)}/>;
+    if(node) return <SettingRow key={id} icon={node.icon??({direct_messages:"mail",explore:"search",spaces:"spaces",data:"views",languages:"globe"} as Record<string,Glyph>)[id]} label={node.title} detail={descriptions[id]} value={id==="account"&&lease?.handle?"@"+lease.handle:undefined} onPress={()=>go("/settings/"+id)}/>;
     if(id==="Diagnostics")return <SettingRow key={id} label={id} icon="info" detail="Self-test" onPress={()=>open("Diagnostics")}/>;
     if(id==="Stats")return <SettingRow key={id} label={id} icon="views" onPress={()=>navigate({screen:"stats",params:{label:id}})}/>;
     if(id==="AI and integrations")return <SettingRow key={id} icon="chat" label={id} onPress={()=>navigate({screen:"ai-settings",params:{label:id}})}/>;
@@ -71,11 +81,14 @@ export function Settings({path,theme,appearance}:{path:string;theme:string;appea
     } catch {show({text:"Couldn’t erase local data"});}
     finally {wait(false);open("");}
   };
+  const [slot,setSlot]=useState<HTMLElement|null>(null);
+  useLayoutEffect(()=>{setSlot(document.getElementById("settings-search"));},[page]);
   if(page==="add_muted_keyword")return <Word/>;
-  return <>
-    {!page&&<div className="search-entry"><form onSubmit={e=>e.preventDefault()}>
+  const field=<div className="search-entry"><form onSubmit={e=>e.preventDefault()}><Icon name="search" size={18}/>
       <input type="search" placeholder="Search settings" aria-label="Search settings" value={search} onChange={e=>find(e.target.value)}/>
-    </form></div>}
+    </form></div>;
+  return <>
+    {!page&&(slot?createPortal(field,slot):field)}
     <div ref={list} style={observed?{maxHeight:"50%",overflowY:"auto"}:undefined}>
     {page==="notifications"&&lease&&<Alerts lease={lease}/>}
     {page&&rows.map(([id,item])=><SettingRow key={id} icon={item.icon} label={item.title} onPress={()=>go("/settings/"+id)}/>)}
