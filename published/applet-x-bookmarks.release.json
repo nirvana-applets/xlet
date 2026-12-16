@@ -2,10 +2,10 @@
   "releaseFormat": 1,
   "appletId": "x-bookmarks",
   "name": "X",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "bundle": {
     "file": "applet-x-bookmarks.bundle.json",
-    "sha256": "9fda83904ca3a0dd8495546110c4ffe4b4bdc60ccc689bb2a2f888eaeb4fa73c",
+    "sha256": "5432d9869becd11c3e9f7d029ef0d95b5858424e16bb7299c2ebbb27b82fe4d3",
     "size": 20221856
   },
   "compat": {
@@ -13,9 +13,9 @@
     "bundleFormat": 3,
     "protocol": 3,
     "adapterApi": 1,
-    "sdk": "0.0.4",
-    "tools": "0.0.4",
-    "builtAt": "2026-12-16T03:15:20Z"
+    "sdk": "0.0.5",
+    "tools": "0.0.5",
+    "builtAt": "2026-12-16T06:07:56Z"
   },
   "origins": [
     "https://x.com"
@@ -29,12 +29,12 @@
   },
   "toolchain": {
     "node": "24.15.0",
-    "tools": "0.0.4",
-    "sdk": "0.0.4"
+    "tools": "0.0.5",
+    "sdk": "0.0.5"
   },
   "home": {
     "fullName": "nirvana-applets/xlet",
     "path": "."
   },
-  "builtAt": "2026-12-16T03:15:20Z"
+  "builtAt": "2026-12-16T06:07:56Z"
 }
