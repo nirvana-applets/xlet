@@ -72,6 +72,34 @@ function tool(doc:Document,kind:string){
     labels[kind].test(b.getAttribute("aria-label")??b.textContent?.trim()??""));
   return matches.length===1?matches[0]:undefined;
 }
+// A clean editor may hand off to a site-only tool. No text or files are transferred.
+const siteTools:Record<string,RegExp>={
+  gif:/^(?:Add a GIF|Add GIF|GIF|Search GIFs)$/i,
+  drafts:/^(?:Drafts|Unsent posts)$/i,
+  audience:/^(?:Everyone|Choose audience|Select audience)$/i,
+  schedule:/^Schedule(?: post)?$/i,
+  location:/^(?:Add location|Tag location)$/i,
+};
+const toolButtons='[role=dialog] button,[role=dialog] a[href]';
+export const composeTools:Command=({document:doc},a:Attempt & {kind?:string})=>{
+  const field=doc.querySelector(editor);
+  function find(kind:string){
+    if(!Object.hasOwn(siteTools,kind)||!owns(doc,a)||doc.location.pathname!=="/compose/post"||doc.location.search||
+      !field?.isConnected||doc.querySelectorAll(editor).length!==1||editorText(field).trim()||doc.querySelector(choices))return;
+    const buttons=[...doc.querySelectorAll(toolButtons)].filter(el=>
+      el.closest("[role=dialog]")===field.closest("[role=dialog]")&&!el.matches(":disabled,[aria-disabled=true]")&&
+      siteTools[kind].test(el.getAttribute("aria-label")||el.textContent?.trim()||""));
+    return buttons.length===1?buttons[0]:undefined;
+  }
+  const kind=a.kind;
+  if(!kind)return Object.keys(siteTools).filter(find);
+  const button=find(kind);
+  if(!button)return {blocked:true};
+  const target={css:toolButtons,nth:[...doc.querySelectorAll(toolButtons)].indexOf(button)};
+  return {steps:[{op:"click",target}],guard:(el:Element)=>el===button && find(kind)===el,
+    until:()=>!button.isConnected||!!doc.querySelector('[role=menu],[role=listbox]')||doc.querySelectorAll('[role=dialog]').length>1||
+      !!doc.querySelector('input[placeholder*="GIF" i]'),deadlineMs:2500};
+};
 export const composeExtras:Command=({document:doc},a:Input & {kind:string})=>{
   const button=tool(doc,a.kind),field=doc.querySelector(editor);
   const prior=a.kind==="thread"?a.prior??0:0;

@@ -6,6 +6,7 @@ import type {PickedFile} from "hacklet/sdk";
 import type {Lease} from "../../account/boundary";
 import {RecoveryContext} from "../settings/Recovery";
 import {prepareComposer,sendDraft,targetFor,setTarget} from "../../write/compose";
+import {WebsiteCue} from "../../ui/states";
 import {Panel} from "../../sheets/Panel";
 import {Icon} from "../../ui/Icon";
 import {useToast} from "../../ui/feedback";
@@ -18,7 +19,7 @@ function lengthOf(text:string) {
 export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
   const client=useHacklet();
   const journal=useContext(RecoveryContext)!;
-  const {back,navigate,setLeaveGuard,onConfirmLeave}=useRouter();
+  const {back,viewWebsite,navigate,setLeaveGuard,onConfirmLeave}=useRouter();
   const {show}=useToast();
   const [target]=useState(()=>targetFor(lease));
   useEffect(()=>()=>setTarget(lease,"post"),[lease]);
@@ -92,6 +93,30 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     }).catch(()=>{if (live) fail("Couldn’t open X’s editor");});
     return ()=>{live=false;};
   },[lease,client,action,parent,attempt]);
+  const [tools,offer]=useState<string[]>([]);
+  useEffect(()=>{
+    offer([]);
+    if(parent||dirty||generation===undefined||unknown)return;
+    let live=true;
+    const ctx=client.context("act");
+    void ctx.invoke<string[]>("composeTools",{owner:lease.owner}).then(r=>{
+      if(live&&!lease.signal.aborted&&generation===ctx.state.generation)offer(r.value??[]);
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[client,lease,generation,parent,dirty,unknown]);
+  async function onSite(kind:string){
+    const ctx=client.context("act");
+    if(lease.signal.aborted||busy||dirty||unknown||generation!==ctx.state.generation||!tools.includes(kind))return;
+    work(true);
+    const r=await ctx.invoke("composeTools",{owner:lease.owner,kind}).catch(()=>null);
+    work(false);
+    if(lease.signal.aborted)return;
+    if(!r?.completedSteps){fail("Couldn’t open this tool on X.");return;}
+    open("");
+    ready(undefined);
+    setLeaveGuard(null);
+    viewWebsite("act");
+  }
   async function save(remove=false,draftId=id) {
     const doc=(await client.storage.get<Saved[]>("drafts",lease.owner)).document;
     if (lease.signal.aborted) throw Error();
@@ -192,19 +217,25 @@ export function Composer({lease,list=false}:{lease:Lease;list?:boolean}) {
     {generation!==undefined&&options.map(choice=><button className="row" key={choice} disabled={busy} onClick={()=>void replies(generation,{choice})}>{choice}</button>)}
     <div className="compose-tools"><button className="icon-button" disabled={busy||unknown||!!poll||thread.length>0} aria-label="Add media" onClick={()=>void pick().catch(()=>fail("Couldn’t open the picker"))}><Icon name="image"/></button>
       <button className="icon-button" aria-label="Add a GIF" disabled={busy||unknown||!!poll||thread.length>0||!!files.length}
-        onClick={()=>void pick(true).catch(()=>fail("Couldn’t open the GIF picker"))}><Icon name="gif"/></button>
+        onClick={()=>tools.includes("gif")&&!dirty?open("gif"):void pick(true).catch(()=>fail("Couldn’t open the GIF picker"))}><Icon name="gif"/></button>
       {!parent&&<button className="icon-button" aria-label="Add a poll" disabled={generation===undefined||busy||unknown||!!poll||thread.length>0||!!files.length}
         onClick={()=>void addPoll()}><Icon name="chart"/></button>}
       <span className="counter" style={{background:"conic-gradient(var(--accent) "+Math.min(100,count/2.8)+"%,var(--line) 0)"}}><span>{280-count}</span></span>
       {!parent&&<button className="icon-button" aria-label="Add another post" disabled={busy||unknown||!!poll||!!files.length}
         onClick={()=>extend([...thread,""])}><Icon name="plus"/></button>}</div>
+    {!dirty&&!parent&&Object.entries({audience:"Audience",schedule:"Schedule",location:"Location"}).filter(([key])=>tools.includes(key)).map(([key,label])=>
+      <button key={key} disabled={busy} className="row" onClick={()=>void onSite(key)}>{label} on X <WebsiteCue/></button>)}
+    {panel==="gif"&&<Panel kind="sheet" title="Add a GIF" close={()=>open("")}>
+      <button className="row" disabled={busy} onClick={()=>void onSite("gif")}>Search GIFs on X <WebsiteCue/></button>
+      <button className="row" disabled={busy} onClick={()=>{open("");void pick(true).catch(()=>fail("Couldn’t open the GIF picker"));}}>Choose a GIF from device</button>
+    </Panel>}
     {text.trim()&&!busy&&!unknown&&<button className="row" onClick={()=>open("review")}>How could this be misread?</button>}
     {panel==="review"&&<Ask draft lease={lease} posts={[]} initial={"Identify possible misunderstandings. Don’t rewrite or post. Draft text follows.\n"+text} close={()=>open("")}/>}
     {panel==="discard" && <Panel kind="dialog" title="Save draft?" close={()=>open("")}>
       <h2>Save draft?</h2><p>{parent?"You can save the text as a new post without the original target.":"Save the text on this device."} {files.length>0 && "Attachments won’t be saved."}</p>
       <button className="row" disabled={!text.trim()} onClick={()=>void save().then(leave).catch(()=>{open("");fail("Couldn’t save draft");})}>Save draft</button>
       <button className="row" onClick={leave}>Discard</button><button className="row" onClick={()=>open("")}>Keep editing</button></Panel>}
-    {panel==="drafts" && <Panel kind="sheet" title="Drafts" close={()=>open("")}><h2>Drafts on this device</h2>
+    {panel==="drafts" && <Panel kind="sheet" title="Drafts" close={()=>open("")}>{tools.includes("drafts")&&<button className="row" disabled={busy} onClick={()=>void onSite("drafts")}>Drafts on X <WebsiteCue/></button>}<h2>Drafts on this device</h2>
       {!drafts?<p>{error||"Loading…"}</p>:!drafts.length?<p>No drafts yet</p>:drafts.map(d=><div key={d.id} className="compose-line"><button className="row" onClick={()=>{identify(d.id);edit(d.text);choices(d.poll);setDuration(d.duration);extend(d.thread??(d.second!==undefined?[d.second]:[]));open("");}}>{d.text.slice(0,120)}</button>
         <button aria-label="Delete local draft" onClick={()=>void save(true,d.id).then(()=>load(rows=>rows?.filter(row=>row.id!==d.id))).catch(()=>fail("Couldn’t delete this draft"))}>Delete</button></div>)}
       <button className="row" onClick={()=>open("")}>Close</button></Panel>}
