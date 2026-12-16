@@ -29,13 +29,15 @@ export function Player({item,id,inline=false,auto=false}:{item:Media;id:string;i
     void resolveMedia(client,lease,id,item).then(media=>{if(active)set(media);},()=>{if(active)set(null);});
     return ()=>{active=false;};
   },[client,lease,id,item,ready,attempt,auto]);
-  if(!ready&&!resolved)return resolved===null?<button onClick={()=>{set(undefined);retry(n=>n+1);}}>Playback failed · Retry</button>:<p role="status">Loading video…</p>;
+  if(!ready&&!resolved)return resolved===null?<button className="playback-error" onClick={()=>{set(undefined);retry(n=>n+1);}}>Playback failed · Retry</button>:<p role="status">Loading video…</p>;
   return <Stream mediaKey={id+":"+item.poster} lease={lease} key={id+item.poster} item={ready?item:resolved!} inline={inline} auto={auto}/>;
 }
 function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:string;item:Media;inline:boolean;auto:boolean}){
   const ref=useRef<HTMLVideoElement>(null);
   const variants=item.variants??[];
-  const [quality,choose]=useState(0);
+  // Prefer a smaller stream for the muted timeline preview. The viewer
+  // starts at the highest quality and keeps the manual quality menu.
+  const [quality,choose]=useState(()=>auto ? Math.max(0,variants.findIndex(v=>v.bitrate>0 && v.bitrate<=1000000)) : 0);
   const [settings,show]=useState<"Quality"|"Playback speed">();
   const [failed,fail]=useState(false),[retry,reload]=useState(0);
   const [playing,play]=useState(false),[muted,mute]=useState(true);
@@ -76,9 +78,9 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
     return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",sync);node.pause();};
   },[url,retry,failed]);
   if(!url)return <p role="status">{hls?"This device cannot play HLS video.":"X didn’t provide a playable video."}</p>;
-  if(failed)return <button onClick={()=>{fail(false);reload(n=>n+1);}}>Playback failed · Retry</button>;
+  if(failed)return <button className="playback-error" onClick={()=>{fail(false);reload(n=>n+1);}}>Playback failed · Retry</button>;
   const clock=(s:number)=>Math.floor(s/60)+":"+String(Math.floor(s)%60).padStart(2,"0");
-  return <><div className="movie"><video key={url+retry} ref={ref} playsInline preload={auto?"none":"metadata"} muted={muted} loop={item.kind==="gif"}
+  return <><div className="movie"><video key={url+retry} ref={ref} playsInline preload={auto?"auto":"metadata"} autoPlay={auto} muted={muted} loop={item.kind==="gif"}
     onPlaying={()=>play(true)} onPause={e=>{play(false);remember(e.currentTarget);}}
     onTimeUpdate={e=>{const node=e.currentTarget;tick(node.currentTime);if(!node.paused&&!node.seeking)remember(node);}}
     onEnded={e=>remember(e.currentTarget)}
@@ -88,7 +90,15 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
       node.playbackRate=rate.current;
       if(position.current&&position.current<node.duration)node.currentTime=position.current;
     }}/>
-    {item.kind!=="gif" && <div className="transport">
+    {inline && auto && item.kind!=="gif" ? <>
+      <button className="inline-toggle" aria-label={playing?"Pause":"Play"} onClick={()=>{
+        const video=ref.current;
+        if(video?.paused)void video.play().catch(()=>fail(true));
+        else video?.pause();
+      }}>{!playing&&<span className="play"><Icon name="play"/></span>}</button>
+      <span className="dur">{duration?clock(Math.ceil(duration-time)):item.duration}</span>
+      <button className="mute-b" aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}><Icon name={muted?"muted":"sound"} size={18}/></button>
+    </> : item.kind!=="gif" && <div className="transport">
       <button aria-label={playing?"Pause":"Play"} onClick={()=>{const node=ref.current;if(node){if(node.paused){restore(node);void node.play().catch(()=>{});}else node.pause();}}}><Icon name={playing?"pause":"play"} size={20}/></button>
       <small>{clock(time)} / {clock(duration)}</small>
       <input type="range" aria-label="Seek" min={0} max={duration} step={0.1} value={time} onChange={e=>{if(ref.current){ref.current.currentTime=Number(e.target.value);remember(ref.current);}}}/>
