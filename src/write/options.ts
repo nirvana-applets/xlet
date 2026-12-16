@@ -17,6 +17,22 @@ export const reportChoices=new WeakMap<Lease,string[]>();
 export const menuScopes=new WeakMap<Lease,Map<string,string>>();
 export function installOptions(client:Hacklet,journal:Journal,boundary:Boundary,verifyPost:Driver["read"]) {
   const ctx=client.context("primary");
+  async function membership(a:Attempt){
+    const item=(await ctx.invoke<Attempt & {on?:boolean}>("collectionRead",a)).value;
+    if(item?.owner!==a.owner||item.target!==a.target||item.id!==a.id||typeof item.on!=="boolean")return null;
+    return {...a,fields:{member:item.on}};
+  }
+  const before:Driver["locate"]=async a=>(await membership(a))?.fields.member===!a.desired.member?a:null;
+  journal.register("membership",{locate:before,validate:before,read:membership,async activate(a){
+    const lease=boundary.get().lease;
+    const owns=()=>!!lease&&boundary.current(lease)&&lease.owner===a.owner;
+    const result=await client.actions.perform(a.owner,"membership:"+a.target,!!a.desired.member,owns,async receipt=>{
+      const r=await ctx.invoke<{blocked?:boolean}>("collectionChange",{...a,receipt});
+      if(r.value?.blocked||r.outcome==="failed"&&!r.completedSteps)return "reject";
+      return owns()&&r.outcome==="observed"&&(await membership(a))?.fields.member===a.desired.member?"confirm":"unknown";
+    },s=>s);
+    return result.state==="confirm"?{...a,fields:a.desired}:result.state==="reject"?{...a,fields:{},rejected:["member"]}:null;
+  }});
   const reportLocate:Driver["locate"]=async a=>(await ctx.invoke<Attempt>("readReport",a)).value??null;
   journal.register("report",{
     locate:reportLocate,validate:reportLocate,

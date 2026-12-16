@@ -1,3 +1,4 @@
+import {imageUrl} from "../shared/post";
 import type { Command, PageRuntime } from "hacklet/sdk/page";
 import type { Attempt } from "../write/journal";
 import { signedOut } from "./identity";
@@ -267,4 +268,42 @@ export const submitReport:Command=({document:doc},a:Attempt & {receipt:string;la
       if(!same()){report.attempt=undefined;return true;}
       return false;
     },deadlineMs:8000};
+};
+
+// Keep collection actions outside post, suggestion and navigation rows.
+const collectionButtons='main button,[role=main] button';
+function collection(doc:Document,a:Pick<Attempt,"owner"|"target">){
+  const match=a.target.match(/^\/i\/(lists|communities)\/(\d{1,20})$/);
+  if(!match || doc.location.pathname!==a.target || !viewer() || a.owner!=="x_"+viewer() || signedOut(doc) || doc.querySelector("[role=dialog],[role=alertdialog]"))return;
+  const list=match[1]==="lists";
+  const anchors=[...doc.querySelectorAll('main a[href],[role=main] a[href]')].filter(link=>
+    !link.closest("article,aside,nav") && ["members","followers","about"].some(s=>link.getAttribute("href")===a.target+"/"+s));
+  if(!anchors.length)return;
+  const header=anchors[0].closest("main,[role=main]")!;
+  const title=header.querySelector('h1,h2,[role=heading]')?.textContent?.trim().slice(0,120);
+  const banner=[...header.querySelectorAll<HTMLImageElement>("img")].find(n=>!n.closest("article,aside,nav")&&/\/(?:list_banners|community_banner|communities)\//.test(n.src));
+  const labels=list?["Follow","Following"]:["Join","Joined"];
+  const buttons=[...header.querySelectorAll("button")].filter(n=>!n.closest("article,aside,nav,[role=listitem],[data-testid=UserCell]") &&
+    !n.matches(":disabled,[aria-disabled=true]")&&labels.includes(n.textContent?.trim()??""));
+  const button=buttons.length===1?buttons[0]:undefined;
+  return {title,banner:banner?.src,button,on:button?button.textContent?.trim()===labels[1]:undefined};
+}
+export const collectionRead:Command=({document:doc},a:Attempt)=>{
+  const item=collection(doc,a);
+  if(!item)return null;
+  return {owner:a.owner,target:a.target,id:a.id,title:item.title,banner:imageUrl(item.banner),on:item.on};
+};
+export const collectionChange:Command=({document:doc},a:Attempt & {receipt?:string})=>{
+  const before=collection(doc,a),button=before?.button;
+  if(!button||!a.receipt||a.action!=="membership"||before.on!==!a.desired.member)return {blocked:true};
+  const list=a.target.startsWith("/i/lists/");
+  const steps:Array<Record<string,unknown>>=[{op:"click",target:{css:collectionButtons,nth:[...doc.querySelectorAll(collectionButtons)].indexOf(button)}}];
+  const confirm=list?"Unfollow":"Leave";
+  if(before.on)steps.push({op:"click",target:{css:'[role=dialog] button,[role=alertdialog] button,[role=menuitem]',text:confirm,exact:true,strict:true},timeoutMs:1800});
+  return {steps,guard:(el:Element,i:number)=>{
+    if(!i)return el===button && collection(doc,a)?.button===el && collection(doc,a)?.on===before.on;
+    const pane=el.closest('[role=dialog],[role=alertdialog],[role=menu]');
+    return "x_"+viewer()===a.owner && !signedOut(doc) && doc.location.pathname===a.target &&
+      el.textContent?.trim()===confirm && !!before.title && !!pane?.textContent?.includes(before.title);
+  },until:()=>collection(doc,a)?.on===a.desired.member,deadlineMs:4500};
 };

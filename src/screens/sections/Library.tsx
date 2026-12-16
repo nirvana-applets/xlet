@@ -1,3 +1,4 @@
+import {Collection} from "./Collection";
 import {WebsiteCue} from "../../ui/states";
 import {KeepScreen,pendingImport} from "../keep/Keep";
 import {useState} from "react";
@@ -43,6 +44,7 @@ export function Library({lease,path}:{lease:Lease;path:string}) {
   if (!list) return manage(path==="/i/lists/create"?"Create List on X":"Manage List on X");
   const base="/i/lists/"+list[1];
   return <>
+    {base===path&&<Collection key={path} lease={lease} path={path}/>}
     {manage(list[2]==="members"?"Manage members on X":"List options on X")}
     {tabs({Posts:base,Members:base+"/members",Followers:base+"/followers"})}
     {list[2]?<Sections key={path} path={path} lease={lease}/>:<Timeline surface={"list-"+list[1]} header={<></>} empty="No posts in this List"/>}

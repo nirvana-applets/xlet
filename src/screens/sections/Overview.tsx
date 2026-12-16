@@ -1,3 +1,4 @@
+import {Collection} from "./Collection";
 import {WebsiteCue} from "../../ui/states";
 import {useRouter} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
@@ -14,6 +15,7 @@ export function Overview({path,lease}:{path:string;lease:Lease}) {
   if (!match) return <button className="row" onClick={()=>viewWebsite("primary")}>Continue on X <WebsiteCue/></button>;
   const base="/i/communities/"+match[1];
   return <>
+    {base===path&&<Collection key={path} lease={lease} path={path}/>}
     <button className="row" onClick={()=>{if(!lease.signal.aborted)viewWebsite("primary");}}>Manage membership on X <WebsiteCue/></button>
     <div className="timelines" role="tablist">{["Posts","About","Members"].map(label=>{
       const url=base+(label==="Posts"?"":"/"+label.toLowerCase());
