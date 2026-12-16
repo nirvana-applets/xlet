@@ -39,8 +39,8 @@ function estimatePost(post:Post,viewport:number) {
 }
 function session() { return {home:new Map<string,Feed<Post>>(),searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
-type Surface={emptyAction?:React.ReactNode;search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
-export function Timeline({search,postId,surface,header,empty,emptyAction}:Surface) {
+type Surface={retryUrl?:string;emptyAction?:React.ReactNode;search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
+export function Timeline({retryUrl,search,postId,surface,header,empty,emptyAction}:Surface) {
   const {lease,state,checkingHandle}=useAccount();
   const {reload,state:route}=useRouter();
   if (!lease) return route.contexts.primary.page.status==="error" || state==="unavailable" || state==="clear-failed" || state==="signed-out" || state==="changed" ?
@@ -50,9 +50,9 @@ export function Timeline({search,postId,surface,header,empty,emptyAction}:Surfac
       <Skeleton retry={()=>reload()} label="Loading posts"/>
     </>;
   if (!sessions.has(lease)) sessions.set(lease,session());
-  return <Reader emptyAction={emptyAction} search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
+  return <Reader retryUrl={retryUrl} emptyAction={emptyAction} search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
 }
-function Reader({search,lease,postId,surface,header,empty,emptyAction}:Surface & {lease:Lease}) {
+function Reader({retryUrl,search,lease,postId,surface,header,empty,emptyAction}:Surface & {lease:Lease}) {
   const engagement=useEngagement(lease);
   const memory=sessions.get(lease)!;
   const [tab,select]=useState(memory.tab);
@@ -117,7 +117,7 @@ function Reader({search,lease,postId,surface,header,empty,emptyAction}:Surface &
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{if(key===filter)showFeeds(true);else {memory.tab=key;select(key);}}}>{key==="for-you"?<>For you <Icon name="down" size={14}/></>:"Following"}</button>)}
       {lease.handle&&<button onClick={()=>navigate({url:"/"+lease.handle+"/lists",sameDocument:true})}>Lists</button>}<button aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="plus" size={18}/></button></div>}
-    <Stream emptyAction={emptyAction} chooseFeed={chooseFeed} closeFeeds={()=>showFeeds(false)} search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
+    <Stream retryUrl={retryUrl} emptyAction={emptyAction} chooseFeed={chooseFeed} closeFeeds={()=>showFeeds(false)} search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
     {question&&<Ask lease={lease} post={question.id} posts={[source(question)]} close={()=>ask(undefined)}/>}
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
@@ -130,7 +130,7 @@ function Reader({search,lease,postId,surface,header,empty,emptyAction}:Surface &
   </>;
 }
 
-function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,empty,emptyAction}:{emptyAction?:React.ReactNode;chooseFeed:boolean;closeFeeds:()=>void;search?:string;empty?:string;header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
+function Stream({retryUrl,chooseFeed,closeFeeds,search,lease,filter,events,render,header,empty,emptyAction}:{retryUrl?:string;emptyAction?:React.ReactNode;chooseFeed:boolean;closeFeeds:()=>void;search?:string;empty?:string;header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
   const client=useHacklet();
   const {boundary}=useAccount();
   const ctx=client.context("primary");
@@ -222,7 +222,7 @@ function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,
       }
     }).catch(fail);
     else if (request.kind==="refresh") {
-      const target=ctx.state.url;
+      const target=retryUrl??ctx.state.url;
       const reload=visit && target ? ctx.navigate(target,{mode:"replace",sameDocument:false}) : ctx.reload();
       void reload.then(async()=>{
         if(filter!=="following" && filter!=="for-you") return;
@@ -233,7 +233,7 @@ function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,
       }).catch(fail);
     }
     return ()=>{active=false;clearTimeout(timeout);route();stop();loadingMore.current=false;};
-  },[client,ctx,lease,filter,request,detail,memory,restored,visit,searches]);
+  },[client,ctx,lease,filter,request,detail,memory,restored,visit,searches,retryUrl]);
   const [threadError,threadFail]=useState("");
   const [choices,available]=useState<string[]>([]);
   useEffect(()=>{

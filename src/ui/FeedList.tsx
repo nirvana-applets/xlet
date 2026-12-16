@@ -178,10 +178,11 @@ export function FeedList<T extends Row>({emptyAction,avatar,estimate,label="post
     return () => {cancelAnimationFrame(frame);measuring.current=null;observer.disconnect();};
   },[memory,inset]);
   useEffect(()=>{
-    if (!feed.error || feed.error==="more") return;
+    // The browser may reconnect before the failed read reports an error.
+    if (feed.error==="more" || !feed.error && (feed.rows.length || feed.empty)) return;
     window.addEventListener("online",refresh);
     return ()=>window.removeEventListener("online",refresh);
-  },[feed.error,feed.rows.length,refresh]);
+  },[feed.error,feed.rows.length,feed.empty,refresh]);
   const problem = feed.error === "offline" ? "You’re offline" : feed.error === "rate" ? "Please wait before trying again" : "Couldn't refresh "+label;
   return <div className="feed" role="region" aria-label={feed.rows.length+" "+label} ref={port} {...gesture}>
 

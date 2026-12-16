@@ -199,7 +199,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     const cached=seen.get(scope);
     if(cached){seen.delete(scope);seen.set(scope,cached);}
     // A full reload can finish the search before the viewer binds.
-    const fresh=initialSearch===key && (!box || box.value===query) && selectedKey===mode && !cached?.size;
+    const fresh=initialSearch===key && selectedKey===mode && !cached?.size;
     const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>fresh || cached?.has(post.id)):[];
     for (const post of posts) {
       const source=cached?.get(post.id);
