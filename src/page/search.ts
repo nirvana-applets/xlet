@@ -120,12 +120,15 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
       const mode=live.searchParams.get("f")||"top";
       if (!args?.rawQuery || args.rawQuery!==live.searchParams.get("q") || !Object.hasOwn(resultTabs,args.product) || resultTabs[args.product]!==mode) return;
       const rows=new Map<string,Result>(),posts=new Map<string,Post>();
-      const {data}=JSON.parse(r.body);
+      const {data,errors}=JSON.parse(r.body);
       if (!data) return;
       const search=data.search_by_raw_query??data.search_by_rawQuery??data.searchByRawQuery;
       const instructions=search?.search_timeline?.timeline?.instructions??search?.timeline?.instructions;
-      const empty=Array.isArray(instructions) && instructions.some((i:any)=>
-        i.type==="TimelineAddEntries" && Array.isArray(i.entries) && !i.entries.length);
+      // X can return only pagination cursors for a successful empty search.
+      // Neither a failed response nor unfamiliar placements prove emptiness.
+      const empty=!errors?.length && Array.isArray(instructions) && instructions.some((i:any)=>
+        i.type==="TimelineAddEntries" && Array.isArray(i.entries) && i.entries.every((entry:any)=>
+          entry?.content?.entryType==="TimelineTimelineCursor" || /^cursor-(top|bottom)-/.test(entry?.entryId??"")));
       placements(data,(item,ad)=>{
         if(mode==="user"){
           const person=(item.user_results??item.userResult??item.user_result)?.result;
@@ -177,7 +180,11 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     const selectedKey=selected && (explore?exploreTabs:resultTabs)[selected];
     if (selectedKey && (explore?key!=="explore-"+selectedKey:mode!==selectedKey)) return;
     const box=doc.querySelector<HTMLInputElement>(input);
-    if (!explore && box && box.value!==query) return;
+    if (!explore && box && box.value!==query) {
+      // The first combobox is not necessarily the query input on mobile.
+      // Require a matched response or a fresh document and the selected tab.
+      if(!seen.has(user+"-"+key) && (initialSearch!==key || selectedKey!==mode))return;
+    }
     const scope=user+"-"+key;
     const rows=new Map<string,Result>();
     if (explore) {
@@ -205,7 +212,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
       if (post.ad) promoted.add(post.id);
       if (promoted.has(post.id)) post.ad=true;
     }
-    const empty=!explore && (!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('h1,h2,[role=heading],main span')].some(n=>!n.closest("article") && /^No results for/i.test(n.textContent?.trim()??"")));
+    const empty=!explore && !posts.length && !cached?.size && (!!doc.querySelector('main [data-testid="emptyState"],[role=main] [data-testid="emptyState"]') || [...doc.querySelectorAll('h1,h2,[role=heading],main span,main p,[role=main] span,[role=main] p')].some(n=>!n.closest("article") && /^(?:No results|Try searching for)/i.test(n.textContent?.trim()??"")));
     const signature=JSON.stringify([scope,query,[...rows.values()],posts,empty]);
     if (signature===previous.get(scope)) return;
     if(previous.size>=12)previous.delete(previous.keys().next().value!);

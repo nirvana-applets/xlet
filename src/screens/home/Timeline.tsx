@@ -39,8 +39,8 @@ function estimatePost(post:Post,viewport:number) {
 }
 function session() { return {home:new Map<string,Feed<Post>>(),searches:new Map<string,Feed<Post>>(),tab:"for-you",positions:new Map<string,ReturnType<typeof position>>()}; }
 const sessions=new WeakMap<Lease,ReturnType<typeof session>>();
-type Surface={search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
-export function Timeline({search,postId,surface,header,empty}:Surface) {
+type Surface={emptyAction?:React.ReactNode;search?:string;empty?:string;postId?:string;surface?:string;header?:React.ReactNode};
+export function Timeline({search,postId,surface,header,empty,emptyAction}:Surface) {
   const {lease,state,checkingHandle}=useAccount();
   const {reload,state:route}=useRouter();
   if (!lease) return route.contexts.primary.page.status==="error" || state==="unavailable" || state==="clear-failed" || state==="signed-out" || state==="changed" ?
@@ -50,9 +50,9 @@ export function Timeline({search,postId,surface,header,empty}:Surface) {
       <Skeleton retry={()=>reload()} label="Loading posts"/>
     </>;
   if (!sessions.has(lease)) sessions.set(lease,session());
-  return <Reader search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
+  return <Reader emptyAction={emptyAction} search={search} key={lease.generation+":"+(surface?.startsWith("user-")?"profile":surface??postId??"home")} lease={lease} postId={postId} surface={surface} header={header} empty={empty}/>;
 }
-function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Lease}) {
+function Reader({search,lease,postId,surface,header,empty,emptyAction}:Surface & {lease:Lease}) {
   const engagement=useEngagement(lease);
   const memory=sessions.get(lease)!;
   const [tab,select]=useState(memory.tab);
@@ -117,7 +117,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
       <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{if(key===filter)showFeeds(true);else {memory.tab=key;select(key);}}}>{key==="for-you"?<>For you <Icon name="down" size={14}/></>:"Following"}</button>)}
       {lease.handle&&<button onClick={()=>navigate({url:"/"+lease.handle+"/lists",sameDocument:true})}>Lists</button>}<button aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="plus" size={18}/></button></div>}
-    <Stream chooseFeed={chooseFeed} closeFeeds={()=>showFeeds(false)} search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
+    <Stream emptyAction={emptyAction} chooseFeed={chooseFeed} closeFeeds={()=>showFeeds(false)} search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
     {question&&<Ask lease={lease} post={question.id} posts={[source(question)]} close={()=>ask(undefined)}/>}
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}
@@ -130,7 +130,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   </>;
 }
 
-function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,empty}:{chooseFeed:boolean;closeFeeds:()=>void;search?:string;empty?:string;header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
+function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,empty,emptyAction}:{emptyAction?:React.ReactNode;chooseFeed:boolean;closeFeeds:()=>void;search?:string;empty?:string;header?:React.ReactNode;lease:Lease;filter:string;events:PostEvents;render:(post:Post)=>Post}) {
   const client=useHacklet();
   const {boundary}=useAccount();
   const ctx=client.context("primary");
@@ -277,7 +277,7 @@ function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,
       <button className="row" onClick={()=>{closeFeeds();start({kind:"refresh",count:0});}}>Refresh posts</button>
       {filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}
       <button className="row" onClick={closeFeeds}>Cancel</button>
-    </Panel>}<FeedList avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
+    </Panel>}<FeedList emptyAction={emptyAction} avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
     more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows].slice(0,120),incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}

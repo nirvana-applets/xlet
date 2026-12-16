@@ -75,7 +75,7 @@ export function SearchEntry({lease,initial,people=false}:{lease:Lease;initial:st
   function submit(q:string) {
     if (!q || lease.signal.aborted) return;
     void save(q).catch(()=>fail("Couldn’t save this search"));
-    navigate({url:resultsUrl(q,people?"user":"top"),sameDocument:!/(?:^|\s)filter:gif(?:\s|$)/i.test(q)});
+    navigate({url:resultsUrl(q,people?"user":"top"),sameDocument:true});
   }
   return <section className="search-entry">
     <form onSubmit={e=>{e.preventDefault();submit(query);}}><input aria-label="Search X" type="search" enterKeyHint="search" autoFocus
@@ -127,10 +127,11 @@ export function Discovery({lease,url}:{lease:Lease;url:URL}) {
   const tabs=<div role="tablist" className={explore?"profile-tabs":"profile-tabs results-tabs"}>{Object.entries(explore?exploreTabs:resultTabs).map(([label,id])=>
     <button key={id} role="tab" aria-selected={id===active} onClick={()=>navigate({url:explore?id==="for-you"?"/explore":"/explore/tabs/"+id:resultsUrl(query,id),sameDocument:true,mode:"replace"})}>{!explore&&active===id&&<Icon size={16} name={id==="user"?"people":id==="media"?"image":id==="list"?"list":id==="live"?"clock":"sparkle"}/>} {explore&&id==="for-you"?"Explore":label}</button>)}</div>;
 
+  const broader=query.replace(/(?:^|\s)filter:gif(?=\s|$)/gi," gif").trim();
   return <>{trend&&<Panel kind="sheet" title="Trend" close={()=>selectTrend(undefined)}>
     <button className="row" onClick={()=>{selectTrend(undefined);navigate({url:trend.url,sameDocument:true,skipGuard:true});}}><Icon name="search"/>See posts</button>
     <button className="row" onClick={()=>void client.share({url:new URL(trend.url,"https://x.com").href}).catch(()=>{}).finally(()=>selectTrend(undefined))}><Icon name="share"/>Share trend</button>
-  </Panel>}{tabs}{showPosts?<Timeline surface={key} header={<></>} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
+  </Panel>}{tabs}{showPosts?<Timeline surface={key} header={<></>} emptyAction={broader!==query?<button className="button secondary" onClick={()=>go(resultsUrl(broader,active))}>Search for “{broader}”</button>:undefined} empty={"No results for “"+query+"”"}/>:<FeedList key={key} feed={feed} memory={memory(lease,key)} empty={explore?"No trends right now":"No results for “"+query+"”"}
     refresh={retry} reveal={()=>{}} busy={false} render={row=>active==="user"?<UserRow lease={lease} person={{id:row.id,handle:row.url.slice(1),name:row.title,avatar:row.avatar,bio:row.bio,verified:row.verified,isFollowing:row.isFollowing}}/>:explore?<div className="trend-wrap">
       <button className={"row trend"+(row.avatar&&row===feed.rows[0]?" trend-lead":"")} onClick={()=>go(row.url)}>
         <span>{row.caption&&<small>{row.caption.split(" · ").filter(s=>!/posts?$/i.test(s)).join(" · ")}</small>}

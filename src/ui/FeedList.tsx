@@ -8,11 +8,12 @@ import { Skeleton, Notice } from "./states";
 export type Position = {top:number; heights:Map<string,number>};
 export function position(): Position { return {top:0,heights:new Map()}; }
 type Props<T> = {
+  emptyAction?:ReactNode;
   avatar?:(item:T)=>string|undefined;estimate?:(item:T,width:number)=>number;label?:string;header?:ReactNode;footer?:ReactNode; feed:Feed<T>; memory:Position; render:(item:T) => ReactNode; empty:string;
   refresh():void; more?:()=>void; reveal():void; busy:boolean;
 };
 
-export function FeedList<T extends Row>({avatar,estimate,label="posts",header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
+export function FeedList<T extends Row>({emptyAction,avatar,estimate,label="posts",header,footer,feed, memory, render, empty, refresh, more, reveal, busy}: Props<T>) {
   const port = useRef<HTMLDivElement>(null);
   const head=useRef<HTMLDivElement>(null);
   const [inset,setInset]=useState(0);
@@ -196,7 +197,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
     {header && <div ref={head}>{header}</div>}
     {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button secondary" onClick={refresh}>Retry</button></Notice>}
     {skeleton && <Skeleton retry={refresh} label={"Loading "+label}/>}
-    {!skeleton && feed.empty && <Notice title={empty}/>}
+    {!skeleton && feed.empty && <Notice title={empty}>{emptyAction}</Notice>}
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>
     {!!feed.rows.length && footer}
     {busy && !!feed.rows.length && <div className="feed-progress" role="status" aria-label="Refreshing"><i/></div>}
