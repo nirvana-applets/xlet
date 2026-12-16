@@ -6,7 +6,7 @@ Design files: [`.specs/design-index.html`](.specs/design-index.html) (502 frames
 
 ## 1. Summary and goals
 
-The X applet is rebuilt from scratch as a custom, phone-sized React UI that runs inside the Hacklet Android app over a hidden, signed-in x.com session. It gives a person every page of X they use, drawn as native screens that look and feel like the official X Android app, in Light, Dim, Lights out and System themes. On top of that parity sits an AI-native layer that works for the reader, with the reader's own keys: a quiet feed, media and bookmarks the reader keeps, questions asked aside, and a private AI-writing check.
+The X applet is rebuilt from scratch as a custom, phone-sized React UI that runs inside the Moksha Android app over a hidden, signed-in x.com session. It gives a person every page of X they use, drawn as native screens that look and feel like the official X Android app, in Light, Dim, Lights out and System themes. On top of that parity sits an AI-native layer that works for the reader, with the reader's own keys: a quiet feed, media and bookmarks the reader keeps, questions asked aside, and a private AI-writing check.
 
 Goals:
 - **Parity:** every x.com page a normal, signed-in, non-Premium account uses has a native screen: Home, post and thread, composer, search and Explore, notifications, Messages, profile, follow lists, edit profile, Bookmarks, Lists, Communities, the drawer and account switcher, and the full Settings and privacy tree.
