@@ -189,7 +189,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
         <img key={src} src={src} alt="" width={22} height={22} referrerPolicy="no-referrer"/>)}
       New posts
     </button></div>}
-    {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button" onClick={refresh}>Retry</button></Notice>}
+    {feed.error && feed.error !== "more" && <Notice title={problem} role="alert"><button className="button secondary" onClick={refresh}>Retry</button></Notice>}
     {skeleton && <Skeleton retry={refresh} label={"Loading "+label}/>}
     {!skeleton && feed.empty && <Notice title={empty}/>}
     <div hidden={skeleton} style={{height:y,position:"relative"}}>{visible}</div>

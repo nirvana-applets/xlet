@@ -234,3 +234,7 @@ Keep restored Home rows per lease and tab, merge refreshed values by post ID, an
 Treat a conversation without a verifiable destination as read-only. Use the stable post permalink for repost preparation. An unknown toggle gets one observation and no repeated click. Restrict membership controls to a unique collection header and settings changes to an exact page and label. Leave missing or ambiguous controls unavailable.
 
 Reuse X’s editors for site-only menu actions and for GIFs and drafts from an empty composer. A handoff must not silently discard a populated local draft. Return from the action context to the primary context and repeat account verification. Local profile image previews do not save images. Default to muted visible playback at the highest offered bitrate while preserving explicit media preferences.
+
+## decision-0038 · 2026-12-16 · Phone comparison
+
+Use full post rows for Media search per the owner's phone comparison. Keep searches scoped to the exact query and selected tab. A new document may show verified matching page rows even if account binding missed the response. Never reuse a previous query's document rows on an in-page transition. Preserve explicit playback preferences and keep feeds in memory. Share may open a conversation but cannot send.

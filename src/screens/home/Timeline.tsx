@@ -176,7 +176,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       set(old=>({...old,error:more?"more":"failed"})); working(false);
     };
     const timeout=request.kind==="open"?undefined:setTimeout(fail,10000);
-    const route=ctx.subscribe(()=>{if(ctx.state.error)fail();});
+    const route=ctx.subscribe(()=>{if(ctx.state.error && !ctx.state.loading)fail();});
     const read=()=>{
       if (!active || lease.signal.aborted) return;
       const next=store.getSnapshot();
@@ -210,7 +210,9 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       }
     }).catch(fail);
     else if (request.kind==="refresh") {
-      void ctx.reload().then(async()=>{
+      const target=ctx.state.url;
+      const reload=visit && target ? ctx.navigate(target,{mode:"replace",sameDocument:false}) : ctx.reload();
+      void reload.then(async()=>{
         if(filter!=="following" && filter!=="for-you") return;
         await ctx.wait({target:{css:'[role=tab][aria-selected=true]'},state:"attached"},10000);
         if(!active || lease.signal.aborted)return;

@@ -1359,3 +1359,7 @@ Opened X’s poll editor, displayed four choices and duration controls, then dis
 Startup varied. On 311 the menu signal took 14195 ms and the first rows metric was 16596 ms. On 312 it was 6326 ms to rows. On 314 the menu, handle, navigation, profile and verification arrived 3551, 3736, 3757, 5728 and 5883 ms after host open. The applet reported 5952 ms to rows, 6061 ms from host open. The six-second target is not reliable. The retained scroll change has no final-build trace.
 
 **Outstanding.** Site editors and settings switches require matching live controls. No list or community write, profile mutation, report interaction, notification audit or offline transition was tested. Profile image picking locally remains preview only. Audience, scheduling, location and X drafts use a clean editor handoff where available. No native GIF catalog, direct message attachments, creator automation, full recipient list, full Explore story header or reply sorting. Calls, Spaces and security remain site flows.
+
+## Phone comparison follow-up
+
+Retry a failed search on its own URL after reconnect. Media results use the post list, including its loading state. Back from a saved post should restore Keep. Preserve the verified account boundary and any saved playback choice.

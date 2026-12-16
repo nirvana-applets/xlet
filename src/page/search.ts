@@ -92,6 +92,8 @@ function placements(value:unknown,visit:(item:Record<string,any>,ad:boolean)=>bo
 }
 export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUser:(user:Record<string,any>)=>void) {
   viewer=owner;
+  const initialUrl=new URL(page.location.href);
+  let initialSearch=searchScope(initialUrl);
   const promoted=new Set<string>();
   const previous=new Map<string,string>();
   const seen=new Map<string,Map<string,Post>>();
@@ -162,6 +164,7 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
   },{requestBody:true});
   const batch=readBatch(()=>{
     const doc=page.document,url=new URL(doc.location.href),key=searchScope(url),user=owner();
+    if(key!==initialSearch || url.searchParams.get("q")!==initialUrl.searchParams.get("q"))initialSearch=undefined;
     if (!key || !user || signedOut(doc)) return;
     const selected=doc.querySelector('[role=tab][aria-selected=true]')?.textContent?.trim();
     const query=url.searchParams.get("q")||"";
@@ -178,7 +181,9 @@ export function observeSearch(page:PageRuntime,owner:()=>string|null,rememberUse
     else if (mode==="list") for (const [id,row] of links(doc,'a[href^="/i/lists/"]')) rows.set(id,row);
     const cached=seen.get(scope);
     if(cached){seen.delete(scope);seen.set(scope,cached);}
-    const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>cached?.has(post.id)):[];
+    // A full reload can finish the search before the viewer binds.
+    const fresh=initialSearch===key && box?.value===query && selectedKey===mode && !cached;
+    const posts=!explore && mode!=="user" && mode!=="list"?articles(doc).filter(post=>fresh || cached?.has(post.id)):[];
     for (const post of posts) {
       const source=cached?.get(post.id);
       if (source) {
