@@ -1,5 +1,6 @@
 import {useContext,useState} from "react";
-import {useHacklet} from "hacklet/sdk/react";
+import {WebsiteCue} from "../../ui/states";
+import {useRouter,useHacklet} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
 import {menuScopes} from "../../write/options";
 import {Icon,type Glyph} from "../../ui/Icon";
@@ -52,4 +53,20 @@ export function AccountActions({lease,handle,scope,options,close}:{lease:Lease;h
       if(verb==="block"||verb==="unblock"||verb==="unfollow")ask(verb);
       else void change(e.nativeEvent,verb);
     }}><Icon name={icon}/>{label} @{handle}</button>)}</>;
+}
+
+export function OptionEditors({lease,scope,options,close}:{lease:Lease;scope:string;options:string[];close():void}){
+  const client=useHacklet(),{viewWebsite}=useRouter(),{show}=useToast();
+  const [busy,set]=useState(false);
+  return Object.entries({lists:"Add/remove from Lists",replies:"Change who can reply",note:"Request Community Note",disclosure:"Content disclosure"})
+    .filter(([action])=>options.includes(action)).map(([action,label])=>
+      <button key={action} className="row" disabled={busy} onClick={async()=>{
+        if(busy||lease.signal.aborted)return;
+        set(true);
+        const result=await client.context("primary").invoke("optionEditor",{owner:lease.owner,target:scope,action}).catch(()=>null);
+        set(false);
+        if(lease.signal.aborted)return;
+        if(result?.outcome==="observed"){close();viewWebsite("primary");}
+        else show({text:"Couldn’t open this option on X."});
+      }}><Icon name={action==="lists"?"list":"more-h"}/>{label}<WebsiteCue/></button>);
 }

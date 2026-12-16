@@ -1,5 +1,5 @@
 import {chatIntent} from "../../shared/messages";
-import {AccountActions} from "../profile/AccountActions";
+import {AccountActions,OptionEditors} from "../profile/AccountActions";
 import {PrivateRow} from "../../ai/Ask";
 import type {PostEvents} from "../../ui/PostCell";
 import { setTarget } from "../../write/compose";
@@ -40,6 +40,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       return (await ctx.invoke<string[]>("optionList",args)).value??[];
     }).catch(()=>[]);
     void task.then(async list=>{
+      if(!own && !list.some(key=>["follow","unfollow","block","unblock","mute","unmute","report"].includes(key)))list=[];
       if (!list.length) await closeSite();
       if (live) setOptions(list);
     });
@@ -86,6 +87,7 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       {options && !options.length && <button className="row" onClick={()=>{setOptions(undefined);retry(n=>n+1);}}>
         <Icon name="alert"/>Couldn’t load {own?"post":"account"} actions · Retry
       </button>}
+      {lease&&options&&<OptionEditors lease={lease} scope={post.id} options={options} close={close}/>}
       {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
       <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/quotes",sameDocument:true,skipGuard:true});}}><Icon name="chart"/>View post engagements</button>
 

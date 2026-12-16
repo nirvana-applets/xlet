@@ -33,6 +33,11 @@ function current(doc:Document,a:Attempt) {
     article(doc,a.target)?.contains(opened.button);
 }
 function label(action:string) {
+  if(action==="lists")return "Add/remove @"+opened?.handle+" from Lists";
+  if(action==="replies")return "Change who can reply";
+  if(action==="note")return "Request Community Note";
+  if(action==="disclosure")return "Content disclosure";
+  if(action==="dismissPost")return "Not interested in this post";
   if (action==="report") return opened?.profile?"Report @"+opened.handle:"Report post";
   const names:Record<string,string>={block:"Block",unblock:"Unblock",mute:"Mute",unmute:"Unmute",follow:"Follow",unfollow:"Unfollow"};
   return names[action]?names[action]+" @"+opened?.handle:choices[action];
@@ -74,7 +79,17 @@ export const openOptions:Command=({document:doc},a:Attempt & {handle:string})=>{
     },until:()=>!!doc.querySelector(selector),deadlineMs:3000};
 };
 export const optionList:Command=({document:doc},a:Attempt)=>current(doc,a)?
-  [...Object.keys(choices),"report","mute","block","unmute","unblock","follow","unfollow"].filter(key=>item(doc,key)):null;
+  [...Object.keys(choices),"lists","replies","note","disclosure","dismissPost","report","mute","block","unmute","unblock","follow","unfollow"].filter(key=>item(doc,key)):null;
+// Only open editors. X retains ownership of the form and its final submit.
+export const optionEditor:Command=({document:doc},a:Attempt)=>{
+  const editor=item(doc,a.action);
+  const allowed=()=>current(doc,a) && (a.action==="lists" || (!opened?.profile &&
+    (a.action==="note" || (["replies","disclosure"].includes(a.action) && viewerHandle()===opened?.handle.toLowerCase()))));
+  if(!editor || !allowed())return {blocked:true};
+  return {steps:[{op:"click",target:{css:selector,text:label(a.action),exact:true,strict:true}}],
+    guard:(el:Element)=>allowed() && el===editor && item(doc,a.action)===editor,
+    until:()=>!editor.isConnected,deadlineMs:2500};
+};
 export const closeOptions:Command=({document:doc},a:Attempt)=>{
   if (reportPath(doc) || !current(doc,a) || !doc.querySelector(selector)) return {satisfied:true};
   return {steps:[{op:"press",key:"Escape",target:{css:selector,nth:0}}],

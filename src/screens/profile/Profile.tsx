@@ -1,5 +1,5 @@
 import {chatIntent} from "../../shared/messages";
-import {AccountActions} from "./AccountActions";
+import {AccountActions,OptionEditors} from "./AccountActions";
 import {Icon} from "../../ui/Icon";
 import {UserRow} from "./UserRow";
 import {ProfileLink} from "../../ui/Outside";
@@ -119,6 +119,7 @@ export function ProfileScreen({lease,path,list=false}:{lease:Lease;path:string;l
           <button className="row" onClick={()=>void navigator.clipboard.writeText("https://x.com/"+info.handle).then(()=>{openMenu(false);show({text:"Link copied"});},()=>show({text:"Couldn’t copy link"}))}><Icon name="copy"/>Copy link</button>
           <button className="row" onClick={()=>void client.share({url:"https://x.com/"+info.handle}).catch(()=>show({text:"Couldn’t share profile"}))}><Icon name="share"/>Share profile</button>
           <button className="row" onClick={()=>{openMenu(false);navigate({url:base+"/lists",sameDocument:true,skipGuard:true});}}><Icon name="list"/>View Lists</button>
+          {!own&&options&&<OptionEditors lease={lease} scope={"profile:"+info.handle.toLowerCase()} options={options} close={()=>openMenu(false)}/>}
           {!own && (options?<AccountActions handle={info.handle} lease={lease} scope={"profile:"+info.handle.toLowerCase()} options={options} close={()=>openMenu(false)}/>:<p role="status">Checking actions…</p>)}
         </Panel>}
 
