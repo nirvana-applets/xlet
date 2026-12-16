@@ -67,4 +67,4 @@ connect().then(client => {
       <RecoveryContext.Provider value={journal}><App /></RecoveryContext.Provider>
     </Account.Provider></HackletProvider>);
   requestAnimationFrame(() => requestAnimationFrame(() => client.ready()));
-}).catch(() => root.render(<p role="alert">Couldn't connect to Hacklet.</p>));
+}).catch(() => root.render(<p role="alert">Couldn't connect to Moksha.</p>));

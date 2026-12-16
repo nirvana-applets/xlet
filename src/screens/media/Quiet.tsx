@@ -57,5 +57,5 @@ export function Quiet(){
     <h3>Downloads</h3>
     {qualities.map(quality=><button className="row" key={quality} aria-pressed={quality===prefs.quality} onClick={()=>update({quality})}>{quality}{quality===prefs.quality&&<Icon name="check"/>}</button>)}
     {toggle("wifi","Show a data reminder before video downloads")}
-    <p>Hacklet cannot detect Wi-Fi. Downloads use your current connection.</p></>;
+    <p>Moksha cannot detect Wi-Fi. Downloads use your current connection.</p></>;
 }

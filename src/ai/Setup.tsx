@@ -63,7 +63,7 @@ export function Setup() {
           detail={
             i
               ? "Connect Pangram for private writing estimates"
-              : "Choose a provider and enter a key in Hacklet"
+              : "Choose a provider and enter a key in Moksha"
           }
           onPress={() => navigate({ screen: "ai-settings", params: { label: "AI and integrations" } })}
         />

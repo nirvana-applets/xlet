@@ -100,7 +100,7 @@ export function AISettings({ lease: l, initial="", saved,pending }: { pending?:P
       <h2>Providers</h2>
       <p>
         Questions go straight to the provider you choose. Review the exact content before it leaves this
-        phone. Only Hacklet can read your saved key.
+        phone. Only Moksha can read your saved key.
       </p>
       {!ready && <p role="status">{unavailable}</p>}
       {catalog.filter(p=>!saved || (initial==="pangram"?p.id==="pangram":p.id!=="pangram")).filter(p=>!bedrock(p.id)||p===regions[0]).map((row) => {
@@ -500,8 +500,8 @@ function Editor({
           {!ready
             ? unavailable
             : id === "keyless"
-              ? "Hacklet will confirm this destination."
-              : (previous ? "•••••••• · " : "") + "Keys stay in Hacklet’s secure storage on this phone."}
+              ? "Moksha will confirm this destination."
+              : (previous ? "•••••••• · " : "") + "Keys stay in Moksha’s secure storage on this phone."}
         </p>
         <p role="status">{busy ? "Working…" : note}</p>
         {preview && <><details><summary>Review pending request</summary><pre>{preview}</pre></details>

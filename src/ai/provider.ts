@@ -71,7 +71,7 @@ export function warning(p: Provider, bytes: number) {
     ? "This request may exceed your $" + p.limit + " monthly limit." : "";
 }
 export const defaults = ["Explain this", "Check the claims", "Give me context", "What’s missing?"];
-export const unavailable = "This version of Hacklet can’t contact AI providers.";
+export const unavailable = "This version of Moksha can’t contact AI providers.";
 export function originOf(raw: string) {
   const u = new URL(raw);
   if (

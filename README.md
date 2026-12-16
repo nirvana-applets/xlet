@@ -30,6 +30,6 @@ Private screens require verified X identity. Unbuilt routes show a native unavai
 
 ## Optional AI features
 
-In Chat, open Set up a provider. Enter a model and use Hacklet’s native key sheet. To change a custom origin, remove the provider first. The development host permits outbound calls for verification. Other builds require the outbound capability. Review each request before sending. A retry may incur a second charge.
+In Chat, open Set up a provider. Enter a model and use Moksha’s native key sheet. To change a custom origin, remove the provider first. The development host permits outbound calls for verification. Other builds require the outbound capability. Review each request before sending. A retry may incur a second charge.
 
 Conversations stay in the [local chats database](servelets/chats/README.md). Deleting a provider retains history. AI and integrations offers account-scoped erasure. Chat exports include the selected conversations and attached copies. Keep exported files private.
