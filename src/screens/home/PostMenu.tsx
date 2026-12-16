@@ -37,11 +37,17 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
     let live=true;
     const timeout=setTimeout(()=>{if(live)setOptions([]);},10000);
     const closeSite=()=>ctx.invoke("closeOptions",args).catch(()=>{});
-    const task=ctx.invoke<{blocked?:boolean;row?:boolean;button?:boolean}>("openOptions",args).then(async result=>{
+    const task=(async()=>{
+      if(ctx.state.url?.endsWith("/status/"+post.id)){
+        await ctx.wait({target:{css:'article a[href$="/status/'+post.id+'"]'},state:"attached"},4500);
+      }
+      if(!live || lease.signal.aborted)return [];
+      return ctx.invoke<{blocked?:boolean;row?:boolean;button?:boolean}>("openOptions",args).then(async result=>{
       if (result.value?.blocked) {client.debug("options.missing",{row:!!result.value.row,button:!!result.value.button});return [];}
       if (result.outcome!=="observed" || lease.signal.aborted) return [];
       return (await ctx.invoke<string[]>("optionList",args)).value??[];
-    }).catch(()=>[]);
+    });
+    })().catch(()=>[]);
     void task.then(async list=>{
       clearTimeout(timeout);
       if(!own && !list.some(key=>["follow","unfollow","block","unblock","mute","unmute","report"].includes(key)))list=[];

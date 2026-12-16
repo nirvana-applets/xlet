@@ -16,7 +16,12 @@ function article(doc:Document,target:string) {
   const rows=[...doc.querySelectorAll("article")].filter(row=>{
     const links=[...row.querySelectorAll('a[href*="/status/"]')].filter(link=>
       link.closest("article")===row && !link.closest('[data-testid="quoteTweet"]'));
-    return (links.find(el=>el.querySelector("time"))??links[0])?.getAttribute("href")?.endsWith("/status/"+target);
+    const permalink="/status/"+target;
+    const exact=(link:Element)=>link.getAttribute("href")?.endsWith(permalink);
+    // The detail timestamp can be plain text, with a media link first.
+    const time=links.find(el=>el.querySelector("time"));
+    if(time)return exact(time);
+    return doc.location.pathname.endsWith(permalink) ? links.some(exact) : !!links[0] && exact(links[0]);
   });
   return rows.length===1?rows[0]:undefined;
 }
@@ -75,7 +80,9 @@ export const openOptions:Command=({document:doc},a:Attempt & {handle:string})=>{
   if (!valid(doc,a) || !/^\w{1,15}$/.test(a.handle) || doc.querySelector('[role=menu],[role=dialog]')) return {blocked:true};
   const row=article(doc,a.target);
   const css='article button[aria-label="More"],article button[data-testid="caret"],article button[aria-haspopup="menu"],article button[aria-expanded][id^="base-ui-"]';
-  const button=row?.querySelector('button[aria-label="More"],button[data-testid="caret"],button[aria-haspopup="menu"],button[aria-expanded][id^="base-ui-"]');
+  const candidates=[...doc.querySelectorAll(css)].filter(el=>el.closest("article")===row && !el.closest('[data-testid="quoteTweet"]'));
+  const more=candidates.filter(el=>el.matches('[aria-label="More"],[data-testid="caret"]'));
+  const button=more.length===1?more[0]:candidates.length===1?candidates[0]:undefined;
   if (!row || !button || button.closest("article")!==row || button.closest('[data-testid="quoteTweet"]') || !row.querySelector('a[href="/'+a.handle+'/status/'+a.target+'" i]')) return {blocked:true,row:!!row,button:!!button};
   const target={css,nth:[...doc.querySelectorAll(css)].indexOf(button)};
   return {steps:[{op:"scroll",target,to:"intoView"},{op:"click",target,timeoutMs:1000}],
