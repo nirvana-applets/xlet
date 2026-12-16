@@ -978,7 +978,7 @@ Every feature the official app inventory observed is native, native with a track
 
 Design files: `design-09-ai-quiet-and-media`, `design-10-ai-library-and-export`, `design-11-ai-ask-chat-verify`, `design-12-ai-setup-and-settings`, the review additions in `design-13-review-additions`, the AI components in `design-00-system` and seven flows in `design-08-states-and-flows` (FL-ask-aside, FL-save-and-file, FL-export, FL-check, FL-download, FL-first-run, FL-videos-off). 103 requirements (P0 69, P1 24, P2 9, P3 1).
 
-Source: `.evidence/ai-native-x-prd.md` (the product PRD). Its requirement ids and priorities are kept verbatim; ids with a dash are added here where that PRD has prose only.
+Source: the product PRD for the AI-native layer, kept outside this repository. Its requirement ids and priorities are kept verbatim; ids with a dash are added here where that PRD has prose only.
 
 ### 7.1 Philosophy and the three tests
 
@@ -2380,7 +2380,6 @@ These are named as risks; solutions are for the planning step.
 
 - `.specs/investigation-official-app.md` — the official X Android app, screen by screen.
 - `.specs/investigation-platform-and-site.md` — Hacklet platform contracts, gaps G1–G14 and tensions T1–T10.
-- `.evidence/ai-native-x-prd.md` — the product PRD for the AI-native layer.
 - `applets/servelets/bookmarks` — the on-phone bookmarks servelet.
 - Hacklet builder guides: `hacklet/factory/applets/guides/` (sdk-reference, page-modules, interactions, ui-kit, services-and-data).
-- Generator and checks: `.evidence/design-gen/` (see its README).
+- The design generator and its checks are kept outside this repository.

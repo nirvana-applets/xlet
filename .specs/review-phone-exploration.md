@@ -2,7 +2,7 @@ Applet revision: not visible (Hacklet list shows "Hacklet 0.6.0-dev", X applet "
 
 # X applet: phone exploration
 
-Screenshots: `.evidence/exploration/01-…60-*.png`, in the workspace root.
+Screenshots 01–60 are kept outside this repository.
 
 ## Coverage
 

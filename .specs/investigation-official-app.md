@@ -8,7 +8,7 @@
 | Subject | Official X for Android, `com.twitter.android` 12.50.0 (`12.50.0-prod.01`, the app shows "New version available") |
 | Device | Samsung SM-M307F, Android 11, 1080 × 2340 px, density about 2.6 px per dp |
 | Kind | Read-only UI inventory for parity. No code changed. |
-| Evidence | 149 PNG screenshots in `workspace01-x-applet-rebuild/.evidence/official-x/` (local only, never committed: they contain account and third-party data) |
+| Evidence | 149 PNG screenshots, kept outside this repository (local only, never committed: they contain account and third-party data) |
 
 How to read this brief:
 - Screenshot names are given in brackets, such as [100]. They are the filename prefix in the evidence folder. `-light` / `-night` in the filename gives the theme.
