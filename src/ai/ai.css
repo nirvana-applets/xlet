@@ -181,3 +181,5 @@
 .chat-tools-compact > input { flex-basis:100% }
 .private-actions { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none }
 .private-actions button { flex:none; white-space:nowrap }
+
+.chat-tools-compact > h2 { flex:0 0 100%; margin:12px 0 4px }
