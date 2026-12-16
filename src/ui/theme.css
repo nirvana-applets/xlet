@@ -769,3 +769,10 @@ dialog.sheet[aria-label="Post options"] .row { min-height:56px; gap:16px; font-w
 .floating .toast-region { position:absolute; inset:auto 12px 8px; width:auto; z-index:10 }
 .bn:has(.it) { flex-shrink:0 }
 .app:has(.posted) .bn button[aria-label="Home"]::after { content:""; width:7px; height:7px; background:var(--accent); border-radius:50%; transform:translate(10px,-10px); position:absolute }
+
+.share-body { display:flex; flex-direction:column; min-height:60dvh; gap:8px }
+.share-body .search-pill { width:100%; margin:0; border:1px solid var(--line); background:var(--surface-2); padding:12px 18px; color:var(--ink) }
+.share-body .share-tools { margin-top:auto }
+.share-body .share-tools .row svg { width:52px; height:52px; padding:13px; flex:none }
+.sheet[aria-label="Share post"]:has(dialog[open]) { background:transparent; box-shadow:none }
+.sheet[aria-label="Share post"]:has(dialog[open]) .share-body > :not(dialog):not(:has(dialog[open])) { visibility:hidden }

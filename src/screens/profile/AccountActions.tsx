@@ -1,5 +1,4 @@
 import {useContext,useState} from "react";
-import {WebsiteCue} from "../../ui/states";
 import {useRouter,useHacklet} from "hacklet/sdk/react";
 import type {Lease} from "../../account/boundary";
 import {menuScopes} from "../../write/options";
@@ -10,7 +9,7 @@ import {RecoveryContext} from "../settings/Recovery";
 const verbs:Record<string,[string,Glyph]>={
   follow:["Follow","person"],unfollow:["Unfollow","person"],
   mute:["Mute","eye-off"],unmute:["Unmute","eye-off"],
-  block:["Block","alert"],unblock:["Unblock","alert"],
+  block:["Block","ban"],unblock:["Unblock","ban"],
 };
 export function AccountActions({lease,handle,scope,options,close}:{lease:Lease;handle:string;scope:string;options:string[];close():void}){
   const client=useHacklet();
@@ -40,7 +39,7 @@ export function AccountActions({lease,handle,scope,options,close}:{lease:Lease;h
     <button className="row" disabled={busy} onClick={()=>ask("")}>Cancel</button>
   </section>;
   return <>
-    {options.includes("report") && <button className="row" disabled={busy} onClick={async()=>{
+    {options.includes("report") && <button style={{borderTop:"1px solid var(--divider)"}} className="row" disabled={busy} onClick={async()=>{
       if(busy || lease.signal.aborted)return;
       wait(true);
       try{
@@ -68,5 +67,5 @@ export function OptionEditors({lease,scope,options,close}:{lease:Lease;scope:str
         if(lease.signal.aborted)return;
         if(result?.outcome==="observed"){close();viewWebsite("primary");}
         else show({text:"Couldn’t open this option on X."});
-      }}><Icon name={action==="lists"?"list":"more-h"}/>{label}<WebsiteCue/></button>);
+      }}><Icon name={action==="lists"?"list":action==="note"?"note":action==="replies"?"reply":"info"}/>{label}</button>);
 }

@@ -102,7 +102,7 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
       else if (action==="reply") {
         setTarget(lease,"reply",post);
         navigate({screen:"compose",skipGuard:true});
-      } else if (action==="repost" || action==="share") change({post,kind:action});
+      } else if (action==="repost" || action==="share") change({post,events,kind:action});
 
     },
   }),[lease,client,navigate,postId,show]);

@@ -3,7 +3,6 @@ import {AccountActions,OptionEditors} from "../profile/AccountActions";
 import {PrivateRow} from "../../ai/Ask";
 import type {PostEvents} from "../../ui/PostCell";
 import { setTarget } from "../../write/compose";
-import {WebsiteCue} from "../../ui/states";
 import { useRef, useContext, useEffect, useState } from "react";
 import { RecoveryContext } from "../settings/Recovery";
 import { useHacklet, useRouter } from "hacklet/sdk/react";
@@ -77,10 +76,11 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
         {post.actions?.repost==="on"?"Undo repost":"Repost"}</button>
       <button className="row" onClick={()=>compose("quote")}><Icon name="plus"/>Quote</button>
     </>}
-    {kind==="share" && <>
+    {kind==="share" && <div className="share-body">
       <input className="search-pill" type="search" aria-label="Find a recipient" placeholder="Search messages" maxLength={70} value={recipient} onChange={e=>search(e.target.value)}/>
       {lease&&<button className="row" onClick={()=>{chatIntent.set(lease,{url,handle:recipient.trim()});close();navigate({url:"/i/chat/compose",sameDocument:true,skipGuard:true});}}><Icon name="mail"/>{recipient.trim()?"Find recipient in Messages":"Send via Direct Message"}</button>}
 
+      {menu.events&&<PrivateRow post={post} events={menu.events} related={menu.related??[post]}/>}
       <div className="share-tools">
       {!post.ad&&<button className="row" onClick={()=>{close();file(post);}}><Icon name="bookmark"/>File in Keep</button>}
       <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
@@ -88,11 +88,9 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
       <button className="row" disabled={post.actions?.bookmark==="pending"} onClick={e=>{close();toggle(post,"bookmark",e.nativeEvent);}}>
         <Icon name="bookmark"/>{post.actions?.bookmark==="on"?"Remove Bookmark":post.actions?.bookmark==="unknown"?"Check Bookmark":"Bookmark"}</button>
       </div>
-    </>}
+    </div>}
     {kind==="more" && <>
-      {menu.events&&<PrivateRow post={post} events={menu.events} related={menu.related??[post]}/>}
-      <button className="row" onClick={copy}><Icon name="copy"/>Copy link</button>
-      <button className="row" onClick={()=>change({post,kind:"share"})}><Icon name="share"/>Share post</button>
+
       {!options && <p role="status">{own?"Loading post actions…":"Loading account actions…"}</p>}
       {options && !options.length && <button className="row" onClick={()=>{setOptions(undefined);retry(n=>n+1);}}>
         <Icon name="alert"/>Couldn’t load {own?"post":"account"} actions · Retry
@@ -104,16 +102,17 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
         handoff.current=true;
         close();
         viewWebsite("primary");
-      }}><Icon name="eye-off"/>Not interested in this post on X <WebsiteCue/></button>}
+      }}><Icon name="eye-off"/>Not interested in this post</button>}
       {lease&&options&&<OptionEditors lease={lease} scope={post.id} options={options} close={close}/>}
       {!own && lease && options && <AccountActions lease={lease} handle={post.author.handle} scope={post.id} options={options} close={close}/>}
       <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/quotes",sameDocument:true,skipGuard:true});}}><Icon name="chart"/>View post engagements</button>
 
       <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle+"/status/"+post.id+"/hidden",sameDocument:true,skipGuard:true});}}><Icon name="eye-off"/>View hidden replies</button>
-      {confirm ? <>
+      {confirm ? <Panel kind="dialog" title="Confirm post action" close={()=>{if(!busy)ask("");}}>
         <h2>{confirm==="delete"?"Delete this post?":confirm==="pin"?"Pin to your profile?":"Unpin from your profile?"}</h2>
         <p>{confirm==="delete"?"This can’t be undone.":"This changes the post shown at the top of your profile."}</p>
-        <button className="button primary" disabled={busy || unknown} onClick={async e=>{
+        <button className="button secondary" disabled={busy} onClick={()=>ask("")}>Cancel</button>
+        <button className={confirm==="delete"?"button danger":"button primary"} disabled={busy || unknown} onClick={async e=>{
           if (!lease || busy) return;
           setBusy(true);
           try {
@@ -127,10 +126,10 @@ export function PostMenu({menu,change,toggle,file}:{file:(p:Post)=>void;menu:Men
           } finally { setBusy(false); }
         }}>{busy?"Updating…":confirm==="delete"?"Delete":confirm==="pin"?"Pin":"Unpin"}</button>
         {unknown && <p role="alert">Couldn’t confirm. Check Unconfirmed actions in Settings.</p>}
-      </> : own ? [["delete","Delete"],options?.includes("unpin")?["unpin","Unpin from profile"]:["pin","Pin to your profile"]]
+      </Panel> : own ? [["delete","Delete"],options?.includes("unpin")?["unpin","Unpin from profile"]:["pin","Pin to your profile"]]
         .filter(([key])=>options?.includes(key)).map(([key,label])=>
-          <button className="row" key={key} onClick={()=>ask(key)}>{label}</button>)
-        : <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle,sameDocument:true,skipGuard:true});}}>View profile</button>}
+          <button className="row" style={key==="delete"?{color:"var(--danger-text)"}:undefined} key={key} onClick={()=>ask(key)}><Icon name={key==="delete"?"trash":"pin"}/>{label}</button>)
+        : <button className="row" onClick={()=>{close();navigate({url:"/"+post.author.handle,sameDocument:true,skipGuard:true});}}><Icon name="person"/>View profile</button>}
     </>}
 
   </Panel>;
