@@ -12,7 +12,7 @@ node ../../hacklet/scripts/link-framework.mjs . --ensure
 npm run check
 npm run typecheck
 npm run build
-npx hacklet applet dev install . --device <serial> --application hacklet.nirvana.computer.dev
+npx hacklet applet dev install . --device <serial> --application computer.nirvana.moksha.dev
 ```
 
 `dev install` sends the last build; run `build` first. This applet is installed for development and is not bundled into the APK.
