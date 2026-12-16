@@ -36,6 +36,7 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
   const ref=useRef<HTMLVideoElement>(null);
   const variants=item.variants??[];
   const [quality,choose]=useState(0);
+  const [settings,show]=useState<"Quality"|"Playback speed">();
   const [failed,fail]=useState(false),[retry,reload]=useState(0);
   const [playing,play]=useState(false),[muted,mute]=useState(true);
   const [time,tick]=useState(0),[duration,length]=useState(0);
@@ -94,10 +95,16 @@ function Stream({item,inline,auto,lease,mediaKey}:{lease:Lease|null;mediaKey:str
       <button aria-label={muted?"Unmute":"Mute"} onClick={()=>mute(!muted)}><Icon name={muted?"muted":"sound"} size={20}/></button>
     </div>}</div>
     {!inline&&item.kind!=="gif"&&<div className="player-options">
-      {!!variants.length&&<select aria-label="Quality" value={quality} onChange={e=>{position.current=ref.current?.currentTime??0;choose(+e.target.value);}}>
-        {item.variants?.map((v,i)=><option value={i} key={i}>{v.label}</option>)}</select>}
-      <select aria-label="Playback speed" defaultValue="1" onChange={e=>{rate.current=+e.target.value;if(ref.current)ref.current.playbackRate=rate.current;}}>
-        {[.5,.75,1,1.25,1.5,2].map(v=><option key={v} value={v}>{v}×</option>)}</select>
+      {!!variants.length&&<button onClick={()=>show("Quality")}>Quality · {variants[quality]?.label}</button>}
+      <button onClick={()=>show("Playback speed")}>Speed · {rate.current}×</button>
+      {settings&&<Panel kind="sheet" title={settings} close={()=>show(undefined)}>
+        {settings==="Quality"?variants.map((v,i)=><button className="row" key={i} aria-pressed={quality===i}
+          onClick={()=>{position.current=ref.current?.currentTime??0;choose(i);show(undefined);}}>
+          {quality===i&&<Icon name="check" size={18}/>}{v.label}</button>):
+          [.5,.75,1,1.25,1.5,2].map(v=><button className="row" key={v} aria-pressed={rate.current===v}
+            onClick={()=>{rate.current=v;if(ref.current)ref.current.playbackRate=v;show(undefined);}}>
+            {rate.current===v&&<Icon name="check" size={18}/>}{v}×</button>)}
+      </Panel>}
     </div>}</>;
 }
 function Photo({item,move,close}:{item:Media;move:(by:number)=>void;close:()=>void}){
