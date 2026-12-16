@@ -175,6 +175,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (!active || lease.signal.aborted) return;
       set(old=>({...old,error:more?"more":"failed"})); working(false);
     };
+    const timeout=request.kind==="open"?undefined:setTimeout(fail,10000);
     const route=ctx.subscribe(()=>{if(ctx.state.error)fail();});
     const read=()=>{
       if (!active || lease.signal.aborted) return;
@@ -182,15 +183,19 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
       if (!next.rows.length && !next.empty && !next.error) return;
       if (detail && !next.empty && !next.rows.some(p=>p.id===filter || p.focalAlias===filter)) return;
       if (more && next.rows.length<=request.count && next.rows.at(-1)?.id===request.tail && !next.end && !next.limited) return;
+      clearTimeout(timeout);
       loadingMore.current=false;
       working(false);
       if(isHome && restored && request.kind==="open"){
         // Back can trigger a differently ranked response. Keep the viewport
         // and offer unseen rows separately until the reader refreshes.
-        const byId=new Map(next.rows.map(row=>[row.id,row]));
-        const known=new Set(restored.rows.map(row=>row.id));
-        set({...restored,rows:restored.rows.map(row=>byId.get(row.id)??row),
-          incoming:next.rows.filter(row=>!known.has(row.id))});
+        set(old=>{
+          const byId=new Map([...next.incoming,...next.rows].map(row=>[row.id,row]));
+          const known=new Set(old.rows.map(row=>row.id));
+          const incoming=new Map([...old.incoming,...byId.values()].map(row=>[row.id,row]));
+          return {...old,error:next.error,rows:old.rows.map(row=>byId.get(row.id)??row),
+            incoming:[...incoming.values()].filter(row=>!known.has(row.id)).slice(0,120)};
+        });
       } else if (visit && more) {
         set(old=>({...next,rows:[...new Map([...old.rows,...next.rows].map(p=>[p.id,p])).values()].slice(0,120)}));
       } else set(next);
@@ -213,7 +218,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
         if(result.outcome!=="observed" || result.value?.blocked)fail();
       }).catch(fail);
     }
-    return ()=>{active=false;route();stop();loadingMore.current=false;};
+    return ()=>{active=false;clearTimeout(timeout);route();stop();loadingMore.current=false;};
   },[client,ctx,lease,filter,request,detail,memory,restored,visit,searches]);
   const [threadError,threadFail]=useState("");
   const [choices,available]=useState<string[]>([]);
@@ -265,7 +270,7 @@ function Stream({search,lease,filter,events,render,header,empty}:{search?:string
   }
   return <><FeedList avatar={post=>post.author.avatar} estimate={estimatePost} header={heading} footer={detail && <div>{choices.map(choice=>
     <button key={choice} className="row" disabled={busy} onClick={()=>void expand(choice)}>{threadError===choice?"Couldn’t load · Retry "+choice:choice}</button>)}</div>} feed={filtered} memory={memory} busy={busy} refresh={()=>start({kind:"refresh",count:0})}
-    more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows],incoming:[]}))}
+    more={more} reveal={()=>set(old=>({...old,rows:[...old.incoming,...old.rows].slice(0,120),incoming:[]}))}
     empty={hide && feed.rows.length && !visible.length?"Video-only posts hidden":term?"No matching loaded posts":empty?empty:header?"No posts yet":detail?"Post unavailable":filter==="following"?"No posts from people you follow":"No posts yet"}
     render={draw}/>
     {focal && <button className="reply-bar" onClick={e=>events.action(focal,"reply",false,e.nativeEvent)}>{lease.avatar&&<img width={32} height={32} alt="" src={lease.avatar} referrerPolicy="no-referrer"/>}<span>Post your reply</span><Icon name="image" size={20}/><Icon name="gif" size={20}/><Icon name="expand" size={20}/></button>}</>;

@@ -173,7 +173,7 @@ export function FeedList<T extends Row>({avatar,estimate,label="posts",header,fo
     return () => {cancelAnimationFrame(frame);measuring.current=null;observer.disconnect();};
   },[memory,inset]);
   useEffect(()=>{
-    if (!feed.error || feed.error==="more" || feed.rows.length) return;
+    if (!feed.error || feed.error==="more") return;
     window.addEventListener("online",refresh);
     return ()=>window.removeEventListener("online",refresh);
   },[feed.error,feed.rows.length,refresh]);
