@@ -172,3 +172,8 @@
 
 .post .ask-post { margin-inline-start:auto; color:var(--ink-2); flex:none }
 .post .ask-post + .more { margin-left:0 }
+
+.post.thread-line::before { content:""; width:2px; position:absolute; top:64px; bottom:0; left:calc(8px + var(--av) / 2); background:var(--line) }
+.engagement-links summary { color:var(--ink-2); padding:10px 0; font-size:14px }
+.reply-sort { display:block; padding:0 14px; border-bottom:1px solid var(--divider) }
+.reply-sort select { background:var(--canvas); color:var(--ink); min-height:44px; border:0; font:inherit; font-weight:700 }

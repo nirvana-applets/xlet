@@ -267,12 +267,35 @@ function Stream({chooseFeed,closeFeeds,search,lease,filter,events,render,header,
   const hide=!detail && prefs.hideVideo;
   const visible=useMemo(()=>hide?feed.rows.filter(p=>p.text.trim()||p.quote||p.card||!p.media?.length||!p.media.every(m=>m.kind==="video")):feed.rows,[hide,feed.rows]);
   const rows=visible.filter(p=>!wasDeleted(lease,p.id) && (!term || [p.text,p.author.handle,p.author.name].some(t=>t.toLowerCase().includes(term))));
-  const filtered=(hide||term||rows.length!==feed.rows.length) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
+  const [latest,sortReplies]=useState(false);
+  const main=detail?rows.findIndex(post=>post.id===filter||post.focalAlias===filter):-1;
+  const replies=main<0?[]:rows.slice(main+1);
+  // Keep each group of responses together, including nested replies.
+  const groups:Post[][]=[];
+  for(const reply of replies){
+    if(reply.replyTo===rows[main].id || !groups.length)groups.push([]);
+    groups.at(-1)!.push(reply);
+  }
+  const sortable=groups.length>1 && groups.every(group=>group[0].replyTo===rows[main].id && group[0].created);
+  if(latest && sortable){
+    groups.sort((a,b)=>b[0].created!-a[0].created!);
+    rows.splice(main+1,replies.length,...groups.flat());
+  }
+  const filtered=(latest&&sortable||hide||term||rows.length!==feed.rows.length) && feed.rows.length?{...feed,rows,empty:!rows.length}:feed;
   const focal=detail && rows.find(post=>post.id===filter || post.focalAlias===filter);
   const heading=useMemo(()=>header??(home?<Welcome lease={lease}/>:undefined),[header,home,lease]);
   const tail=feed.rows.at(-1)?.id;
   const more=useCallback(()=>start({kind:"more",count:feed.rows.length,tail}),[feed.rows.length,tail]);
-  const draw=useCallback((post:Post)=>muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<PostCell post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>,[muted,render,events,focal,visible]);
+  const draw=(post:Post)=>{
+    const next=detail?rows[rows.indexOf(post)+1]:undefined;
+    const threadLine=next?.replyTo===post.id && next.author.handle===post.author.handle && post!==focal;
+    return muted(post)?<button className="row" onClick={()=>revealPost(old=>[...old,post.id])}>Muted on this device · Show</button>:<><PostCell threadLine={threadLine} post={render(post)} events={events} focal={post===focal} related={post===focal?visible:undefined}/>
+      {post===focal&&sortable&&<label className="reply-sort">
+        <select aria-label="Sort loaded replies" value={latest?"latest":"relevant"} onChange={e=>sortReplies(e.target.value==="latest")}>
+          <option value="relevant">Relevant</option><option value="latest">Latest loaded replies</option>
+        </select>
+      </label>}</>;
+  };
   return <>{home&&chooseFeed&&<Panel kind="sheet" title="Timeline" close={closeFeeds}>
       <button className="row" onClick={()=>{closeFeeds();start({kind:"refresh",count:0});}}>Refresh posts</button>
       {filter==="following"&&<Brief lease={lease} rows={visible.filter(x=>!muted(x))}/>}

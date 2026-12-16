@@ -61,7 +61,7 @@ function QuoteCard({quote,events}:{quote:Quoted;events:PostEvents}) {
       <Byline author={quote.author}/></span>
     <span className="tx">{quote.text}</span></button><MediaGrid post={quote} events={events}/></section>;
 }
-type CellProps={post:Post;events:PostEvents;focal?:boolean;related?:readonly Post[]};
+type CellProps={threadLine?:boolean;post:Post;events:PostEvents;focal?:boolean;related?:readonly Post[]};
 export const PostCell=memo(function PostCell(props:CellProps) {
   return props.focal?<FocalPost {...props}/>:<PostContent {...props}/>;
 });
@@ -84,13 +84,13 @@ export function DetailFollow({handle}:{handle:string}){
 function FocalPost(props:CellProps) {
   return <PostContent {...props} focal/>;
 }
-function PostContent({post,events,focal=false,related}:CellProps) {
+function PostContent({post,events,focal=false,related,threadLine}:CellProps) {
   const age=(Date.now()-(post.created??0))/60000;
   const time=post.created ? age<1?"now":age<60?Math.floor(age)+"m":age<1440?Math.floor(age/60)+"h":shortDate.format(post.created) : post.time;
   const {author,quote,card} = post;
   const avatar = imageUrl(author.avatar);
   const link = card && /^https?:\/\/[^\s]+$/i.test(card.url) && URL.canParse(card.url) ? new URL(card.url) : null;
-  return <article className={"post"+(focal ? " focal" : "")} onClick={e=>{
+  return <article className={"post"+(focal ? " focal" : "")+(threadLine?" thread-line":"")} onClick={e=>{
     if(!focal && !(e.target as Element).closest("button,a,input,video,details,[role=button]")) events.open(post);
   }}>
     <button className="icon-button" aria-label={"Profile of "+author.name} onClick={() => events.profile(author.handle)}>
@@ -120,12 +120,12 @@ function PostContent({post,events,focal=false,related}:CellProps) {
       {focal && post.created && <div className="meta">{postClock.format(post.created)} · {postDate.format(post.created)}
         {post.counts?.views!=null && <> · <b>{compact.format(post.counts.views)}</b> Views</>}</div>}
       <ActionRow post={post} events={events} focal={focal}/>
-      {focal&&<div className="activity-links">
+      {focal&&<details className="engagement-links"><summary>Post engagements</summary><div className="activity-links">
         <button onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/retweets")}>Reposts</button>
         {events.own===post.author.handle.toLowerCase()&&<button onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/likes")}>Likes</button>}
         {post.edited&&<button onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/history")}>Last edited</button>}
         <button style={{marginInlineStart:"auto"}} onClick={()=>events.link("/"+post.author.handle+"/status/"+post.id+"/quotes")}>View quotes <Icon name="chev-right" size={16}/></button>
-      </div>}
+      </div></details>}
     </div>
   </article>;
 }
