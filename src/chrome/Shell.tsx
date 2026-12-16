@@ -139,6 +139,7 @@ export function Shell() {
   const protectedPage = protectedStep(state.contexts.primary.url);
   const signedOut = account.state === "signed-out" && !protectedPage;
   const tab = signedOut ? undefined : tabs.find(([key]) => key === id);
+  const showNav=!!tab || (!signedOut && ["profile","post","status-short","search","settings"].includes(id));
   function dismiss() {
     setLeaveGuard(null);
     open(null);
@@ -172,15 +173,15 @@ export function Shell() {
     const start=drawerStart.current,point=e.changedTouches[0];
     drawerStart.current=null;
     if (start && !e.touches.length && point.clientX-start.x>90 && Math.abs(point.clientY-start.y)<45) open("Account");
-  }} className={'app' + (tab ? ' has-tabs' : '') + (id==='home'?' home-feed':'')}>
+  }} className={'app' + (showNav ? ' has-tabs' : '') + (id==='home'?' home-feed':'')}>
     {id!=="compose" && id!=="drafts" && <header className="tb">
       {tab ? <button className="icon-button" aria-label="Open drawer" onClick={() => open("Account")}><span className="avatar">{account.lease?.avatar?<img className="portrait" width={40} height={40} referrerPolicy="no-referrer" src={account.lease.avatar} alt=""/>:<Icon name="person" />}</span></button>
         : <button className="icon-button" aria-label="Back" onClick={() => back()}><Icon name="back" /></button>}
       {id === "home" ? <button className="mid" aria-label="Scroll to top" onClick={()=>scroll.current?.querySelector(".feed")?.scrollTo({top:0,behavior:"smooth"})}><Icon name="x" size={28}/></button>
         : id === "explore" ? <button className="search-pill" onClick={() => navigate({screen:"search-entry"})}><Icon name="search"/>Search X</button>
-        : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}>{query}</button>
+        : id==="search" && query ? <button className="search-pill" onClick={()=>navigate({screen:"search-entry",params:{query}})}><Icon name="search" size={18}/><span className="q">{query}</span></button>
         : id==="conversation"?<strong id="conversation-title" className="ttl"/> : <strong className="ttl" style={id==="notifications"||id==="messages"?{textAlign:"center"}:undefined}>{id==="messages"?"Chat":id==="message-requests"?"Message requests":tab?.[1] ?? (id==="post-lists"?(currentUrl.pathname.endsWith("/history")?"Edit history":currentUrl.pathname.endsWith("/hidden")?"Hidden replies":"Post engagements"):undefined) ?? (id==="settings"?tree[currentUrl.pathname.slice(10)]?.title:id==="communities"?"Communities":id==="community"?"Community":id==="premium"?"Premium":undefined) ?? (["message-requests","conversation","message-new"].includes(id)?"Messages":undefined) ?? (["history","bookmarks"].includes(id)?"History":id==="lists"?"Lists":id==="list"?(listTitle(account.lease,screen.params.id)??"List"):undefined) ?? (screen.params.handle && (id==="profile" || id==="follow-lists")?"@"+screen.params.handle:undefined) ?? (id==="post" || id==="status-short" ? "Post" : undefined) ?? screen.params.label ?? (id === "settings" ? "Settings" : id === "recovery-journal" ? "Unconfirmed actions" : "")}</strong>}
-      {id==="home" ? <button className="icon-button end" aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="people"/></button> : tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings",id==="explore"?"/settings/explore":"/settings")}><Icon name="gear"/></button>}
+      {id==="home" ? <button className="icon-button end" aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="personPlus"/></button> : tab && id !== "chat" && <button className="icon-button end" aria-label="Settings" onClick={() => go("Settings",id==="explore"?"/settings/explore":"/settings")}><Icon name="gear"/></button>}
     </header>}
     <main key={["profile","follow-lists","bookmarks","history","lists","list","community","notifications","search","explore"].includes(id)
       ? [account.lease?.generation,id,screen.params.handle,screen.params.id,query].join("/") : screen.key} ref={scroll} className="screen">
@@ -218,10 +219,10 @@ export function Shell() {
     </main>
     <div className="floating">
       <ToastRegion/>{account.lease&&!layer&&!step&&id!=="compose"&&<Pill key={account.lease.generation} lease={account.lease}/>}
-      {tab && id !== "chat" && id!=="messages" && <button {...hold} className="fab" aria-label="Compose post"
+      {(tab || id==="profile" || id==="search") && id !== "chat" && id!=="messages" && <button {...hold} className="fab" aria-label="Compose post"
         onClick={() => navigate({screen:"compose"})}><Icon name="plus"/></button>}
     </div>
-    {tab && <nav className="bn" aria-label="Sections">{tabs.map(t => <button key={t[0]} aria-label={t[1]}
+    {showNav && <nav className="bn" aria-label="Sections">{tabs.map(t => <button key={t[0]} aria-label={t[1]}
       aria-current={tab === t ? "page" : undefined} className="it icon-button" onClick={() => choose(t)}>
       <Icon name={t[2]} filled={tab === t}/></button>)}</nav>}
     {step && <Handoff step={step} cancel={cancel}/>}

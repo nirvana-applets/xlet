@@ -1,4 +1,9 @@
 const glyphs = {
+  personPlus:<path d="M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 21a7 7 0 0 1 14 0m3-16v8m-4-4h8"/>,
+  shield:<path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6z"/>,
+  ban:<><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></>,
+  trash:<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>,
+  down:<path d="m6 9 6 6 6-6"/>,
   dot:<circle cx="12" cy="12" r="7" fill="currentColor"/>,
   circle:<circle cx="12" cy="12" r="9"/>,
   pause:<path d="M8 5v14M16 5v14" strokeWidth="4"/>,

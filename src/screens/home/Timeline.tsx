@@ -107,8 +107,8 @@ function Reader({search,lease,postId,surface,header,empty}:Surface & {lease:Leas
   }),[lease,client,navigate,postId,show]);
   return <>
     {!surface && !postId && <div className="timelines" role="tablist">{["for-you","following"].map(key=>
-      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?"For you":"Following"}</button>)}
-      {lease.handle&&<button onClick={()=>navigate({url:"/"+lease.handle+"/lists",sameDocument:true})}>Lists</button>}</div>}
+      <button role="tab" key={key} aria-selected={key===filter} onClick={()=>{memory.tab=key;select(key);}}>{key==="for-you"?<>For you <Icon name="down" size={14}/></>:"Following"}</button>)}
+      {lease.handle&&<button onClick={()=>navigate({url:"/"+lease.handle+"/lists",sameDocument:true})}>Lists</button>}<button aria-label="Find people to follow" onClick={()=>navigate({screen:"search-entry",params:{people:"yes"}})}><Icon name="plus" size={18}/></button></div>}
     <Stream search={search} empty={empty} header={header} render={engagement.render} key={filter.startsWith("user-")?"profile":filter} lease={lease} filter={filter} events={events}/>
 
     {filing&&<Picker post={filing} lease={lease} mode="File" close={()=>file(undefined)} done={()=>file(undefined)}/>}

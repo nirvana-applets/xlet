@@ -356,7 +356,7 @@ input { min-height:var(--touch) }
 .home-feed .timelines { position:absolute; top:var(--bar); inset-inline:0; z-index:4; background:var(--canvas) }
 .home-feed .timelines + .feed { padding-top:calc(2 * var(--bar)); padding-bottom:calc(var(--nav) + 80px) }
 .tb.scrolled { transform:translateY(-100%) }
-.home-feed .timelines.scrolled { transform:translateY(calc(-1 * var(--bar))) }
+.home-feed .timelines.scrolled { transform:translateY(-200%) }
 .bn.scrolled { transform:translateY(100%) }
 .bn { padding-bottom:env(safe-area-inset-bottom); flex-basis:calc(var(--nav) + env(safe-area-inset-bottom)) }
 .app { background:var(--canvas) }
@@ -760,3 +760,12 @@ dialog.sheet[aria-label="Post options"] .row { min-height:56px; gap:16px; font-w
 #conversation-title:empty::before { content:"Conversation" }
 .screen:has(.chat-compose) { padding-bottom:env(safe-area-inset-bottom) }
 .chat-compose { margin-top:auto; flex:none }
+
+.home-feed .timelines { padding-inline-start:clamp(44px,13vw,64px) }
+.home-feed .timelines button { padding-inline:10px }
+.home-feed .timelines svg { vertical-align:middle }
+.app .floating { padding-block:0; height:0 }
+.floating .fab { margin-bottom:16px }
+.floating .toast-region { position:absolute; inset:auto 12px 8px; width:auto; z-index:10 }
+.bn:has(.it) { flex-shrink:0 }
+.app:has(.posted) .bn button[aria-label="Home"]::after { content:""; width:7px; height:7px; background:var(--accent); border-radius:50%; transform:translate(10px,-10px); position:absolute }
