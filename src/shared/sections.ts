@@ -1,5 +1,5 @@
 import {messageKey} from "./messages";
-export type Entry={time?:string;activity?:"Likes"|"Follows"|"Mentions";mine?:boolean;canReact?:boolean;avatars?:string[];setting?:string;enabled?:boolean;id:string;title:string;detail?:string;path?:string;people?:string[];unread?:boolean};
+export type Entry={verified?:boolean;time?:string;activity?:"Likes"|"Follows"|"Mentions";mine?:boolean;canReact?:boolean;avatars?:string[];setting?:string;enabled?:boolean;id:string;title:string;detail?:string;path?:string;people?:string[];unread?:boolean};
 export function historyKey(path:string) {
   if (path==="/i/history" || path==="/i/bookmarks") return "history-bookmarks";
   if (path==="/i/history/likes") return "history-likes";

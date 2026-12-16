@@ -91,7 +91,7 @@ export function observeViewer(page: PageRuntime) {
     if(chatPath===path)return;
     chatPath=path;
     if(!section(path)?.startsWith("messages"))return;
-    for(const ms of [600,1800,3600,6500,10000,15000])setTimeout(()=>{
+    for(const ms of [120,400,850,1500,2300,3200,4500,6500,10000,15000])setTimeout(()=>{
       if(!retired && owner && page.location.pathname===path)scanSections();
     },ms);
   }

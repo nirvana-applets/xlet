@@ -1,3 +1,4 @@
+import {createPortal} from "react-dom";
 import {WebsiteCue} from "../../ui/states";
 import {beginUnlock,chatPage} from "../../routes";
 import {useEffect,useState,useRef} from "react";
@@ -87,7 +88,10 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
   </section>;
   const conversation=!inbox&&!requests&&!composing;
   const visible=inbox?rows?.filter(row=>(!unread||row.unread)&&(!filter||row.title.toLowerCase().includes(filter.toLowerCase()))):rows;
+  const header=rows?.find(row=>row.id==="header");
+  const slot=document.getElementById("conversation-title");
   return <>
+    {conversation && slot && header && createPortal(<>{header.avatars?.[0]&&<img className="portrait" src={header.avatars[0]} alt="" referrerPolicy="no-referrer"/>}{header.title}</>,slot)}
     {inbox&&<div className="chat-tools">
       <input className="search-pill" type="search" aria-label="Search conversations" placeholder="Search" value={filter} onChange={e=>filterBy(e.target.value)}/>
       <button className="button secondary" aria-pressed={unread} onClick={()=>onlyUnread(!unread)}>{unread?"Unread":"All"}</button>
@@ -97,13 +101,13 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       <button className="row" disabled={!query.trim()||busy} onClick={()=>void act("search",undefined,query.trim())}>Search</button></div>}
     <div className="feed" aria-label={conversation?"Conversation":"Conversations"}>
       {inbox&&visible?.length===0&&<p className="notice">No matching conversations</p>}
-      {visible?.map(row=>row.id==="header"?<h2 className="chat-time" key={row.id}>{row.title}</h2>:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
+      {visible?.map(row=>row.id==="header"?null:row.id==="empty"?<p className="notice" key={row.id}>{row.title}</p>:conversation?
         <div key={row.id}>{row.detail&&<time className="chat-time">{row.detail}</time>}
           <div role="group" aria-label="Message bubble" className={"chat-bubble"+(row.mine?" mine":"")}>
           {row.title}{row.canReact&&<button aria-label="Like message" disabled={busy||row.enabled} onClick={()=>void act("react",row.id)}><Icon name="like" size={18}/></button>}
         </div></div>:<button className="row chat-row" key={row.id} aria-label={composing?"Choose recipient":"Open conversation"} aria-describedby={"chat-"+row.id} disabled={busy} onClick={()=>!composing&&row.path?go(row.path):void act(composing?"choose":"open",row.id,row.title)}>
           {row.avatars?.[0]&&<img alt="" width={56} height={56} style={{borderRadius:"50%"}} referrerPolicy="no-referrer" src={row.avatars[0]}/>}
-          <span id={"chat-"+row.id}><strong>{row.title}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread"><Icon name="dot" size={14}/></span>}</button>)}
+          <span id={"chat-"+row.id}><time style={{float:"right",color:"var(--ink-2)"}}>{row.time}</time><strong>{row.title}{row.verified&&<Icon name="verified" size={16}/>}</strong><small>{row.detail}</small></span>{row.unread&&<span aria-label="Unread"><Icon name="dot" size={14}/></span>}</button>)}
     </div>
     {conversation&&<>{chatIntent.get(lease)?.url&&<button className="row" onClick={()=>{type(chatIntent.get(lease)!.url!);chatIntent.delete(lease);}}>Insert shared post link</button>}
       <div className="chat-compose"><textarea rows={1} value={draft} disabled={busy} aria-label="Message" placeholder="Write a message" maxLength={4000} onChange={e=>type(e.target.value)}/>
@@ -113,6 +117,6 @@ export function Messages({lease,cancel,path}:{lease:Lease;cancel:()=>void;path:s
       try{await review();setReview(undefined);fail("Dismissed. Nothing was sent again.");}
       catch{fail("Couldn’t dismiss this action. Try again.");}
     }}>Dismiss unconfirmed action</button>}
-    <button className="row" onClick={unlock}>Open Chat on X <WebsiteCue/></button>
+    {!conversation&&<button className="row" onClick={unlock}>Open Chat on X <WebsiteCue/></button>}
   </>;
 }

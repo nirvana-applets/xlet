@@ -753,3 +753,10 @@ dialog.sheet[aria-label="Post options"] .row { min-height:56px; gap:16px; font-w
 .poll-length { display:flex; gap:12px }
 .poll-length label { flex:1 }
 .poll-length select { display:block; width:100%; min-height:44px; color:var(--ink); background:var(--canvas) }
+
+.chat-row > span:first-of-type { flex:1; min-width:0 }
+.chat-row time { font-size:14px }
+#conversation-title { display:flex; gap:10px; align-items:center }
+#conversation-title:empty::before { content:"Conversation" }
+.screen:has(.chat-compose) { padding-bottom:env(safe-area-inset-bottom) }
+.chat-compose { margin-top:auto; flex:none }

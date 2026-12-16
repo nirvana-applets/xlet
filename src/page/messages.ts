@@ -40,7 +40,9 @@ function details(el:Element){
   const leaves=[...el.querySelectorAll("span,div,p,time,bdi")].filter(n=>!n.children.length&&!n.closest("svg")&&(!n.closest("button")||n.closest("button")===el)).map(n=>n.textContent?.trim()).filter(Boolean);
   const title=(leaves[0]??el.getAttribute("aria-label")??el.textContent?.trim()??"").slice(0,120);
   const avatar=imageUrl(el.querySelector("img")?.src);
-  return {title,detail:leaves.slice(1,6).join(" · ").slice(0,240),avatars:avatar?[avatar]:[],unread:!!el.querySelector('[data-testid*=unread],[aria-label="Unread"]')};
+  const timestamp=el.querySelector("time")?.textContent?.trim()??leaves.slice(1).find(value=>/^(?:\d+[smhdw]|\d{1,2}:\d{2}(?: [AP]M)?|[A-Z][a-z]{2} \d{1,2})$/.test(value??""));
+  const verified=!!el.querySelector('[data-testid="icon-verified"],[aria-label="Verified account"]');
+  return {title,time:timestamp,verified,detail:leaves.slice(1,6).filter(v=>v!==timestamp).join(" · ").slice(0,240),avatars:avatar?[avatar]:[],unread:!!el.querySelector('[data-testid*=unread],[aria-label="Unread"]')};
 }
 export function messages(doc:Document){
   const root=chatRoot(doc),key=messageKey(doc.location.pathname);
@@ -68,10 +70,11 @@ export function messages(doc:Document){
       {
         const list=panel.querySelector('[data-testid="dm-message-list"]')!;
         // This X Chat layout identifies rows but does not prove a send target.
-        rows.push({id:"header",title:title.slice(0,120)});
+        const photo=imageUrl(panel.querySelector<HTMLImageElement>('img[src*="profile_images"]')?.src);
+        rows.push({id:"header",title:title.slice(0,120),avatars:photo?[photo]:[]});
         for(const row of [...list.querySelectorAll("[data-dm-message-row]")].slice(-45)){
           const text=row.querySelector("[data-message-text]")?.textContent?.trim();
-          if(text)rows.push({id:rowId(row),title:text.slice(0,4000)});
+          if(text)rows.push({id:rowId(row),title:text.slice(0,4000),detail:row.querySelector("time")?.textContent?.trim().slice(0,60)});
         }
         if(rows.length>1)return {rows,empty:false};
       }
