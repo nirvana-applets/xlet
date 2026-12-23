@@ -1366,7 +1366,7 @@ Retry a failed search on its own URL after reconnect. Media results use the post
 
 ### Comparison checks on Android 11
 
-Static checks cover compilation and package validation only. No new tests. Phone checks used the development application on a physical Samsung handset. No account writes or credentials were needed.
+Static checks cover compilation and package validation only. No new tests. Phone checks used the development application on a physical Android phone. No account writes or credentials were needed.
 
 - 315 and 316. A filtered GIF search timed out even after Retry. A real offline transition was not repeated.
 - 317. More on a post detail offered account actions and report entry. No report action was selected.

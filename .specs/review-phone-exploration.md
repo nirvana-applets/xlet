@@ -1,4 +1,4 @@
-Applet revision: not visible (Hacklet list shows "Hacklet 0.6.0-dev", X applet "Dev build") · 2026-12-15 · 17 minutes on device (14:03–14:21), phone SM-M307F, Android 11
+Applet revision: not visible (Hacklet list shows "Hacklet 0.6.0-dev", X applet "Dev build") · 2026-12-15 · 17 minutes on device (14:03–14:21), Android phone, Android 11
 
 # X applet: phone exploration
 

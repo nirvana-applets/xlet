@@ -2381,5 +2381,5 @@ These are named as risks; solutions are for the planning step.
 - `.specs/investigation-official-app.md` — the official X Android app, screen by screen.
 - `.specs/investigation-platform-and-site.md` — Hacklet platform contracts, gaps G1–G14 and tensions T1–T10.
 - `applets/servelets/bookmarks` — the on-phone bookmarks servelet.
-- Hacklet builder guides: `hacklet/factory/applets/guides/` (sdk-reference, page-modules, interactions, ui-kit, services-and-data).
+- Retired Hacklet builder guides: `node_modules/hacklet/kit/factory/applets/guides/` (sdk-reference, page-modules, interactions, ui-kit, services-and-data).
 - The design generator and its checks are kept outside this repository.
