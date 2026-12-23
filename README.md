@@ -8,7 +8,7 @@ Run these commands from the applet directory with Node 24.15.0.
 
 ```sh
 npm ci
-node ../../hacklet/scripts/link-framework.mjs . --ensure
+export HACKLET_SERVELETS_DIR=<folder that contains the bookmarks checkout>
 npm run check
 npm run typecheck
 npm run build
@@ -19,9 +19,9 @@ npx hacklet applet dev install . --device <serial> --application computer.nirvan
 
 ## Operator setup
 
-Use the rebuild checkout of the framework. The manifest still declares the local [bookmarks servelet](https://github.com/nirvana-applets/bookmark-servelet). No computer-side service is needed.
+This applet has not been ported to the Moksha SDK yet. Its build uses the retired `hacklet` package from npm. New work follows [MStack](mstack/START.md). The manifest still declares the local [bookmarks servelet](https://github.com/nirvana-applets/bookmark-servelet). No computer-side service is needed.
 
-- Keep the bookmarks checkout at `../servelets/bookmarks`. The local `servelets/bookmarks` source links let the CLI build both services under one root. Leave `HACKLET_SERVELETS_DIR` unset and enable symlink support.
+- Check out the bookmarks servelet at the revision pinned as `servelets-ref` in [the check workflow](.github/workflows/hacklet-check.yml). Later revisions use the Moksha Go library, which the old CLI cannot build. Set `HACKLET_SERVELETS_DIR` to the folder that contains `bookmarks`. The chats servelet is found in this repository.
 - The build compiles it to WebAssembly and needs Go 1.24 or later on PATH.
 
 ## Limits
